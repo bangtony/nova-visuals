@@ -10,9 +10,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
 
-/** Sleek customizable status pill HUD with accent micro-icons (logo | player | fps | ping | time | coords | bps). */
+/** Sleek pulse-style full-pill status HUD (glowing logo + brand / ping / FPS / player / coords / time / bps). */
 public final class WatermarkHud {
-    static final int H=44, MAX_W=760;
+    static final int H=54, MAX_W=840;
     static final double DEFAULT_X=.5, DEFAULT_Y=.045;
     static final String[] CHIPS={"Logo","Title","Ping","FPS","Player","Coords","Time","BPS"};
     static final String[] SLIDER_LABELS={"Widget size","Background","Icon glow"};
@@ -194,8 +194,6 @@ public final class WatermarkHud {
         var mc=Minecraft.getInstance();
         var list=new ArrayList<Segment>(7);
         if (chips[1]) list.add(new Segment(0,"Nova Visuals",""));
-        if (chips[4]) list.add(new Segment(1,mc.player!=null?mc.player.getName().getString():"Player",""));
-        if (chips[3]) list.add(new Segment(2,Integer.toString(mc.getFps())," fps"));
         if (chips[2]) {
             int ping=0;
             if (mc.player!=null && mc.getConnection()!=null) {
@@ -204,15 +202,17 @@ public final class WatermarkHud {
             }
             list.add(new Segment(3,Integer.toString(ping)," ms"));
         }
-        if (chips[6]) {
-            var now=LocalTime.now();
-            list.add(new Segment(4,String.format("%02d:%02d",now.getHour(),now.getMinute()),""));
-        }
+        if (chips[3]) list.add(new Segment(2,Integer.toString(mc.getFps())," FPS"));
+        if (chips[4]) list.add(new Segment(1,mc.player!=null?mc.player.getName().getString():"Player",""));
         if (chips[5]) {
             String coords=mc.player!=null
                     ?(int)Math.floor(mc.player.getX())+", "+(int)Math.floor(mc.player.getY())+", "+(int)Math.floor(mc.player.getZ())
                     :"0, 64, 0";
             list.add(new Segment(5,coords,""));
+        }
+        if (chips[6]) {
+            var now=LocalTime.now();
+            list.add(new Segment(4,String.format("%02d:%02d",now.getHour(),now.getMinute()),""));
         }
         if (chips[7]) {
             double bps=0;
@@ -221,7 +221,7 @@ public final class WatermarkHud {
                 double dz=mc.player.getZ()-mc.player.zo;
                 bps=Math.hypot(dx,dz)*20.0;
             }
-            list.add(new Segment(6,String.format(Locale.ROOT,"%.2f",bps)," bps"));
+            list.add(new Segment(6,String.format(Locale.ROOT,"%.2f",bps)," BPS"));
         }
         return list;
     }
@@ -231,133 +231,75 @@ public final class WatermarkHud {
         texture=null;
     }
 
-    private static void drawMicroIcon(Graphics2D g,int kind,float cx,float cy,int accent) {
-        Graphics2D ic=(Graphics2D)g.create();
-        try {
-            ic.translate(cx,cy);
-            ic.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-            ic.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_PURE);
-            ic.setColor(new Color(accent));
-            ic.setStroke(new BasicStroke(1.5f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-            switch (kind) {
-                case 1 -> { // Player: user in circle
-                    ic.drawOval(-6,-6,12,12);
-                    ic.fillOval(-2,-3,4,4);
-                    ic.drawArc(-4,1,8,5,0,180);
-                }
-                case 2 -> { // FPS: monitor icon
-                    ic.fillRoundRect(-6,-5,12,8,3,3);
-                    ic.drawLine(-3,5,3,5);
-                    ic.drawLine(0,3,0,5);
-                }
-                case 3 -> { // Ping: 4 ascending signal bars
-                    int[] h={3,5,8,11};
-                    for (int b=0;b<4;b++) ic.fillRoundRect(-6+b*4,5-h[b],2,h[b],1,1);
-                }
-                case 4 -> { // Time: stopwatch
-                    ic.fillOval(-5,-4,10,10);
-                    ic.drawLine(-2,-6,2,-6);
-                    ic.drawLine(0,-6,0,-4);
-                    ic.setColor(new Color(0x13151e));
-                    ic.drawLine(0,1,0,-2);
-                    ic.drawLine(0,1,2,2);
-                }
-                case 5 -> { // Coords: crosshair / target icon
-                    ic.drawOval(-5,-5,10,10);
-                    ic.fillOval(-2,-2,4,4);
-                    ic.drawLine(-7,0,-4,0);
-                    ic.drawLine(4,0,7,0);
-                    ic.drawLine(0,-7,0,-4);
-                    ic.drawLine(0,4,0,7);
-                }
-                case 6 -> { // BPS: speedometer circle
-                    ic.drawOval(-6,-6,12,12);
-                    ic.drawLine(0,0,3,-3);
-                    ic.fillOval(-1,-1,3,3);
-                }
-                default -> {}
-            }
-        } finally { ic.dispose(); }
-    }
-
     /** Artwork thread. Returns the width of the pill. */
     private static int paint(Graphics2D g,Look look) {
         boolean logo=look.logo,light=look.light;
         var segments=look.segments;
         int accent=look.accent,bgOpacity=look.opacity,glowPct=look.glow;
         if (!logo && segments.isEmpty()) return 0;
-        Font valFont=Menu.SEMIBOLD.deriveFont(14.5f);
-        Font unitFont=Menu.REGULAR.deriveFont(13.5f);
-        FontMetrics fmVal=g.getFontMetrics(valFont);
-        FontMetrics fmUnit=g.getFontMetrics(unitFont);
-        int divW=20;
-        int iconSlot=18;
+
+        Font brandFont=Menu.SEMIBOLD.deriveFont(17.5f);
+        Font statFont=Menu.MEDIUM.deriveFont(16.5f);
+        FontMetrics fmBrand=g.getFontMetrics(brandFont);
+        FontMetrics fmStat=g.getFontMetrics(statFont);
+        int slashW=fmStat.stringWidth("   /   ");
 
         int contentW=0;
-        if (logo) contentW+=26;
+        if (logo) contentW+=segments.isEmpty()?30:42;
         for (int i=0;i<segments.size();i++) {
             var seg=segments.get(i);
-            if (logo || i>0) contentW+=divW;
-            if (seg.kind>0) contentW+=iconSlot;
-            contentW+=fmVal.stringWidth(seg.value);
-            if (!seg.unit.isEmpty()) contentW+=fmUnit.stringWidth(seg.unit);
+            if (i>0) contentW+=slashW;
+            var fm=seg.kind==0?fmBrand:fmStat;
+            contentW+=fm.stringWidth(seg.value+seg.unit);
         }
-        int padX=16;
-        int pillW=Math.clamp(contentW+padX*2,60,MAX_W);
+        int padX=22;
+        int pillW=Math.clamp(contentW+padX*2,72,MAX_W);
 
         int bgAlpha=Math.round(bgOpacity*2.55f);
-        int bgRgb=light?0xf5f6fb:0x14151c;
+        int bgRgb=light?0xf5f6fb:0x101117;
+        int arc=H-2;
         if (bgAlpha>0) {
             g.setColor(new Color((bgAlpha<<24)|bgRgb,true));
-            g.fillRoundRect(1,1,pillW-2,H-2,16,16);
-            int borderAlpha=Math.min(255,bgAlpha/3+32);
-            g.setColor(new Color((borderAlpha<<24)|(light?0xcbd0e0:0x36394a),true));
+            g.fillRoundRect(1,1,pillW-2,H-2,arc,arc);
+            int borderAlpha=Math.min(255,bgAlpha/4+24);
+            g.setColor(new Color((borderAlpha<<24)|(light?0xcbd0e0:0x303344),true));
             g.setStroke(new BasicStroke(1.2f));
-            g.drawRoundRect(1,1,pillW-2,H-2,16,16);
+            g.drawRoundRect(1,1,pillW-2,H-2,arc,arc);
         }
 
-        int divColor=light?0x669aa0b8:0x55757a94;
-        int valInk=light?0x1c1e2c:0xf2f4fa;
-        int unitInk=light?0x6a6f85:0x8e93a8;
-        int baseValY=Math.round((H+fmVal.getAscent()-fmVal.getDescent())*.5f);
-        int baseUnitY=Math.round((H+fmUnit.getAscent()-fmUnit.getDescent())*.5f);
+        int brandInk=light?0x1a1c28:0xf5f6fb;
+        int statInk=light?0x3e4256:0xd8dbe8;
+        int slashInk=light?0x9ba0b4:0x55596e;
+        int baseBrandY=Math.round((H+fmBrand.getAscent()-fmBrand.getDescent())*.5f);
+        int baseStatY=Math.round((H+fmStat.getAscent()-fmStat.getDescent())*.5f);
 
         float cursor=padX;
         if (logo) {
-            float cx=cursor+13f, cy=H*.5f;
+            float cx=cursor+15f, cy=H*.5f;
             if (glowPct>0) {
-                int ga=Math.clamp(Math.round(glowPct*.85f),0,150);
-                g.setPaint(new RadialGradientPaint(cx,cy,20f,new float[]{0f,1f},
+                int ga=Math.clamp(Math.round(glowPct*.95f),0,165);
+                g.setPaint(new RadialGradientPaint(cx,cy,25f,new float[]{0f,1f},
                         new Color[]{new Color((ga<<24)|accent,true),new Color(accent,true)}));
-                g.fillOval((int)(cx-20),(int)(cy-20),40,40);
+                g.fillOval((int)(cx-25),(int)(cy-25),50,50);
             }
-            NovaMark.draw(g,cx,cy,24,light);
-            cursor+=26;
+            NovaMark.draw(g,cx,cy,30,light);
+            cursor+=42;
         }
 
         for (int i=0;i<segments.size();i++) {
             var seg=segments.get(i);
-            if (logo || i>0) {
-                float dx=cursor+divW*.5f;
-                g.setColor(new Color(divColor,true));
-                g.setStroke(new BasicStroke(1.2f));
-                g.drawLine(Math.round(dx),13,Math.round(dx),H-13);
-                cursor+=divW;
+            if (i>0) {
+                g.setFont(statFont);
+                g.setColor(new Color(slashInk));
+                g.drawString("   /   ",cursor,baseStatY);
+                cursor+=slashW;
             }
-            if (seg.kind>0) {
-                drawMicroIcon(g,seg.kind,cursor+7f,H*.5f,accent);
-                cursor+=iconSlot;
-            }
-            g.setFont(valFont);
-            g.setColor(new Color(valInk));
-            g.drawString(seg.value,cursor,baseValY);
-            cursor+=fmVal.stringWidth(seg.value);
-            if (!seg.unit.isEmpty()) {
-                g.setFont(unitFont);
-                g.setColor(new Color(unitInk));
-                g.drawString(seg.unit,cursor,baseUnitY);
-                cursor+=fmUnit.stringWidth(seg.unit);
-            }
+            boolean isBrand=seg.kind==0;
+            g.setFont(isBrand?brandFont:statFont);
+            g.setColor(new Color(isBrand?brandInk:statInk));
+            String text=seg.value+seg.unit;
+            g.drawString(text,cursor,isBrand?baseBrandY:baseStatY);
+            cursor+=(isBrand?fmBrand:fmStat).stringWidth(text);
         }
         return pillW;
     }
