@@ -94,6 +94,8 @@ public interface Hooks {
     // The hand in first person.
     Matrix4f handPose(PoseStack stack,int light,float equip,float swing,HumanoidArm arm,PlayerRenderState player);
     Matrix4f supportPose();
+    boolean itemTransform(PoseStack stack,HumanoidArm arm,float equip);
+    boolean swingArm(float swingProgress,PoseStack stack,int direction,HumanoidArm arm);
     RenderPass handLayer(CommandEncoder encoder,Supplier<String> name,GpuTextureView color,
                          Optional<Vector4fc> clear,GpuTextureView depth,OptionalDouble depthClear);
     void hand(RenderPass pass);
@@ -101,6 +103,15 @@ public interface Hooks {
 
     // The interface.
     void hud(GuiGraphicsExtractor graphics,DeltaTracker delta);
+    boolean crosshair(GuiGraphicsExtractor graphics);
+    int hotbarSelectionX(int x,int slot);
+    void chatMessage();
+    float chatOffsetY();
+    boolean overrideTime();
+    long targetTicks();
+    boolean overrideWeather();
+    float rainLevel();
+    float thunderLevel();
     void disconnected();
     void guiStart();
     void guiEnd();

@@ -17,8 +17,11 @@ final class KnifeMotion {
 
     static float duration(int style) { return style==0?2.02f:1.67f; }
     static float seconds(long start,int style) {
+        return seconds(start,style,1f);
+    }
+    static float seconds(long start,int style,float speed) {
         float duration=duration(style);
-        return start==0?duration:Math.clamp((System.nanoTime()-start)*1e-9f,0f,duration);
+        return start==0?duration:Math.clamp((System.nanoTime()-start)*1e-9f*speed,0f,duration);
     }
     static float ease(float a,float b,float t) {
         float u=Math.clamp((t-a)/(b-a),0f,1f);

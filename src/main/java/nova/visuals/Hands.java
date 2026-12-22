@@ -64,14 +64,16 @@ public final class Hands {
     static void load(Properties p) {
         enabled=Boolean.parseBoolean(p.getProperty("hands","false"));
         for (int i=0;i<NAMES.length;i++) if(NAMES[i].equals(p.getProperty("hands.model"))) style=i;
+        HandsPanel.load(p);
     }
     static void save(Properties p) {
         p.setProperty("hands",Boolean.toString(enabled));
         p.setProperty("hands.model",NAMES[style]);
+        HandsPanel.save(p);
     }
 
     public static boolean key(long window,int action,KeyEvent key) {
-        if (key.key()!=SDL_SCANCODE_F || action==InputConstants.RELEASE || !HudSettings.hands()) return false;
+        if (key.key()!=SDL_SCANCODE_F || action==InputConstants.RELEASE || !HandsPanel.affectsKnives()) return false;
         var mc=Minecraft.getInstance();
         if (mc.player==null || mc.gui.screen()!=null || mc.gui.overlay()!=null
                 || window!=0 && window!=mc.getWindow().handle()
@@ -79,7 +81,7 @@ public final class Hands {
                 || mc.player.isSpectator() || mc.player.isInvisible() || mc.player.isScoping()
                 || !mc.player.getMainHandItem().isEmpty() || key.hasShiftDown() || key.hasControlDown()
                 || key.hasAltDown() || InputConstants.isKeyDown(SDL_SCANCODE_F3)) return false;
-        if (action==InputConstants.PRESS && (spinning!=style || KnifeMotion.seconds(spinStart,style)>=KnifeMotion.duration(style))) {
+        if (action==InputConstants.PRESS && (spinning!=style || KnifeMotion.seconds(spinStart,style,HandsPanel.inspectSpeed())>=KnifeMotion.duration(style))) {
             interruptedAt=-1;
             spinStart=System.nanoTime();
             spinning=style;
@@ -96,7 +98,7 @@ public final class Hands {
 
 
     public static Matrix4f pose(PoseStack poses,int packed,float equip,float swing,HumanoidArm arm,PlayerRenderState p) {
-        if (!HudSettings.hands() || p.avatarRenderState==null || p.avatarRenderState.isInvisible
+        if (!HandsPanel.affectsKnives() || p.avatarRenderState==null || p.avatarRenderState.isInvisible
                 || p.avatarRenderState.mainArm!=arm || p.firstPersonHandsAndItems.isScoping
                 || !p.firstPersonHandsAndItems.mainHandItem.isEmpty() || !prepare(style==0)) return null;
         long now=System.nanoTime();
@@ -119,12 +121,12 @@ public final class Hands {
         sprint+=((running?1f:0f)-sprint)*(float)-Math.expm1(-dt*15);
         if (spinning==style || swing>0) drawStart=0;
         float draw=drawStart==0?1f:(now-drawStart)*1e-9f;
-        motion.movement(sprint,p.avatarRenderState.walkAnimationPos*.6662f,draw,combo);
+        motion.movement(sprint*HandsPanel.sprintFactor(),p.avatarRenderState.walkAnimationPos*.6662f*HandsPanel.walkBobFactor(),draw,combo);
         lastSwing=swing;
         lastPose=now;
         float side=arm==HumanoidArm.RIGHT?1f:-1f;
         boolean slim=p.avatarRenderState.skin.model()==net.minecraft.world.entity.player.PlayerModelType.SLIM;
-        float t=KnifeMotion.seconds(spinning==style?spinStart:0,style);
+        float t=KnifeMotion.seconds(spinning==style?spinStart:0,style,HandsPanel.inspectSpeed());
         // An actual swing takes over the inspection at the current angle.
         if (swing<=0) interruptedAt=-1;
         else if (spinning==style && t<KnifeMotion.duration(style)) {
@@ -136,7 +138,8 @@ public final class Hands {
         if (style==0) motion.ringSprint.update(running,draw<.49f || swing>0 || spinning==style,now);
         blade.set(RenderSystem.getModelViewStack()).mul(poses.last().pose());
         float time=(now%62_831_853_072L)*1e-9f;
-        var hand=motion.pose(blade,style,side,slim,t,equip,swing,time);
+        var hand=motion.pose(blade,style,side,slim,t,equip*HandsPanel.equipScale(),swing,time);
+        HandsPanel.applyKnifeAdjustments(blade,hand,side);
         pending=style;
         light=packed;
         return hand;

@@ -34,4 +34,14 @@ abstract class HandsMixin {
         }
         ci.cancel();
     }
+
+    @Inject(method="applyItemArmTransform",at=@At("HEAD"),cancellable=true)
+    private void novaVisuals$itemTransform(PoseStack stack,HumanoidArm arm,float equip,CallbackInfo ci) {
+        if (Boot.mod.itemTransform(stack,arm,equip)) ci.cancel();
+    }
+
+    @Inject(method="swingArm",at=@At("HEAD"),cancellable=true)
+    private void novaVisuals$swingArm(float swingProgress,PoseStack stack,int direction,HumanoidArm arm,CallbackInfo ci) {
+        if (Boot.mod.swingArm(swingProgress,stack,direction,arm)) ci.cancel();
+    }
 }

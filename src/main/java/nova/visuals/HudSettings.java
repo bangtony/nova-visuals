@@ -48,6 +48,11 @@ final class HudSettings {
                 ArrowPanel.load(values);
                 PotionHud.load(values);
                 Minimap.load(values);
+                WatermarkHud.load(values);
+                TimeWeather.load(values);
+                CrosshairHud.load(values);
+                SmoothUi.load(values);
+                NotificationsHud.load(values);
                 inventory=Boolean.parseBoolean(values.getProperty("inventory","false"));
                 inventoryScale(Integer.parseInt(values.getProperty("inventoryScale","100")));
                 inventoryPosition(Double.parseDouble(values.getProperty("inventoryX",Double.toString(INVENTORY_X))),
@@ -140,6 +145,11 @@ final class HudSettings {
         ArrowPanel.save(values);
         PotionHud.save(values);
         Minimap.save(values);
+        WatermarkHud.save(values);
+        TimeWeather.save(values);
+        CrosshairHud.save(values);
+        SmoothUi.save(values);
+        NotificationsHud.save(values);
         values.setProperty("enemyTracker",Boolean.toString(tracking));
         values.setProperty("inventory",Boolean.toString(inventory));
         values.setProperty("inventoryScale",Integer.toString(inventoryScale));

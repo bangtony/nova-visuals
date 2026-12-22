@@ -22,8 +22,8 @@ public final class NovaScreen extends Screen {
     private static final Toggle[] toggles = Menu.toggles();
     private final Toggle[] combatToggles={new Toggle(HudSettings.enabled()),new Toggle(Constellations.enabled),new Toggle(Shatter.enabled),new Toggle(PearlHelper.enabled)};
     private final Toggle[] trailToggles={new Toggle(Trails.enabled),new Toggle(Auras.enabled),new Toggle(JumpPulse.enabled)};
-    private final Toggle[] firstToggles={new Toggle(Hands.enabled),new Toggle(BlockOutline.enabled),new Toggle(ArrowPanel.enabled)};
-    private final Toggle[] hudToggles={new Toggle(HudSettings.inventory()),new Toggle(HudSettings.armor()),new Toggle(PotionHud.enabled),new Toggle(Minimap.enabled)};
+    private final Toggle[] firstToggles={new Toggle(Hands.enabled),new Toggle(BlockOutline.enabled),new Toggle(ArrowPanel.enabled),new Toggle(CrosshairHud.enabled)};
+    private final Toggle[] hudToggles={new Toggle(HudSettings.inventory()),new Toggle(HudSettings.armor()),new Toggle(PotionHud.enabled),new Toggle(Minimap.enabled),new Toggle(WatermarkHud.enabled),new Toggle(SmoothUi.enabled),new Toggle(NotificationsHud.enabled)};
     private final TrackerDialog tracker=new TrackerDialog();
 
     private long lastFrame;
@@ -308,7 +308,7 @@ public final class NovaScreen extends Screen {
         if (tracker.columnX()>0) Minimap.preview(g,(float)t);
         if (tracker.potions()) tracker.preview.draw(g,style,(int)Math.round(255*t));
         if (tracker.arrows()) PlayerArrows.previews(g,(int)Math.round(255*t),style.accent());
-        if (tracker.hands()) KnifeGallery.submit(g,(int)Math.round(255*t));
+        if (tracker.hands() && tracker.handsTab==0) KnifeGallery.submit(g,(int)Math.round(255*t));
         if (tracker.outline()) OutlinePanel.previews(g,(int)Math.round(255*t),BlockOutline.custom<0?style.accent():BlockOutline.custom);
         if (tracker.playerEffect()) EffectPreviews.submit(g,tracker,(int)Math.round(255*t),style.light());
         if (highlighted!=null && t==1) drawResultHighlight(g,now);
@@ -603,7 +603,7 @@ public final class NovaScreen extends Screen {
             finishPicker();
             return true;
         }
-        if (control==Menu.SKY_GEAR || control==Menu.PARTICLE_GEAR || control==Menu.FOG_GEAR) {
+        if (control==Menu.SKY_GEAR || control==Menu.PARTICLE_GEAR || control==Menu.FOG_GEAR || control==Menu.TIME_GEAR) {
             transition=null;
             pressed=control;
             return true;
@@ -666,7 +666,7 @@ public final class NovaScreen extends Screen {
     }
 
     private void applyPickedColor() {
-        if (picker.panelColor() && (tracker.outline() || tracker.arrows() || tracker.pearl())) {
+        if (picker.panelColor() && (tracker.outline() || tracker.arrows() || tracker.pearl() || tracker.crosshair())) {
             int value=picker.rgb==picker.original?picker.originalCustom:picker.rgb;
             if (tracker.customColor()!=value) {
                 tracker.customColor(value);
@@ -795,7 +795,7 @@ public final class NovaScreen extends Screen {
                 minecraft.gui.setScreen(new EnemyEditor(this,tracker.widget()));
             } else if (tracker.pickColor) {
                 tracker.pickColor=false;
-                if (tracker.outline() || tracker.arrows()) HudSettings.style(style);
+                if (tracker.outline() || tracker.arrows() || tracker.crosshair()) HudSettings.style(style);
                 picker.showFor(tracker,tracker.colorStop);
             }
             return true;
@@ -812,9 +812,9 @@ public final class NovaScreen extends Screen {
             return true;
         }
         if (pressed<0) return false;
-        if (pressed==Menu.SKY_GEAR || pressed==Menu.PARTICLE_GEAR || pressed==Menu.FOG_GEAR) {
+        if (pressed==Menu.SKY_GEAR || pressed==Menu.PARTICLE_GEAR || pressed==Menu.FOG_GEAR || pressed==Menu.TIME_GEAR) {
             if (pressed==controlAt((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h))
-                tracker.show(pressed==Menu.FOG_GEAR?TrackerDialog.Widget.FOG:pressed==Menu.SKY_GEAR?TrackerDialog.Widget.SKY:TrackerDialog.Widget.PARTICLES);
+                tracker.show(pressed==Menu.TIME_GEAR?TrackerDialog.Widget.TIME_WEATHER:pressed==Menu.FOG_GEAR?TrackerDialog.Widget.FOG:pressed==Menu.SKY_GEAR?TrackerDialog.Widget.SKY:TrackerDialog.Widget.PARTICLES);
             pressed=-1;
             return true;
         }
@@ -826,27 +826,40 @@ public final class NovaScreen extends Screen {
             if (index>=0) {
                 Toggle widget=page==Menu.FIRST_PERSON?firstToggles[index]:page==Menu.PLAYERS?trailToggles[index]:page==Menu.HUD?hudToggles[index]:combatToggles[index];
                 widget.flip();
-                if (page==Menu.FIRST_PERSON && index==0) Hands.enabled=widget.isOn();
-                else if (page==Menu.FIRST_PERSON && index==2) ArrowPanel.enabled=widget.isOn();
-                else if (page==Menu.FIRST_PERSON) BlockOutline.enabled=widget.isOn();
-                else if (page==Menu.PLAYERS && index==1) Auras.enabled=widget.isOn();
-                else if (page==Menu.PLAYERS && index==2) JumpPulse.enabled=widget.isOn();
-                else if (page==Menu.PLAYERS) Trails.enabled=widget.isOn();
-                else if (page==Menu.COMBAT && index==1) Constellations.enabled=widget.isOn();
-                else if (page==Menu.COMBAT && index==2) Shatter.enabled=widget.isOn();
-                else if (page==Menu.COMBAT && index==3) PearlHelper.enabled=widget.isOn();
-                else if (action==Menu.POTIONS) PotionHud.enabled=widget.isOn();
-                else if (action==Menu.ARMOR) HudSettings.armor(widget.isOn());
-                else if (action==Menu.MINIMAP) Minimap.enabled=widget.isOn();
-                else if (page==Menu.HUD) HudSettings.inventory(widget.isOn());
-                else HudSettings.enabled(widget.isOn());
+                boolean on=widget.isOn();
+                String toastName=null;
+                if (page==Menu.FIRST_PERSON && index==0) { Hands.enabled=on; toastName="Hands"; }
+                else if (page==Menu.FIRST_PERSON && index==2) { ArrowPanel.enabled=on; toastName="Player Arrows"; }
+                else if (page==Menu.FIRST_PERSON && index==3) { CrosshairHud.enabled=on; toastName="Crosshair"; }
+                else if (page==Menu.FIRST_PERSON) { BlockOutline.enabled=on; toastName="Block Outline"; }
+                else if (page==Menu.PLAYERS && index==1) { Auras.enabled=on; toastName="Auras"; }
+                else if (page==Menu.PLAYERS && index==2) { JumpPulse.enabled=on; toastName="Jump Pulse"; }
+                else if (page==Menu.PLAYERS) { Trails.enabled=on; toastName="Trails"; }
+                else if (page==Menu.COMBAT && index==1) { Constellations.enabled=on; toastName="Constellations"; }
+                else if (page==Menu.COMBAT && index==2) { Shatter.enabled=on; toastName="Shatter"; }
+                else if (page==Menu.COMBAT && index==3) { PearlHelper.enabled=on; toastName="Pearl Helper"; }
+                else if (action==Menu.POTIONS) { PotionHud.enabled=on; toastName="Potions"; }
+                else if (action==Menu.ARMOR) { HudSettings.armor(on); toastName="Armor info"; }
+                else if (action==Menu.MINIMAP) { Minimap.enabled=on; toastName="Minimap"; }
+                else if (action==Menu.WATERMARK) { WatermarkHud.enabled=on; toastName="Watermark"; }
+                else if (action==Menu.SMOOTH_UI) { SmoothUi.enabled=on; toastName="Smooth UI"; }
+                else if (action==Menu.NOTIFICATIONS) { NotificationsHud.enabled=on; toastName="Notifications"; }
+                else if (page==Menu.HUD) { HudSettings.inventory(on); toastName="Inventory"; }
+                else { HudSettings.enabled(on); toastName="Enemy tracker"; }
+                if (toastName!=null) NotificationsHud.module(toastName,on);
                 HudSettings.save();
             } else if (page==Menu.PLAYERS && (action==Menu.GEAR || action==Menu.ARMOR_GEAR)) {
                 tracker.show(action==Menu.GEAR?TrackerDialog.Widget.TRAILS:TrackerDialog.Widget.AURAS);
             } else if (page==Menu.FIRST_PERSON && (action==Menu.CUSTOMIZE || action==Menu.ARMOR_GEAR)) {
                 tracker.show(action==Menu.CUSTOMIZE?TrackerDialog.Widget.HANDS:TrackerDialog.Widget.OUTLINE);
             } else if (action==Menu.MINIMAP_GEAR) {
-                tracker.show(page==Menu.COMBAT?TrackerDialog.Widget.PEARL:TrackerDialog.Widget.MINIMAP);
+                tracker.show(page==Menu.COMBAT?TrackerDialog.Widget.PEARL:page==Menu.FIRST_PERSON?TrackerDialog.Widget.CROSSHAIR:TrackerDialog.Widget.MINIMAP);
+            } else if (action==Menu.WATERMARK_GEAR) {
+                tracker.show(TrackerDialog.Widget.WATERMARK);
+            } else if (action==Menu.SMOOTH_UI_GEAR) {
+                tracker.show(TrackerDialog.Widget.SMOOTH_UI);
+            } else if (action==Menu.NOTIFICATIONS_GEAR) {
+                tracker.show(TrackerDialog.Widget.NOTIFICATIONS);
             } else if (action==Menu.POTION_GEAR) {
                 tracker.show(page==Menu.FIRST_PERSON?TrackerDialog.Widget.ARROWS:
                         page==Menu.PLAYERS?TrackerDialog.Widget.JUMP_PULSE:page==Menu.COMBAT?TrackerDialog.Widget.SHATTER:TrackerDialog.Widget.POTIONS);
@@ -860,7 +873,10 @@ public final class NovaScreen extends Screen {
         }
         if (pressed==row(event.x(),event.y())) {
             toggles[pressed].flip();
-            Menu.saveWorldSwitch(pressed,toggles[pressed].isOn());
+            boolean on=toggles[pressed].isOn();
+            Menu.saveWorldSwitch(pressed,on);
+            String[] worldNames={"Particles","Nebula sky","Fog","Time & Weather"};
+            if (pressed>=0 && pressed<worldNames.length) NotificationsHud.module(worldNames[pressed],on);
         }
         pressed = -1;
         return true;
@@ -963,7 +979,7 @@ public final class NovaScreen extends Screen {
             }
             switch (key.key()) {
                 case InputConstants.KEY_ESCAPE -> tracker.hide();
-                case org.lwjgl.sdl.SDLScancode.SDL_SCANCODE_F -> { if (tracker.hands()) KnifeGallery.spin(); }
+                case org.lwjgl.sdl.SDLScancode.SDL_SCANCODE_F -> { if (tracker.hands() && tracker.handsTab==0) KnifeGallery.spin(); }
                 case InputConstants.KEY_LEFT -> tracker.step(-1);
                 case InputConstants.KEY_RIGHT -> tracker.step(1);
             }

@@ -18,36 +18,41 @@ public final class TrackerLayout {
     private double dx,dy,startX,startY;
     private int startSize;
 
+    public static TrackerLayout watermark() { return new TrackerLayout(true,Widget.WATERMARK); }
     public static TrackerLayout minimap() { return new TrackerLayout(true,Widget.MINIMAP); }
     public TrackerLayout(boolean chat) { this(chat,Widget.ENEMY); }
     public TrackerLayout(boolean chat,boolean inventory) { this(chat,inventory?Widget.INVENTORY:Widget.ENEMY); }
     TrackerLayout(boolean chat,Widget widget) {
         this.chat=chat;
         this.widget=widget;
-        panelW=widget==Widget.MINIMAP?Minimap.W:widget==Widget.INVENTORY?InventoryHud.W:EnemyHud.WIDTH;
-        panelH=widget==Widget.MINIMAP?Minimap.H:widget==Widget.INVENTORY?InventoryHud.H:EnemyHud.HEIGHT;
+        panelW=widget==Widget.WATERMARK?WatermarkHud.panelWidth():widget==Widget.MINIMAP?Minimap.W:widget==Widget.INVENTORY?InventoryHud.W:EnemyHud.WIDTH;
+        panelH=widget==Widget.WATERMARK?WatermarkHud.H:widget==Widget.MINIMAP?Minimap.H:widget==Widget.INVENTORY?InventoryHud.H:EnemyHud.HEIGHT;
         tag=widget==Widget.ENEMY?EnemyHud.TAG:0;
     }
+    private int panelWidth() { return widget==Widget.WATERMARK?WatermarkHud.panelWidth():panelW; }
     static String title(Widget widget) {
-        return widget==Widget.MINIMAP?"Minimap":widget==Widget.INVENTORY?"Inventory":"Enemy tracker";
+        return widget==Widget.WATERMARK?"Watermark":widget==Widget.MINIMAP?"Minimap":widget==Widget.INVENTORY?"Inventory":"Enemy tracker";
     }
     private boolean active() {
         return !chat || switch(widget) {
+            case WATERMARK -> WatermarkHud.enabled;
             case MINIMAP -> Minimap.enabled;
             case INVENTORY -> HudSettings.inventory() && InventoryHud.hasItems();
             default -> HudSettings.enabled();
         };
     }
     private int percent() {
-        return widget==Widget.MINIMAP?Minimap.size:widget==Widget.INVENTORY?HudSettings.inventoryScale():HudSettings.scale();
+        return widget==Widget.WATERMARK?WatermarkHud.size:widget==Widget.MINIMAP?Minimap.size:widget==Widget.INVENTORY?HudSettings.inventoryScale():HudSettings.scale();
     }
     private void percent(int value) {
-        if (widget==Widget.MINIMAP) Minimap.size(value);
+        if (widget==Widget.WATERMARK) WatermarkHud.size(value);
+        else if (widget==Widget.MINIMAP) Minimap.size(value);
         else if (widget==Widget.INVENTORY) HudSettings.inventoryScale(value);
         else HudSettings.scale(value);
     }
     private void position(double x,double y) {
-        if (widget==Widget.MINIMAP) Minimap.position(x,y);
+        if (widget==Widget.WATERMARK) WatermarkHud.position(x,y);
+        else if (widget==Widget.MINIMAP) Minimap.position(x,y);
         else if (widget==Widget.INVENTORY) HudSettings.inventoryPosition(x,y);
         else HudSettings.position(x,y);
     }
@@ -56,13 +61,13 @@ public final class TrackerLayout {
         return chat?Math.min(0,height-16-panelH*.5f*scale()-17*unit()-centerY()):0;
     }
     private float scale() { return unit()*percent()/100; }
-    private float cx() { return widget==Widget.MINIMAP?Minimap.centerX(width,height):widget==Widget.INVENTORY?InventoryHud.centerX(width,height):EnemyHud.centerX(width,height); }
-    private float centerY() { return widget==Widget.MINIMAP?Minimap.centerY(width,height):widget==Widget.INVENTORY?InventoryHud.centerY(width,height):EnemyHud.centerY(width,height); }
+    private float cx() { return widget==Widget.WATERMARK?WatermarkHud.centerX(width,height):widget==Widget.MINIMAP?Minimap.centerX(width,height):widget==Widget.INVENTORY?InventoryHud.centerX(width,height):EnemyHud.centerX(width,height); }
+    private float centerY() { return widget==Widget.WATERMARK?WatermarkHud.centerY(width,height):widget==Widget.MINIMAP?Minimap.centerY(width,height):widget==Widget.INVENTORY?InventoryHud.centerY(width,height):EnemyHud.centerY(width,height); }
     private float cy() { return centerY()+chatOffset(); }
     private float unit() { return widget==Widget.MINIMAP?Minimap.unit(width,height):EnemyHud.unit(width,height); }
     // The frame encloses both the body and the extended Target tab.
     private float frameY() { return cy()-tag*.5f*scale(); }
-    private int halfWidth() { return Math.round(panelW*.5f*scale()/unit())+9; }
+    private int halfWidth() { return Math.round(panelWidth()*.5f*scale()/unit())+9; }
     private int halfHeight() { return Math.round((panelH+tag)*.5f*scale()/unit())+9; }
 
     private float hintX(boolean top) {
@@ -86,7 +91,8 @@ public final class TrackerLayout {
         pose.translate(0,chatOffset());
         if (widget!=Widget.ENEMY) {
             EnemyHud.prepareWidgetEditor(chat,title(widget));
-            if (widget==Widget.MINIMAP) Minimap.draw(g);
+            if (widget==Widget.WATERMARK) WatermarkHud.draw(g);
+            else if (widget==Widget.MINIMAP) Minimap.draw(g);
             else InventoryHud.draw(g);
         } else EnemyHud.layout(g,chat);
         pose.popMatrix();
@@ -199,7 +205,7 @@ public final class TrackerLayout {
         } else if (resizing) {
             // Project onto the original corner direction so screen-edge clamping
             // never feeds back into the size while the mouse is held.
-            double vx=Math.copySign(panelW*.5,dx);
+            double vx=Math.copySign(panelWidth()*.5,dx);
             double vy=panelH*.5+(dy<0?tag:0);
             vy=Math.copySign(vy,dy);
             double change=((e.x()-startX)*vx+(e.y()-startY)*vy)/(vx*vx+vy*vy);
@@ -227,7 +233,8 @@ public final class TrackerLayout {
         changed=moving=resizing=false;
     }
     void reset() {
-        if (widget==Widget.MINIMAP) position(0,0);
+        if (widget==Widget.WATERMARK) position(WatermarkHud.DEFAULT_X,WatermarkHud.DEFAULT_Y);
+        else if (widget==Widget.MINIMAP) position(0,0);
         else if (widget==Widget.INVENTORY) position(HudSettings.INVENTORY_X,HudSettings.INVENTORY_Y);
         else position(.5,.68);
         percent(100);

@@ -17,8 +17,8 @@ import org.joml.Vector4f;
 
 /** One transparent, depth-tested atlas for the live inspection view and three thumbnails. */
 final class KnifeGallery {
-    static final int HEIGHT=850,ROTATE=4000,SPIN=4001,EQUIP=4002,MODEL=4010;
-    static final int LEFT=26,TOP=114,WIDTH=708,STAGE=416,CARD_Y=546,CARD_W=226,CARD_H=178;
+    static final int HEIGHT=HandsPanel.HEIGHT,ROTATE=4000,SPIN=4001,EQUIP=4002,MODEL=4010;
+    static final int LEFT=26,TOP=194,WIDTH=708,STAGE=400,CARD_Y=610,CARD_W=226,CARD_H=178,BTN_Y=808;
     private static final int W=1152,H=768,MAIN=546;
     private static KnifeGallery atlas;
     private static long spinStart;
@@ -36,7 +36,7 @@ final class KnifeGallery {
         if (y>=TOP && y<TOP+STAGE) return ROTATE;
         if (y>=CARD_Y && y<CARD_Y+CARD_H)
             for(int i=0;i<3;i++) if(x>=cardX(i) && x<cardX(i)+CARD_W) return MODEL+i;
-        if (y>=750 && y<825) return x<306?SPIN:x>=382?EQUIP:-1;
+        if (y>=BTN_Y && y<BTN_Y+75) return x<306?SPIN:x>=382?EQUIP:-1;
         return -1;
     }
     static void rotate(double dx,double dy) {
@@ -60,7 +60,7 @@ final class KnifeGallery {
         if (atlas==null) atlas=new KnifeGallery();
         atlas.pending=true;
         var pose=new Matrix3x2f(g.pose());
-        atlas.blit(pose,alpha,LEFT+6,TOP+57,WIDTH-12,330,0,0,W,MAIN);
+        atlas.blit(pose,alpha,LEFT+6,TOP+54,WIDTH-12,316,0,0,W,MAIN);
         for(int i=0;i<3;i++)
             atlas.blit(pose,alpha,cardX(i)+7,CARD_Y+5,CARD_W-14,122,i*W/3,MAIN,W/3,H-MAIN);
     }

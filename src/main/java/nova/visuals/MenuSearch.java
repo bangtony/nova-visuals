@@ -32,12 +32,14 @@ final class MenuSearch {
         var index=new ArrayList<Hit>();
         String[] aliases={"частинки частицы sparks snow rise drift",
                 "aurora vortex mist skybox aura galaxy night space stars небо скайбокс аура туманність космос зорі зірки звезды",
-                "fog haze horizon mist density wind sunset туман імла дымка густина вітер захід"};
+                "fog haze horizon mist density wind sunset туман імла дымка густина вітер захід",
+                "time weather day sunset night rain thunder clear sky час погода время дождь гроза день ночь закат"};
         for(int i=0;i<Menu.WORLD_COUNT;i++)
             index.add(new Hit(Menu.VISUALS,i,Menu.rowName(i),Menu.rowDetail(i)+" "+aliases[i]+" world visuals"));
         index.add(new Hit(Menu.PLAYERS,0,"Trails","visuals players ribbon helix sparks wave rainbow gradient слід сліди шлейф трейли хвіст след трейлы"));
         index.add(new Hit(Menu.PLAYERS,1,"Auras","visuals players eclipse inferno sanctum tempest sakura aegis fire lightning shield aura аура аури ауры полум’я блискавки сакура щит"));
         index.add(new Hit(Menu.PLAYERS,2,"Jump Pulse","visuals players ripple mosaic solar vortex lotus runes jump landing circle wave blocks стрибок стрибки приземлення хвиля пульс коло прыжок приземление волна"));
+        index.add(new Hit(Menu.FIRST_PERSON,3,"Crosshair","visuals first person sight dot reticle dynamic target прицел приціл перекрестие точка"));
         index.add(new Hit(Menu.FIRST_PERSON,2,"Player Arrows","visuals first person direction indicator pointer smooth follow стрілки напрямок гравці стрелки игроки"));
         index.add(new Hit(Menu.FIRST_PERSON,1,"Block Outline","visuals first person block highlight glow обводка блока контур підсвічування подсветка"));
         index.add(new Hit(Menu.FIRST_PERSON,0,"Hands","visuals first person customization knife knives karambit tanto stiletto spin руки ножі ніж керамбіт карамбит"));
@@ -53,6 +55,9 @@ final class MenuSearch {
         index.add(new Hit(Menu.HUD,1,Menu.hudName(1),"hud player armor armour equipment durability helmet boots leggings chestplate броня броні міцність прочность"));
         index.add(new Hit(Menu.HUD,2,Menu.hudName(2),"hud player potions potion effects timers buffs зілля ефекти таймер зелья эффекты"));
         index.add(new Hit(Menu.HUD,3,Menu.hudName(3),"hud map compass terrain navigation мапа мінікарта карта миникарта компас навігація"));
+        index.add(new Hit(Menu.HUD,4,Menu.hudName(4),"hud watermark pill fps ping coords time logo status ватермарка пинг фпс лого"));
+        index.add(new Hit(Menu.HUD,5,Menu.hudName(5),"hud smooth ui hotbar chat animation glide slide хотбар чат анимация плавный"));
+        index.add(new Hit(Menu.HUD,6,Menu.hudName(6),"hud notifications toasts alert armor toggle уведомления тосты сповіщення"));
         index.add(new Hit(Menu.COMBAT,3,Menu.combatName(3),"combat pvp ender pearl enderpearl trajectory path aim line landing beam marker throw teleport перл перли ендер траєкторія крива лінія промінь маркер приціл телепорт кидок жемчуг эндер траектория луч бросок"));
         index.add(new Hit(Menu.COMBAT,4,Menu.combatName(4),"combat enemy tracker scale resize розмір масштаб размер віджет виджет"));
         index.add(new Hit(Menu.COMBAT,5,Menu.combatName(5),"combat enemy tracker edit layout move position перемістити позиція віджет виджет"));

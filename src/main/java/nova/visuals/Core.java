@@ -196,6 +196,16 @@ public final class Core implements Hooks {
         return Hands.pose(stack,light,equip,swing,arm,player);
     }
     @Override public Matrix4f supportPose() { return Hands.supportPose(); }
+    @Override public boolean itemTransform(PoseStack stack,HumanoidArm arm,float equip) {
+        if (!HandsPanel.affectsItems() || !HandsPanel.hasItemTransform()) return false;
+        HandsPanel.applyItemTransform(stack,arm,equip);
+        return true;
+    }
+    @Override public boolean swingArm(float swingProgress,PoseStack stack,int direction,HumanoidArm arm) {
+        if (!HandsPanel.affectsItems() || !HandsPanel.hasCustomSwing()) return false;
+        HandsPanel.applyCustomSwing(swingProgress,stack,direction,arm);
+        return true;
+    }
     @Override public RenderPass handLayer(CommandEncoder encoder,Supplier<String> name,GpuTextureView color,
                                           Optional<Vector4fc> clear,GpuTextureView depth,OptionalDouble depthClear) {
         return HandLayer.begin(encoder,name,color,clear,depth,depthClear);
@@ -210,7 +220,24 @@ public final class Core implements Hooks {
         ArmorHud.render(graphics);
         EnemyHud.render(graphics);
         PotionHud.render(graphics);
+        WatermarkHud.render(graphics);
+        NotificationsHud.render(graphics);
     }
+    @Override public boolean crosshair(GuiGraphicsExtractor graphics) {
+        if (!CrosshairHud.enabled) return false;
+        CrosshairHud.render(graphics);
+        return true;
+    }
+    @Override public int hotbarSelectionX(int x,int slot) {
+        return SmoothUi.hotbarActive()?SmoothUi.smoothHotbarX(x-slot*20,slot):x;
+    }
+    @Override public void chatMessage() { SmoothUi.onChatMessage(); }
+    @Override public float chatOffsetY() { return SmoothUi.chatOffsetY(); }
+    @Override public boolean overrideTime() { return TimeWeather.overrideTime(); }
+    @Override public long targetTicks() { return TimeWeather.targetTicks(); }
+    @Override public boolean overrideWeather() { return TimeWeather.overrideWeather(); }
+    @Override public float rainLevel() { return TimeWeather.rainLevel(); }
+    @Override public float thunderLevel() { return TimeWeather.thunderLevel(); }
     @Override public void disconnected() {
         Minimap.release();
         PlayerArrows.reset();
@@ -218,6 +245,8 @@ public final class Core implements Hooks {
         ArmorHud.reset();
         InventoryHud.reset();
         PotionHud.reset();
+        WatermarkHud.resetRender();
+        NotificationsHud.resetRender();
     }
     @Override public void guiStart() {
         TrackerGlass.capture();

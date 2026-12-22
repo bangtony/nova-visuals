@@ -30,17 +30,23 @@ final class TrackerDialog {
     int editY() { return sizeY()+EDIT_Y-SIZE_Y; }
     int textureWidth() { return W+columnX(); }
     int textureHeight() { return minimap()?MAP_H:MAX_H; }
-    enum Widget { ENEMY, ARMOR, INVENTORY, POTIONS, SKY, PARTICLES, TRAILS, AURAS, FOG, HANDS, OUTLINE, ARROWS, JUMP_PULSE, MINIMAP, CONSTELLATIONS, SHATTER, PEARL }
+    enum Widget { ENEMY, ARMOR, INVENTORY, POTIONS, SKY, PARTICLES, TRAILS, AURAS, FOG, HANDS, OUTLINE, ARROWS, JUMP_PULSE, MINIMAP, CONSTELLATIONS, SHATTER, PEARL, WATERMARK, TIME_WEATHER, CROSSHAIR, SMOOTH_UI, NOTIFICATIONS }
     static final int COLOR=40, STARS=41, MODE=42, COLOR_Y=246, MODE_Y=348;
     static final int MAX_H=Math.max(AuroraPanel.HEIGHT,TrailPanel.HEIGHT), AURORA_Y=447, AURORA_SPEED=30, SLOWER=31, FASTER=32, STOP=50;
     static final int PREVIEW=33, EYE_X=626;
     int worldRevision, colorStop=-1, auroraTab;
-    int fogTab;
+    int fogTab, handsTab;
     static final int ACCENT=43;
     boolean arrows() { return widget==Widget.ARROWS; }
-    int customColor() { return arrows()?ArrowPanel.custom:pearl()?PearlHelper.custom:BlockOutline.custom; }
+    boolean watermark() { return widget==Widget.WATERMARK; }
+    boolean timeWeather() { return widget==Widget.TIME_WEATHER; }
+    boolean crosshair() { return widget==Widget.CROSSHAIR; }
+    boolean smoothUi() { return widget==Widget.SMOOTH_UI; }
+    boolean notifications() { return widget==Widget.NOTIFICATIONS; }
+    int customColor() { return crosshair()?CrosshairHud.custom:arrows()?ArrowPanel.custom:pearl()?PearlHelper.custom:BlockOutline.custom; }
     void customColor(int value) {
-        if (arrows()) ArrowPanel.custom=value;
+        if (crosshair()) CrosshairHud.custom=value;
+        else if (arrows()) ArrowPanel.custom=value;
         else if (pearl()) PearlHelper.custom=value;
         else BlockOutline.custom=value;
     }
@@ -77,7 +83,7 @@ final class TrackerDialog {
     int plus() { return potions()?436:598; }
     int start() { return minus()+45; }
     int end() { return plus()-45; }
-    int height() { return minimap()?MAP_H:arrows()?ArrowPanel.HEIGHT:outline()?OutlinePanel.HEIGHT:hands()?KnifeGallery.HEIGHT:fog()?FogPanel.H:constellations()?Constellations.HEIGHT:shatter()?Shatter.HEIGHT:pearl()?PearlHelper.HEIGHT:jumpPulse()?JumpPulse.HEIGHT:auras()?AuraPanel.HEIGHT:trails()?TrailPanel.HEIGHT:aurora()?AuroraPanel.HEIGHT:effect()!=null?412:potions()?preview.height():widget==Widget.ARMOR?ARMOR_H:H; }
+    int height() { return notifications()?NotificationsHud.DIALOG_H:smoothUi()?SmoothUi.DIALOG_H:crosshair()?CrosshairHud.DIALOG_H:timeWeather()?TimeWeather.DIALOG_H:watermark()?WatermarkHud.DIALOG_H:minimap()?MAP_H:arrows()?ArrowPanel.HEIGHT:outline()?OutlinePanel.HEIGHT:hands()?KnifeGallery.HEIGHT:fog()?FogPanel.H:constellations()?Constellations.HEIGHT:shatter()?Shatter.HEIGHT:pearl()?PearlHelper.HEIGHT:jumpPulse()?JumpPulse.HEIGHT:auras()?AuraPanel.HEIGHT:trails()?TrailPanel.HEIGHT:aurora()?AuroraPanel.HEIGHT:effect()!=null?412:potions()?preview.height():widget==Widget.ARMOR?ARMOR_H:H; }
     int scale() {
         return switch(widget) {
             case ENEMY -> HudSettings.scale();
@@ -86,7 +92,7 @@ final class TrackerDialog {
             case MINIMAP -> Minimap.size;
             case POTIONS -> PotionHud.group.size;
             case SKY, PARTICLES -> effect().speed;
-            case TRAILS, AURAS, JUMP_PULSE, CONSTELLATIONS, SHATTER, PEARL, FOG, HANDS, OUTLINE, ARROWS -> 0;
+            case TRAILS, AURAS, JUMP_PULSE, CONSTELLATIONS, SHATTER, PEARL, FOG, HANDS, OUTLINE, ARROWS, WATERMARK, TIME_WEATHER, CROSSHAIR, SMOOTH_UI, NOTIFICATIONS -> 0;
         };
     }
     private void scale(int value) {
@@ -120,7 +126,8 @@ final class TrackerDialog {
         this.widget=widget;
         pickColor=previewSky=false;
         auroraTab=0;
-        if (widget==Widget.SKY || playerEffect() || fog() || hands() || outline() || arrows()) worldRevision++;
+        handsTab=0;
+        if (widget==Widget.SKY || playerEffect() || fog() || hands() || watermark() || timeWeather() || crosshair() || smoothUi() || notifications() || outline() || arrows()) worldRevision++;
         if (potions()) preview.open();
         position(centerX-width()*.5,center-height()*.5);
         open=waiting=true;
@@ -147,8 +154,14 @@ final class TrackerDialog {
         last=now;
         hover=draggingSlider()?pressed:hit(mx,my);
     }
-    private boolean draggingSlider() { return pressed==Menu.SIZE_CONTROL || pressed==TILT || pressed==MAP_ZOOM || pressed==AURORA_SPEED || AuroraPanel.isTrack(pressed) || TrailPanel.isTrack(pressed) || FogPanel.track(pressed) || OutlinePanel.track(pressed) || ArrowPanel.track(pressed); }
+    private boolean draggingSlider() { return pressed==Menu.SIZE_CONTROL || pressed==TILT || pressed==MAP_ZOOM || pressed==AURORA_SPEED || AuroraPanel.isTrack(pressed) || TrailPanel.isTrack(pressed) || FogPanel.track(pressed) || OutlinePanel.track(pressed) || ArrowPanel.track(pressed) || HandsPanel.isTrack(pressed) || WatermarkHud.isTrack(pressed) || TimeWeather.isTrack(pressed) || CrosshairHud.isTrack(pressed) || SmoothUi.isTrack(pressed) || NotificationsHud.isTrack(pressed); }
     int activeSliderY() {
+        if (NotificationsHud.isTrack(pressed)) return NotificationsHud.rowY(pressed-NotificationsHud.TRACK);
+        if (SmoothUi.isTrack(pressed)) return SmoothUi.rowY(pressed-SmoothUi.TRACK);
+        if (CrosshairHud.isTrack(pressed)) return CrosshairHud.rowY(pressed-CrosshairHud.TRACK);
+        if (TimeWeather.isTrack(pressed)) return TimeWeather.SLIDER_Y;
+        if (WatermarkHud.isTrack(pressed)) return WatermarkHud.rowY(pressed-WatermarkHud.TRACK);
+        if (HandsPanel.isTrack(pressed)) return HandsPanel.rowY(pressed-HandsPanel.TRACK);
         if (FogPanel.track(pressed)) return FogPanel.rowY(pressed-FogPanel.TRACK);
         if (TrailPanel.isTrack(pressed)) return constellations()?Constellations.rowY(pressed-TrailPanel.TRACK):shatter()?Shatter.rowY(pressed-TrailPanel.TRACK):pearl()?PearlHelper.rowY(pressed-TrailPanel.TRACK):jumpPulse()?JumpPulse.rowY(pressed-TrailPanel.TRACK):auras()?AuraPanel.rowY(pressed-TrailPanel.TRACK):TrailPanel.rowY(pressed-TrailPanel.TRACK);
         if (AuroraPanel.isTrack(pressed)) return AuroraPanel.rowY(pressed-AuroraPanel.TRACK);
@@ -164,14 +177,19 @@ final class TrackerDialog {
         if (Math.abs(px-closeX())<31 && Math.abs(py-HEADER/2)<31) return CLOSE;
         if (fog() && Math.abs(px-525)<60 && Math.abs(py-HEADER/2)<25) return TrailPanel.RESET;
         if ((aurora() || fog()) && Math.abs(px-EYE_X)<32 && Math.abs(py-HEADER/2)<28) return PREVIEW;
-        if (playerEffect() && Math.abs(px-TrailPanel.RESET_X)<60 && Math.abs(py-HEADER/2)<25) return TrailPanel.RESET;
+        if ((playerEffect() || hands() || watermark() || timeWeather() || crosshair() || smoothUi() || notifications()) && Math.abs(px-TrailPanel.RESET_X)<60 && Math.abs(py-HEADER/2)<25) return TrailPanel.RESET;
         px-=columnX();
         if ((arrows() || minimap()) && Math.abs(py-HEADER/2)<=27 && px>=MODE_X && px<MODE_X+2*MODE_W)
             return px<MODE_X+MODE_W?FLAT:VOLUME;
         if (py<HEADER) return MOVE;
         if (arrows()) return ArrowPanel.hit(px,py);
         if (outline()) return OutlinePanel.hit(px,py);
-        if (hands()) return KnifeGallery.hit(px,py);
+        if (hands()) return HandsPanel.hit(handsTab,px,py);
+        if (watermark()) return WatermarkHud.hit(px,py);
+        if (timeWeather()) return TimeWeather.hit(px,py);
+        if (crosshair()) return CrosshairHud.hit(px,py);
+        if (smoothUi()) return SmoothUi.hit(px,py);
+        if (notifications()) return NotificationsHud.hit(px,py);
         if (fog()) return FogPanel.hit(px,py);
         if (trails()) return TrailPanel.hit(px,py);
         if (jumpPulse()) return JumpPulse.hit(px,py);
@@ -232,6 +250,24 @@ final class TrackerDialog {
             adjustArrow(pressed,pressed>=ArrowPanel.MORE?1:-1);
         } else if (outline() && pressed>=OutlinePanel.LESS && pressed<OutlinePanel.SMOOTH) {
             adjustOutline(pressed,pressed>=OutlinePanel.MORE?1:-1);
+        } else if (notifications() && pressed>=NotificationsHud.TRACK) {
+            if (NotificationsHud.isTrack(pressed)) drag(mx,my);
+            else adjustNotifications(pressed,pressed>=NotificationsHud.MORE?1:-1);
+        } else if (smoothUi() && pressed>=SmoothUi.TRACK) {
+            if (SmoothUi.isTrack(pressed)) drag(mx,my);
+            else adjustSmoothUi(pressed,pressed>=SmoothUi.MORE?1:-1);
+        } else if (crosshair() && pressed>=CrosshairHud.TRACK) {
+            if (CrosshairHud.isTrack(pressed)) drag(mx,my);
+            else adjustCrosshair(pressed,pressed>=CrosshairHud.MORE?1:-1);
+        } else if (timeWeather() && pressed>=TimeWeather.TRACK) {
+            if (TimeWeather.isTrack(pressed)) drag(mx,my);
+            else adjustTimeWeather(pressed==TimeWeather.MORE?1:-1);
+        } else if (watermark() && pressed>=WatermarkHud.TRACK) {
+            if (WatermarkHud.isTrack(pressed)) drag(mx,my);
+            else adjustWatermark(pressed,pressed>=WatermarkHud.MORE?1:-1);
+        } else if (hands() && pressed>=HandsPanel.TRACK) {
+            if (HandsPanel.isTrack(pressed)) drag(mx,my);
+            else adjustHands(pressed,pressed>=HandsPanel.MORE?1:-1);
         } else if (fog() && pressed>=FogPanel.TRACK) {
             if (FogPanel.track(pressed)) drag(mx,my);
             else adjustFog(pressed,pressed>=FogPanel.MORE?1:-1);
@@ -263,6 +299,18 @@ final class TrackerDialog {
             if (ArrowPanel.drag(pressed,(mx-left())/zoom())) worldRevision++;
         } else if (OutlinePanel.track(pressed)) {
             if (OutlinePanel.drag(pressed,(mx-left())/zoom())) worldRevision++;
+        } else if (NotificationsHud.isTrack(pressed)) {
+            if (NotificationsHud.drag(pressed,(mx-left())/zoom())) worldRevision++;
+        } else if (SmoothUi.isTrack(pressed)) {
+            if (SmoothUi.drag(pressed,(mx-left())/zoom())) worldRevision++;
+        } else if (CrosshairHud.isTrack(pressed)) {
+            if (CrosshairHud.drag(pressed,(mx-left())/zoom())) worldRevision++;
+        } else if (TimeWeather.isTrack(pressed)) {
+            if (TimeWeather.drag((mx-left())/zoom())) worldRevision++;
+        } else if (WatermarkHud.isTrack(pressed)) {
+            if (WatermarkHud.drag(pressed,(mx-left())/zoom())) worldRevision++;
+        } else if (HandsPanel.isTrack(pressed)) {
+            if (HandsPanel.drag(handsTab,pressed,(mx-left())/zoom())) worldRevision++;
         } else if (FogPanel.track(pressed)) {
             if (FogPanel.drag(fogTab,pressed,(mx-left())/zoom())) worldRevision++;
         } else if (TrailPanel.isTrack(pressed)) {
@@ -284,10 +332,79 @@ final class TrackerDialog {
         }
     }
     boolean release(double mx,double my) {
-        if (hands() && pressed>=KnifeGallery.ROTATE) {
-            if (pressed==KnifeGallery.ROTATE) drag(mx,my);
+        if (notifications() && pressed>=TrailPanel.RESET) {
+            if (NotificationsHud.isTrack(pressed)) drag(mx,my);
             else if (hit(mx,my)==pressed) {
-                KnifeGallery.select(pressed);
+                if (pressed==TrailPanel.RESET) { NotificationsHud.reset(); HudSettings.save(); }
+                else if (pressed==NotificationsHud.TEST) NotificationsHud.testToast();
+                else if (pressed>=NotificationsHud.CHIP && pressed<NotificationsHud.CHIP+NotificationsHud.CHIPS.length) {
+                    NotificationsHud.chips[pressed-NotificationsHud.CHIP]=!NotificationsHud.chips[pressed-NotificationsHud.CHIP];
+                    HudSettings.save();
+                }
+                worldRevision++;
+            }
+            finish();
+            return false;
+        }
+        if (smoothUi() && pressed>=TrailPanel.RESET) {
+            if (SmoothUi.isTrack(pressed)) drag(mx,my);
+            else if (hit(mx,my)==pressed) {
+                if (pressed==TrailPanel.RESET) { SmoothUi.reset(); HudSettings.save(); }
+                else if (pressed>=SmoothUi.CHIP && pressed<SmoothUi.CHIP+SmoothUi.CHIPS.length) {
+                    SmoothUi.toggle(pressed-SmoothUi.CHIP);
+                    HudSettings.save();
+                }
+                worldRevision++;
+            }
+            finish();
+            return false;
+        }
+        if (timeWeather() && pressed>=TrailPanel.RESET) {
+            if (TimeWeather.isTrack(pressed)) drag(mx,my);
+            else if (hit(mx,my)==pressed) {
+                if (pressed==TrailPanel.RESET) TimeWeather.reset();
+                else if (pressed>=TimeWeather.TIME && pressed<TimeWeather.TIME+TimeWeather.TIME_MODES.length)
+                    TimeWeather.timeMode=pressed-TimeWeather.TIME;
+                else if (pressed>=TimeWeather.WEATHER && pressed<TimeWeather.WEATHER+TimeWeather.WEATHER_MODES.length)
+                    TimeWeather.weatherMode=pressed-TimeWeather.WEATHER;
+                HudSettings.save();
+                worldRevision++;
+            }
+            finish();
+            return false;
+        }
+        if (crosshair() && hit(mx,my)==pressed) {
+            if (pressed==TrailPanel.RESET) { CrosshairHud.reset(); worldRevision++; HudSettings.save(); }
+            else if (pressed>=CrosshairHud.STYLE && pressed<CrosshairHud.STYLE+CrosshairHud.STYLES.length) {
+                CrosshairHud.style=pressed-CrosshairHud.STYLE; worldRevision++; HudSettings.save();
+            } else if (pressed>=CrosshairHud.CHIP && pressed<CrosshairHud.CHIP+CrosshairHud.CHIPS.length) {
+                CrosshairHud.chips[pressed-CrosshairHud.CHIP]=!CrosshairHud.chips[pressed-CrosshairHud.CHIP]; worldRevision++; HudSettings.save();
+            } else if (pressed==ACCENT && CrosshairHud.custom>=0) {
+                CrosshairHud.custom=-1; worldRevision++; HudSettings.save();
+            } else if (pressed==COLOR) { colorStop=0; pickColor=true; }
+        }
+        if (watermark() && pressed>=TrailPanel.RESET) {
+            if (WatermarkHud.isTrack(pressed)) drag(mx,my);
+            else if (hit(mx,my)==pressed) {
+                if (pressed==TrailPanel.RESET) { WatermarkHud.reset(); HudSettings.save(); }
+                else if (pressed>=WatermarkHud.CHIP && pressed<WatermarkHud.CHIP+WatermarkHud.CHIPS.length) {
+                    WatermarkHud.toggleChip(pressed-WatermarkHud.CHIP);
+                    HudSettings.save();
+                }
+                worldRevision++;
+            }
+            finish();
+            return false;
+        }
+        if (hands() && pressed>=TrailPanel.RESET) {
+            if (pressed==KnifeGallery.ROTATE || HandsPanel.isTrack(pressed)) drag(mx,my);
+            else if (hit(mx,my)==pressed) {
+                if (pressed==TrailPanel.RESET) { HandsPanel.reset(); HudSettings.save(); }
+                else if (pressed>=HandsPanel.TAB && pressed<HandsPanel.TAB+HandsPanel.TABS.length) handsTab=pressed-HandsPanel.TAB;
+                else if (pressed>=HandsPanel.HAND && pressed<HandsPanel.HAND+HandsPanel.HANDS.length) HandsPanel.handTab=pressed-HandsPanel.HAND;
+                else if (pressed>=HandsPanel.AFFECT && pressed<HandsPanel.AFFECT+HandsPanel.AFFECTS.length) { HandsPanel.affect=pressed-HandsPanel.AFFECT; HudSettings.save(); }
+                else if (pressed>=HandsPanel.SWING_STYLE && pressed<HandsPanel.SWING_STYLE+HandsPanel.SWING_STYLES.length) { HandsPanel.swingStyle=pressed-HandsPanel.SWING_STYLE; HudSettings.save(); }
+                else if (pressed>=KnifeGallery.ROTATE && pressed<HandsPanel.TAB) KnifeGallery.select(pressed);
                 worldRevision++;
             }
             finish();
@@ -394,6 +511,12 @@ final class TrackerDialog {
             HudSettings.save();
         }
     }
+    private void adjustNotifications(int id,int direction) { if (NotificationsHud.adjust(id,direction)) { worldRevision++; HudSettings.save(); } }
+    private void adjustSmoothUi(int id,int direction) { if (SmoothUi.adjust(id,direction)) { worldRevision++; HudSettings.save(); } }
+    private void adjustCrosshair(int id,int direction) { if (CrosshairHud.adjust(id,direction)) { worldRevision++; HudSettings.save(); } }
+    private void adjustTimeWeather(int direction) { if (TimeWeather.adjust(direction)) { worldRevision++; HudSettings.save(); } }
+    private void adjustWatermark(int id,int direction) { if (WatermarkHud.adjust(id,direction)) { worldRevision++; HudSettings.save(); } }
+    private void adjustHands(int id,int direction) { if (HandsPanel.adjust(handsTab,id,direction)) { worldRevision++; HudSettings.save(); } }
     private void adjustFog(int id,int direction) {
         if (FogPanel.adjust(fogTab,id,direction)) {
             worldRevision++;
@@ -442,6 +565,12 @@ final class TrackerDialog {
             adjustOutline(hover,direction);
             return true;
         }
+        if (notifications()) { if (hover>=NotificationsHud.TRACK) adjustNotifications(hover,direction); return true; }
+        if (smoothUi()) { if (hover>=SmoothUi.TRACK) adjustSmoothUi(hover,direction); return true; }
+        if (crosshair()) { if (hover>=CrosshairHud.TRACK) adjustCrosshair(hover,direction); return true; }
+        if (timeWeather()) { if (hover>=TimeWeather.TRACK) adjustTimeWeather(direction); return true; }
+        if (watermark()) { if (hover>=WatermarkHud.TRACK) adjustWatermark(hover,direction); return true; }
+        if (hands()) { if (handsTab>0 && hover>=HandsPanel.TRACK) adjustHands(hover,direction); return handsTab>0; }
         if (fog()) {
             adjustFog(hover,direction);
             return true;
@@ -462,8 +591,12 @@ final class TrackerDialog {
     }
     void step(int direction) {
         if (hands() && open) {
-            KnifeGallery.select(KnifeGallery.MODEL+Math.floorMod(Hands.style+direction,Hands.NAMES.length));
-            worldRevision++;
+            if (handsTab==0) {
+                KnifeGallery.select(KnifeGallery.MODEL+Math.floorMod(Hands.style+direction,Hands.NAMES.length));
+                worldRevision++;
+            } else {
+                fineStep(direction);
+            }
             return;
         }
         if (!open || fineStep(direction) || playerEffect() || outline() || arrows()) return;
