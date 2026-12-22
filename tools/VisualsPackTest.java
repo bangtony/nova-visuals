@@ -73,11 +73,25 @@ public final class VisualsPackTest {
         NotificationsHud.load(p);
         assert NotificationsHud.enabled && NotificationsHud.values[0]==5;
 
-        // 5. Render smoke check for all 4 dialogs + World/HUD/FirstPerson pages in dark & light themes
+        // 5. NameTag
+        NameTagHud.reset();
+        NameTagHud.enabled=true;
+        assert NameTagHud.hit(NameTagHud.chipX(0),NameTagHud.CHIP_Y)==NameTagHud.CHIP;
+        assert NameTagHud.hit(NameTagHud.chipX(3),NameTagHud.CHIP_Y)==NameTagHud.CHIP+3;
+        assert NameTagHud.adjust(NameTagHud.MORE+0,2) && NameTagHud.values[0]==110;
+        assert NameTagHud.drag(NameTagHud.TRACK+1,AuroraPanel.END) && NameTagHud.values[1]==100;
+        NameTagHud.save(p);
+        NameTagHud.reset();
+        NameTagHud.enabled=false;
+        NameTagHud.load(p);
+        assert NameTagHud.enabled && NameTagHud.values[0]==110 && NameTagHud.values[1]==100;
+
+        // 6. Render smoke check for all 5 dialogs + World/Players/HUD/FirstPerson pages in dark & light themes
         var dialog=new TrackerDialog();
         TrackerDialog.Widget[] widgets={
             TrackerDialog.Widget.TIME_WEATHER, TrackerDialog.Widget.CROSSHAIR,
-            TrackerDialog.Widget.SMOOTH_UI, TrackerDialog.Widget.NOTIFICATIONS
+            TrackerDialog.Widget.SMOOTH_UI, TrackerDialog.Widget.NOTIFICATIONS,
+            TrackerDialog.Widget.NAMETAG
         };
         for (var w:widgets) {
             dialog.show(w);
@@ -86,13 +100,14 @@ public final class VisualsPackTest {
                 Menu.paintTrackerDialog(buf,dialog,new Appearance(94,0xC989FA,light));
         }
         var pageBuf=new BufferedImage(Menu.WIDTH,Menu.HEIGHT,BufferedImage.TYPE_INT_ARGB);
-        for (int pg:new int[]{Menu.VISUALS,Menu.FIRST_PERSON,Menu.HUD})
+        for (int pg:new int[]{Menu.VISUALS,Menu.PLAYERS,Menu.FIRST_PERSON,Menu.HUD})
             Menu.paint(pageBuf,pg,-1,new Appearance(94,0xC989FA,false));
 
         TimeWeather.reset(); TimeWeather.enabled=false;
         CrosshairHud.reset(); CrosshairHud.enabled=false;
         SmoothUi.reset(); SmoothUi.enabled=false;
         NotificationsHud.reset(); NotificationsHud.enabled=false;
+        NameTagHud.reset(); NameTagHud.enabled=false;
         System.out.println("VisualsPack OK");
     }
 }

@@ -97,6 +97,12 @@ public final class TrackerGlass {
         draw(pose,docked,1,64|(top?8:4),-20,-3,ArmorHud.W+20,ArmorHud.height(count)+3);
     }
 
+    static void pill(Matrix3x2f pose,int width,double visibility) {
+        // Bit 6 with shape 0 selects a generic 40px-tall frosted pill whose width is encoded in red (2px steps).
+        int w=Math.clamp((width+1)&~1,44,510);
+        draw(pose,w/510.0,visibility,64,-3,-3,w+3,43);
+    }
+
     static TextureSetup menu(Matrix3x2f pose,TextureSetup shell) {
         // Only the wallpaper below the header needs a blurred scene.
         if (prepare(pose,530,115,2135,1384)<0) return shell;
@@ -154,7 +160,7 @@ public final class TrackerGlass {
         if (padding<0) return;
         int amount=strength;
         var renderer=Minecraft.getInstance().gameRenderer;
-        int blue=(shape&64)==0?amount:Math.min(127,(y1-3-2*ArmorHud.PADDING)/ArmorHud.ROW_HEIGHT)*2+(amount>0?1:0);
+        int blue=(shape&64)==0 || (shape&12)==0?amount:Math.min(127,(y1-3-2*ArmorHud.PADDING)/ArmorHud.ROW_HEIGHT)*2+(amount>0?1:0);
         int tint=((int)Math.round(visibility*255)<<24) | ((int)Math.round(lock*255)<<16)
                 | ((shape+padding+(HudSettings.style().light()?128:0))<<8) | blue;
         renderer.gameRenderState().guiRenderState.addGuiElement(new BlitRenderState(

@@ -76,7 +76,9 @@ final class Menu {
         new Row(MenuIcon.AURAS,"Auras",
                 "Choose one of six animated auras around your character. Visible only in third person."),
         new Row(MenuIcon.JUMP_PULSE,"Jump Pulse",
-                "Send a wave of light across nearby blocks on jump or landing. Choose a pattern, colors and range.")
+                "Send a wave of light across nearby blocks on jump or landing. Choose a pattern, colors and range."),
+        new Row(MenuIcon.PERSON,"NameTag",
+                "Show a frosted-glass nametag with blur, logo and health above your head in F5 and over other players.")
     };
     private static final Row[] FIRST_ROWS={
         new Row(MenuIcon.HANDS,"Hands",
@@ -901,7 +903,8 @@ final class Menu {
         g.setColor(dialogBorder(light));
         g.drawRoundRect(1,1,w-2,h-2,58,58);
         int header=TrackerDialog.HEADER,cy=header/2,cx=dialog.closeX();
-        if (dialog.notifications()) MenuIcon.CLOCK.draw(g,50,cy,39,gearColor(false));
+        if (dialog.nametag()) MenuIcon.PERSON.draw(g,50,cy,39,gearColor(false));
+        else if (dialog.notifications()) MenuIcon.CLOCK.draw(g,50,cy,39,gearColor(false));
         else if (dialog.smoothUi()) MenuIcon.SLIDERS.draw(g,50,cy,39,gearColor(false));
         else if (dialog.crosshair()) MenuIcon.TARGET.draw(g,50,cy,39,gearColor(false));
         else if (dialog.timeWeather()) MenuIcon.CLOCK.draw(g,50,cy,39,gearColor(false));
@@ -915,7 +918,7 @@ final class Menu {
         else if (dialog.pearl()) MenuIcon.PEARL.draw(g,50,cy,39,gearColor(false));
         else if (dialog.hands()) MenuIcon.HANDS.draw(g,50,cy,39,gearColor(false));
         else navIcon(SETTINGS,50,cy,38,gearColor(false));
-        label(dialog.notifications()?"Notifications":dialog.smoothUi()?"Smooth UI":dialog.crosshair()?"Crosshair":dialog.timeWeather()?"Time & Weather":dialog.watermark()?"Watermark":dialog.arrows()?"Player Arrows":dialog.outline()?"Block Outline":dialog.hands()?"Hands":dialog.fog()?"Fog":dialog.jumpPulse()?"Jump Pulse":dialog.constellations()?"Constellations":dialog.shatter()?"Shatter":dialog.pearl()?"Pearl Helper":dialog.auras()?"Auras":dialog.trails()?"Trails":dialog.effect()!=null?dialog.effect().title:widget==TrackerDialog.Widget.ENEMY?combatName(0):hudName(widget==TrackerDialog.Widget.MINIMAP?3:dialog.potions()?2:single?1:0),85,cy,33,SEMIBOLD,text);
+        label(dialog.nametag()?"NameTag":dialog.notifications()?"Notifications":dialog.smoothUi()?"Smooth UI":dialog.crosshair()?"Crosshair":dialog.timeWeather()?"Time & Weather":dialog.watermark()?"Watermark":dialog.arrows()?"Player Arrows":dialog.outline()?"Block Outline":dialog.hands()?"Hands":dialog.fog()?"Fog":dialog.jumpPulse()?"Jump Pulse":dialog.constellations()?"Constellations":dialog.shatter()?"Shatter":dialog.pearl()?"Pearl Helper":dialog.auras()?"Auras":dialog.trails()?"Trails":dialog.effect()!=null?dialog.effect().title:widget==TrackerDialog.Widget.ENEMY?combatName(0):hudName(widget==TrackerDialog.Widget.MINIMAP?3:dialog.potions()?2:single?1:0),85,cy,33,SEMIBOLD,text);
         // The longest title reaches the middle.
         int grip=dialog.timeWeather()?w/2+58:w/2;
         for(int i=-2;i<=2;i++) {
@@ -943,6 +946,7 @@ final class Menu {
         stroke(1.6f,light?0xdde0eb:0x2a2a2e);
         g.drawLine(1,header,w-1,header);
         if (dialog.arrows() || dialog.minimap()) dimensionButtons(dialog);
+        if (dialog.nametag()) { nameTagControls(dialog); return; }
         if (dialog.notifications()) { notificationsControls(dialog); return; }
         if (dialog.smoothUi()) { smoothUiControls(dialog); return; }
         if (dialog.crosshair()) { crosshairControls(dialog); return; }
@@ -1187,6 +1191,28 @@ final class Menu {
         box(TrailPanel.RESET_X-60,21,120,50,16,hover==TrailPanel.RESET?hot:tile);
         MenuIcon.RESET.draw(g,TrailPanel.RESET_X-35,46,27,ink);
         centeredControl("Reset",TrailPanel.RESET_X+14,46,22,ink);
+    }
+
+    private void nameTagControls(TrackerDialog dialog) {
+        int hover=dialog.hover, accent=style.visibleAccent();
+        int tile=light?0xeceef6:0x222226, hot=light?0xdfe3f0:0x303036;
+        effectReset(hover,hot,tile);
+        for (int i=0;i<NameTagHud.CHIPS.length;i++) {
+            int cx=NameTagHud.chipX(i), cy=NameTagHud.CHIP_Y;
+            boolean active=NameTagHud.chips[i], over=hover==NameTagHud.CHIP+i;
+            box(cx-82,cy-28,164,56,18,over?hot:tile);
+            if (active) {
+                g.setColor(new Color(0x3a000000|accent,true));
+                g.fillRoundRect(cx-82,cy-28,164,56,34,34);
+            }
+            centeredControl(NameTagHud.CHIPS[i],cx,cy,23,active?text:secondary);
+        }
+        for (int i=0;i<NameTagHud.LABELS.length;i++) {
+            int v=NameTagHud.values[i];
+            parameterSlider(NameTagHud.LABELS[i],v+NameTagHud.UNITS[i],v,
+                    NameTagHud.MIN[i],NameTagHud.MAX[i],NameTagHud.rowY(i),
+                    hover-NameTagHud.TRACK-i,hot,accent);
+        }
     }
 
     private void timeWeatherControls(TrackerDialog dialog) {

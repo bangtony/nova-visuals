@@ -53,6 +53,7 @@ final class HudSettings {
                 CrosshairHud.load(values);
                 SmoothUi.load(values);
                 NotificationsHud.load(values);
+                NameTagHud.load(values);
                 inventory=Boolean.parseBoolean(values.getProperty("inventory","false"));
                 inventoryScale(Integer.parseInt(values.getProperty("inventoryScale","100")));
                 inventoryPosition(Double.parseDouble(values.getProperty("inventoryX",Double.toString(INVENTORY_X))),
@@ -150,6 +151,7 @@ final class HudSettings {
         CrosshairHud.save(values);
         SmoothUi.save(values);
         NotificationsHud.save(values);
+        NameTagHud.save(values);
         values.setProperty("enemyTracker",Boolean.toString(tracking));
         values.setProperty("inventory",Boolean.toString(inventory));
         values.setProperty("inventoryScale",Integer.toString(inventoryScale));

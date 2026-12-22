@@ -30,7 +30,7 @@ final class TrackerDialog {
     int editY() { return sizeY()+EDIT_Y-SIZE_Y; }
     int textureWidth() { return W+columnX(); }
     int textureHeight() { return minimap()?MAP_H:MAX_H; }
-    enum Widget { ENEMY, ARMOR, INVENTORY, POTIONS, SKY, PARTICLES, TRAILS, AURAS, FOG, HANDS, OUTLINE, ARROWS, JUMP_PULSE, MINIMAP, CONSTELLATIONS, SHATTER, PEARL, WATERMARK, TIME_WEATHER, CROSSHAIR, SMOOTH_UI, NOTIFICATIONS }
+    enum Widget { ENEMY, ARMOR, INVENTORY, POTIONS, SKY, PARTICLES, TRAILS, AURAS, FOG, HANDS, OUTLINE, ARROWS, JUMP_PULSE, MINIMAP, CONSTELLATIONS, SHATTER, PEARL, WATERMARK, TIME_WEATHER, CROSSHAIR, SMOOTH_UI, NOTIFICATIONS, NAMETAG }
     static final int COLOR=40, STARS=41, MODE=42, COLOR_Y=246, MODE_Y=348;
     static final int MAX_H=Math.max(AuroraPanel.HEIGHT,TrailPanel.HEIGHT), AURORA_Y=447, AURORA_SPEED=30, SLOWER=31, FASTER=32, STOP=50;
     static final int PREVIEW=33, EYE_X=626;
@@ -43,6 +43,7 @@ final class TrackerDialog {
     boolean crosshair() { return widget==Widget.CROSSHAIR; }
     boolean smoothUi() { return widget==Widget.SMOOTH_UI; }
     boolean notifications() { return widget==Widget.NOTIFICATIONS; }
+    boolean nametag() { return widget==Widget.NAMETAG; }
     int customColor() { return crosshair()?CrosshairHud.custom:arrows()?ArrowPanel.custom:pearl()?PearlHelper.custom:BlockOutline.custom; }
     void customColor(int value) {
         if (crosshair()) CrosshairHud.custom=value;
@@ -83,7 +84,7 @@ final class TrackerDialog {
     int plus() { return potions()?436:598; }
     int start() { return minus()+45; }
     int end() { return plus()-45; }
-    int height() { return notifications()?NotificationsHud.DIALOG_H:smoothUi()?SmoothUi.DIALOG_H:crosshair()?CrosshairHud.DIALOG_H:timeWeather()?TimeWeather.DIALOG_H:watermark()?WatermarkHud.DIALOG_H:minimap()?MAP_H:arrows()?ArrowPanel.HEIGHT:outline()?OutlinePanel.HEIGHT:hands()?KnifeGallery.HEIGHT:fog()?FogPanel.H:constellations()?Constellations.HEIGHT:shatter()?Shatter.HEIGHT:pearl()?PearlHelper.HEIGHT:jumpPulse()?JumpPulse.HEIGHT:auras()?AuraPanel.HEIGHT:trails()?TrailPanel.HEIGHT:aurora()?AuroraPanel.HEIGHT:effect()!=null?412:potions()?preview.height():widget==Widget.ARMOR?ARMOR_H:H; }
+    int height() { return nametag()?NameTagHud.DIALOG_H:notifications()?NotificationsHud.DIALOG_H:smoothUi()?SmoothUi.DIALOG_H:crosshair()?CrosshairHud.DIALOG_H:timeWeather()?TimeWeather.DIALOG_H:watermark()?WatermarkHud.DIALOG_H:minimap()?MAP_H:arrows()?ArrowPanel.HEIGHT:outline()?OutlinePanel.HEIGHT:hands()?KnifeGallery.HEIGHT:fog()?FogPanel.H:constellations()?Constellations.HEIGHT:shatter()?Shatter.HEIGHT:pearl()?PearlHelper.HEIGHT:jumpPulse()?JumpPulse.HEIGHT:auras()?AuraPanel.HEIGHT:trails()?TrailPanel.HEIGHT:aurora()?AuroraPanel.HEIGHT:effect()!=null?412:potions()?preview.height():widget==Widget.ARMOR?ARMOR_H:H; }
     int scale() {
         return switch(widget) {
             case ENEMY -> HudSettings.scale();
@@ -92,7 +93,7 @@ final class TrackerDialog {
             case MINIMAP -> Minimap.size;
             case POTIONS -> PotionHud.group.size;
             case SKY, PARTICLES -> effect().speed;
-            case TRAILS, AURAS, JUMP_PULSE, CONSTELLATIONS, SHATTER, PEARL, FOG, HANDS, OUTLINE, ARROWS, WATERMARK, TIME_WEATHER, CROSSHAIR, SMOOTH_UI, NOTIFICATIONS -> 0;
+            case TRAILS, AURAS, JUMP_PULSE, CONSTELLATIONS, SHATTER, PEARL, FOG, HANDS, OUTLINE, ARROWS, WATERMARK, TIME_WEATHER, CROSSHAIR, SMOOTH_UI, NOTIFICATIONS, NAMETAG -> 0;
         };
     }
     private void scale(int value) {
@@ -127,7 +128,7 @@ final class TrackerDialog {
         pickColor=previewSky=false;
         auroraTab=0;
         handsTab=0;
-        if (widget==Widget.SKY || playerEffect() || fog() || hands() || watermark() || timeWeather() || crosshair() || smoothUi() || notifications() || outline() || arrows()) worldRevision++;
+        if (widget==Widget.SKY || playerEffect() || fog() || hands() || watermark() || timeWeather() || crosshair() || smoothUi() || notifications() || nametag() || outline() || arrows()) worldRevision++;
         if (potions()) preview.open();
         position(centerX-width()*.5,center-height()*.5);
         open=waiting=true;
@@ -154,8 +155,9 @@ final class TrackerDialog {
         last=now;
         hover=draggingSlider()?pressed:hit(mx,my);
     }
-    private boolean draggingSlider() { return pressed==Menu.SIZE_CONTROL || pressed==TILT || pressed==MAP_ZOOM || pressed==AURORA_SPEED || AuroraPanel.isTrack(pressed) || TrailPanel.isTrack(pressed) || FogPanel.track(pressed) || OutlinePanel.track(pressed) || ArrowPanel.track(pressed) || HandsPanel.isTrack(pressed) || WatermarkHud.isTrack(pressed) || TimeWeather.isTrack(pressed) || CrosshairHud.isTrack(pressed) || SmoothUi.isTrack(pressed) || NotificationsHud.isTrack(pressed); }
+    private boolean draggingSlider() { return pressed==Menu.SIZE_CONTROL || pressed==TILT || pressed==MAP_ZOOM || pressed==AURORA_SPEED || AuroraPanel.isTrack(pressed) || TrailPanel.isTrack(pressed) || FogPanel.track(pressed) || OutlinePanel.track(pressed) || ArrowPanel.track(pressed) || HandsPanel.isTrack(pressed) || WatermarkHud.isTrack(pressed) || TimeWeather.isTrack(pressed) || CrosshairHud.isTrack(pressed) || SmoothUi.isTrack(pressed) || NotificationsHud.isTrack(pressed) || NameTagHud.isTrack(pressed); }
     int activeSliderY() {
+        if (NameTagHud.isTrack(pressed)) return NameTagHud.rowY(pressed-NameTagHud.TRACK);
         if (NotificationsHud.isTrack(pressed)) return NotificationsHud.rowY(pressed-NotificationsHud.TRACK);
         if (SmoothUi.isTrack(pressed)) return SmoothUi.rowY(pressed-SmoothUi.TRACK);
         if (CrosshairHud.isTrack(pressed)) return CrosshairHud.rowY(pressed-CrosshairHud.TRACK);
@@ -177,7 +179,7 @@ final class TrackerDialog {
         if (Math.abs(px-closeX())<31 && Math.abs(py-HEADER/2)<31) return CLOSE;
         if (fog() && Math.abs(px-525)<60 && Math.abs(py-HEADER/2)<25) return TrailPanel.RESET;
         if ((aurora() || fog()) && Math.abs(px-EYE_X)<32 && Math.abs(py-HEADER/2)<28) return PREVIEW;
-        if ((playerEffect() || hands() || watermark() || timeWeather() || crosshair() || smoothUi() || notifications()) && Math.abs(px-TrailPanel.RESET_X)<60 && Math.abs(py-HEADER/2)<25) return TrailPanel.RESET;
+        if ((playerEffect() || hands() || watermark() || timeWeather() || crosshair() || smoothUi() || notifications() || nametag()) && Math.abs(px-TrailPanel.RESET_X)<60 && Math.abs(py-HEADER/2)<25) return TrailPanel.RESET;
         px-=columnX();
         if ((arrows() || minimap()) && Math.abs(py-HEADER/2)<=27 && px>=MODE_X && px<MODE_X+2*MODE_W)
             return px<MODE_X+MODE_W?FLAT:VOLUME;
@@ -190,6 +192,7 @@ final class TrackerDialog {
         if (crosshair()) return CrosshairHud.hit(px,py);
         if (smoothUi()) return SmoothUi.hit(px,py);
         if (notifications()) return NotificationsHud.hit(px,py);
+        if (nametag()) return NameTagHud.hit(px,py);
         if (fog()) return FogPanel.hit(px,py);
         if (trails()) return TrailPanel.hit(px,py);
         if (jumpPulse()) return JumpPulse.hit(px,py);
@@ -250,6 +253,9 @@ final class TrackerDialog {
             adjustArrow(pressed,pressed>=ArrowPanel.MORE?1:-1);
         } else if (outline() && pressed>=OutlinePanel.LESS && pressed<OutlinePanel.SMOOTH) {
             adjustOutline(pressed,pressed>=OutlinePanel.MORE?1:-1);
+        } else if (nametag() && pressed>=NameTagHud.TRACK) {
+            if (NameTagHud.isTrack(pressed)) drag(mx,my);
+            else adjustNameTag(pressed,pressed>=NameTagHud.MORE?1:-1);
         } else if (notifications() && pressed>=NotificationsHud.TRACK) {
             if (NotificationsHud.isTrack(pressed)) drag(mx,my);
             else adjustNotifications(pressed,pressed>=NotificationsHud.MORE?1:-1);
@@ -299,6 +305,8 @@ final class TrackerDialog {
             if (ArrowPanel.drag(pressed,(mx-left())/zoom())) worldRevision++;
         } else if (OutlinePanel.track(pressed)) {
             if (OutlinePanel.drag(pressed,(mx-left())/zoom())) worldRevision++;
+        } else if (NameTagHud.isTrack(pressed)) {
+            if (NameTagHud.drag(pressed,(mx-left())/zoom())) worldRevision++;
         } else if (NotificationsHud.isTrack(pressed)) {
             if (NotificationsHud.drag(pressed,(mx-left())/zoom())) worldRevision++;
         } else if (SmoothUi.isTrack(pressed)) {
@@ -332,6 +340,19 @@ final class TrackerDialog {
         }
     }
     boolean release(double mx,double my) {
+        if (nametag() && pressed>=TrailPanel.RESET) {
+            if (NameTagHud.isTrack(pressed)) drag(mx,my);
+            else if (hit(mx,my)==pressed) {
+                if (pressed==TrailPanel.RESET) { NameTagHud.reset(); HudSettings.save(); }
+                else if (pressed>=NameTagHud.CHIP && pressed<NameTagHud.CHIP+NameTagHud.CHIPS.length) {
+                    NameTagHud.chips[pressed-NameTagHud.CHIP]=!NameTagHud.chips[pressed-NameTagHud.CHIP];
+                    HudSettings.save();
+                }
+                worldRevision++;
+            }
+            finish();
+            return false;
+        }
         if (notifications() && pressed>=TrailPanel.RESET) {
             if (NotificationsHud.isTrack(pressed)) drag(mx,my);
             else if (hit(mx,my)==pressed) {
@@ -511,6 +532,7 @@ final class TrackerDialog {
             HudSettings.save();
         }
     }
+    private void adjustNameTag(int id,int direction) { if (NameTagHud.adjust(id,direction)) { worldRevision++; HudSettings.save(); } }
     private void adjustNotifications(int id,int direction) { if (NotificationsHud.adjust(id,direction)) { worldRevision++; HudSettings.save(); } }
     private void adjustSmoothUi(int id,int direction) { if (SmoothUi.adjust(id,direction)) { worldRevision++; HudSettings.save(); } }
     private void adjustCrosshair(int id,int direction) { if (CrosshairHud.adjust(id,direction)) { worldRevision++; HudSettings.save(); } }
@@ -565,6 +587,7 @@ final class TrackerDialog {
             adjustOutline(hover,direction);
             return true;
         }
+        if (nametag()) { if (hover>=NameTagHud.TRACK) adjustNameTag(hover,direction); return true; }
         if (notifications()) { if (hover>=NotificationsHud.TRACK) adjustNotifications(hover,direction); return true; }
         if (smoothUi()) { if (hover>=SmoothUi.TRACK) adjustSmoothUi(hover,direction); return true; }
         if (crosshair()) { if (hover>=CrosshairHud.TRACK) adjustCrosshair(hover,direction); return true; }

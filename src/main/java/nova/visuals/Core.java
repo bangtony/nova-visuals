@@ -106,6 +106,7 @@ public final class Core implements Hooks {
     @Override public void projection(Matrix4f projection) {
         ShatterRenderer.projection(projection);
         PearlRenderer.projection(projection);
+        NameTagHud.projection(projection);
     }
     @Override public void frame(LevelRenderState state) {
         var world=world();
@@ -136,6 +137,7 @@ public final class Core implements Hooks {
     }
     @Override public boolean delaysClouds(LevelRenderState state,RenderTarget target) { return world().fog.active(state,target); }
     @Override public void surfaces(LevelRenderState state,RenderTarget target) {
+        NameTagHud.captureView(state);
         ConstellationRenderer.lightBlocks(state,target);
         PlayerAuras.lightBlocks(state,target);
         PearlRenderer.lightBlocks(state,target);
@@ -216,6 +218,7 @@ public final class Core implements Hooks {
 
     @Override public void hud(GuiGraphicsExtractor graphics,DeltaTracker delta) {
         PlayerArrows.render(graphics,delta);
+        NameTagHud.render(graphics,delta);
         Minimap.render(graphics);
         InventoryHud.render(graphics);
         ArmorHud.render(graphics);
@@ -249,6 +252,7 @@ public final class Core implements Hooks {
         PotionHud.reset();
         WatermarkHud.resetRender();
         NotificationsHud.resetRender();
+        NameTagHud.resetRender();
     }
     @Override public void guiStart() {
         TrackerGlass.capture();

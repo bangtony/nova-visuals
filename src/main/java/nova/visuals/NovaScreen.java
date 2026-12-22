@@ -21,7 +21,7 @@ public final class NovaScreen extends Screen {
     // The World switches share their animation state across menu sessions.
     private static final Toggle[] toggles = Menu.toggles();
     private final Toggle[] combatToggles={new Toggle(HudSettings.enabled()),new Toggle(Constellations.enabled),new Toggle(Shatter.enabled),new Toggle(PearlHelper.enabled)};
-    private final Toggle[] trailToggles={new Toggle(Trails.enabled),new Toggle(Auras.enabled),new Toggle(JumpPulse.enabled)};
+    private final Toggle[] trailToggles={new Toggle(Trails.enabled),new Toggle(Auras.enabled),new Toggle(JumpPulse.enabled),new Toggle(NameTagHud.enabled)};
     private final Toggle[] firstToggles={new Toggle(Hands.enabled),new Toggle(BlockOutline.enabled),new Toggle(ArrowPanel.enabled),new Toggle(CrosshairHud.enabled)};
     private final Toggle[] hudToggles={new Toggle(HudSettings.inventory()),new Toggle(HudSettings.armor()),new Toggle(PotionHud.enabled),new Toggle(Minimap.enabled),new Toggle(WatermarkHud.enabled),new Toggle(SmoothUi.enabled),new Toggle(NotificationsHud.enabled)};
     private final TrackerDialog tracker=new TrackerDialog();
@@ -835,6 +835,7 @@ public final class NovaScreen extends Screen {
                 else if (page==Menu.FIRST_PERSON) { BlockOutline.enabled=on; toastName="Block Outline"; }
                 else if (page==Menu.PLAYERS && index==1) { Auras.enabled=on; toastName="Auras"; }
                 else if (page==Menu.PLAYERS && index==2) { JumpPulse.enabled=on; toastName="Jump Pulse"; }
+                else if (page==Menu.PLAYERS && index==3) { NameTagHud.enabled=on; toastName="NameTag"; }
                 else if (page==Menu.PLAYERS) { Trails.enabled=on; toastName="Trails"; }
                 else if (page==Menu.COMBAT && index==1) { Constellations.enabled=on; toastName="Constellations"; }
                 else if (page==Menu.COMBAT && index==2) { Shatter.enabled=on; toastName="Shatter"; }
@@ -854,7 +855,7 @@ public final class NovaScreen extends Screen {
             } else if (page==Menu.FIRST_PERSON && (action==Menu.CUSTOMIZE || action==Menu.ARMOR_GEAR)) {
                 tracker.show(action==Menu.CUSTOMIZE?TrackerDialog.Widget.HANDS:TrackerDialog.Widget.OUTLINE);
             } else if (action==Menu.MINIMAP_GEAR) {
-                tracker.show(page==Menu.COMBAT?TrackerDialog.Widget.PEARL:page==Menu.FIRST_PERSON?TrackerDialog.Widget.CROSSHAIR:TrackerDialog.Widget.MINIMAP);
+                tracker.show(page==Menu.COMBAT?TrackerDialog.Widget.PEARL:page==Menu.FIRST_PERSON?TrackerDialog.Widget.CROSSHAIR:page==Menu.PLAYERS?TrackerDialog.Widget.NAMETAG:TrackerDialog.Widget.MINIMAP);
             } else if (action==Menu.WATERMARK_GEAR) {
                 tracker.show(TrackerDialog.Widget.WATERMARK);
             } else if (action==Menu.SMOOTH_UI_GEAR) {

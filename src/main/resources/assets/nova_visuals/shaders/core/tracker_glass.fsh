@@ -31,6 +31,10 @@ void main() {
     } else if (shape>2.5) {
         panelHeight=151.0;
         edge=roundedBox(p-vec2(158.0,75.5),vec2(158.0,75.5),14.0);
+    } else if (potions && shape<0.5) {
+        float panelWidth=max(44.0,round(vertexColor.r*255.0)*2.0);
+        panelHeight=40.0;
+        edge=roundedBox(p-vec2(panelWidth*0.5,20.0),vec2(panelWidth*0.5,20.0),14.0);
     } else if (shape>0.0) {
         // The free end is rounded. The docked end flares out into the screen edge.
         panelHeight=potions?20.0+54.0*floor(blue*0.5):74.0+54.0*floor(mod(packedStyle,64.0)/16.0);
@@ -47,7 +51,7 @@ void main() {
     if (coverage<=0.0) discard;
 
     float light=step(128.0,packedStyle);
-    float strength=potions?mod(blue,2.0):blue;
+    float strength=(potions && shape>0.5)?mod(blue,2.0):blue;
     vec3 tint=mix(vec3(0.052,0.054,0.075),vec3(0.981,0.982,1.0),light);
     float opacity=mix(0.63,0.73,light);
     vec3 frosted=tint;

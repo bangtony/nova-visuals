@@ -70,7 +70,7 @@ final class MenuState {
             case SKY,PARTICLES,FOG,TIME_WEATHER -> Menu.VISUALS;
             case ENEMY,CONSTELLATIONS,SHATTER,PEARL -> Menu.COMBAT;
             case INVENTORY,ARMOR,POTIONS,MINIMAP,WATERMARK,SMOOTH_UI,NOTIFICATIONS -> Menu.HUD;
-            case TRAILS,AURAS,JUMP_PULSE -> Menu.PLAYERS;
+            case TRAILS,AURAS,JUMP_PULSE,NAMETAG -> Menu.PLAYERS;
             case HANDS,OUTLINE,ARROWS,CROSSHAIR -> Menu.FIRST_PERSON;
         };
         if(page()!=owner) return;
