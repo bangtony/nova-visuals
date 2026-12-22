@@ -1,4 +1,5 @@
-# Two updates in a running game, each with other places where the mod connects to it. See Patches.
+# Checks the patching itself, for changes to Weaver, Retransform or Live. For a feature, use Run-NovaUpdate.ps1.
+# Needs a server on -Port with two test releases, 0.2.0 and 0.3.0, that contain the @Patch methods checked below in state().
 param(
     [string]$Tag='update',
     [string]$Jar='',

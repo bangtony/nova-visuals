@@ -6,6 +6,55 @@ Check only the current implementation. For every change, run targeted tests that
 
 Do not run tests for previously implemented features, or the full test suite, unless the user asks for it separately. If an existing scenario covers unrelated features, prepare a short separate one. A regular build packages the mod without full testing.
 
+## Updates without a restart: mandatory for every change
+
+Players get a new version inside the running game, by pressing **U**. Every new feature and fix must turn on this way, without restarting Minecraft. Think about this before writing code.
+
+### How it works
+
+- `nova.boot` and the mixins are loaded once, at the start of the game, and stay until it closes. A mixin only calls `Boot.mod`, which is an object behind the `Hooks` interface.
+- Everything else in `nova.visuals` is replaceable. `Core` implements `Hooks`. During an update the new `Core` is loaded next to the old one, and the two are exchanged between two frames.
+- The order is: `prepare` of the new version (background, the old one still runs), `arrive` of the new one, `leave` of the old one, `settle` of the new one.
+- `Patches.java` holds new places in the game. `Weaver` connects them, both at the start and during an update.
+
+### What to do
+
+- Put new code, shaders and files where they are replaceable: classes in `nova.visuals`, files in `assets/nova_visuals`. Read the files with `getResourceAsStream` of your own class.
+- Look first whether an existing method of `Hooks` already gives the feature its place. If not, add a static method with `@Patch` to `Patches.java`. `Patch.java` describes the places and arguments, and `Patches.java` has an example.
+- Check the switch of the feature on the first line of a patch.
+- If `@Patch` cannot reach a place, extend `Weaver`: it is replaceable too. For a private field or method of the game, keep a `MethodHandle` or `VarHandle` from `MethodHandles.privateLookupIn` in a static final field.
+- Release everything a class holds outside itself in `Core.leave`: textures, buffers, shutdown hooks, open files, threads, and changed options or key states of the game.
+- Expect the feature to appear in the middle of a game: the world is already loaded, the player has already joined, a screen may be open. `Core.start` is not called during an update, so whatever it prepares must also happen in `prepare`, `arrive` or `settle`.
+- Give every new setting a default value, and keep the names and meaning of the old ones. The new version reads the file that the old one has saved.
+- Add new pipelines to `Core.pipelines`, so that they are compiled before the exchange.
+
+### What not to do
+
+- Do not add, change or remove anything in `nova.boot`, `nova.visuals.mixin` or `nova_visuals.mixins.json`, not even a comment. Then the mark of the build changes and every player has to restart.
+- Do not change `Live.java` either. `build.ps1` does not notice it, but a running game keeps the old one.
+- Do not remove or change a method of `Hooks`, and do not remove its implementation from `Core`. The mixins in the running game still call it.
+- Do not add libraries, entry points, access wideners or packages outside `nova.visuals`. A running game does not load them.
+- Do not add sounds, translations, models or textures that the game itself reads from the JAR. A running game does not see them there. Load the file with your own code.
+- Do not touch the game, its textures or the graphics card in `prepare` or in a static initializer. The old version is still drawing.
+- Do not ignore the warning of `build.ps1` that the mixins or `nova.boot` have changed. Undo that change. If a feature is really impossible without it, explain why and ask the user before doing it.
+
+### How to check
+
+1. Close the game. Build with `build.ps1` and look for the warning.
+2. Download the JAR of the latest release and update it to your build in a running test game: `build/smoke/Run-NovaUpdate.ps1 -Jar <published JAR>`. It must end with `NOVA_SMOKE PASS`. It fails if a patch could not be connected or the old version did not close cleanly.
+3. Make sure that the new feature itself works after the update, not only after a fresh start.
+4. New patches may cost one pause of about 50 to 90 ms at the moment of the update, and nothing noticeable afterwards.
+5. If the script cannot run on your computer, say so in the report. Do not write that the update was checked.
+
+### Commits and releases
+
+- Several people push to `main`. Run `git fetch` and look for new commits before every commit, every push and every release. If there are any, read and merge them first. Keep their authors, never rewrite history and never force-push.
+- Look at the published releases as well: the version you planned may already exist. Never replace the file of a published version, raise the number instead.
+- Commit, push and publish only when the user asks.
+- For a release, raise `version` in `src/main/resources/fabric.mod.json`, run `build.ps1` and use the tag `vX.Y.Z` and the file name `nova-visuals-X.Y.Z.jar`. Otherwise the game does not find it.
+- Create the release as a draft, upload all files, and only then publish it. Games look for a new version every five seconds.
+- Start the description with short lines beginning with `- `. The update window shows them to the players.
+
 ## FPS: mandatory for every change
 
 A new feature must not noticeably lower FPS, neither in the game nor in the menu. Think about this from the start, not after a complaint. A feature that does not fit the limit below is not finished.
@@ -101,18 +150,10 @@ Measure only the new feature and what it touches. This is part of the targeted c
 7. Run only one measurement at a time. The user's game must be closed during it. Their profile is read-only.
 8. Make sure the scenario really did what it was supposed to: the clicks worked, the panel opened, the effect is visible in the screenshot.
 
-### Updates without a restart
-
-- Every release must turn on without a restart. The mixins, `nova_visuals.mixins.json` and `nova.boot` stay in the game until it closes, so they are frozen: do not add, change or remove anything there. `build.ps1` warns when their mark has changed, and such a release needs a restart.
-- When a feature needs a new place in the game, write a static method with `@Patch` in `Patches.java`. It can run at the start or the end of a method, before, after or instead of a call. It is connected at the start of the game and also during an update of a running one. A patch that is no longer in the new version disappears.
-- A new version keeps every method of `Hooks`: the frozen mixins still call them.
-- A patch checks the switch of its feature on the first line. After adding one, check it with `build/smoke/Run-NovaLive.ps1`. Connecting new patches costs one pause of about 50 to 90 ms per update.
-- A new version replaces the old one in a running game. Whatever a class holds outside itself (graphics card objects, shutdown hooks, files, threads) must be released in `Core.leave`.
-- Check a change here with `build/smoke/Run-NovaUpdate.ps1`.
-
 ### Before finishing
 
 - The feature fits the limit, and when disabled it costs nothing.
+- The feature turns on through an update of a running game, without a restart.
 - First opening, enabling, changing the world and leaving the game cause no hitch or error.
 - The look and behavior of everything else the change touched have not changed.
 - The report to the user has numbers before and after, and says honestly what was not checked.

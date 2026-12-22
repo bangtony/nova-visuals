@@ -1,7 +1,9 @@
-# Updates the mod inside a running game from a local server that answers like GitHub.
+# Updates the mod inside a running game from a local server that answers like GitHub (tools/update_server.py, needs Python).
+# -Jar is the version that the game starts with: give the published one. -New is the update: the current build by default.
 param(
     [string]$Tag='update',
     [string]$Jar='',
+    [string]$New='',
     [int]$Port=8791,
     [int]$View=10,
     [switch]$Light,
@@ -15,7 +17,8 @@ $lib = Join-Path $base 'libraries'
 $game = Join-Path $PSScriptRoot 'arena-fabric'
 $classes = Join-Path $PSScriptRoot 'check-classes'
 $deps = Join-Path $PSScriptRoot 'enemy-compile'
-$mod = if($Jar){(Resolve-Path $Jar).Path}else{Join-Path (Split-Path $PSScriptRoot) "nova-visuals-$((Get-Content (Join-Path $PSScriptRoot '../../src/main/resources/fabric.mod.json') -Raw | ConvertFrom-Json).version).jar"}
+$new = if($New){(Resolve-Path $New).Path}else{Join-Path (Split-Path $PSScriptRoot) "nova-visuals-$((Get-Content (Join-Path $PSScriptRoot '../../src/main/resources/fabric.mod.json') -Raw | ConvertFrom-Json).version).jar"}
+$mod = if($Jar){(Resolve-Path $Jar).Path}else{$new}
 $jdk = (Get-Item "$env:USERPROFILE\.cache\codex-runtimes\language-servers\java-*\extension\jre\25*\bin" | Select-Object -First 1).FullName
 $java = (Get-Item "$base\runtimes\java-25\*\bin\java.exe" | Select-Object -First 1).FullName
 $version = Get-Content "$base\versions\26.3\26.3.json" -Raw | ConvertFrom-Json
@@ -179,7 +182,7 @@ public final class StandaloneSmoke {
                     var f=Minecraft.class.getDeclaredField("mouseHandler"); f.setAccessible(true); f.set(mc,new Hook(mc));
                     renderer=Thread.currentThread(); var th=new Thread(()->{ while(true) { try { Thread.sleep(1); } catch(InterruptedException e) { return; } STACKS.add(renderer.getStackTrace()); } }); th.setDaemon(true); th.start();
                     old=nova.boot.Boot.mod; since=System.nanoTime(); System.out.println("NOVA_SMOKE running "+nova.boot.Boot.version()+" page "+page()); go(2500); }
-                case 3 -> { phase("before"); latest("0.2.0"); go(0); }
+                case 3 -> { phase("before"); latest("98.0.0"); go(0); }
                 case 4 -> { within(12,"offer"); if(!page().equals("OFFER") || shown()<.999) return; System.out.printf(java.util.Locale.ROOT,"NOVA_SMOKE offered after %.1f s%n",(System.nanoTime()-began)*1e-9); shot(mc,"1-offer"); go(600); }
                 case 5 -> { phase("offer"); mc.keyboardHandler.keyPress(mc.getWindow().handle(),InputConstants.PRESS,new KeyEvent(SDL_SCANCODE_U,0,0));
                     mc.keyboardHandler.keyPress(mc.getWindow().handle(),InputConstants.RELEASE,new KeyEvent(SDL_SCANCODE_U,0,0)); go(0); }
@@ -191,15 +194,15 @@ public final class StandaloneSmoke {
                             mc.keyboardHandler.keyPress(mc.getWindow().handle(),InputConstants.PRESS,new KeyEvent(SDL_SCANCODE_U,0,0)); mc.keyboardHandler.keyPress(mc.getWindow().handle(),InputConstants.RELEASE,new KeyEvent(SDL_SCANCODE_U,0,0)); }
                         return; }
                     if(nova.boot.Boot.mod==old) return;
-                    if(!nova.boot.Boot.version().equals("0.2.0") || nova.boot.Boot.mod.getClass()==old.getClass()) throw new AssertionError("not exchanged");
+                    if(!nova.boot.Boot.version().equals("98.0.0") || nova.boot.Boot.mod.getClass()==old.getClass()) throw new AssertionError("not exchanged");
                     phase("update"); go(1100); }
                 case 7 -> { shot(mc,"3-done"); if(!page().equals("DONE")) throw new AssertionError("page "+page()); go(8000); }
                 case 8 -> { phase("after"); if(!page().equals("null")) throw new AssertionError("the card stays: "+page()); shot(mc,"4-hud"); go(500); }
-                case 9 -> { mc.gui.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)); latest("0.3.0"); go(0); }
+                case 9 -> { mc.gui.setScreen(new net.minecraft.client.gui.screens.PauseScreen(true)); latest("99.0.0"); go(0); }
                 case 10 -> { within(12,"second offer"); if(!page().equals("OFFER") || shown()<.999) return; double x=(double)get("UpdateCard","left")+120,y=(double)get("UpdateCard","top")+140; click(mc,x,y,-1); go(300); }
                 case 11 -> { shot(mc,"5-pause"); double x=(double)get("UpdateCard","left")+120,y=(double)get("UpdateCard","top")+140; click(mc,x,y,1); click(mc,x,y,0); go(0); }
                 case 12 -> { within(60,"restart page"); if(!page().equals("RESTART")) { if(page().equals("FAILED")) throw new AssertionError("failed"); return; } go(1000); }
-                case 13 -> { shot(mc,"6-restart"); if(!nova.boot.Boot.version().equals("0.2.0") || !(mc.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen)) throw new AssertionError("version or screen");
+                case 13 -> { shot(mc,"6-restart"); if(!nova.boot.Boot.version().equals("98.0.0") || !(mc.gui.screen() instanceof net.minecraft.client.gui.screens.PauseScreen)) throw new AssertionError("version or screen");
                     // The menu of the new version still opens.
                     mc.gui.setScreen((Screen)Class.forName("nova.visuals.NovaScreen",true,core()).getConstructor(Screen.class).newInstance((Object)null)); go(1500); }
                 case 14 -> { shot(mc,"7-menu"); go(400); }
@@ -259,6 +262,12 @@ try {
         } else { 'simulationDistance:5'; 'menuBackgroundBlurriness:0' }
     ) | Set-Content "$game\options.txt" -Encoding ascii
     if (Test-Path "$game\config\nova-visuals-update") { Remove-Item "$game\config\nova-visuals-update" -Recurse }
+    $server = Start-Process -FilePath python -ArgumentList "`"$PSScriptRoot/../../tools/update_server.py`"",$Port,"`"$new`"" -WindowStyle Hidden -PassThru
+    foreach ($i in 1..60) {
+        Start-Sleep -Milliseconds 500
+        if ($server.HasExited) { throw 'The update server did not start. Is Python installed and the port free?' }
+        try { $null = Invoke-WebRequest "http://127.0.0.1:$Port/set/0.0.0" -UseBasicParsing; break } catch { if ($i -eq 60) { throw } }
+    }
     $process = Start-Process -FilePath $java -ArgumentList '@launch.args' -WorkingDirectory $game -WindowStyle Hidden -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
     $null = $process.Handle # Without this the exit code stays empty.
     if (!$process.WaitForExit($TimeoutSeconds * 1000)) {
@@ -271,7 +280,11 @@ try {
     if ($process.ExitCode -ne 0 -or !(Select-String -LiteralPath $out -SimpleMatch 'NOVA_SMOKE PASS' -Quiet)) {
         throw "Update check failed. Logs in $game"
     }
+    if (Select-String -LiteralPath $out,$err -SimpleMatch '[Nova Visuals] Cannot connect','did not close cleanly' -Quiet) {
+        throw "The update went through, but not cleanly. Look for [Nova Visuals] in the logs in $game"
+    }
 } finally {
+    if ($server -and !$server.HasExited) { $server.Kill() }
     foreach ($path in $appearance,$hud,$options) {
         if ($original.ContainsKey($path)) { [IO.File]::WriteAllBytes($path,$original[$path]) }
         elseif ([IO.File]::Exists($path)) { Remove-Item -LiteralPath $path }
