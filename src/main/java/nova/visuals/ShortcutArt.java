@@ -137,7 +137,8 @@ final class ShortcutArt {
     }
 
     private void draw(ShortcutDialog dialog) {
-        box(2,2,W-4,H-4,46,panel,Menu.dialogBorder(light));
+        g.setPaint(panel);
+        g.fillRect(0,0,W,H);
         box(56,46,90,90,25,tint(light?36:44),tint(65));
         icon(101,91,visibleAccent);
         text("Menu shortcut",172,65,Menu.SEMIBOLD,41,ink,false);

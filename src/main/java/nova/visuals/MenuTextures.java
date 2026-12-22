@@ -471,12 +471,12 @@ public final class MenuTextures implements AutoCloseable {
     private Canvas hintCanvas;
     private Hint hint;
     /** Painted during the dwell time. Null until this description is ready. */
-    Identifier hint(Menu.Row row,Appearance style) {
+    TextureSetup hint(Menu.Row row,Appearance style) {
         if (hintCanvas==null) hintCanvas=new Canvas("feature_hint",FeatureHint.WIDTH*3/2,FeatureHint.MAX_HEIGHT*3/2);
         if (hint==null || hint.row!=row || !hint.style.equals(style)) hint=new Hint(row,style);
         var card=hint;
         hintCanvas.update(card,()->()->card.height=FeatureHint.paint(hintCanvas.image,row,style));
-        return card==hintCanvas.shown?hintCanvas.slot.id:null;
+        return card==hintCanvas.shown?hintCanvas.slot.setup():null;
     }
     int hintHeight() { return hint.height; }
 
@@ -501,7 +501,7 @@ public final class MenuTextures implements AutoCloseable {
     /** The tab on the texture. The live parts change together with it. */
     int trackerTab() { return ((DialogKey)dialogCanvas.shown).tab; }
     void finishTracker() { dialogCanvas.finish(); }
-    Identifier tracker() { return dialogCanvas.slot.id; }
+    TextureSetup tracker() { return dialogCanvas.slot.setup(); }
 
     private record BoardKey(int revision,Appearance style) {}
     private record MorphKey(List<Integer> keys,boolean hot,Appearance style) {}
@@ -529,6 +529,7 @@ public final class MenuTextures implements AutoCloseable {
     }
     boolean keyboardCurrent() { return boardCurrent; }
     Identifier keyboard() { return keyboardCanvas.slot.id; }
+    TextureSetup keyboardSetup() { return keyboardCanvas.slot.setup(); }
     Identifier keyHighlight() { return keyHighlight.id; }
     Identifier keyboardMorph() { return morphCanvas.slot.id; }
 
@@ -558,7 +559,7 @@ public final class MenuTextures implements AutoCloseable {
         }));
         return key.equals(pickerCanvas.shown);
     }
-    Identifier picker() { return pickerCanvas.slot.id; }
+    TextureSetup picker() { return pickerCanvas.slot.setup(); }
 
     private record InputKey(String text,int caret,int anchor,double focus,Appearance style) {}
     private Canvas inputCanvas,cursorCanvas;

@@ -3,7 +3,6 @@ package nova.visuals;
 import java.awt.*;
 import java.awt.font.LineBreakMeasurer;
 import java.awt.font.TextAttribute;
-import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.text.AttributedString;
 import java.util.ArrayList;
@@ -105,12 +104,9 @@ final class FeatureHint {
             int height=112+lines.size()*38;
             boolean light=style.light();
             int accent=style.visibleAccent();
-            var card=new RoundRectangle2D.Double(2,2,WIDTH-4,height-4,44,44);
+            // WindowFrame rounds the corners and draws the outline.
             g.setColor(new Color(light?0xfafbff:0x19191b));
-            g.fill(card);
-            g.setColor(new Color(light?0xbec6d6:0x414144));
-            g.setStroke(new BasicStroke(2));
-            g.draw(card);
+            g.fillRect(0,0,WIDTH,height+4);
             g.setColor(new Color(0x20000000|accent,true));
             g.fillRoundRect(28,23,52,52,26,26);
             row.icon().draw(g,54,49,35,accent);

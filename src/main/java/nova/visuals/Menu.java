@@ -423,8 +423,7 @@ final class Menu {
 
     private void shell(int page,int hover) {
         box(0,0,WIDTH,HEIGHT,36,light?0xfafafd:0x0e0e0e);
-        stroke(1.5f,light?0xd5d6de:0x292929);
-        g.drawRoundRect(1,1,WIDTH-2,HEIGHT-2,72,72);
+        // menu_glass.fsh draws the outlines of the window, of the pane and the line below its header.
         sidebar(page,hover);
         Shape pane = new RoundRectangle2D.Double(530,15,1605,1369,52,52);
         g.setColor(new Color(light?0xffffff:0x060606));
@@ -432,9 +431,6 @@ final class Menu {
         g.setClip(pane);
         g.drawImage(light?LightBackground.CONTOURS:CONTOURS,530,115,null);
         g.setClip(null);
-        stroke(1.5f,light?0xbcc3d3:0x1b1b1b);
-        g.draw(pane);
-        g.drawLine(531,115,2134,115);
     }
 
     private void content(int page,int hover,int offset) {
@@ -925,10 +921,9 @@ final class Menu {
         int hover=dialog.hover,percent=dialog.scale();
         boolean single=widget==TrackerDialog.Widget.ARMOR || dialog.potions();
         int w=dialog.width(),h=dialog.height(),sy=dialog.sizeY(),ey=dialog.editY();
-        box(0,0,w,h,30,light?0xfafafd:0x141416);
-        g.setStroke(new BasicStroke(2));
-        g.setColor(dialogBorder(light));
-        g.drawRoundRect(1,1,w-2,h-2,58,58);
+        // WindowFrame rounds the corners and draws the outline. Paint past the end, so the last pixels stay solid.
+        g.setColor(new Color(light?0xfafafd:0x141416));
+        g.fillRect(0,0,w+6,h+6);
         int header=TrackerDialog.HEADER,cy=header/2,cx=dialog.closeX();
         if (dialog.uiSounds()) MenuIcon.SPEAKER.draw(g,50,cy,39,gearColor(false));
         else if (dialog.nametag()) MenuIcon.NAMETAG.draw(g,50,cy,39,gearColor(false));
@@ -1929,10 +1924,8 @@ final class Menu {
         int w=ColorPicker.W,h=ColorPicker.H, pad=ColorPicker.PAD, span=ColorPicker.SPAN;
         int svY=ColorPicker.SV_Y,svH=ColorPicker.SV_H,hy=ColorPicker.HUE_Y;
         int edge=light?0xb4bdd0:0x37373e;
-        box(2,2,w-4,h-4,32,light?0xffffff:0x101013);
-        g.setStroke(new BasicStroke(2));
-        g.setColor(dialogBorder(light));
-        g.drawRoundRect(3,3,w-6,h-6,62,62);
+        g.setColor(new Color(light?0xffffff:0x101013));
+        g.fillRect(0,0,w,h);
         label("Color picker",pad,41,30,SEMIBOLD,text);
         for(int i=-2;i<=2;i++) for(int j=-1;j<=1;j+=2)
             box(w/2+11*i-3,38+6*j,6,6,3,p.hover==ColorPicker.MOVE?secondary:light?0xb5bacb:0x555558);

@@ -18,32 +18,69 @@ float thickness(vec3 p) { return Look.x+Look.y*away(p); }
 void hide() { gl_Position=vec4(0.,0.,-2.,1.); }
 // Moves a point toward the eye, in blocks. It stays at the same place on the screen,
 // but the edge of the next block no longer cuts holes into it.
-float pull=0.;
+float pull=0.,most=.3;
 void show(vec3 view) {
     if(!flatView()) {
         float l=max(length(view),1e-4);
-        view*=1.-min(pull,.3*l)/l;
+        view*=1.-min(pull,most*l)/l;
     }
     gl_Position=ProjMat*vec4(view,1.);
 }
 
-vec3 path(float n) {
+// The aim in the first person. The real path lies in one plane with the eye, so on the screen it would run to the
+// crosshair and drop from there at a right angle.
+bool arched() { return State.x==AIM && !flatView() && dot(Place[0].xyz,Place[0].xyz)<1.; }
+// How far the line is beside the real path. It leaves that side slowly and ends exactly where the pearl falls,
+// which makes one round arc on the screen.
+vec3 arc(float n,vec3 p,float near) {
+    vec3 right=vec3(ModelViewMat[0][0],ModelViewMat[1][0],ModelViewMat[2][0]);
+    vec3 up=vec3(ModelViewMat[0][1],ModelViewMat[1][1],ModelViewMat[2][1]);
+    float q=1.-sqrt(clamp(n/END,0.,1.)),q2=q*q,k=length(Hand.xyz);
+    return (length(p)+k*near)/(length(Place[0].xyz)+k)*(right*dot(Hand.xyz,right)*q+up*dot(Hand.xyz,up)*q2*q2*q);
+}
+vec3 track(float n) {
     int leg=0;
     for(int i=1;i<4;i++) if(n>Speed[i].w) leg=i;
     float d=Place[leg].w,m=n-Speed[leg].w,s=d*(1.-pow(d,m))/(1.-d);
     vec3 p=Place[leg].xyz+Speed[leg].xyz*s;
     p.y-=.03*d/(1.-d)*(m-s);
+    return p;
+}
+vec3 path(float n) {
+    vec3 p=track(n);
     // The line leaves the hand and joins the path that starts at the eyes.
     float b=1.-clamp(n/Hand.w,0.,1.);
     if(State.x>.5) b*=1.-clamp(n/max(NOW,.001),0.,1.);
-    return p+Hand.xyz*b*b*b;
+    b*=b*b;
+    if(arched()) {
+        vec3 ahead=vec3(ModelViewMat[0][2],ModelViewMat[1][2],ModelViewMat[2][2]);
+        return p+ahead*dot(Hand.xyz,ahead)*b+arc(n,p,b);
+    }
+    return p+Hand.xyz*b;
 }
-vec3 heading(float n) { return normalize(path(n+.06)-path(max(n-.06,0.))); }
+// The arc is beside the real path, where a wall may stand. The same picture closer to the eye does not run into it.
+void clear(float n) {
+    if(!arched()) return;
+    vec3 p=track(n);
+    float beside=length(arc(n,p,0.));
+    most=.95;
+    pull=max(pull,length(path(n))*(1.-min(1.,.7/max(beside,1e-4))));
+}
+// The aim starts almost along the view, where a very short step is mostly rounding error.
+float nextStep() { return arched()?.2:.05; }
+vec3 heading(float n) { float d=arched()?.2:.06; return normalize(path(n+d)-path(max(n-d,0.))); }
 // Two strands wind around the path.
 vec3 strand(float n,float turn,float radius) {
+    if(arched()) {
+        // Only across the line as the eye sees it. A strand that comes straight at the eye would show sharp corners.
+        vec3 p=path(n),across=cross(heading(n),p);
+        return p+across*radius*sin(turn)/max(length(across),1e-5);
+    }
     vec3 up=normalize(cross(Side.xyz,heading(n)));
     return path(n)+radius*(cos(turn)*Side.xyz+sin(turn)*up);
 }
+// How far the strands of the aim have turned. Along the arc all turns look equally long.
+float wound(float n) { return arched()?min(END,40.)*sqrt(max(n,0.)/END):n*min(1.,55./END); }
 void strip(vec3 a,vec3 b,float side,float wide) {
     vec3 p=eyeSpace(a),across=cross(eyeSpace(b)-p,flatView()?vec3(0.,0.,-1.):normalize(p));
     float l=length(across);
@@ -79,7 +116,8 @@ void main() {
     if(id<LINES) {
         float t=(float(id)+(corner.x>0.?1.:0.))/float(LINES),tick,wide,strength;
         if(aim) {
-            tick=reach*t;
+            // The arc bends the most near the hand.
+            tick=reach*(arched()?t*t:t);
             wide=style==1?.5:style==2?.4:1.;
             // Thin at the hand, which is closer to the eyes than anything else.
             wide*=mix(.3,1.,smoothstep(0.,3.,tick));
@@ -93,7 +131,10 @@ void main() {
         // Three rays need more room than one.
         if(Color.r<0.) wide*=1.55;
         info=vec4(strength,aim?0.:1.,smoothstep(0.,1.5,reach-tick),0.);
-        if(aim) pull=.8*smoothstep(4.,1.,reach-tick);
+        if(aim) {
+            pull=.8*smoothstep(4.,1.,reach-tick);
+            clear(tick);
+        }
         // Where the path runs straight away from the eye, many of its pieces lie on one spot and would glitter.
         if(!flatView()) {
             vec3 at=path(tick);
@@ -101,7 +142,7 @@ void main() {
             info.x*=mix(.12,1.,open);
             wide*=mix(.45,1.,open);
         }
-        strip(path(tick),path(tick+.05),corner.y,wide);
+        strip(path(tick),path(tick+nextStep()),corner.y,wide);
         uv=vec2(tick,corner.y*SPREAD);
         return;
     }
@@ -118,18 +159,20 @@ void main() {
             float bright=pow(fract(tick/11.-CLOCK*1.5),5.);
             kind=DOT;
             info=vec4(Look.w*fade*(.75+.35*bright)*smoothstep(.3,2.,tick)*smoothstep(0.,1.2,reach-tick),tick/45.,0.,0.);
+            clear(tick);
             sprite(p,corner,thickness(p)*(4.2+2.4*bright)*mix(.45,1.,smoothstep(0.,5.,tick)));
             return;
         }
         if(aim && style!=1 || tail<=0.) { hide(); return; }
         float t=(float(id)+(corner.x>0.?1.:0.))/float(STRANDS),tick,radius,strength,wide,turn=float(which)*TAU*.5;
         if(aim) {
-            tick=reach*t;
+            tick=reach*(arched()?t*t:t);
             vec3 p=path(tick);
+            clear(tick);
             radius=(flatView()?.42:.055+.0042*away(p))*smoothstep(0.,5.,tick)*smoothstep(0.,3.,reach-tick);
             wide=.75;
             strength=Look.w*fade*smoothstep(.2,1.4,tick);
-            turn+=tick*min(1.,55./END)-CLOCK*4.;
+            turn+=wound(tick)-CLOCK*4.;
         } else {
             // They open up behind the pearl like a wake.
             tick=mix(max(0.,now-20.*tail),now,t);
@@ -139,7 +182,8 @@ void main() {
             turn+=tick*.85-CLOCK*3.;
         }
         info=vec4(strength,aim?0.:1.,1.,0.);
-        strip(strand(tick,turn,radius),strand(tick+.05,turn+.05*min(1.,55./END),radius),corner.y,wide);
+        float next=tick+nextStep();
+        strip(strand(tick,turn,radius),strand(next,turn+wound(next)-wound(tick),radius),corner.y,wide);
         // Not a braid of its own, only one of its colors.
         info.w=1.+float(which);
         uv=vec2(tick,corner.y*SPREAD);

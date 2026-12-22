@@ -91,8 +91,12 @@ public final class NovaScreen extends Screen {
         double factor=fit*scale.value()/100;
         w=Menu.WIDTH*factor;
         h=Menu.HEIGHT*factor;
-        x=(width-w)/2;
-        y=(height-h)/2;
+        // Whole pixels, or the edges of the window and the text would blur.
+        double pixel=minecraft.getWindow().getGuiScale();
+        w=Math.max(1,Math.round(w*pixel))/pixel;
+        h=Math.max(1,Math.round(h*pixel))/pixel;
+        x=Math.round((width-w)*.5*pixel)/pixel;
+        y=Math.round((height-h)*.5*pixel)/pixel;
         var bounds=DialogBounds.forMenu(x,y,factor);
         tracker.bounds(bounds);
         picker.bounds(bounds);
@@ -226,9 +230,7 @@ public final class NovaScreen extends Screen {
                     if (alpha>0) {
                         pose.pushMatrix();
                         pose.translate((float)picker.left(),(float)picker.top()).scale((float)picker.scale(),(float)picker.scale());
-                        graphics.blit(RenderPipelines.GUI_TEXTURED,textures.picker(),0,0,0f,0f,
-                                ColorPicker.W,ColorPicker.H,ColorPicker.W,ColorPicker.H,ColorPicker.W,ColorPicker.H,
-                                (alpha<<24)|0xffffff);
+                        WindowFrame.draw(textures.picker(),pose,2,ColorPicker.W,ColorPicker.H,ColorPicker.W,ColorPicker.H,32,alpha);
                         pose.popMatrix();
                     }
                 }
@@ -278,8 +280,7 @@ public final class NovaScreen extends Screen {
         var pose=g.pose();
         pose.pushMatrix();
         pose.translate((float)hint.left(),(float)hint.top(height));
-        g.blit(RenderPipelines.GUI_TEXTURED,texture,0,0,0f,0f,width,height,
-                width,height,width,FeatureHint.MAX_HEIGHT,alpha<<24|0xffffff);
+        WindowFrame.draw(texture,pose,2,width,height,width,FeatureHint.MAX_HEIGHT,22,alpha);
         pose.popMatrix();
     }
 
@@ -309,8 +310,7 @@ public final class NovaScreen extends Screen {
         // A new height takes effect together with its painting.
         if (height==tracker.height() || Double.isNaN(trackerTop)) trackerTop=tracker.top();
         pose.translate((float)tracker.left(),(float)trackerTop).scale((float)tracker.zoom());
-        g.blit(RenderPipelines.GUI_TEXTURED,textures.tracker(),0,0,0f,0f,
-                width,height,width,height,tracker.textureWidth(),tracker.textureHeight(),((int)Math.round(255*t)<<24)|0xffffff);
+        WindowFrame.draw(textures.tracker(),pose,0,width,height,tracker.textureWidth(),tracker.textureHeight(),30,(int)Math.round(255*t));
         if (tracker.columnX()>0) Minimap.preview(g,(float)t);
         if (tracker.potions()) tracker.preview.draw(g,style,(int)Math.round(255*t));
         if (tracker.arrows()) PlayerArrows.previews(g,(int)Math.round(255*t),style.accent());
@@ -347,8 +347,7 @@ public final class NovaScreen extends Screen {
         pose.pushMatrix();
         pose.translate((float)keyboard.left(),(float)keyboard.top()).scale((float)keyboard.scale(),(float)keyboard.scale());
         int width=ShortcutDialog.W,height=ShortcutDialog.H;
-        if (amount==1) g.blit(RenderPipelines.GUI_TEXTURED,board,0,0,0f,0f,
-                width,height,width,height,width,height,0xffffffff);
+        if (amount==1) WindowFrame.draw(textures.keyboardSetup(),pose,2,width,height,width,height,46,255);
         for (var cap:keyboard.keys()) drawKeyHover(g,cap,amount);
         for (var cap:ShortcutDialog.ACTIONS) drawKeyHover(g,cap,amount);
         pose.popMatrix();

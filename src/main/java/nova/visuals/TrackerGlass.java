@@ -82,7 +82,7 @@ public final class TrackerGlass {
     }
 
     static void inventory(Matrix3x2f pose) {
-        draw(pose,0,1,12,-3,-3,InventoryHud.W+3,InventoryHud.H+3);
+        draw(whole(pose,InventoryHud.W,InventoryHud.H),0,1,12,-3,-3,InventoryHud.W+3,InventoryHud.H+3);
     }
 
     static void armor(Matrix3x2f pose,boolean top,double docked,int count) {
@@ -108,7 +108,17 @@ public final class TrackerGlass {
     static void card(Matrix3x2f pose,Card card,int width,double visibility) {
         // Bit 6 with shape 0 selects a free card. Bits 4 and 5 carry its kind.
         int w=card.fit(width);
-        draw(pose,w/(255.0*card.step),visibility,64|card.ordinal()<<4,-3,-3,w+3,card.height+3);
+        // A tag follows a moving player and a card on its way moves smoothly. What stands still has a sharp, even outline.
+        var place=card==Card.TAG || visibility<1?pose:whole(pose,w,card.height);
+        draw(place,w/(255.0*card.step),visibility,64|card.ordinal()<<4,-3,-3,w+3,card.height+3);
+    }
+
+    /** Puts all four sides on whole pixels. Between two pixels one side would look thicker than the other. */
+    private static Matrix3x2f whole(Matrix3x2f pose,float w,float h) {
+        float unit=Minecraft.getInstance().getWindow().getGuiScale();
+        float x=Math.round(pose.m20()*unit)/unit,y=Math.round(pose.m21()*unit)/unit;
+        float right=Math.round((pose.m20()+w*pose.m00())*unit)/unit,bottom=Math.round((pose.m21()+h*pose.m11())*unit)/unit;
+        return new Matrix3x2f((right-x)/w,0,0,(bottom-y)/h,x,y);
     }
 
     static TextureSetup menu(Matrix3x2f pose,TextureSetup shell) {

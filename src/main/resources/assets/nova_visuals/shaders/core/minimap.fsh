@@ -29,6 +29,6 @@ void main() {
     float aa=max(fwidth(edge),.001);
     float mask=clamp(.5-edge/aa,0.,1.);
     scene*=1.-.19*smoothstep(-17.,.0,edge);
-    scene+=vec3(.17)*clamp(.5+(edge+.95)/aa,0.,1.);
+    scene+=vec3(.06)*clamp(.5+(edge+.95)/aa,0.,1.);
     fragColor=vec4(scene,mask)*vertexColor*ColorModulator;
 }

@@ -226,7 +226,7 @@ public final class WatermarkHud {
         for (int i=0;i<look.segments.size();i++) {
             var part=look.segments.get(i);
             if (i>0) {
-                if (paint) HudPaint.divider(g,light,at+GAP,0,18);
+                if (paint) HudPaint.slash(g,light,at+GAP,0,11);
                 at+=2*GAP;
             }
             if (part.icon!=null) {

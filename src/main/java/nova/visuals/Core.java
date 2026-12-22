@@ -100,7 +100,7 @@ public final class Core implements Hooks {
                 JumpPulseRenderer.PIPELINE,BlockOutline.FILL,BlockOutline.PREVIEW,
                 EffectPreviews.AVATAR,Hands.PIPELINE,HandLayer.RESOLVE,EffectPreviews.BACKLIGHT,
                 TrackerPipelines.capture,TrackerPipelines.blur,TrackerPipelines.glass,TrackerPipelines.arrows,
-                TrackerPipelines.menuGlass,Minimap.TERRAIN,Minimap.MARKER,TrackerPipelines.minimap,
+                TrackerPipelines.menuGlass,TrackerPipelines.window,Minimap.TERRAIN,Minimap.MARKER,TrackerPipelines.minimap,
                 TrackerPipelines.grid,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,
                 TrackerPipelines.face,TrackerPipelines.health,TrackerPipelines.gear);
     }

@@ -70,7 +70,7 @@ A window is 760 wide with a header of 92. The content is 696 wide, from x=32 to 
 ## HUD widgets and notifications
 
 - The background is the frosted glass of `TrackerGlass`. It follows the common `Widget blur`, the theme and the light from above. No own backgrounds, no own blur, no own opacity slider.
-- Corners of 14 to 19, thin dividers between parts, small icons in the accent color.
+- Corners of 14 to 19, a barely visible outline, a thin slash (`HudPaint.slash`) between the parts of a line, small icons in the accent color.
 - No glow around logos, text or cards, no gradients on text, no thick colored borders.
 - A widget has a size, can be moved in the layout editor and stays on the screen.
 - Notifications have an icon tile, a title, one short line, and the state on the right (a switch or a number). The same event updates the card that is already shown, it does not add another one.

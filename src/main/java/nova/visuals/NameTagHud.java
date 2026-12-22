@@ -298,7 +298,7 @@ public final class NameTagHud {
         HudPaint.text(g,nameFont,look.name,HudPaint.ink(light),at,cy);
         at+=name;
         if (health!=null) {
-            HudPaint.divider(g,light,at+12,cy,16);
+            HudPaint.slash(g,light,at+12,cy,9.5);
             int color=look.absorption>0?(light?0x986214:0xffdb79)
                     :look.health<=60?HudPaint.warning(light)
                     :look.health<=120?(light?0x915200:0xffca5c)

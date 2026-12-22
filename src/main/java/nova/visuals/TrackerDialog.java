@@ -189,7 +189,9 @@ final class TrackerDialog {
         return -1;
     }
     private int hit(double mx,double my) {
-        double px=(mx-left())/zoom(),py=(my-top())/zoom();
+        return hitLocal((mx-left())/zoom(),(my-top())/zoom());
+    }
+    int hitLocal(double px,double py) {
         if (px<0 || py<0 || px>width() || py>height()) return -1;
         if (Math.abs(px-closeX())<31 && Math.abs(py-HEADER/2)<31) return CLOSE;
         if (fog() && Math.abs(px-525)<60 && Math.abs(py-HEADER/2)<25) return TrailPanel.RESET;

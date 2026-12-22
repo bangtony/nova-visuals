@@ -236,6 +236,8 @@ public final class PearlRenderer {
     private static long asked;
     private static double[] bodies=NOBODY;
     private static boolean crowd;
+    /** Which hand held the pearl last. The line fades out there, also when the pearl is already gone. */
+    private static boolean inMain=true;
     private static final Vector3f hand=new Vector3f();
 
     private PearlRenderer() {}
@@ -359,8 +361,11 @@ public final class PearlRenderer {
             fade=toward(fade,1,dt/.1f);
             grow=toward(grow,1,dt/.5f);
         }
-        var stack=main?player.getMainHandItem():player.getOffhandItem();
-        dim=toward(dim,player.getCooldowns().isOnCooldown(stack)?.4f:1,dt/.25f);
+        if(main || other) {
+            inMain=main;
+            var stack=main?player.getMainHandItem():player.getOffhandItem();
+            dim=toward(dim,player.getCooldowns().isOnCooldown(stack)?.4f:1,dt/.25f);
+        }
 
         // The server starts the pearl a little below the eyes and adds the movement of the player.
         double height=player.getEyeHeight();
@@ -428,7 +433,7 @@ public final class PearlRenderer {
         aim.strength=fade;
         aim.opacity=OPACITY.value*.01f*dim;
         aim.blend=7;
-        hand(mc,state,player.getMainArm()==HumanoidArm.RIGHT==main,partial,x,y,z);
+        hand(mc,state,player.getMainArm()==HumanoidArm.RIGHT==inMain,partial,x,y,z);
     }
     /** One place for both kinds of path: the hand has already prepared it by the time of the first throw. */
     private static CompletableFuture<PearlPath.Hit> search(ClientLevel world,double x,double y,double z,double vx,double vy,double vz,double[] around,double[] own) {

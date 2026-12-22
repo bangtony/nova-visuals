@@ -57,7 +57,7 @@ final class UiSounds {
 
     static final int PACK_H=112, ENABLE_Y=138, PACK_Y0=258, PACK_Y1=382, VOL_Y=482, PREVIEW_Y=634, DIALOG_H=708;
     static final int BARS=26;
-    static final int ENABLE=7600, PACK=7610, TRACK=7620, LESS=7621, MORE=7622, PREVIEW=7630;
+    static final int ENABLE=7600, PACK=7610, TRACK=7620, LESS=7630, MORE=7640, PREVIEW=7650;
 
     private static final int POOL=4;
     private static final long CLICK_COOLDOWN_NS=45_000_000L;

@@ -68,6 +68,6 @@ void main() {
     }
     float rim=clamp(0.5+(edge+1.1)/aa,0.0,1.0);
     frosted+=vec3(0.028)*(1.0-clamp(p.y/panelHeight,0.0,1.0));
-    frosted+=vec3(rim*mix(0.105,-0.10,light));
+    frosted+=vec3(rim*mix(0.042,-0.042,light));
     fragColor=vec4(frosted,coverage*vertexColor.a*opacity)*ColorModulator;
 }

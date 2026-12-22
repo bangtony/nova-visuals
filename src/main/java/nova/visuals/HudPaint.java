@@ -49,9 +49,10 @@ final class HudPaint {
     }
     private static boolean isDigit(char c) { return c>='0' && c<='9'; }
 
-    static void divider(Graphics2D g,boolean light,double x,double cy,double height) {
-        g.setColor(new Color(light?0x2c1c1e2c:0x2effffff,true));
-        g.setStroke(new BasicStroke(1.4f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-        g.draw(new Line2D.Double(x,cy-height*.5,x,cy+height*.5));
+    /** A thin slash between two parts of a line, a little lower than the capital letters next to it. */
+    static void slash(Graphics2D g,boolean light,double x,double cy,double height) {
+        g.setColor(new Color(light?0x591c1e2c:0x57ffffff,true));
+        g.setStroke(new BasicStroke(1.1f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        g.draw(new Line2D.Double(x-height*.18,cy+height*.5,x+height*.18,cy-height*.5));
     }
 }
