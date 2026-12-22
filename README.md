@@ -61,10 +61,6 @@ Press a preview card to choose a style. The first row has **Outline**, **Stars**
 
 Turn on **Crosshair** to replace the standard sight with **Cross**, **T-Shape** or **Circle**. **Dynamic** opens it while you swing, sprint or jump, and **Target tint** colors it over a mob or a player. Length, thickness, gap, expansion, opacity and color can be changed. The attack indicator of the game stays.
 
-## Visuals → First Person → Frame Warp
-
-An experimental option, off by default. Just before a frame is shown, the finished picture of the world is turned by the latest mouse movement, so that the view follows the mouse sooner. Only the picture moves: the aim and everything sent to the server stay the same. Fast turns may bend the edges of the screen.
-
 ## HUD → Inventory
 
 Turn on **Inventory** in the **HUD** tab. The three upper rows repeat the layout of the 27 inventory slots. The lower row shows the 9 hotbar slots. All 36 cells have a background with 4% opacity. The selected slot is highlighted with the accent color. The count is shown for stacks of two or more items.

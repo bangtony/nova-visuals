@@ -40,7 +40,6 @@ final class MenuSearch {
         index.add(new Hit(Menu.PLAYERS,1,"Auras","visuals players eclipse inferno sanctum tempest sakura aegis fire lightning shield aura аура аури ауры полум’я блискавки сакура щит"));
         index.add(new Hit(Menu.PLAYERS,2,"Jump Pulse","visuals players ripple mosaic solar vortex lotus runes jump landing circle wave blocks стрибок стрибки приземлення хвиля пульс коло прыжок приземление волна"));
         index.add(new Hit(Menu.PLAYERS,3,"NameTag","visuals players nametag nick name tag f5 third person blur health ник неймтег имя над головой ф5"));
-        index.add(new Hit(Menu.FIRST_PERSON,Menu.WARP_ROW,"Frame Warp","experimental first person camera mouse latency reprojection задержка мышь камера репроекция"));
         index.add(new Hit(Menu.FIRST_PERSON,3,"Crosshair","visuals first person sight dot reticle dynamic target прицел приціл перекрестие точка"));
         index.add(new Hit(Menu.FIRST_PERSON,2,"Player Arrows","visuals first person direction indicator pointer smooth follow стрілки напрямок гравці стрелки игроки"));
         index.add(new Hit(Menu.FIRST_PERSON,1,"Block Outline","visuals first person block highlight glow обводка блока контур підсвічування подсветка"));

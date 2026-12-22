@@ -28,7 +28,6 @@ final class HudSettings {
     static { load(); }
 
     static void load() {
-        FrameWarp.enabled=false;
         style=Appearance.load(CONFIG.resolve("nova-visuals.properties"));
         if (Files.isRegularFile(FILE)) {
             var values=new Properties();
@@ -52,7 +51,6 @@ final class HudSettings {
                 WatermarkHud.load(values);
                 TimeWeather.load(values);
                 CrosshairHud.load(values);
-                FrameWarp.enabled=Boolean.parseBoolean(values.getProperty("frameWarp","false"));
                 SmoothUi.load(values);
                 NotificationsHud.load(values);
                 NameTagHud.load(values);
@@ -152,7 +150,6 @@ final class HudSettings {
         WatermarkHud.save(values);
         TimeWeather.save(values);
         CrosshairHud.save(values);
-        values.setProperty("frameWarp",Boolean.toString(FrameWarp.enabled));
         SmoothUi.save(values);
         NotificationsHud.save(values);
         NameTagHud.save(values);

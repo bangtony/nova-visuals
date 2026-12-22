@@ -9,7 +9,7 @@ public final class FirstPersonTest {
         assert Menu.adjacentPage(Menu.PLAYERS,1)==page;
         assert Menu.adjacentPage(page,1)==Menu.HUD;
         assert Menu.activeLink(Menu.VISUALS,page) && Menu.activeLink(page,page);
-        assert Menu.rowCount(Menu.PLAYERS)==4 && Menu.rowCount(page)==5;
+        assert Menu.rowCount(Menu.PLAYERS)==4 && Menu.rowCount(page)==4;
         String[] titles={"Hands","Block Outline"};
         for (int i=0;i<titles.length;i++) {
             int x=Menu.switchX(i), y=Menu.cellY(i);

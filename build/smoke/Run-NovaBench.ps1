@@ -161,17 +161,6 @@ public final class StandaloneSmoke {
             }
         }
         private boolean moving,swapped,mid;
-        private long warpStart;
-        private int turns;
-        // Alternate small turns in this isolated SDL queue only. No desktop mouse input.
-        private void turn(Minecraft mc) {
-            try(var e=org.lwjgl.sdl.SDL_Event.calloc()) {
-                e.motion().type(org.lwjgl.sdl.SDLEvents.SDL_EVENT_MOUSE_MOTION)
-                    .windowID(org.lwjgl.sdl.SDLVideo.SDL_GetWindowID(mc.getWindow().handle()))
-                    .xrel((turns++&1)==0?4:-4);
-                if(!org.lwjgl.sdl.SDLEvents.SDL_PushEvent(e)) throw new AssertionError("SDL motion");
-            }
-        }
         private void command(Minecraft mc,String... lines) {
             var server=mc.getSingleplayerServer();
             server.execute(()->{ var src=server.createCommandSourceStack().withSuppressedOutput();
@@ -179,16 +168,6 @@ public final class StandaloneSmoke {
         }
         private void configure(Minecraft mc,String scene) throws Exception {
             boolean all=scene.equals("all");
-            boolean warp=scene.equals("warp");
-            try {
-                put("FrameWarp","enabled",warp);
-                var type=Class.forName("nova.visuals.FrameWarp");
-                var reset=type.getDeclaredMethod("release"); reset.setAccessible(true); reset.invoke(null);
-                if(warp) {
-                    warpStart=((java.lang.reflect.Field)field("FrameWarp","draws")).getLong(null);
-                    turns=0;
-                }
-            } catch(ClassNotFoundException old) { if(warp) throw old; }
             if(Boolean.getBoolean("nova.freeze")) {
                 put("Aurora","speed",0); put("Aurora","elapsed",37.25);
                 for(var e:Class.forName("nova.visuals.WorldEffect").getEnumConstants()) {
@@ -327,7 +306,6 @@ public final class StandaloneSmoke {
                 double t=(now-start)*1e-9;
                 if(moving && t<Integer.getInteger("nova.seconds")-1.2) mc.player.setPos(327.5+6*Math.cos(t*1.1),110,291.5+6*Math.sin(t*1.1));
                 String now0=scenes[scene];
-                if(now0.equals("warp") || now0.equals("warpOff")) turn(mc);
                 if(Boolean.getBoolean("nova.mid") && !mid && t>Integer.getInteger("nova.seconds")-1.) { mid=true; shot(mc,now0+"-mid"); }
                 if(now0.equals("churn")) {
                     double end=Integer.getInteger("nova.seconds")-4;
@@ -352,11 +330,6 @@ public final class StandaloneSmoke {
                     long gpu=timer.get(); if(gpu>0) { gpuTotal+=gpu; gpuCount++; } }
                 prev=frame;
                 if(t<Integer.getInteger("nova.seconds"))return;
-                if(now0.equals("warp")) {
-                    long draws=((java.lang.reflect.Field)field("FrameWarp","draws")).getLong(null)-warpStart;
-                    System.out.println("NOVA_SMOKE warp passes "+draws+" for "+turns+" motion samples");
-                    if(draws<10 || draws<turns/2) throw new AssertionError("Frame Warp not active for enough samples");
-                }
                 times.sort(Long::compare);
                 System.out.printf(java.util.Locale.ROOT,"NOVA_SMOKE %-10s FPS %6.1f cpu50 %.3f cpu99 %.3f gpu %.3f ms%n",scenes[scene],frames/count,
                     times.get(times.size()/2)*1e-6,times.get(times.size()*99/100)*1e-6,gpuTotal*1e-6/Math.max(1,gpuCount));

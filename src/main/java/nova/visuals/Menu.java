@@ -82,7 +82,6 @@ final class Menu {
         new Row(MenuIcon.NAMETAG,"NameTag",
                 "Show a frosted-glass nametag with blur, logo and health above your head in F5 and over other players.")
     };
-    static final int WARP_ROW=4;
     private static final Row[] FIRST_ROWS={
         new Row(MenuIcon.HANDS,"Hands",
                 "Hold a cosmetic knife in your empty main hand in first person. Press F to spin it or Shift + F to swap hands."),
@@ -91,9 +90,7 @@ final class Menu {
         new Row(MenuIcon.ARROWS,"Player Arrows",
                 "Follow nearby players around your crosshair. An arrow below the crosshair points behind you."),
         new Row(MenuIcon.CROSSHAIR,"Crosshair",
-                "Replace the vanilla crosshair with a dynamic customizable sight that expands on swing or sprint and highlights targets."),
-        new Row(MenuIcon.WARP,"Frame Warp",
-                "Preview late mouse turns in first person. Only the world moves. Aim updates normally. Fast turns may bend the edges.")
+                "Replace the vanilla crosshair with a dynamic customizable sight that expands on swing or sprint and highlights targets.")
     };
     private static final Row[] COMBAT_ROWS={
         new Row(MenuIcon.TARGET,"Enemy tracker",
@@ -896,7 +893,6 @@ final class Menu {
     }
 
     private static int gearId(int page,int i) {
-        if (page==FIRST_PERSON && i==WARP_ROW) return -1;
         return page==VISUALS?worldGear(i):page==FIRST_PERSON && i==0?CUSTOMIZE:GEAR_IDS[i];
     }
 
@@ -907,10 +903,6 @@ final class Menu {
     }
 
     private void gear(int page,int i,int hover,int x,int y) {
-        if (page==FIRST_PERSON && i==WARP_ROW) {
-            centeredControl("Experimental",x+GEARS_W/2,y,27,muted);
-            return;
-        }
         boolean hands=page==FIRST_PERSON && i==0;
         boolean hot=hover==gearId(page,i);
         box(x,y-ACTION_H/2,GEARS_W,ACTION_H,18,gridControlColor(hot));

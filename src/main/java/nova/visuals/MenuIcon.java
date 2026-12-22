@@ -12,7 +12,7 @@ enum MenuIcon {
     CLOCK, RAIN, FOG, SUN, SPARKLES, LEAF, SLIDERS, NEBULA,
     EXPAND, DROPPER, KEY, HUD, TARGET, MOVE, ARMOR, INVENTORY, PERSON, SWORDS, POTION, PLAYERS, TRAILS, AURAS, HANDS, BLOCK, ARROWS, JUMP_PULSE, CONSTELLATIONS, SHATTER, PEARL,
     BELL, WATERMARK, SMOOTH, NAMETAG, CROSSHAIR, WEATHER, KNIFE,
-    LOGO, TITLE, PING, GAUGE, PIN, SPEED, HEART, SWITCH, CORNER, DOT, RING, PULSE, HOTBAR, CHAT, WALK, SPEAKER, WARP, OPEN, CLOSE, TAB, CURSOR, SWITCH_OFF;
+    LOGO, TITLE, PING, GAUGE, PIN, SPEED, HEART, SWITCH, CORNER, DOT, RING, PULSE, HOTBAR, CHAT, WALK, SPEAKER, OPEN, CLOSE, TAB, CURSOR, SWITCH_OFF;
 
     void draw(Graphics2D target,int cx,int cy,int size,int ink) { draw(target,cx,cy,(double)size,ink); }
     void draw(Graphics2D target,double cx,double cy,double size,int ink) {
@@ -178,14 +178,6 @@ enum MenuIcon {
                 p.quadTo(17.6,12,15.2,15);
                 p.moveTo(18.2,6);
                 p.quadTo(23,12,18.2,18);
-            }
-            case WARP -> {
-                // A frame and its slightly turned copy.
-                g.draw(new java.awt.geom.RoundRectangle2D.Double(2,7.5,14.5,11,4,4));
-                p.moveTo(7.5,4.5);
-                p.lineTo(19,4.5);
-                p.quadTo(22,4.5,22,7.5);
-                p.lineTo(22,14.5);
             }
             case OPEN, CLOSE -> {
                 g.draw(new java.awt.geom.RoundRectangle2D.Double(3,3,18,18,6,6));
