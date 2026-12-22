@@ -15,6 +15,7 @@ layout(location=2) flat out vec4 lamp[LAMPS]; // place in the unit space of the 
 layout(location=8) flat out vec3 hueA;        // from the core color to the edge color
 layout(location=9) flat out vec3 hueB;
 const float TAU=6.28318530718;
+#include <nova_visuals:flight.glsl>
 vec2 unit(float a) { return vec2(cos(a),sin(a)); }
 vec3 polar(float a,float r,float y) { vec2 p=unit(a)*r; return vec3(p.x,y,p.y); }
 vec3 orbit(float i,float a,float t) {
@@ -72,6 +73,10 @@ void main() {
             float cycle=fract(i/6.+t*.12);
             l=vec4(polar(i*2.399-t*1.24,.88,.15+1.7*cycle),.72*smoothstep(0.,.18,cycle)*(1.-smoothstep(.7,1.,cycle)));
             h=.5+.5*sin(i*2.+t*.6);
+        } else if(mode==6) {
+            // Every third bat carries a lamp.
+            Flight f=flight(3.*i,t);
+            l=vec4(place(f,f.time),.62*f.size);
         } else {
             // A calm light comes from the whole shield. It only breathes a little.
             float up=k<3?-.72:.35;

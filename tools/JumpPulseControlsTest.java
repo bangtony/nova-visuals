@@ -7,14 +7,10 @@ import static nova.visuals.TrailPanel.*;
 /** Only the Jump Pulse card, controls and persisted options. Run with -ea. */
 public final class JumpPulseControlsTest {
     public static void main(String[] args) {
-        int x=Menu.switchX(2),y=Menu.cellY(2);
-        assert Menu.rowCount(Menu.PLAYERS)==3;
-        assert "Jump Pulse".equals(Menu.featureAt(Menu.PLAYERS,x,y+Menu.SWITCH_Y).title());
-        assert Menu.controlAt(Menu.PLAYERS,x,y+Menu.ACTION_Y)==Menu.POTION_GEAR;
         var search=new MenuSearch();
         search.insert("Jump Pulse",1L);
         var hit=search.results.getFirst();
-        assert hit.page()==Menu.PLAYERS && hit.index()==2;
+        assert hit.studio() && Studio.WIDGETS[hit.index()-1]==TrackerDialog.Widget.JUMP_PULSE;
 
         Properties p=new Properties();
         JumpPulse.load(p);

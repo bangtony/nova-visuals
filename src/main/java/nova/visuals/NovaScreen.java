@@ -21,16 +21,19 @@ public final class NovaScreen extends Screen {
     // The World switches share their animation state across menu sessions.
     private static final Toggle[] toggles = Menu.toggles();
     private final Toggle[] combatToggles={new Toggle(HudSettings.enabled()),new Toggle(Constellations.enabled),new Toggle(Shatter.enabled),new Toggle(PearlHelper.enabled)};
-    private final Toggle[] trailToggles={new Toggle(Trails.enabled),new Toggle(Auras.enabled),new Toggle(JumpPulse.enabled),new Toggle(NameTagHud.enabled),new Toggle(Wings.enabled)};
-    private final Toggle[] firstToggles={new Toggle(Hands.enabled),new Toggle(BlockOutline.enabled),
-            new Toggle(ArrowPanel.enabled),new Toggle(CrosshairHud.enabled)};
+    private final Toggle[] playerToggles={new Toggle(NameTagHud.enabled)};
+    private final Toggle[] firstToggles={new Toggle(BlockOutline.enabled),new Toggle(ArrowPanel.enabled),new Toggle(CrosshairHud.enabled)};
     private final Toggle[] hudToggles={new Toggle(HudSettings.inventory()),new Toggle(HudSettings.armor()),new Toggle(PotionHud.enabled),new Toggle(Minimap.enabled),new Toggle(WatermarkHud.enabled),new Toggle(SmoothUi.enabled),new Toggle(NotificationsHud.enabled)};
     private final TrackerDialog tracker=new TrackerDialog();
-    // The same switches as on the cards of these cosmetics.
-    private final Toggle[] studioToggles={trailToggles[0],trailToggles[1],trailToggles[2],trailToggles[4],firstToggles[0]};
+    /** In the order of Studio.NAMES. */
+    private final Toggle[] studioToggles={new Toggle(Trails.enabled),new Toggle(Auras.enabled),new Toggle(JumpPulse.enabled),new Toggle(Wings.enabled),new Toggle(Hands.enabled)};
     private Studio studio;
     /** The settings that open in the studio as soon as the previous ones have closed. */
     private TrackerDialog.Widget following;
+    /** The search result that grows into the Studio: its card on the page and in the picture of the list. */
+    private record Entrance(double top,int width,double height,int source) {}
+    private Entrance entrance;
+    private static final double GROWTH=350,CONTROLS_AT=240;
 
     private long lastFrame;
     private int pressed = -1;
@@ -169,9 +172,10 @@ public final class NovaScreen extends Screen {
         if (draggingGlass) control=editingOpacity?Menu.OPACITY:Menu.BLUR;
         if (picker.open) control=Menu.PALETTE_OPEN;
         if (transition!=null || control<Menu.SIZE_CONTROL) control=-1;
-        if ((page==Menu.FIRST_PERSON || page==Menu.STUDIO) && firstToggles[0].isOn()!=Hands.enabled) firstToggles[0].flip();
+        // The Equip button switches the knife on as well.
+        if (page==Menu.STUDIO && studioToggles[Studio.HANDS].isOn()!=Hands.enabled) studioToggles[Studio.HANDS].flip();
         if (page==Menu.STUDIO) advanceStudio(frame,(mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h,covered || picker.open);
-        Toggle[] switches=page==Menu.FIRST_PERSON?firstToggles:page==Menu.PLAYERS?trailToggles:page==Menu.HUD?hudToggles:page==Menu.COMBAT?combatToggles:toggles;
+        Toggle[] switches=page==Menu.FIRST_PERSON?firstToggles:page==Menu.PLAYERS?playerToggles:page==Menu.HUD?hudToggles:page==Menu.COMBAT?combatToggles:toggles;
         double percent=page==Menu.COMBAT?HudSettings.scale():scale.preview();
         if (page==Menu.VISUALS) refreshSwitches(switches,row(mx,my),frame);
         if (Menu.widgetPage(page)) refreshSwitches(switches,Menu.switchIndex(control),frame);
@@ -337,21 +341,23 @@ public final class NovaScreen extends Screen {
         if (tracker.smoothUi()) SmoothUi.preview(g,t);
         if (tracker.crosshair()) CrosshairHud.preview(g,t);
         if (tracker.nametag()) {
-            EffectPreviews.person(g,380,Menu.STAGE_Y+NameTagHud.STAGE_H,(int)Math.round(255*t),style.light());
+            EffectPreviews.person(g,380,Menu.STAGE_Y+NameTagHud.STAGE_H,(int)Math.round(255*t));
             NameTagHud.preview(g,t);
         }
         if (tracker.outline()) OutlinePanel.previews(g,(int)Math.round(255*t),BlockOutline.custom<0?style.accent():BlockOutline.custom);
         if (tracker.wings()) {
             if (textures.trackerFold()==0) EffectPreviews.wings(g,32,Menu.STAGE_Y,(int)Math.round(255*t));
         }
-        else if (tracker.playerEffect() && !tracker.studio()) EffectPreviews.submit(g,tracker,(int)Math.round(255*t),style.light());
+        else if (tracker.playerEffect() && !tracker.studio()) EffectPreviews.submit(g,tracker,textures.trackerTab(),(int)Math.round(255*t),style.light());
         if (highlighted!=null && t==1) drawResultHighlight(g,now);
         pose.popMatrix();
     }
 
     private void advanceStudio(long now,double px,double py,boolean covered) {
         if (studio==null) studio=new Studio();
-        if (following!=null && !tracker.visible()) {
+        // The settings come after the stage has grown out of the search.
+        boolean grown=entrance==null || openedAt!=0 && (now-openedAt)*1e-6>=CONTROLS_AT;
+        if (following!=null && !tracker.visible() && grown) {
             tracker.show(following);
             tracker.dock(Studio.RIGHT,Studio.Y+Studio.H*.5);
             following=null;
@@ -362,21 +368,56 @@ public final class NovaScreen extends Screen {
     }
 
     private void drawStudio(GuiGraphicsExtractor g,double ms) {
-        if (openedAt==0) return;
-        double opacity=PageMotion.stageOpacity(ms,opening);
+        if (openedAt==0) {
+            if (entrance!=null) drawEntrance(g,0,0);
+            return;
+        }
+        double opacity=PageMotion.stageOpacity(ms-(entrance==null?0:CONTROLS_AT),opening);
         int alpha=(int)Math.round(255*opacity);
+        if (entrance!=null) {
+            double p=ThemeTransition.radiusFraction(ms/GROWTH);
+            drawEntrance(g,ms,p);
+            if (p>=1 && alpha==255) entrance=null;
+        } else {
+            if (alpha==0) return;
+            g.nextStratum();
+            StudioRenderer.submit(g,studio,alpha,motion.shell(),Studio.X,Studio.Y,Studio.W,Studio.H,Studio.RADIUS,Studio.OVER);
+        }
         if (alpha==0) return;
-        g.nextStratum();
-        StudioRenderer.submit(g,studio,alpha);
         var controls=textures.studio(new Menu.StudioLook(studio.hover,studio.open(),
                 following==TrackerDialog.Widget.STUDIO || following==null && tracker.isOpen() && tracker.studio(),Studio.pose,Studio.spin,style),studioToggles);
         if (controls==null) return;
         g.nextStratum();
         var pose=g.pose();
         pose.pushMatrix();
+        var shell=motion.shell();
+        pose.translate(shell.x(),shell.y()).scale(shell.zoom(),shell.zoom());
         pose.translate((float)studio.dockX(),(float)(Studio.DOCK_Y+16*(1-opacity)));
         g.blit(RenderPipelines.GUI_TEXTURED,controls,0,0,0f,0f,Studio.DOCK_W,Studio.DOCK_H,Studio.DOCK_W,Studio.DOCK_H,
                 Studio.DOCK_W,Studio.DOCK_H,alpha<<24|0xffffff);
+        pose.popMatrix();
+    }
+
+    /** The card of the result becomes the stage: it grows into its place, and the scene comes through its picture. */
+    private void drawEntrance(GuiGraphicsExtractor g,double ms,double p) {
+        double x=MenuSearch.LEFT+MenuSearch.ROW_X,y=entrance.top,width=entrance.width,height=entrance.height;
+        x+=(Studio.X-x)*p;
+        y+=(Studio.Y-y)*p;
+        width+=(Studio.W-width)*p;
+        height+=(Studio.H-height)*p;
+        int scene=(int)Math.round(255*Math.clamp(ms/110,0.0,1.0)),card=(int)Math.round(255*Math.clamp(1-(ms-10)/100,0.0,1.0));
+        g.nextStratum();
+        if (scene>0) StudioRenderer.submit(g,studio,scene,motion.shell(),x,y,width,height,
+                MenuSearch.STAGE_RADIUS+(Studio.RADIUS-MenuSearch.STAGE_RADIUS)*p,Studio.OVER*p);
+        var results=card==0?null:textures.results(search,style);
+        if (results==null) return;
+        g.nextStratum();
+        var pose=g.pose();
+        pose.pushMatrix();
+        pose.translate((float)x,(float)(y+(height-entrance.height)*.5));
+        int h=(int)entrance.height;
+        g.blit(RenderPipelines.GUI_TEXTURED,results,0,0,MenuSearch.ROW_X,entrance.source,
+                entrance.width,h,entrance.width,h,MenuSearch.WIDTH,MenuSearch.PICTURE,card<<24|0xffffff);
         pose.popMatrix();
     }
 
@@ -384,11 +425,7 @@ public final class NovaScreen extends Screen {
     private void studioAction(int action) {
         if (action>=Studio.TILE && action<Studio.TILE+Studio.NAMES.length || action==Studio.SETUP) {
             var widget=action==Studio.SETUP?TrackerDialog.Widget.STUDIO:Studio.WIDGETS[action-Studio.TILE];
-            finishPicker();
-            picker.progress=0;
-            boolean same=following==widget || following==null && tracker.isOpen() && tracker.widget()==widget;
-            if (tracker.isOpen()) tracker.hide();
-            following=same?null:widget;
+            openInStudio(inStudio(widget)?null:widget);
         } else if (action>=Studio.SWITCH && action<Studio.SWITCH+Studio.NAMES.length) switchCosmetic(action-Studio.SWITCH);
         else if (action>=Studio.POSE && action<Studio.POSE+Studio.POSES.length) {
             if (Studio.pose!=action-Studio.POSE) UiSounds.play(UiSounds.Kind.TAB);
@@ -403,6 +440,16 @@ public final class NovaScreen extends Screen {
             if (action==Studio.FLIP) studio.flip();
             else studio.front();
         }
+    }
+    private boolean inStudio(TrackerDialog.Widget widget) {
+        return following==widget || following==null && tracker.isOpen() && tracker.widget()==widget;
+    }
+    /** Closes the open settings and then opens these, if there are any. */
+    private void openInStudio(TrackerDialog.Widget widget) {
+        finishPicker();
+        picker.progress=0;
+        if (tracker.isOpen()) tracker.hide();
+        following=widget;
     }
     private void switchCosmetic(int i) {
         studioToggles[i].flip();
@@ -551,22 +598,84 @@ public final class NovaScreen extends Screen {
         if (fade<=0) return;
         int background=(int)Math.round(255*Math.min(1,fade*1.8));
         int alpha=(int)Math.round(255*Math.max(0,(fade-.55)/.45));
-        g.fill(10,220,520,MenuSearch.TOP+MenuSearch.HEIGHT,(background<<24)|(style.light()?0xfafafd:0x0e0e0e));
+        int ground=style.light()?0xfafafd:0x0e0e0e;
+        g.fill(10,220,528,MenuSearch.TOP+MenuSearch.HEIGHT,background<<24|ground);
         var results=textures.results(search,style);
         if (results==null) return;
-        int width=MenuSearch.WIDTH, header=MenuSearch.HEADER, row=search.rowHeight();
+        int width=MenuSearch.WIDTH, header=MenuSearch.HEADER, row=search.rowHeight(), shown=Math.max(row,search.shownHeight());
+        double scroll=search.scroll();
         for (int i=-1;i<Math.max(1,search.results.size());i++) {
-            int source=i<0?0:header+i*row;
-            int height=i<0?header:row;
+            // A row at the edge of the list is cut there.
+            double at=i<0?0:i*row-scroll;
+            int above=(int)Math.max(0,-at), below=i<0?0:(int)Math.max(0,at+row-shown);
+            int source=(i<0?0:header+i*row)+above;
+            int height=(i<0?header:row)-above-below;
             double p=i<0?1:search.itemAmount(i,now);
             int opacity=(int)Math.round(alpha*p);
-            if (opacity==0) continue;
+            if (opacity==0 || height<=0) continue;
             var pose=g.pose();
             pose.pushMatrix();
-            pose.translate((float)(10+18*(1-p)),(float)(MenuSearch.TOP+source+10*(1-p)));
+            pose.translate((float)(10+18*(1-p)),(float)(MenuSearch.TOP+(i<0?0:header+at)+above+10*(1-p)));
             g.blit(RenderPipelines.GUI_TEXTURED,results,0,0,0f,(float)source,
-                    width,height,width,height,width,MenuSearch.HEIGHT,(opacity<<24)|0xffffff);
+                    width,height,width,height,width,MenuSearch.PICTURE,(opacity<<24)|0xffffff);
+            if (i>=0 && i<search.results.size() && search.results.get(i).studio()) drawStars(g,i,above,above+height,opacity,now);
             pose.popMatrix();
+        }
+        if (search.range()>0) drawScrollbar(g,ground,shown,alpha);
+    }
+
+    /** The rows fade out where the list goes on, and a rounded bar shows how far it is scrolled. */
+    private void drawScrollbar(GuiGraphicsExtractor g,int ground,int shown,int alpha) {
+        int top=MenuSearch.TOP+MenuSearch.HEADER,bottom=top+shown,soft=MenuSearch.SOFT;
+        int before=(int)Math.round(alpha*Math.min(1,search.scroll()/soft)),after=(int)Math.round(alpha*Math.min(1,(search.range()-search.scroll())/soft));
+        int left=MenuSearch.LEFT,right=left+MenuSearch.ROW_X+search.rowWidth()+2;
+        if (before>0) g.fillGradient(left,top,right,top+soft,before<<24|ground,ground);
+        if (after>0) g.fillGradient(left,bottom-soft,right,bottom,ground,after<<24|ground);
+        var dot=textures.dot();
+        if (dot==null) return;
+        double heat=search.barHeat(),wide=search.barWidth();
+        capsule(g,dot,wide,search.barTop(),search.barHeight(),alpha<<24|(style.light()?0xe4e7ef:0x1b1b1b));
+        capsule(g,dot,wide,search.thumbTop(),search.thumbHeight(),
+                alpha<<24|Wings.mix(style.light()?0xaeb6c9:0x4a4a4f,style.visibleAccent(),heat));
+    }
+    private static void capsule(GuiGraphicsExtractor g,net.minecraft.resources.Identifier dot,double width,double y,double height,int color) {
+        int d=Menu.DOT,edge=Menu.DOT_EDGE,half=d/2;
+        float scale=(float)width/(d-2*edge);
+        var pose=g.pose();
+        pose.pushMatrix();
+        pose.translate((float)(MenuSearch.BAR_END-width),(float)y).scale(scale,scale).translate(-edge,-edge);
+        g.blit(RenderPipelines.GUI_TEXTURED,dot,0,0,0f,0f,d,half,d,half,d,d,color);
+        float middle=(float)(height/scale)-(d-2*edge);
+        pose.translate(0,half);
+        pose.pushMatrix();
+        pose.scale(1,middle);
+        g.blit(RenderPipelines.GUI_TEXTURED,dot,0,0,0f,half-.5f,d,1,d,1,d,d,color);
+        pose.popMatrix();
+        pose.translate(0,middle);
+        g.blit(RenderPipelines.GUI_TEXTURED,dot,0,0,0f,half,d,half,d,half,d,d,color);
+        pose.popMatrix();
+    }
+
+    /** The stars in the room of a result. They drift and twinkle like the ones in the Studio. */
+    private void drawStars(GuiGraphicsExtractor g,int row,int from,int to,int opacity,long now) {
+        var star=textures.studioStar();
+        if (star==null) return;
+        double seconds=now*1e-9%10000,room=search.stageHeight(),start=292,span=search.rowWidth()-296;
+        int rgb=style.light()?0xffffff:StudioPanel.card(1);
+        for (int k=0;k<9;k++) {
+            double seed=(row*9+k)*.6180339887%1,other=(row*9+k)*.7548776662%1;
+            double along=(seed+seconds*(.010+.012*other))%1;
+            double shine=.5+.5*Math.sin(seconds*(1.1+1.7*other)+seed*40),ends=Math.min(1,Math.min(along,1-along)*7);
+            int alpha=(int)Math.round(opacity*ends*(.18+.82*shine*shine));
+            if (alpha<=2) continue;
+            int size=(int)Math.round(7+15*other*other);
+            int color=k%3==0?0xffffff:rgb;
+            double x=start+span*along-size*.5,y=MenuSearch.STAGE_INSET+room*(.10+.36*((seed*5.3+other)%1))-size*.5;
+            if (y<from || y+size>to) continue;
+            g.pose().pushMatrix();
+            g.pose().translate((float)x,(float)(y-from));
+            g.blit(RenderPipelines.GUI_TEXTURED,star,0,0,0f,0f,size,size,size,size,size,size,alpha<<24|color);
+            g.pose().popMatrix();
         }
     }
 
@@ -623,6 +732,10 @@ public final class NovaScreen extends Screen {
     }
 
     @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical) {
+        if (closing==null && search.coversLinks() && overResults((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h)) {
+            search.wheel(vertical);
+            return true;
+        }
         if (page==Menu.STUDIO && studio!=null && closing==null && !keyboard.visible()) {
             double px=(mx-x)*Menu.WIDTH/w,py=(my-y)*Menu.HEIGHT/h;
             if (!tracker.contains(px,py) && picker.hit(px,py)==-1 && studio.hit(px,py)>=0) {
@@ -671,9 +784,13 @@ public final class NovaScreen extends Screen {
             }
             return true;
         }
-        if (search.coversLinks() && px>=0 && px<=530 && py>=MenuSearch.TOP && py<Menu.STUDIO_Y) {
+        if (search.overBar(px,py)) {
+            search.grab(py);
+            return true;
+        }
+        if (search.coversLinks() && overResults(px,py)) {
             int i=search.hit(px,py);
-            if (i>=0) openResult(search.results.get(i));
+            if (i>=0) openResult(i);
             else blurSearch();
             return true;
         }
@@ -889,8 +1006,16 @@ public final class NovaScreen extends Screen {
         style.save(preferences);
     }
 
+    private static boolean overResults(double px,double py) {
+        return px>=0 && px<=530 && py>=MenuSearch.TOP && py<Menu.STUDIO_Y;
+    }
+
     @Override public boolean mouseDragged(MouseButtonEvent event,double dx,double dy) {
         if (closing!=null) return true;
+        if (search.grabbed()) {
+            search.drag((event.y()-y)*Menu.HEIGHT/h);
+            return true;
+        }
         if (keyboard.visible()) {
             if (event.button()==InputConstants.MOUSE_BUTTON_LEFT)
                 keyboard.drag((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
@@ -921,6 +1046,10 @@ public final class NovaScreen extends Screen {
 
     @Override public boolean mouseReleased(MouseButtonEvent event) {
         if (closing!=null) return true;
+        if (search.grabbed()) {
+            search.letGo();
+            return true;
+        }
         if (keyboard.visible()) {
             if (event.button()==InputConstants.MOUSE_BUTTON_LEFT)
                 keyboard.release((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
@@ -976,19 +1105,14 @@ public final class NovaScreen extends Screen {
             if (action!=controlAt((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h)) return true;
             int index=Menu.switchIndex(action);
             if (index>=0) {
-                Toggle widget=page==Menu.FIRST_PERSON?firstToggles[index]:page==Menu.PLAYERS?trailToggles[index]:page==Menu.HUD?hudToggles[index]:combatToggles[index];
+                Toggle widget=page==Menu.FIRST_PERSON?firstToggles[index]:page==Menu.PLAYERS?playerToggles[index]:page==Menu.HUD?hudToggles[index]:combatToggles[index];
                 widget.flip();
                 boolean on=widget.isOn();
                 String toastName=null;
-                if (page==Menu.FIRST_PERSON && index==0) { Hands.enabled=on; toastName="Hands"; }
-                else if (page==Menu.FIRST_PERSON && index==2) { ArrowPanel.enabled=on; toastName="Player Arrows"; }
-                else if (page==Menu.FIRST_PERSON && index==3) { CrosshairHud.enabled=on; toastName="Crosshair"; }
+                if (page==Menu.FIRST_PERSON && index==1) { ArrowPanel.enabled=on; toastName="Player Arrows"; }
+                else if (page==Menu.FIRST_PERSON && index==2) { CrosshairHud.enabled=on; toastName="Crosshair"; }
                 else if (page==Menu.FIRST_PERSON) { BlockOutline.enabled=on; toastName="Block Outline"; }
-                else if (page==Menu.PLAYERS && index==1) { Auras.enabled=on; toastName="Auras"; }
-                else if (page==Menu.PLAYERS && index==2) { JumpPulse.enabled=on; toastName="Jump Pulse"; }
-                else if (page==Menu.PLAYERS && index==3) { NameTagHud.enabled=on; toastName="NameTag"; }
-                else if (page==Menu.PLAYERS && index==4) { Wings.enabled=on; toastName="Wings"; }
-                else if (page==Menu.PLAYERS) { Trails.enabled=on; toastName="Trails"; }
+                else if (page==Menu.PLAYERS) { NameTagHud.enabled=on; toastName="NameTag"; }
                 else if (page==Menu.COMBAT && index==1) { Constellations.enabled=on; toastName="Constellations"; }
                 else if (page==Menu.COMBAT && index==2) { Shatter.enabled=on; toastName="Shatter"; }
                 else if (page==Menu.COMBAT && index==3) { PearlHelper.enabled=on; toastName="Pearl Helper"; }
@@ -1003,26 +1127,9 @@ public final class NovaScreen extends Screen {
                 if (toastName!=null) NotificationsHud.module(toastName,on);
                 UiSounds.play(on?UiSounds.Kind.TOGGLE_ON:UiSounds.Kind.TOGGLE_OFF);
                 HudSettings.save();
-            } else if (page==Menu.PLAYERS && (action==Menu.GEAR || action==Menu.ARMOR_GEAR)) {
-                tracker.show(action==Menu.GEAR?TrackerDialog.Widget.TRAILS:TrackerDialog.Widget.AURAS);
-            } else if (page==Menu.FIRST_PERSON && (action==Menu.CUSTOMIZE || action==Menu.ARMOR_GEAR)) {
-                tracker.show(action==Menu.CUSTOMIZE?TrackerDialog.Widget.HANDS:TrackerDialog.Widget.OUTLINE);
-            } else if (action==Menu.MINIMAP_GEAR) {
-                tracker.show(page==Menu.COMBAT?TrackerDialog.Widget.PEARL:page==Menu.FIRST_PERSON?TrackerDialog.Widget.CROSSHAIR:page==Menu.PLAYERS?TrackerDialog.Widget.NAMETAG:TrackerDialog.Widget.MINIMAP);
-            } else if (action==Menu.WATERMARK_GEAR) {
-                tracker.show(page==Menu.PLAYERS?TrackerDialog.Widget.WINGS:TrackerDialog.Widget.WATERMARK);
-            } else if (action==Menu.SMOOTH_UI_GEAR) {
-                tracker.show(TrackerDialog.Widget.SMOOTH_UI);
-            } else if (action==Menu.NOTIFICATIONS_GEAR) {
-                tracker.show(TrackerDialog.Widget.NOTIFICATIONS);
-            } else if (action==Menu.POTION_GEAR) {
-                tracker.show(page==Menu.FIRST_PERSON?TrackerDialog.Widget.ARROWS:
-                        page==Menu.PLAYERS?TrackerDialog.Widget.JUMP_PULSE:page==Menu.COMBAT?TrackerDialog.Widget.SHATTER:TrackerDialog.Widget.POTIONS);
-            } else if (page==Menu.COMBAT && action==Menu.ARMOR_GEAR) {
-                tracker.show(TrackerDialog.Widget.CONSTELLATIONS);
-            } else if (action==Menu.GEAR || action==Menu.ARMOR_GEAR) {
-                tracker.show(action==Menu.ARMOR_GEAR?TrackerDialog.Widget.ARMOR:
-                        page==Menu.HUD?TrackerDialog.Widget.INVENTORY:TrackerDialog.Widget.ENEMY);
+            } else {
+                index=Menu.gearIndex(action);
+                if (index>=0) tracker.show(settings(page)[index]);
             }
             return true;
         }
@@ -1038,6 +1145,17 @@ public final class NovaScreen extends Screen {
         return true;
     }
 
+    /** The windows behind the gears of a page, in the order of its cards. */
+    private static TrackerDialog.Widget[] settings(int page) {
+        return switch(page) {
+            case Menu.PLAYERS -> new TrackerDialog.Widget[]{TrackerDialog.Widget.NAMETAG};
+            case Menu.FIRST_PERSON -> new TrackerDialog.Widget[]{TrackerDialog.Widget.OUTLINE,TrackerDialog.Widget.ARROWS,TrackerDialog.Widget.CROSSHAIR};
+            case Menu.COMBAT -> new TrackerDialog.Widget[]{TrackerDialog.Widget.ENEMY,TrackerDialog.Widget.CONSTELLATIONS,TrackerDialog.Widget.SHATTER,TrackerDialog.Widget.PEARL};
+            default -> new TrackerDialog.Widget[]{TrackerDialog.Widget.INVENTORY,TrackerDialog.Widget.ARMOR,TrackerDialog.Widget.POTIONS,TrackerDialog.Widget.MINIMAP,
+                    TrackerDialog.Widget.WATERMARK,TrackerDialog.Widget.SMOOTH_UI,TrackerDialog.Widget.NOTIFICATIONS};
+        };
+    }
+
     private void select(int next) {
         next=Menu.pageFor(next);
         if (page==next) return;
@@ -1051,6 +1169,7 @@ public final class NovaScreen extends Screen {
             following=null;
             studio=null;
         }
+        entrance=null;
         direction=Menu.linkBounds(next).y>Menu.linkBounds(page).y?1:-1;
         opening=false;
         openedAt=0;
@@ -1062,8 +1181,9 @@ public final class NovaScreen extends Screen {
         lastFrame = 0;
         textures.invalidateSwitches();
         for (Toggle widget:combatToggles) widget.settle();
-        for(var toggle:trailToggles) toggle.settle();
+        for(var toggle:playerToggles) toggle.settle();
         for(var toggle:firstToggles) toggle.settle();
+        for(var toggle:studioToggles) toggle.settle();
         for (Toggle widget:hudToggles) widget.settle();
         for (Toggle toggle : toggles) toggle.settle();
     }
@@ -1108,11 +1228,18 @@ public final class NovaScreen extends Screen {
         return action!=InputConstants.RELEASE;
     }
 
-    private void openResult(MenuSearch.Hit result) {
+    private void openResult(int row) {
+        var result=search.results.get(row);
         blurSearch();
+        boolean grows=result.studio() && page!=Menu.STUDIO;
         select(result.page());
+        if (grows) entrance=new Entrance(MenuSearch.TOP+search.rowTop(row)-search.scroll()+MenuSearch.STAGE_INSET,search.rowWidth(),search.stageHeight(),search.rowTop(row)+MenuSearch.STAGE_INSET);
         hint.clear();
         if (result.page()==Menu.COMBAT && result.index()>=Menu.rowCount(Menu.COMBAT)) tracker.show(TrackerDialog.Widget.ENEMY);
+        if (result.page()==Menu.STUDIO && result.index()>0) {
+            var widget=Studio.WIDGETS[result.index()-1];
+            if (!inStudio(widget)) openInStudio(widget);
+        }
         highlighted=result.page()==Menu.STUDIO?null:result;
         highlightStart=0;
     }
@@ -1139,7 +1266,7 @@ public final class NovaScreen extends Screen {
     @Override public boolean keyPressed(KeyEvent key) {
         if (closing!=null) return true;
         if (!typing() && walk.takes(minecraft,key)) return true;
-        if (tracker.visible() && !picker.open) {
+        if (tracker.visible() && !picker.open && !search.focused) {
             if (tracker.minimap() && Minimap.zoomKey(key)) {
                 tracker.worldRevision++;
                 return true;
@@ -1157,7 +1284,7 @@ public final class NovaScreen extends Screen {
         if (search.focused) {
             long now=System.nanoTime();
             if (key.isConfirmation()) {
-                if (search.current()!=null) openResult(search.current());
+                if (search.current()>=0) openResult(search.current());
             } else if (key.isSelectAll()) {
                 search.anchor=0;
                 search.move(search.query.length(),true,now);
@@ -1266,8 +1393,9 @@ public final class NovaScreen extends Screen {
         blurSearch();
         if (picker.field>=0) focusPicker(-1);
         for (Toggle widget:combatToggles) widget.settle();
-        for(var toggle:trailToggles) toggle.settle();
+        for(var toggle:playerToggles) toggle.settle();
         for(var toggle:firstToggles) toggle.settle();
+        for(var toggle:studioToggles) toggle.settle();
         for (Toggle widget:hudToggles) widget.settle();
         for (Toggle toggle : toggles) toggle.settle();
         releaseTexture();

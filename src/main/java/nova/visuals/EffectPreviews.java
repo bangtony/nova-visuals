@@ -22,14 +22,6 @@ import org.joml.Vector4fc;
 
 /** One depth-tested atlas for the visible gallery. No readback or world camera changes. */
 public final class EffectPreviews {
-    public static final RenderPipeline BACKLIGHT=RenderPipeline.builder()
-            .withLocation(Identifier.fromNamespaceAndPath("nova_visuals","pipeline/preview_light"))
-            .withVertexShader("core/screenquad")
-            .withFragmentShader(Identifier.fromNamespaceAndPath("nova_visuals","core/preview_light"))
-            .withBindGroupLayout(BindGroupLayout.builder().withUniform("PreviewLight",UniformType.UNIFORM_BUFFER).build())
-            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-            .withColorTargetState(new ColorTargetState(Optional.empty(),GpuFormat.RGBA8_UNORM,ColorTargetState.WRITE_ALL))
-            .withCull(false).build();
     private static final Identifier SKIN=Identifier.fromNamespaceAndPath("nova_visuals","core/preview_avatar");
     public static final RenderPipeline AVATAR=RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath("nova_visuals","pipeline/preview_avatar"))
@@ -44,7 +36,9 @@ public final class EffectPreviews {
             .withCull(false).build();
 
     private static final int W=972,H=600,CELL=W/3;
-    private static final int CARD_W=216,AURA_H=200,TRAIL_H=70;
+    private static final int CARD_W=216,AURA_H=200,TRAIL_H=70,HERO_W=684;
+    private static final float HERO_BLOCKS=3.2f,HERO_DISTANCE=5.5f; // the height of the view and its camera
+    private static final long TURN=220_000_000L;
     // JOML's zero-argument Vector4f has w=1, which would paint an opaque rectangle.
     private static final Optional<Vector4fc> TRANSPARENT=Optional.of(new Vector4f(0,0,0,0));
     private static EffectPreviews atlas;
@@ -62,17 +56,23 @@ public final class EffectPreviews {
     private final Matrix4f[] clips={new Matrix4f(),new Matrix4f(),new Matrix4f()};
     private final com.mojang.renderpearl.api.buffers.GpuBufferSlice[] projections=new com.mojang.renderpearl.api.buffers.GpuBufferSlice[3];
     private PlayerTrails.Gallery trails;
-    private final Matrix4f swatches=new Matrix4f(),spans=new Matrix4f();
-    private final Vector4f lighting=new Vector4f();
-    private boolean pending,showAuras,showPulses,showStars,showGlass,showPearls,showPerson,showWings,lightTheme;
+    private boolean pending,showAuras,showPulses,showStars,showGlass,showPearls,showPerson,showWings;
     private long previous;
     private double phase;
     private long lastUse;
     private int hover;
+    private int auraPage;
+    private long turned;
     private final float[] focus=new float[Trails.STYLES.length];
 
-    static void submit(GuiGraphicsExtractor g,TrackerDialog panel,int alpha,boolean light) {
-        if(atlas==null) atlas=new EffectPreviews();
+    /** The page is the one that the drawing of the window shows now. */
+    static void submit(GuiGraphicsExtractor g,TrackerDialog panel,int page,int alpha,boolean light) {
+        long now=System.nanoTime();
+        if(atlas==null) {
+            atlas=new EffectPreviews();
+            atlas.auraPage=panel.auras()?page:0;
+            atlas.turned=now-TURN;
+        }
         atlas.showAuras=panel.auras();
         atlas.showPulses=panel.jumpPulse();
         atlas.showStars=panel.constellations();
@@ -80,31 +80,65 @@ public final class EffectPreviews {
         atlas.showPearls=panel.pearl();
         atlas.showPerson=atlas.showWings=false;
         boolean tall=atlas.showAuras || atlas.showPulses || atlas.showStars || atlas.showGlass || atlas.showPearls;
-        atlas.lightTheme=light;
         atlas.hover=panel.hover-TrailPanel.STYLE;
         atlas.pending=true;
         var gui=Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState;
         var pose=new Matrix3x2f(g.pose());
+        float slide=0;
+        if(atlas.showAuras) {
+            if(atlas.auraPage!=page) {
+                // A window that has just opened already appears by itself.
+                atlas.turned=now-(now-atlas.lastUse>200_000_000L?TURN:0);
+                atlas.auraPage=page;
+            }
+            double shown=ThemeTransition.radiusFraction(Math.clamp((now-atlas.turned)/(double)TURN,0.,1.));
+            alpha=(int)Math.round(alpha*shown);
+            slide=(float)((page==0?-16:16)*(1-shown));
+        }
+        if(atlas.hero()) {
+            pose.translate(slide,0);
+            int y=AuraPanel.HERO_Y+6;
+            atlas.blit(gui,TrackerPipelines.text,pose,380-HERO_W/2,y,380+HERO_W/2,y+AuraPanel.HERO_VIEW,.5f/W,1-.5f/W,1-.5f/H,.5f/H,alpha,
+                    light,380,AuraPanel.HERO_Y+AuraPanel.HERO_H/2,696,AuraPanel.HERO_H,AuraPanel.HERO_Y+AuraPanel.HERO_H-30);
+            return;
+        }
+        pose.translate(slide,atlas.showAuras?AuraPanel.SHIFT:0);
         int rows=tall?2:5;
         int count=atlas.count();
         int height=tall?AURA_H:TRAIL_H;
         for(int i=0;i<count;i++) {
             int x=TrailPanel.styleX(i)-CARD_W/2;
-            int y=tall?AuraPanel.tileY(i)-117:TrailPanel.styleY(i)-51;
+            int middle=tall?AuraPanel.tileY(i):TrailPanel.styleY(i),y=middle-(tall?117:51);
             float u=(i%3)/3f,v=(float)(i/3)/rows;
-            gui.addGuiElement(new BlitRenderState(tall?TrackerPipelines.text:TrackerPipelines.trailPreview,atlas.texture,pose,
-                    x,y,x+CARD_W,y+height,u+.5f/W,u+1f/3-.5f/W,v+1f/rows-.5f/H,v+.5f/H,
-                    alpha<<24|(tall||light?0xffffff:0),null));
+            atlas.blit(gui,tall?TrackerPipelines.text:TrackerPipelines.trailPreview,pose,
+                    x,y,x+CARD_W,y+height,u+.5f/W,u+1f/3-.5f/W,v+1f/rows-.5f/H,v+.5f/H,alpha,
+                    light,x+CARD_W/2,middle,TrailPanel.TILE_W,tall?248:TrailPanel.TILE_H,middle+(tall?94:29));
         }
     }
 
+    /** In the light theme nothing may leave the screen of the tile, see Menu.galleryTile. */
+    private void blit(net.minecraft.client.renderer.state.gui.GuiRenderState gui,RenderPipeline pipeline,Matrix3x2f pose,
+                      int x0,int y0,int x1,int y1,float u0,float u1,float v0,float v1,int alpha,
+                      boolean light,int x,int y,int w,int h,int labelY) {
+        if(light) {
+            int left=Math.max(x0,x-w/2+Menu.SCREEN),right=Math.min(x1,x+w/2-Menu.SCREEN);
+            int top=Math.max(y0,y-h/2+Menu.SCREEN),bottom=Math.min(y1,labelY-Menu.SCREEN_END);
+            float du=(u1-u0)/(x1-x0),dv=(v1-v0)/(y1-y0);
+            u1=u0+du*(right-x0);
+            u0+=du*(left-x0);
+            v1=v0+dv*(bottom-y0);
+            v0+=dv*(top-y0);
+            x0=left; x1=right; y0=top; y1=bottom;
+        }
+        gui.addGuiElement(new BlitRenderState(pipeline,texture,pose,x0,y0,x1,y1,u0,u1,v0,v1,alpha<<24|0xffffff,null));
+    }
+
     /** Your own model on the stage of the name tag, down to the belt. The lower edge is at y. */
-    static void person(GuiGraphicsExtractor g,int x,int y,int alpha,boolean light) {
+    static void person(GuiGraphicsExtractor g,int x,int y,int alpha) {
         if(atlas==null) atlas=new EffectPreviews();
         atlas.showAuras=atlas.showPulses=atlas.showStars=atlas.showGlass=atlas.showPearls=false;
         atlas.showPerson=true;
         atlas.showWings=false;
-        atlas.lightTheme=light;
         atlas.hover=-1;
         atlas.pending=true;
         Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState.addGuiElement(
@@ -136,8 +170,10 @@ public final class EffectPreviews {
     }
 
     private int count() {
-        return showPerson?1:showPearls?PearlHelper.STYLES.length:showGlass?Shatter.STYLES.length:showStars?Constellations.STYLES.length:showPulses?JumpPulse.STYLES.length:showAuras?Auras.STYLES.length:Trails.STYLES.length;
+        return showPerson?1:showPearls?PearlHelper.STYLES.length:showGlass?Shatter.STYLES.length:showStars?Constellations.STYLES.length:showPulses?JumpPulse.STYLES.length:showAuras?AuraPanel.count(auraPage):Trails.STYLES.length;
     }
+    /** One aura on the whole atlas. */
+    private boolean hero() { return showAuras && AuraPanel.count(auraPage)==1; }
 
     private void render() {
         long now=System.nanoTime();
@@ -167,43 +203,37 @@ public final class EffectPreviews {
             pearls.prepare(phase);
         }
         if(tall) EffectQuads.prepare(showPearls?PearlRenderer.INDICES:showStars?ConstellationRenderer.INDICES:showAuras?6*2048:6);
-        int height=tall?H/2:H/5;
-        int count=count();
+        boolean hero=hero();
+        int cell=hero?W:CELL,height=hero?H:tall?H/2:H/5;
+        int count=count(),first=showAuras?AuraPanel.first(auraPage):0;
         var uniforms=RenderSystem.getDynamicUniforms();
-        // One draw for the entire atlas, under the models. RGB24 integers are
-        // exactly representable as floats in the frame's uniform arena.
-        for(int i=0;i<count;i++) {
-            focus[i]+=((hover==i?1f:0f)-focus[i])*(float)(1.-Math.exp(-dt*10.));
-            if(tall) {
-                for(int j=0;j<2;j++) swatches.set(i/2,2*(i%2)+j,
-                        showPerson?HudSettings.style().accent()&0xffffff:showPearls?j==0?PearlHelper.core(phase):PearlHelper.swatch(phase):showGlass?Shatter.swatch(i,j):showStars?Constellations.swatch(i,j):showPulses?JumpPulse.swatch(i,j):Auras.swatch(i,j));
-            } else spans.set(i/4,i%4,trails.ageSpan(i,1+.04f*focus[i]));
-        }
-        if(!tall) swatches.m00(Trails.startColor).m01(Trails.end());
-        lighting.set((float)phase,tall?-1:Trails.mode(),lightTheme?1:0,
-                showPerson?-1:showPearls?PearlHelper.style:showGlass?Shatter.style:showStars?Constellations.style:showPulses?JumpPulse.style:showAuras?Auras.style:Trails.style);
+        for(int i=0;i<count;i++) focus[i]+=((hover==first+i?1f:0f)-focus[i])*(float)(1.-Math.exp(-dt*10.));
         try(var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                 ()->"Nova effect previews",target.getColorTextureView(),TRANSPARENT,
                 target.getDepthTextureView(),OptionalDouble.of(0.))) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(BACKLIGHT));
-            pass.setUniform("PreviewLight",uniforms.writeTransform(swatches,lighting,offset.zero(),spans));
-            // The stage of the name tag has its own light.
-            if(!showPerson) pass.draw(3,1,0,0);
             for(int i=0;i<count;i++) {
-                int x=(i%3)*CELL,y=(i/3)*height;
-                pass.enableScissor(x,y,CELL,height);
-                float auraScale=showAuras?PlayerAuras.scale(i):1f;
+                int x=(i%3)*cell,y=(i/3)*height;
+                pass.enableScissor(x,y,cell,height);
+                float auraScale=showAuras?PlayerAuras.scale(first+i):1f;
                 float size=showPerson?1.66f:showPearls?PearlRenderer.Preview.SIZE:showGlass?3.5f:showStars?4.3f:showPulses?1.92f:showAuras?2.83f*Math.max(1f,auraScale):trails.viewWidth(i);
                 // A shard carries the picture of a body that stood still, so this gallery does not zoom.
                 float zoom=(showGlass?1:1+.04f*focus[i])/size;
                 // Account for the atlas-to-card aspect ratio. One block must
                 // occupy the same number of displayed pixels on both axes.
-                float scaleX=CELL*zoom;
+                float scaleX=cell*zoom;
                 float scaleY=height*CARD_W*zoom/(tall?AURA_H:TRAIL_H);
+                if(hero) {
+                    scaleY=H*(1+.03f*focus[i])/(HERO_BLOCKS*Math.max(1f,auraScale));
+                    scaleX=scaleY*W*AuraPanel.HERO_VIEW/(H*HERO_W);
+                }
                 // Projection is a single mat4. Allocate it from the frame's
                 // uniform arena, so no per-tile GPU buffer has to be created.
                 projection.identity().m00(2*scaleX/W).m11(2*scaleY/H).m22(.08f)
-                        .m30((2f*x+CELL)/W-1).m31((2f*y+height)/H-1).m32(.88f);
+                        .m30((2f*x+cell)/W-1).m31((2f*y+height)/H-1).m32(.88f);
+                // Something that flies around needs depth: what is nearer is larger.
+                float distance=hero?HERO_DISTANCE*Math.max(1f,auraScale):5;
+                if(hero) projection.m00(projection.m00()*distance).m11(projection.m11()*distance)
+                        .m22(0).m23(-1).m32(.05f).m33(0);
                 if(!tall) projection.m31(projection.m31()-trails.centerY(i)*projection.m11());
                 var written=uniforms.writeTransform(projection).slice(0,64);
                 pass.setUniform("Projection",written);
@@ -228,11 +258,11 @@ public final class EffectPreviews {
                     view.rotationX(.78f+.12f*focus[i]).rotateY(-.47f);
                     pulses.preview(pass,i,view,phase+.38+.10*(i%3));
                 } else if(showAuras) {
-                    view.rotationX(i==2?.40f:.23f).rotateY(-.44f+.63f*focus[i]);
-                    float center=Math.max(1f,auraScale+PlayerAuras.lift(i,auraScale));
-                    offset.set(0,0,-5).mulTransposeDirection(view).add(0,-center,0);
+                    view.rotationX(first+i==2?.40f:hero?.12f:.23f).rotateY(-.44f+.63f*focus[i]);
+                    float center=hero?1.22f*Math.max(1f,auraScale):Math.max(1f,auraScale+PlayerAuras.lift(first+i,auraScale));
+                    offset.set(0,0,-distance).mulTransposeDirection(view).add(0,-center,0);
                     avatar(pass,skin,(float)phase);
-                    auras.drawStyle(pass,i,(float)phase,view,offset);
+                    auras.drawStyle(pass,first+i,(float)phase,view,offset);
                 } else {
                     pass.setUniform("DynamicTransforms",uniforms.writeTransform(identity));
                     trails.draw(pass,i);

@@ -67,6 +67,11 @@ public final class MenuTextures implements AutoCloseable {
             MapLabels.warmUp();
             ShatterRenderer.warmUp();
             PearlRenderer.warmUp();
+            // The first search does not have to load the code of its drawings in the middle of a frame.
+            var search=new MenuSearch();
+            search.insert("a",0);
+            PaintTape.record(()->Menu.paintInput(size.image(456,56),style,search,1,1));
+            PaintTape.record(()->Menu.paintResults(size.image(456,56),style,search));
         });
     }
 
@@ -492,7 +497,7 @@ public final class MenuTextures implements AutoCloseable {
             dialogCanvas=new Canvas("tracker_settings",w,h);
         }
         dialogKey=new DialogKey(dialog.widget(),dialog.width(),dialog.height(),dialog.worldRevision,dialog.preview.revision,
-                dialog.hover==TrackerDialog.MOVE?-1:dialog.hover,dialog.scale(),dialog.handsTab,dialog.fold(),style);
+                dialog.hover==TrackerDialog.MOVE?-1:dialog.hover,dialog.scale(),dialog.tab(),dialog.fold(),style);
         dialogCanvas.update(dialogKey,()->PaintTape.record(()->Menu.paintTrackerDialog(dialogCanvas.image,dialog,style)));
         return dialogCanvas.shown instanceof DialogKey k && k.widget==dialog.widget();
     }
@@ -636,18 +641,28 @@ public final class MenuTextures implements AutoCloseable {
         return ready?canvas.slot.id:null;
     }
 
-    private record ResultKey(int revision,boolean light) {}
-    private Canvas resultCanvas;
+    private record ResultKey(int revision,boolean light,int accent,int tone,int glow) {}
+    private Canvas resultCanvas,starCanvas,dotCanvas;
+    /** Null until painted. */
+    Identifier dot() {
+        if (dotCanvas==null) dotCanvas=canvas("scroll_dot",Menu.DOT,Menu.DOT);
+        return dotCanvas.update("dot",()->()->Menu.paintDot(dotCanvas.image))?dotCanvas.slot.id:null;
+    }
+    /** A white star for the small rooms in the search. Null until painted. */
+    Identifier studioStar() {
+        if (starCanvas==null) starCanvas=canvas("search_star",Menu.STUDIO_STAR,Menu.STUDIO_STAR);
+        return starCanvas.update("star",()->()->Menu.paintStudioStar(starCanvas.image))?starCanvas.slot.id:null;
+    }
     /** Null until painted. */
     Identifier results(MenuSearch search,Appearance style) {
-        if (resultCanvas==null) resultCanvas=canvas("results",MenuSearch.WIDTH,MenuSearch.HEIGHT);
-        boolean ready=resultCanvas.update(new ResultKey(search.revision,style.light()),
+        if (resultCanvas==null) resultCanvas=canvas("results",MenuSearch.WIDTH,MenuSearch.PICTURE);
+        boolean ready=resultCanvas.update(new ResultKey(search.revision,style.light(),style.visibleAccent(),StudioPanel.card(0),StudioPanel.card(1)),
                 ()->PaintTape.record(()->Menu.paintResults(resultCanvas.image,style,search)));
         return ready?resultCanvas.slot.id:null;
     }
 
     @Override public void close() {
-        for (var canvas:new Canvas[]{badgeCanvas,glintCanvas,frameCanvas,inputCanvas,cursorCanvas,resultCanvas,hintCanvas,
+        for (var canvas:new Canvas[]{badgeCanvas,glintCanvas,frameCanvas,inputCanvas,cursorCanvas,resultCanvas,starCanvas,dotCanvas,hintCanvas,
                 pickerCanvas,keyboardCanvas,dialogCanvas,morphCanvas,iconCanvas,studioCanvas}) if (canvas!=null) canvas.release();
         highlights.values().forEach(Canvas::release);
         if (keyHighlight!=null) keyHighlight.release();

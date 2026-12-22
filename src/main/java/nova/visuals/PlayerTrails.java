@@ -271,10 +271,6 @@ public final class PlayerTrails implements AutoCloseable {
         private final int[] counts=new int[Trails.STYLES.length];
         private float width,length;
 
-        float ageSpan(int style,float zoom) {
-            return viewWidth(style)/(length*zoom);
-        }
-
         float viewWidth(int style) {
             // The gallery is a side view. Leave extra room for particles
             // drifting above and below the visible centreline.
@@ -342,7 +338,7 @@ public final class PlayerTrails implements AutoCloseable {
     static final class Studio implements AutoCloseable {
         private static final int KNOTS=56;
         // One for the player and one for each reflection, which has an eye of its own.
-        private final MappableRingBuffer[] buffers={buffer(),buffer(),buffer(),buffer(),buffer(),buffer()};
+        private final MappableRingBuffer[] buffers={buffer(),buffer(),buffer(),buffer()};
         private static MappableRingBuffer buffer() {
             return new MappableRingBuffer(()->"Nova studio trail",GpuBuffer.USAGE_MAP_WRITE|GpuBuffer.USAGE_UNIFORM,SIZE);
         }

@@ -33,7 +33,7 @@ final class Wings {
     static int swatch(int stop) {
         return mode==WHITE?0xffffff:mode==ACCENT?HudSettings.style().accent()&0xffffff:color(stop);
     }
-    private static int mix(int a,int b,double t) {
+    static int mix(int a,int b,double t) {
         int out=0;
         for(int s=0;s<24;s+=8) out|=(int)Math.round((a>>s&255)+((b>>s&255)-(a>>s&255))*t)<<s;
         return out;

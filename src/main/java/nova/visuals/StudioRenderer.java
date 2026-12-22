@@ -86,9 +86,7 @@ public final class StudioRenderer {
     private static final float NEAR=.05f;
     private static final Optional<Vector4fc> TRANSPARENT=Optional.of(new Vector4f(0,0,0,0));
 
-    /** The two reflections in the round wall stand aside from the player. This is half the angle between them. */
-    private static final float FOLD=(float)Math.toRadians(15);
-    private static final int FRONT=0,FLOOR=1,LEFT=2,RIGHT=3,LEFT_FLOOR=4,RIGHT_FLOOR=5;
+    private static final int FRONT=0,FLOOR=1,WALL=2,WALL_FLOOR=3;
 
     /** One look at the stage. A mirror shows it from an eye of its own, which stands behind the glass. */
     private static final class Look {
@@ -102,7 +100,7 @@ public final class StudioRenderer {
             feet.set(ground).add(0,hop,0);
         }
     }
-    private final Look[] looks={new Look(),new Look(),new Look(),new Look(),new Look(),new Look()};
+    private final Look[] looks={new Look(),new Look(),new Look(),new Look()};
 
     private static StudioRenderer scene;
     private final int width,height;
@@ -112,15 +110,13 @@ public final class StudioRenderer {
             night=new Matrix4f(),blade=new Matrix4f(),hand=new Matrix4f(),identity=new Matrix4f();
     private final Vector4f accent=new Vector4f();
     private final Vector3f normal=new Vector3f(),zero=new Vector3f();
-    /** Where the two reflections meet, from -1 to 1 across the stage. */
-    private float middle;
     private int stars;
     private double seconds;
     private final Vector4f tone=new Vector4f(),dim=new Vector4f();
     private final PlayerAuras auras=new PlayerAuras();
     private final JumpPulseRenderer pulses=new JumpPulseRenderer();
     private PlayerTrails.Studio trail;
-    private final Vector3f[] seen=new Vector3f[6];
+    private final Vector3f[] seen=new Vector3f[looks.length];
     private Studio studio;
     private long lastUse;
 
@@ -134,22 +130,44 @@ public final class StudioRenderer {
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
     }
 
-    /** Puts the stage on the page. The scene itself is drawn before the GUI of this frame. */
-    static void submit(GuiGraphicsExtractor g,Studio studio,int alpha) {
+    /**
+     * Puts the stage on the page. The scene itself is drawn before the GUI of this frame. The frame can be smaller than
+     * the stage: it shows the part of the scene with its proportions. Above its top it goes on for "over" pixels,
+     * the header of the page cuts that off.
+     */
+    static void submit(GuiGraphicsExtractor g,Studio studio,int alpha,PageMotion.Shell shell,
+                       double x,double y,double width,double height,double radius,double over) {
         if(alpha<=0) return;
         var pose=new Matrix3x2f(g.pose());
-        double unit=Minecraft.getInstance().getWindow().getGuiScale();
+        var window=Minecraft.getInstance().getWindow();
+        double unit=window.getGuiScale();
         double w=Studio.W*pose.m00()*unit,h=Studio.H*pose.m11()*unit;
         double detail=Math.min(2,Math.sqrt(LIMIT/(w*h)));
         int tw=Math.max(16,(int)Math.round(w*detail)),th=Math.max(16,(int)Math.round(h*detail));
         if(scene!=null && (scene.width!=tw || scene.height!=th)) release();
         if(scene==null) scene=new StudioRenderer(tw,th);
         scene.studio=studio;
-        pose.translate(Studio.X,Studio.Y);
+        // The first pixel below the line of the header, see menu_glass.fsh.
+        double zoom=shell.zoom(),place=pose.m21()*unit,scale=pose.m11()*unit;
+        double line=Math.max(1,window.getHeight()/1080);
+        double header=(Math.floor((shell.y()+Studio.Y*zoom)*scale+place+.5127)+line-place)/scale;
+        x=shell.x()+x*zoom;
+        y=shell.y()+y*zoom;
+        width*=zoom;
+        height*=zoom;
+        double start=y-over*zoom,top=Math.max(start,header),bottom=y+height;
+        if(bottom<=top) return;
+        // A flat frame shows the middle of the player.
+        double part=Math.min(1,height*Studio.W/(width*Studio.H)),from=(1-part)*.42;
         Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState.addGuiElement(new View(scene.texture,
-                new ScreenRectangle(0,0,Studio.W,Studio.H).transformMaxBounds(pose),pose,alpha));
+                new ScreenRectangle((int)Math.floor(x),(int)Math.floor(top),(int)Math.ceil(width)+1,(int)Math.ceil(bottom-top)+1).transformMaxBounds(pose),
+                pose,alpha,(float)x,(float)(x+width),(float)top,(float)bottom,
+                (float)(from+(top-y)/height*part),(float)(from+part),
+                (int)Math.round(255*(top-start)/(bottom-start)),Math.min(255,(int)(1020*radius*zoom/width))));
     }
-    private record View(TextureSetup textureSetup,ScreenRectangle bounds,Matrix3x2f pose,int alpha) implements GuiElementRenderState {
+    /** Red and green run across the frame, blue is its radius, see studio_view.fsh. */
+    private record View(TextureSetup textureSetup,ScreenRectangle bounds,Matrix3x2f pose,int alpha,
+                        float left,float right,float top,float bottom,float from,float to,int cut,int curve) implements GuiElementRenderState {
         @Override public RenderPipeline pipeline() { return TrackerPipelines.studio; }
         @Override public ScreenRectangle scissorArea() { return null; }
         @Override public void buildVertices(VertexConsumer out) {
@@ -158,9 +176,9 @@ public final class StudioRenderer {
             vertex(out,1,1);
             vertex(out,1,0);
         }
-        private void vertex(VertexConsumer out,int right,int bottom) {
-            out.addVertexWith2DPose(pose,right*Studio.W,bottom*Studio.H).setUv(right,1-bottom)
-               .setColor(alpha<<24|right*255<<16|bottom*255<<8|Math.round(1020f*Studio.RADIUS/Studio.W));
+        private void vertex(VertexConsumer out,int across,int down) {
+            out.addVertexWith2DPose(pose,across==0?left:right,down==0?top:bottom).setUv(across,1-(down==0?from:to))
+               .setColor(alpha<<24|across*255<<16|(down==0?cut:255)<<8|curve);
         }
     }
 
@@ -206,14 +224,14 @@ public final class StudioRenderer {
         seconds=s.passed();
         boolean aura=s.shows(Studio.AURAS) && Auras.Param.OPACITY.value>0;
         float glow=aura?Auras.Param.LIGHT.value*.01f*Auras.Param.OPACITY.value*.01f:0;
-        int first=Auras.color(0);
+        int first=Auras.light(Auras.style,0);
         limbs.set(pose.rightArm,pose.rightOut,pose.leftArm,pose.leftOut,
                   pose.rightLeg,pose.leftLeg,pose.headYaw,pose.headPitch,
                   pose.lean,slim?1:0,hop,0,
                   (first>>16&255)/255f,(first>>8&255)/255f,(first&255)/255f,glow*.55f);
-        float wall=(float)s.wall(),center=(float)s.roomCenter();
-        room.zero().m00((float)s.flow()).m01(hop).m02(turn).m03(middle)
-            .m10(center).m11(center+wall).m12(-wall*(1+(float)Math.cos(2*FOLD))).m13(StudioPanel.Param.BRIGHTNESS.part())
+        float wall=(float)s.wall(),center=(float)s.roomCenter(),mirrored=(float)s.mirrorTurn();
+        room.zero().m00((float)s.flow()).m01(hop).m02(turn).m03((float)Math.tan(mirrored))
+            .m10(center).m11(center+wall).m12(-wall*(1+(float)Math.cos(2*mirrored))).m13(StudioPanel.Param.BRIGHTNESS.part())
             .m20(tone.x).m21(tone.y).m22(tone.z).m23(StudioPanel.Param.CLOUDS.part())
             .m30(StudioPanel.Param.EDGE.part()).m31(inWall).m32(inFloor);
         night.zero().m00((float)s.flow()).m01((float)s.roomSize()).m02(2f/Studio.W).m03(2f/Studio.H)
@@ -238,17 +256,9 @@ public final class StudioRenderer {
         }
         try(var pass=encoder.createRenderPass(()->"Nova studio wall",back.getColorTextureView(),TRANSPARENT,
                 back.getDepthTextureView(),OptionalDouble.of(0.))) {
-            // Each half of the wall has its half of the picture. They meet behind the player.
-            int w=width,h=height,half=Math.clamp(Math.round((middle+1)*.5f*w),0,w);
-            if(half>0 && inWall>0) {
-                pass.enableScissor(0,0,half,h);
-                standing(pass,LEFT_FLOOR,s,skinView,wings,trails,aura,inFloor);
-                draw(pass,LEFT,s,skinView,wings,false,pulse,trails,aura);
-            }
-            if(half<w && inWall>0) {
-                pass.enableScissor(half,0,w-half,h);
-                standing(pass,RIGHT_FLOOR,s,skinView,wings,trails,aura,inFloor);
-                draw(pass,RIGHT,s,skinView,wings,false,pulse,trails,aura);
+            if(inWall>0) {
+                standing(pass,WALL_FLOOR,s,skinView,wings,trails,aura,inFloor);
+                draw(pass,WALL,s,skinView,wings,false,pulse,trails,aura);
             }
         }
         try(var pass=encoder.createRenderPass(()->"Nova studio",target.getColorTextureView(),Optional.empty(),
@@ -283,7 +293,7 @@ public final class StudioRenderer {
     /** Places the eye and its reflections. */
     private void look(Studio s,float turn,float hop) {
         float f=(float)Studio.LENS,wall=(float)s.wall();
-        for(var look:looks) look.projection.zero().m00(f*Studio.H/Studio.W).m11(f)
+        for(var each:looks) each.projection.zero().m00(f*Studio.H/Studio.W).m11(f)
                 .m20(-(float)s.shiftX()).m21(-(float)s.shiftY()).m23(-1).m32(NEAR);
         var eye=looks[FRONT].eye.set((float)s.eyeX(),(float)s.eyeY(),(float)s.eyeZ());
         looks[FRONT].set(camera,reflection.identity(),turn,hop);
@@ -295,22 +305,18 @@ public final class StudioRenderer {
         camera.transformDirection(normal.set(0,0,1));
         plane(floor.projection,normal,eye.z+wall,NEAR/(eye.z+wall),0);
 
-        for(int i=LEFT;i<=RIGHT;i++) {
-            var look=looks[i];
-            float x=(i==LEFT?1:-1)*(float)Math.sin(FOLD),z=(float)Math.cos(FOLD),away=eye.x*x+(eye.z+wall)*z;
-            look.eye.set(eye.x-2*away*x,eye.y,eye.z-2*away*z);
-            reflection.identity().m00(1-2*x*x).m20(-2*x*z).m02(-2*x*z).m22(1-2*z*z);
-            look.set(camera,reflection,turn,hop);
-            // What has come through the wall must not stand in front of the glass.
-            camera.transformDirection(normal.set(x,0,z));
-            plane(look.projection,normal,away,.6f,-1);
-            var under=looks[i+2];
-            under.projection.set(look.projection);
-            under.eye.set(look.eye.x,-look.eye.y,look.eye.z);
-            under.set(camera,reflection.scale(1,-1,1),turn,hop);
-        }
-        camera.transformDirection(normal.set(-eye.x,-eye.y,-wall-eye.z));
-        middle=Math.clamp(f*Studio.H/Studio.W*normal.x/Math.max(.1f,-normal.z)+(float)s.shiftX(),-1.5f,1.5f);
+        var look=looks[WALL];
+        float x=(float)Math.sin(s.mirrorTurn()),z=(float)Math.cos(s.mirrorTurn()),away=eye.x*x+(eye.z+wall)*z;
+        look.eye.set(eye.x-2*away*x,eye.y,eye.z-2*away*z);
+        reflection.identity().m00(1-2*x*x).m20(-2*x*z).m02(-2*x*z).m22(1-2*z*z);
+        look.set(camera,reflection,turn,hop);
+        // What has come through the wall must not stand in front of the glass.
+        camera.transformDirection(normal.set(x,0,z));
+        plane(look.projection,normal,away,.6f,-1);
+        var under=looks[WALL_FLOOR];
+        under.projection.set(look.projection);
+        under.eye.set(look.eye.x,-look.eye.y,look.eye.z);
+        under.set(camera,reflection.scale(1,-1,1),turn,hop);
     }
     /** Depth that grows towards the viewer in front of a plane: 0 on it, or 1 when only the space behind it counts. */
     private static void plane(Matrix4f projection,Vector3f n,float away,float scale,float w) {

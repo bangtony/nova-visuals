@@ -10,7 +10,7 @@ import java.awt.geom.Path2D;
 enum MenuIcon {
     MINIMAP, MAP_ZOOM, MAP_ROTATE, GLOBE, BRUSH, KEYBOARD, RESET,
     CLOCK, RAIN, FOG, SUN, SPARKLES, LEAF, SLIDERS, NEBULA,
-    EXPAND, DROPPER, KEY, HUD, TARGET, MOVE, ARMOR, INVENTORY, PERSON, SWORDS, POTION, PLAYERS, TRAILS, AURAS, HANDS, BLOCK, ARROWS, JUMP_PULSE, CONSTELLATIONS, SHATTER, PEARL, WINGS, DEMON_WINGS,
+    EXPAND, DROPPER, KEY, HUD, TARGET, MOVE, ARMOR, INVENTORY, PERSON, SWORDS, POTION, PLAYERS, TRAILS, AURAS, HANDS, BLOCK, ARROWS, JUMP_PULSE, CONSTELLATIONS, SHATTER, PEARL, WINGS, DEMON_WINGS, BAT,
     BELL, WATERMARK, SMOOTH, NAMETAG, CROSSHAIR, WEATHER, KNIFE,
     LOGO, TITLE, PING, GAUGE, PIN, SPEED, HEART, SWITCH, CORNER, DOT, RING, PULSE, HOTBAR, CHAT, WALK, SPEAKER, OPEN, CLOSE, TAB, CURSOR, SWITCH_OFF, STUDIO, TURNTABLE, FLIP;
 
@@ -106,6 +106,17 @@ enum MenuIcon {
                     p.quadTo(12+8.6*side,8.6,12+10.2*side,12.2);
                     p.quadTo(12+6.8*side,12.8,12+6.9*side,18);
                     p.quadTo(12+4.6*side,15.4,12+1.6*side,19.6);
+                }
+            }
+            case BAT -> {
+                for (int side=-1;side<2;side+=2) {
+                    p.moveTo(12,7);
+                    p.lineTo(12+1.9*side,3.6);
+                    p.lineTo(12+2.7*side,8.8);
+                    p.quadTo(12+5.6*side,9.4,12+7.4*side,4.6);
+                    p.quadTo(12+11.2*side,8.6,12+11*side,16.8);
+                    p.quadTo(12+8.4*side,13.2,12+5.6*side,16.6);
+                    p.quadTo(12+3.6*side,14.6,12,21);
                 }
             }
             case WATERMARK -> {

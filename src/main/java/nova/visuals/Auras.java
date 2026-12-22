@@ -5,15 +5,24 @@ import java.util.Properties;
 
 /** Settings for the local player's stationary and moving aura. */
 final class Auras {
-    static final String[] STYLES={"Eclipse","Inferno","Sanctum","Tempest","Sakura","Aegis"};
+    static final String[] STYLES={"Eclipse","Inferno","Sanctum","Tempest","Sakura","Aegis","Nocturne"};
+    static final int NOCTURNE=6;
     private static final int[] DEFAULTS={0x53e5ff,0xb977ff,0xffd45e,0xff3854,0x60ffcc,0x4691ff,
-                                         0x80eaff,0x684aff,0xffdfec,0xff4184,0x44ffe5,0x147aff};
+                                         0x80eaff,0x684aff,0xffdfec,0xff4184,0x44ffe5,0x147aff,
+                                         0x020001,0x1a0202};
     private static final int[] colors=DEFAULTS.clone();
     static volatile boolean enabled;
     static volatile int style;
     static int color(int stop) { return colors[2*style+stop]; }
     static int swatch(int i,int stop) { return colors[2*i+stop]; }
     static void color(int stop,int rgb) { colors[2*style+stop]=rgb&0xffffff; }
+    /** The color of the light. Bats are nearly black, so their light has the bright shade of the wings. */
+    static int light(int i,int stop) {
+        if (i!=NOCTURNE) return swatch(i,stop);
+        int rgb=swatch(i,1),top=Math.max(rgb>>16&255,Math.max(rgb>>8&255,rgb&255));
+        if (top==0 || top>=0xb0) return rgb;
+        return (rgb>>16&255)*0xb0/top<<16|(rgb>>8&255)*0xb0/top<<8|(rgb&255)*0xb0/top;
+    }
     static int defaultColor(int stop) { return DEFAULTS[2*style+stop]; }
 
     enum Param {

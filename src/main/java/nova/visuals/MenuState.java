@@ -18,13 +18,18 @@ final class MenuState {
         catch(NumberFormatException e) { return fallback; }
     }
     private void put(String key,int value) { data.setProperty("menu."+key,Integer.toString(value)); }
+    private static boolean cosmetic(String dialog) {
+        for (var widget:Studio.WIDGETS) if (widget.name().equals(dialog)) return true;
+        return false;
+    }
     int page() {
         int page=number("page",Menu.VISUALS);
         if (page==Menu.PLAYER && switch(data.getProperty("menu.dialog","")) {
             case "INVENTORY","ARMOR","POTIONS" -> true;
             default -> false;
         }) return Menu.HUD;
-        if (page==Menu.PLAYERS && "HANDS".equals(data.getProperty("menu.dialog"))) return Menu.FIRST_PERSON;
+        // Older profiles had the cosmetics on these pages.
+        if ((page==Menu.PLAYERS || page==Menu.FIRST_PERSON) && cosmetic(data.getProperty("menu.dialog",""))) return Menu.STUDIO;
         return page>=0 && page<Menu.LINK_COUNT?Menu.pageFor(page):Menu.VISUALS;
     }
 
@@ -73,13 +78,14 @@ final class MenuState {
             case SKY,PARTICLES,FOG,TIME_WEATHER -> Menu.VISUALS;
             case ENEMY,CONSTELLATIONS,SHATTER,PEARL -> Menu.COMBAT;
             case INVENTORY,ARMOR,POTIONS,MINIMAP,WATERMARK,SMOOTH_UI,NOTIFICATIONS -> Menu.HUD;
-            case TRAILS,AURAS,JUMP_PULSE,NAMETAG,WINGS -> Menu.PLAYERS;
-            case HANDS,OUTLINE,ARROWS,CROSSHAIR -> Menu.FIRST_PERSON;
+            case NAMETAG -> Menu.PLAYERS;
+            case OUTLINE,ARROWS,CROSSHAIR -> Menu.FIRST_PERSON;
             case UI_SOUNDS -> Menu.SETTINGS;
-            case STUDIO -> Menu.STUDIO;
+            case STUDIO,TRAILS,AURAS,JUMP_PULSE,WINGS,HANDS -> Menu.STUDIO;
         };
-        if(page()!=owner && !(page()==Menu.STUDIO && Studio.of(widget)>=0)) return;
+        if(page()!=owner) return;
         panel.restore(widget,number("left",695),number("top",192),number("auroraTab",0));
+        if(owner==Menu.STUDIO && number("page",owner)!=owner) panel.dock(Studio.RIGHT,Studio.Y+Studio.H*.5);
         panel.fogTab=Math.clamp(number("fogTab",0),0,1);
         if((panel.outline() || panel.arrows() || panel.pearl() || panel.crosshair()) && stop==0
                 || panel.fog() && stop>=0 && stop<FogPanel.colors.length

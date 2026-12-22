@@ -9,17 +9,26 @@ public final class FirstPersonTest {
         assert Menu.adjacentPage(Menu.PLAYERS,1)==page;
         assert Menu.adjacentPage(page,1)==Menu.HUD;
         assert Menu.activeLink(Menu.VISUALS,page) && Menu.activeLink(page,page);
-        assert Menu.rowCount(Menu.PLAYERS)==4 && Menu.rowCount(page)==4;
-        String[] titles={"Hands","Block Outline"};
+        assert Menu.rowCount(Menu.PLAYERS)==1 && Menu.rowCount(page)==3;
+        String[] titles={"Block Outline","Player Arrows","Crosshair"};
         for (int i=0;i<titles.length;i++) {
             int x=Menu.switchX(i), y=Menu.cellY(i);
             assert titles[i].equals(Menu.featureAt(page,x,y+Menu.SWITCH_Y).title());
             assert Menu.switchIndex(Menu.controlAt(page,x,y+Menu.SWITCH_Y))==i;
-            assert Menu.controlAt(page,Menu.actionX(i)+50,y+Menu.ACTION_Y)==(i==0?Menu.CUSTOMIZE:Menu.ARMOR_GEAR);
+            assert Menu.gearIndex(Menu.controlAt(page,Menu.actionX(i)+50,y+Menu.ACTION_Y))==i;
             var search=new MenuSearch();
             search.insert(titles[i],1L);
             var hit=search.results.getFirst();
             assert hit.page()==page && hit.index()==i && hit.cell()==i;
+        }
+
+        // The cosmetics are only in the Studio.
+        for (int i=0;i<Studio.NAMES.length;i++) {
+            var search=new MenuSearch();
+            search.insert(Studio.NAMES[i],1L);
+            var hit=search.results.getFirst();
+            assert hit.studio() && hit.index()==i+1 && hit.icon()==Studio.ICONS[i];
+            assert Menu.iconOf(Studio.NAMES[i])==Studio.ICONS[i];
         }
 
         Properties p=new Properties();
@@ -27,7 +36,7 @@ public final class FirstPersonTest {
         p.setProperty("menu.page",Integer.toString(Menu.PLAYERS));
         p.setProperty("menu.dialog","HANDS");
         state.load(p);
-        assert state.page()==page;
+        assert state.page()==Menu.STUDIO;
         p.setProperty("menu.dialog","");
         state.load(p);
         assert state.page()==Menu.PLAYERS;

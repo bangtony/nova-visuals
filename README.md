@@ -16,40 +16,46 @@ A menu for Windows and Fabric Loader 0.20.1, Java 25. The mod runs on the client
 - **Particles** adds particles around the player. **Drift** mixes sparks, short trails and crescents. **Rise** lifts lights upward, **Snow** creates a snowfall.
 - **Time & Weather** changes the time of day and the weather only on your screen. Choose **Day**, **Sunset**, **Night** or **Custom** with its own slider, and **Clear**, **Rain** or **Thunder**. **Default** keeps what the server sends.
 
-## Visuals → Players → Trails
+## Studio → Trails
 
-Turn on **Trails**, switch to third person (**F5** by default) and start moving. The trail appears behind your character and gradually fades after you stop. It is visible only on your client.
+Turn on the **Trails** tile, switch to third person (**F5** by default) and start moving. The trail appears behind your character and gradually fades after you stop. It is visible only on your client.
 
-Press the gear next to the switch to choose **Ribbon**, **Helix** (a double spiral), **Sparks** or **Wave** (three waves).
+Click the tile to choose **Ribbon**, **Helix** (a double spiral), **Sparks** or **Wave** (three waves).
 
 - **Solid** sets a single color. In **Gradient**, press **Start** for the color near the back and **End** for the tip of the trail. The button between them swaps the colors. **Rainbow** changes hues smoothly.
 - **Lifetime** sets the fade time from 0.2 to 3 seconds. The faster you move, the longer the trail. **Width** adjusts the width, **Height** sets the height above the feet.
 - **Opacity** controls opacity, **Glow** the glow, **Speed** the animation speed, **Twist** the twisting, and **Density** the number of sparks.
 - Drag the sliders, or use the wheel or the ± buttons. Changes are saved automatically. **Reset** restores the default look and leaves the Trails switch as it is.
 
-## Visuals → Players → Jump Pulse
+## Studio → Auras
 
-Turn on **Jump Pulse** and choose in **Settings → Trigger** when to launch the wave. **Jump** fires at the moment of take-off, **Landing** only at the moment of landing after a jump or fall. Each wave stays in place and follows the steps of the terrain. The effect is visible in first and third person.
+Turn on the **Auras** tile and switch to third person (**F5** by default). The settings have two pages. **Energy** holds **Eclipse**, **Inferno**, **Sanctum**, **Tempest**, **Sakura** and **Aegis**. **Creatures** holds **Nocturne**: a swarm of small bats that circle around you in both directions, beat their wings and lean into the turns.
+
+**Core** and **Edge** set the two colors, for the bats those of the body and of the wings. **Radius**, **Speed**, **Opacity** and **Glow** adjust the aura, and **Light on blocks** the light around you. The preview shows every change at once. Only you see the aura.
+
+## Studio → Jump Pulse
+
+Turn on the **Jump Pulse** tile and choose in **Settings → Trigger** when to launch the wave. **Jump** fires at the moment of take-off, **Landing** only at the moment of landing after a jump or fall. Each wave stays in place and follows the steps of the terrain. The effect is visible in first and third person.
 
 Choose a style by its animated preview. **Mosaic** lights up blocks in turn, **Ripple** draws thin rings, and **Solar** sends out rays along the edge of the wave. **Vortex** twists five arcs of light, **Lotus** opens two rows of petals, and **Runes** rotates a geometric ornament. Each style has its own pair of colors, **Core** and **Edge**.
 
 **Radius** sets a radius from 1 to 10 blocks, and **Waves** from one to three waves per jump. **Speed**, **Width**, **Glow** and **Opacity** control the speed, width, glow and opacity. Changes are saved automatically.
 
-## Visuals → Players → Wings
+## Studio → Wings
 
-Turn on **Wings** and switch to third person (**F5** by default). Choose between **Feathered** wings that beat softly and **Demonic** ones: a bony frame with claws and a skin that fills with air on every beat. Only you see them. An elytra takes their place while you wear one.
+Turn on the **Wings** tile and switch to third person (**F5** by default). Choose between **Feathered** wings that beat softly and **Demonic** ones: a bony frame with claws and a skin that fills with air on every beat. Only you see them. An elytra takes their place while you wear one.
 
 Feathered wings are **White** by default. Demonic ones have a **Palette**: eight sets of colors that run from the bones to the free edge. **Accent** ties the wings to the menu color, **Custom** has two colors, for the **Feathers** and the **Tips** or for the **Inside** and the **Edge** of the skin, and **RGB** runs through the spectrum. **Size** changes them from 50 to 160%, **Flap speed** from 0 to 300% and **Flap strength** from 0 to 150%. At 0% speed the wings hold still. **Shine**, from 0 to 200%, sets how strong the gloss is that runs over the wings while they beat and turn. **Glow in the dark** keeps them bright at night. The settings show your character with the current wings.
 
-## Visuals → First Person → Hands
+## Studio → Hands
 
-Open **Customization** and choose **Karambit**, **Tanto** or **Stiletto**. The model in the gallery can be rotated with the mouse. The **Spin** button or the **F** key shows the spin. **Equip** turns the effect on. The choice is saved automatically.
+Click the **Hands** tile and choose **Karambit**, **Tanto** or **Stiletto**. The model in the gallery can be rotated with the mouse. The **Spin** button or the **F** key shows the spin. **Equip** turns the effect on. The choice is saved automatically.
 
 In the game, the knife is visible in first person while the main hand is empty. **F** starts a spin with a change of grip and a short inspection of the blade. **Shift + F** keeps the usual swapping of items between hands. If the other hand is occupied, your item stays in it.
 
 While sprinting, the hand holds the knife close to the chest. Three movements alternate in a series of ordinary attacks. An attack interrupts the inspection. The knife is cosmetic and changes neither the inventory nor the attack damage.
 
-**Customization** has three more tabs. Each of them shows the knife with the current values. **Position** moves, turns and scales each hand, for knives, items or both. **Swing** offers **Vanilla**, **Smooth**, **Spin**, **Side** and **Stab** movements for items with their own power and speed. **Motion** sets the camera sway, the walk bob, the sprint tilt, the knife scale and the inspection speed. **Reset** restores all of them.
+The window has three more tabs. Each of them shows the knife with the current values. **Position** moves, turns and scales each hand, for knives, items or both. **Swing** offers **Vanilla**, **Smooth**, **Spin**, **Side** and **Stab** movements for items with their own power and speed. **Motion** sets the camera sway, the walk bob, the sprint tilt, the knife scale and the inspection speed. **Reset** restores all of them.
 
 ## Visuals → First Person → Block Outline
 
@@ -147,11 +153,11 @@ The regular build uses Fabric Loader. The experimental build `./build.ps1 -Stand
 
 - By default, right Shift opens the menu from the title screen, from pause or during the game. Esc or pressing the assigned shortcut again returns to the previous screen.
 - In the world, you can keep walking, jumping, sneaking and sprinting while the menu is open. The mouse belongs to the menu, so the view does not turn. While you type in the search or in a color field, the player stands still.
-- The left mouse button or the ↑ ↓ arrows switch between Home, Player, Visuals, HUD, Combat and Settings. Visuals has the subtabs World, Players and First Person. Settings is fixed at the bottom of the sidebar above FPS and GPU and stays available during a search.
+- The left mouse button or the ↑ ↓ arrows switch between Home, Player, Visuals, HUD, Combat, Studio and Settings. Visuals has the subtabs World, Players and First Person. Settings is fixed at the bottom of the sidebar above FPS and GPU and stays available during a search.
 - The tab highlight keeps its width and stretches softly along the vertical. The transition takes 550 ms. When you switch quickly, the motion continues from the current shape. The World and Settings rows appear one after another.
 - In the upper right corner of every tab, the sun turns on the light theme and the moon brings back the dark one. The circular transition takes 550 ms. Clicking again reverses the direction.
 - Move the cursor over a row in World, Appearance or Shortcuts and hold it there for 1.5 seconds. A description appears near the cursor and follows it within the row. When the cursor leaves the row, the hint fades out smoothly.
-- To find a setting, press / and type its name.
+- To find a setting, press / and type its name. Ten results are shown at once. If there are more, scroll the wheel, drag the bar on the right or press ↑ ↓.
 
 ## Combat → Enemy tracker
 
@@ -189,7 +195,7 @@ The settings have three styles of the line, **Comet**, **Helix** and **Dots**, t
 
 ## Studio
 
-**Studio**, above **Settings** in the menu, is a round mirrored room with your character in the middle. **Trails**, **Auras**, **Jump Pulse**, **Wings** and **Hands** have a tile below. The switch on a tile turns the effect on, and a click on the tile opens its settings next to the character, who shows every change at once.
+**Studio**, above **Settings** in the menu, is a round mirrored room with your character in the middle, which fills the whole page. **Trails**, **Auras**, **Jump Pulse**, **Wings** and **Hands** have a tile below. The switch on a tile turns the effect on, and a click on the tile opens its settings next to the character, who shows every change at once. These five features are only here, not in the other tabs. The search shows them as small stages, and a click lets the stage grow into the Studio with the settings already open.
 
 Drag to turn the camera and scroll to come as close or go as far away as you like. **Stand**, **Walk**, **Run** and **Jump** choose what the character does. The buttons next to them turn the character around slowly, show the other side, reset the camera and open the settings of the room.
 

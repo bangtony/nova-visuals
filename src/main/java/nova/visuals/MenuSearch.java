@@ -8,9 +8,15 @@ import java.util.regex.Pattern;
 /** Search state lives only as long as the menu. All times are render-clock nanoseconds. */
 final class MenuSearch {
     static final int WIDTH=510, HEADER=76, TOP=220, HEIGHT=Menu.STUDIO_Y-TOP-16;
+    /** The list on the page, and the part of a row that a result fills. */
+    static final int LEFT=10, ROW_X=15;
+    private static final int ROW_W=480;
     record Hit(int page,int index,String name,String keywords) {
         Hit { keywords=normalize(keywords); }
         boolean world() { return page==Menu.VISUALS; }
+        /** Shown as a small stage of its own and opened by growing into the Studio. */
+        boolean studio() { return page==Menu.STUDIO; }
+        MenuIcon icon() { return index==0?MenuIcon.STUDIO:Studio.ICONS[index-1]; }
         int cell() { return page==Menu.SETTINGS?(index==2?-1:index>2?index-1:index):index; }
         int height() { return cell()<0?190:Menu.CELL_H; }
         int top() { return cell()<0?Menu.SHORTCUT_Y:Menu.cellY(cell()); }
@@ -18,6 +24,13 @@ final class MenuSearch {
 
     private static final Pattern SEPARATORS=Pattern.compile("[\\s_-]+");
     private static final List<Hit> index=buildIndex();
+    /** More results than this are reached by scrolling. */
+    static final int SHOWN=10;
+    /** The picture of the list has room for every feature. */
+    static final int PICTURE=HEADER+index.size()*((HEIGHT-HEADER)/SHOWN);
+    /** The scrollbar ends in line with the search field and grows to the left under the pointer. The rows leave room for it. */
+    static final int BAR_END=505, SOFT=24;
+    private static final int BAR_W=10, BAR_WIDE=16, BAR_ROOM=24, LIST=TOP+HEADER;
     List<Hit> results=List.of();
     String query="";
     int caret, anchor, revision;
@@ -27,6 +40,9 @@ final class MenuSearch {
     private long last,blink,entered;
     private double focusTime,listTime;
     private int pointerX=-1,pointerY=-1;
+    private double scroll,wanted,barTime,grip=-1;
+    /** The pointer chose the row, so it chooses again when the rows move under it. */
+    private boolean pointing;
 
     private static List<Hit> buildIndex() {
         var index=new ArrayList<Hit>();
@@ -37,15 +53,15 @@ final class MenuSearch {
         for(int i=0;i<Menu.WORLD_COUNT;i++)
             index.add(new Hit(Menu.VISUALS,i,Menu.rowName(i),Menu.rowDetail(i)+" "+aliases[i]+" world visuals"));
         index.add(new Hit(Menu.STUDIO,0,"Studio","studio 3d scene preview player model character cosmetics rotate turn pose wardrobe trails auras wings knives background stars mirror reflection color студія студия фон зірки звёзды дзеркало зеркало сцена персонаж гравець модель косметика прев'ю прев’ю превью крутити гардероб"));
-        index.add(new Hit(Menu.PLAYERS,0,"Trails","visuals players ribbon helix sparks wave rainbow gradient слід сліди шлейф трейли хвіст след трейлы"));
-        index.add(new Hit(Menu.PLAYERS,1,"Auras","visuals players eclipse inferno sanctum tempest sakura aegis fire lightning shield aura аура аури ауры полум’я блискавки сакура щит"));
-        index.add(new Hit(Menu.PLAYERS,2,"Jump Pulse","visuals players ripple mosaic solar vortex lotus runes jump landing circle wave blocks стрибок стрибки приземлення хвиля пульс коло прыжок приземление волна"));
-        index.add(new Hit(Menu.PLAYERS,3,"NameTag","visuals players nametag nick name tag f5 third person blur health ник неймтег имя над головой ф5"));
-        index.add(new Hit(Menu.PLAYERS,4,"Wings","visuals players angel demon devil dragon bat wings feathers cosmetic cape back fly flap крила ангел демон диявол дракон пір'я пір’я крыла крылья дьявол перья"));
-        index.add(new Hit(Menu.FIRST_PERSON,3,"Crosshair","visuals first person sight dot reticle dynamic target прицел приціл перекрестие точка"));
-        index.add(new Hit(Menu.FIRST_PERSON,2,"Player Arrows","visuals first person direction indicator pointer smooth follow стрілки напрямок гравці стрелки игроки"));
-        index.add(new Hit(Menu.FIRST_PERSON,1,"Block Outline","visuals first person block highlight glow обводка блока контур підсвічування подсветка"));
-        index.add(new Hit(Menu.FIRST_PERSON,0,"Hands","visuals first person customization knife knives karambit tanto stiletto spin руки ножі ніж керамбіт карамбит"));
+        index.add(new Hit(Menu.STUDIO,1,"Trails","studio cosmetics ribbon helix sparks wave rainbow gradient слід сліди шлейф трейли хвіст след трейлы"));
+        index.add(new Hit(Menu.STUDIO,2,"Auras","studio cosmetics eclipse inferno sanctum tempest sakura aegis nocturne bat bats creature swarm кажан кажани миші fire lightning shield aura аура аури ауры полум’я блискавки сакура щит"));
+        index.add(new Hit(Menu.STUDIO,3,"Jump Pulse","studio cosmetics ripple mosaic solar vortex lotus runes jump landing circle wave blocks стрибок стрибки приземлення хвиля пульс коло прыжок приземление волна"));
+        index.add(new Hit(Menu.PLAYERS,0,"NameTag","visuals players nametag nick name tag f5 third person blur health ник неймтег имя над головой ф5"));
+        index.add(new Hit(Menu.STUDIO,4,"Wings","studio cosmetics angel demon devil dragon bat wings feathers cosmetic cape back fly flap крила ангел демон диявол дракон пір'я пір’я крыла крылья дьявол перья"));
+        index.add(new Hit(Menu.FIRST_PERSON,2,"Crosshair","visuals first person sight dot reticle dynamic target прицел приціл перекрестие точка"));
+        index.add(new Hit(Menu.FIRST_PERSON,1,"Player Arrows","visuals first person direction indicator pointer smooth follow стрілки напрямок гравці стрелки игроки"));
+        index.add(new Hit(Menu.FIRST_PERSON,0,"Block Outline","visuals first person block highlight glow обводка блока контур підсвічування подсветка"));
+        index.add(new Hit(Menu.STUDIO,5,"Hands","studio cosmetics first person customization knife knives karambit tanto stiletto spin руки ножі ніж керамбіт карамбит"));
         index.add(new Hit(Menu.SETTINGS,0,"Menu scale","window size resize розмір масштаб размер вікно settings"));
         index.add(new Hit(Menu.SETTINGS,1,"Accent color","palette colour акцент колір палітра цвет палитра settings"));
         index.add(new Hit(Menu.SETTINGS,2,"Menu shortcut","hotkey keybind keyboard controls bind shortcuts клавіша бінд кнопка клавиатура settings"));
@@ -81,13 +97,14 @@ final class MenuSearch {
     void blur() {
         focused=false;
         showing=false;
+        grip=-1;
     }
     boolean visible() { return focused || focusTime>0 || listTime>0; }
     boolean coversLinks() { return showing || listTime>0; }
     double focusAmount() { return ThemeTransition.radiusFraction(focusTime); }
     double listAmount() { return listTime*listTime*(3-2*listTime); }
     double itemAmount(int i,long now) {
-        return ThemeTransition.radiusFraction(Math.clamp(((now-entered)*1e-6-i*27)/245,0.0,1.0));
+        return ThemeTransition.radiusFraction(Math.clamp(((now-entered)*1e-6-Math.min(i,SHOWN)*27)/245,0.0,1.0));
     }
     double cursor(long now) {
         return Math.clamp(.5+2*Math.cos((now-blink)*1e-9*2*Math.PI),0.0,1.0);
@@ -100,26 +117,73 @@ final class MenuSearch {
         if (!focused && focusTime==0) { query=""; caret=anchor=0; }
         if (pointerX!=x || pointerY!=y) {
             pointerX=x; pointerY=y;
-            select(hit(x,y));
+            pointing=true;
+            // The list that fades out keeps its look.
+            if (showing) select(hit(x,y));
         }
+        double before=scroll;
+        scroll=wanted+(scroll-wanted)*Math.exp(-dt*(grip>=0?.045:.016));
+        if (Math.abs(scroll-wanted)<.1) scroll=wanted;
+        if (showing && pointing && scroll!=before) select(hit(x,y));
+        barTime=Math.clamp(barTime+dt/(grip>=0 || overBar(x,y)?200:-260),0.0,1.0);
     }
     private void select(int index) {
         if (selected==index) return;
         selected=index;
         revision++;
     }
-    int rowHeight() { return Math.min(100,(HEIGHT-HEADER)/Math.max(1,results.size())); }
+    /** The small stage of a Studio feature inside its row. */
+    static final int STAGE_INSET=4, STAGE_RADIUS=20;
+    int stageHeight() { return rowHeight()-2*STAGE_INSET; }
+    double scroll() { return scroll; }
+    int shownHeight() { return Math.min(SHOWN,results.size())*rowHeight(); }
+    /** How far the list can be scrolled, 0 when everything fits. */
+    int range() { return Math.max(0,results.size()-SHOWN)*rowHeight(); }
+    void wheel(double steps) {
+        wanted=Math.clamp(wanted-steps*1.5*rowHeight(),0.0,range());
+        pointing=true;
+    }
+    private int track() { return shownHeight()-2*STAGE_INSET; }
+    double barTop() { return LIST+STAGE_INSET; }
+    double barHeight() { return track(); }
+    double thumbHeight() { return Math.max(60,(double)track()*shownHeight()/(shownHeight()+range())); }
+    double thumbTop() { return barTop()+(track()-thumbHeight())*scroll/Math.max(1,range()); }
+    /** How much the bar shows that it can be taken, from 0 to 1. */
+    double barHeat() { return barTime*barTime*(3-2*barTime); }
+    double barWidth() { return BAR_W+(BAR_WIDE-BAR_W)*barHeat(); }
+    int rowWidth() { return range()>0?ROW_W-BAR_ROOM:ROW_W; }
+    private int rowEnd() { return LEFT+ROW_X+rowWidth(); }
+    boolean overBar(double x,double y) {
+        return showing && range()>0 && x>=rowEnd()+3 && x<BAR_END+17 && y>=barTop() && y<barTop()+track();
+    }
+    boolean grabbed() { return grip>=0; }
+    void grab(double y) {
+        double top=thumbTop(),height=thumbHeight();
+        // A press beside the handle brings its middle there.
+        grip=y>=top && y<top+height?y-top:height*.5;
+        drag(y);
+    }
+    void drag(double y) {
+        wanted=Math.clamp((y-grip-barTop())/(track()-thumbHeight()),0.0,1.0)*range();
+    }
+    void letGo() { grip=-1; }
+    int rowHeight() { return Math.min(100,(HEIGHT-HEADER)/Math.clamp(results.size(),1,SHOWN)); }
     int hit(double x,double y) {
-        if (!showing || x<25 || x>=505 || y<TOP+HEADER) return -1;
-        int i=(int)(y-TOP-HEADER)/rowHeight();
+        if (!showing || x<LEFT+ROW_X || x>=rowEnd() || y<LIST || y>=LIST+shownHeight()) return -1;
+        int i=(int)((y-LIST+scroll)/rowHeight());
         return i<results.size()?i:-1;
     }
     // Enter can open the first match without pre-highlighting it.
-    Hit current() { return showing && !results.isEmpty()?results.get(Math.max(0,selected)):null; }
+    int current() { return showing && !results.isEmpty()?Math.max(0,selected):-1; }
+    int rowTop(int i) { return HEADER+i*rowHeight(); }
     void step(int direction) {
         if (!showing || results.isEmpty()) return;
         if (selected<0) select(direction>0?0:results.size()-1);
         else select(Math.floorMod(selected+direction,results.size()));
+        pointing=false;
+        // The row stays clear of the soft edges of the list.
+        double top=selected*rowHeight();
+        wanted=Math.clamp(Math.clamp(wanted,top+rowHeight()+SOFT-shownHeight(),Math.max(top-SOFT,top+rowHeight()+SOFT-shownHeight())),0.0,range());
     }
     void move(int to,boolean extend,long now) {
         caret=to;
@@ -155,6 +219,8 @@ final class MenuSearch {
         if (!showing || !matches.equals(results)) {
             entered=now;
             results=matches;
+            scroll=wanted=0;
+            grip=-1;
             revision++;
         }
         showing=true;

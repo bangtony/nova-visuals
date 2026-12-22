@@ -15,11 +15,14 @@ final class Studio {
     static final String[] POSES={"Stand","Walk","Run","Jump"};
     static final int STAND=0,WALK=1,RUN=2,JUMP=3;
 
-    // The stage fills the page below its header. The controls lie on it as one block that follows the player.
-    static final int X=560,Y=145,W=1545,H=1209,RADIUS=30;
+    // The stage is the whole page below the line of its header, up to the edges of the pane in Menu.shell.
+    // The controls lie on it as one block that follows the player.
+    static final int X=530,Y=115,W=1605,H=1269,RADIUS=26;
+    /** How far the frame of the stage goes on behind the header, so that only the lower corners are round. */
+    static final int OVER=32;
     static final int TILES=5,TILE_W=136,TILE_H=136,TILE_GAP=12,BUTTON=68,BUTTON_GAP=12;
     static final int DOCK_W=TILES*TILE_W+(TILES-1)*TILE_GAP, BUTTONS=4, SEGMENTS_W=DOCK_W-BUTTONS*(BUTTON+BUTTON_GAP), TILES_Y=BUTTON+14, DOCK_H=TILES_Y+TILE_H;
-    static final int DOCK_Y=Y+H-22-DOCK_H;
+    static final int DOCK_Y=Y+H-26-DOCK_H;
     /** The settings open here. */
     static final int RIGHT=X+W-16,PANEL_X=RIGHT-TrackerDialog.W;
     static final int TILE=0,SWITCH=10,POSE=20,SPIN=30,FLIP=31,RESET=32,SETUP=33,STAGE=40;
@@ -118,10 +121,16 @@ final class Studio {
     private double centerX() { return X+W*.5+((X+PANEL_X)*.5-X-W*.5)*docked; }
     private static final double CENTER_Y=(Y+DOCK_Y)*.5+38;
     double dockX() { return centerX()-DOCK_W*.5; }
+    /**
+     * The wall is a mirror that is turned by this angle, so the reflection stands on the left and not behind the player.
+     * Beside open settings there is less room for it.
+     */
+    double mirrorTurn() { return Math.toRadians(14-4*docked); }
     double shiftX() { return 2*(centerX()-X-W*.5)/W; }
     double shiftY() { return -2*(CENTER_Y-Y-H*.5)/H; }
     /** Design pixels of one block at the place of the player. */
-    private double unit() { return (274-30*docked)*zoom; }
+    private double unit() { return unit(zoom); }
+    private double unit(double zoom) { return (288-32*docked)*zoom; }
     private double distance() { return LENS*H*.5/unit(); }
     /** The room is round. The camera is always inside: farther away than usual, the room grows with the distance. */
     double roomSize() { return Math.max(1,distance()/9.3); }
@@ -284,7 +293,7 @@ final class Studio {
     void letGo() { pressed=-1; }
     /** The wheel brings closer what is under the pointer. */
     void zoom(double steps,double px,double py) {
-        double before=wantedZoom,unit=(274-30*docked)*before;
+        double before=wantedZoom,unit=unit(before);
         wantedZoom=Math.clamp(before*Math.pow(1.16,steps),MIN_ZOOM,MAX_ZOOM);
         double part=1-before/wantedZoom,reach=Math.max(0,1-1/wantedZoom);
         wantedPan=Math.clamp(wantedPan+(px-centerX())/unit*part,-1.3*reach,1.3*reach);

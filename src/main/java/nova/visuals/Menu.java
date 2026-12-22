@@ -72,21 +72,12 @@ final class Menu {
         new Row(MenuIcon.BELL,"Notifications",
                 "Show animated toast notifications when toggling modules or when armor durability drops low.")
     };
-    private static final Row[] TRAIL_ROWS={
-        new Row(MenuIcon.TRAILS,"Trails",
-                "Leave a trail behind your character as you move. Switch to third person to see it."),
-        new Row(MenuIcon.AURAS,"Auras",
-                "Choose one of six animated auras around your character. Visible only in third person."),
-        new Row(MenuIcon.JUMP_PULSE,"Jump Pulse",
-                "Send a wave of light across nearby blocks on jump or landing. Choose a pattern, colors and range."),
+    /** Everything the character wears is in the Studio, see Studio.NAMES. */
+    private static final Row[] PLAYER_ROWS={
         new Row(MenuIcon.NAMETAG,"NameTag",
-                "Show a frosted-glass nametag with blur, logo and health above your head in F5 and over other players."),
-        new Row(MenuIcon.WINGS,"Wings",
-                "Wear feathered or demonic wings that beat on your back. Choose their colors, size and speed. Visible in third person.")
+                "Show a frosted-glass nametag with blur, logo and health above your head in F5 and over other players.")
     };
     private static final Row[] FIRST_ROWS={
-        new Row(MenuIcon.HANDS,"Hands",
-                "Hold a cosmetic knife in your empty main hand in first person. Press F to spin it or Shift + F to swap hands."),
         new Row(MenuIcon.BLOCK,"Block Outline",
                 "Highlight the block under your crosshair in first person. Match the menu accent or pick a custom color."),
         new Row(MenuIcon.ARROWS,"Player Arrows",
@@ -111,7 +102,6 @@ final class Menu {
                 "Open the layout editor to move the enemy tracker on your screen.")
     };
     private static final Row[] APPEARANCE_ROWS={SCALE_ROW,ACCENT_ROW,BLUR_ROW,OPACITY_ROW,SOUNDS_ROW};
-    static final int CUSTOMIZE=31;
 
     private final int text, secondary, muted, card, line;
     private final Appearance style;
@@ -187,7 +177,7 @@ final class Menu {
     private static Row[] features(int page) {
         return switch(page) {
             case HUD -> HUD_ROWS;
-            case PLAYERS -> TRAIL_ROWS;
+            case PLAYERS -> PLAYER_ROWS;
             case FIRST_PERSON -> FIRST_ROWS;
             case COMBAT -> COMBAT_ROWS;
             case VISUALS -> ROWS;
@@ -197,6 +187,7 @@ final class Menu {
     static int rowCount(int page) { return features(page).length; }
     /** The icon of a feature by the name on its card. */
     static MenuIcon iconOf(String title) {
+        for (int i=0;i<Studio.NAMES.length;i++) if (Studio.NAMES[i].equalsIgnoreCase(title)) return Studio.ICONS[i];
         for (int page:new int[]{HUD,PLAYERS,FIRST_PERSON,COMBAT,VISUALS})
             for (var row:features(page)) if (row.title.equalsIgnoreCase(title)) return row.icon;
         return MenuIcon.SPARKLES;
@@ -658,7 +649,10 @@ final class Menu {
     }
 
     static void paintResults(BufferedImage image,Appearance style,MenuSearch search) {
-        render(image,MenuSearch.WIDTH,MenuSearch.HEIGHT,style,m -> {
+        render(image,MenuSearch.WIDTH,MenuSearch.PICTURE,style,m -> {
+            // Smoothing also reads the empty pixels around a row. In the color of the list they leave no dark fringe.
+            m.g.setColor(alpha(m.light?0xfafafd:0x0e0e0e,2));
+            m.g.fillRect(0,0,MenuSearch.WIDTH,MenuSearch.PICTURE);
             int count=search.results.size();
             m.label(count==0?"No results":count==1?"1 result":count+" results",41,43,26,MEDIUM,m.muted);
             if (count==0) {
@@ -668,7 +662,11 @@ final class Menu {
                 var hit=search.results.get(i);
                 int h=search.rowHeight(), y=MenuSearch.HEADER+i*h+h/2;
                 boolean active=i==search.selected;
-                if (active) m.box(15,y-h/2+3,480,h-6,20,selection(m.light));
+                if (hit.studio()) {
+                    m.studioResult(hit,search.rowTop(i)+MenuSearch.STAGE_INSET,search.rowWidth(),search.stageHeight(),active);
+                    continue;
+                }
+                if (active) m.box(MenuSearch.ROW_X,y-h/2+3,search.rowWidth(),h-6,20,selection(m.light));
                 int ink=active?(m.light?0x292c45:0xffffff):m.secondary;
                 int link=pageLink(hit.page());
                 m.navIcon(link,60,y,37,active?ink:m.muted);
@@ -676,11 +674,118 @@ final class Menu {
                 m.label(subLink(link)?"Visuals  /  "+NAMES[link]:NAMES[link],97,y+20,22,REGULAR,m.muted);
                 if (active) {
                     m.stroke(3,ink);
-                    m.g.drawLine(449,y-9,458,y);
-                    m.g.drawLine(458,y,449,y+9);
+                    int tip=search.rowWidth()-22;
+                    m.g.drawLine(tip-9,y-9,tip,y);
+                    m.g.drawLine(tip,y,tip-9,y+9);
                 }
             }
         });
+    }
+
+    /** A white dot. The scrollbar of the search is put together from its halves and its middle. */
+    static final int DOT=16, DOT_EDGE=2;
+    static void paintDot(BufferedImage image) {
+        render(image,DOT,DOT,Appearance.DEFAULT,m -> {
+            m.whiten(DOT);
+            // The empty edge lets the bar move and grow by less than a pixel.
+            m.g.setColor(Color.WHITE);
+            m.g.fill(new Ellipse2D.Float(DOT_EDGE,DOT_EDGE,DOT-2*DOT_EDGE,DOT-2*DOT_EDGE));
+        });
+    }
+    /** Smoothing also reads the empty pixels around a white mask. Black ones would leave a dark fringe. */
+    private void whiten(int size) {
+        g.setColor(alpha(0xffffff,1));
+        g.fillRect(0,0,size,size);
+    }
+    static final int STUDIO_STAR=32;
+    static void paintStudioStar(BufferedImage image) {
+        render(image,STUDIO_STAR,STUDIO_STAR,Appearance.DEFAULT,m -> {
+            float c=STUDIO_STAR*.5f;
+            m.whiten(STUDIO_STAR);
+            m.g.setPaint(new RadialGradientPaint(c,c,c*.62f,new float[]{0,1},new Color[]{new Color(0x66ffffff,true),new Color(0x00ffffff,true)}));
+            m.g.fill(new Ellipse2D.Float(0,0,2*c,2*c));
+            var ray=new Path2D.Float();
+            for (int i=0;i<8;i++) {
+                double a=i*Math.PI/4,r=i%2==0?c*.92:c*.17;
+                if (i==0) ray.moveTo(c+r*Math.cos(a),c+r*Math.sin(a));
+                else ray.lineTo(c+r*Math.cos(a),c+r*Math.sin(a));
+            }
+            ray.closePath();
+            m.g.setColor(Color.WHITE);
+            m.g.fill(ray);
+        });
+    }
+
+    private static Color alpha(int rgb,int alpha) { return new Color(alpha<<24|rgb&0xffffff,true); }
+
+    /** A feature of the Studio: the room in small, with its light, its floor and the icon that stands on it. */
+    private void studioResult(MenuSearch.Hit hit,int y,int w,int h,boolean active) {
+        int x=MenuSearch.ROW_X,cy=y+h/2,r=MenuSearch.STAGE_RADIUS;
+        int tone=StudioPanel.card(0),glow=StudioPanel.card(1);
+        // On the light wall the icon is a darker shade of the accent, and white light stands behind it.
+        int accent=light?Wings.mix(style.visibleAccent(),0x101a30,active?.30:.38):gearColor(active),halo=light?0xffffff:glow;
+        // The wall meets the floor between the two lines of the text.
+        float horizon=y+h*.535f;
+        Shape room=new RoundRectangle2D.Float(x,y,w,h,2*r,2*r),before=g.getClip();
+        int wall=light?Wings.mix(0xeaeef6,tone,active?.26:.17):Wings.mix(0x0a0a0c,tone,active?.27:.17);
+        int dusk=light?Wings.mix(0xd6dcea,tone,active?.36:.27):Wings.mix(0x0a0a0c,tone,active?.12:.07);
+        // The floor is a mirror: darkest at the wall, then the light comes back.
+        int floor=light?Wings.mix(dusk,wall,.35):Wings.mix(dusk,0x050506,.45);
+        float rise=(horizon-y)/h;
+        // Every layer fills the whole card. A round clip would leave its corners ragged.
+        g.setPaint(new LinearGradientPaint(0,y,0,y+h,new float[]{0,rise,rise+.002f,1},
+                new Color[]{new Color(dusk),new Color(wall),new Color(floor),new Color(light?wall:dusk)}));
+        g.fill(room);
+        int cx=62;
+        // The light behind the icon.
+        float reach=h*1.15f;
+        g.setPaint(new RadialGradientPaint(cx,horizon-h*.18f,reach,new float[]{0,1},
+                new Color[]{alpha(halo,light?(active?200:170):(active?104:70)),alpha(halo,0)}));
+        g.fill(room);
+        // The light on the wall.
+        g.setPaint(new GradientPaint(x,horizon-h*.16f,alpha(glow,0),x,horizon,alpha(glow,light?(active?120:84):(active?92:58))));
+        g.fill(new Rectangle2D.Float(x,horizon-h*.16f,w,h*.16f));
+        g.clip(new Rectangle(x,y,w,h-2));
+        g.setPaint(new LinearGradientPaint(x,0,x+w,0,new float[]{0,.14f,.62f,1},
+                new Color[]{alpha(glow,active?210:150),alpha(glow,active?255:225),alpha(glow,active?190:130),alpha(glow,active?90:46)}));
+        g.fill(new Rectangle2D.Float(x,horizon-1,w,2));
+        // The ring under the feet.
+        g.setStroke(new BasicStroke(1.6f));
+        g.setColor(alpha(glow,active?170:112));
+        g.draw(new Ellipse2D.Float(cx-29,horizon+h*.02f,58,h*.19f));
+        g.setColor(alpha(glow,active?90:56));
+        g.draw(new Ellipse2D.Float(cx-41,horizon-h*.03f,82,h*.30f));
+        int size=Math.min(42,Math.round(h*.46f));
+        float feet=horizon+h*.09f;
+        var mirrored=(Graphics2D)g.create();
+        mirrored.translate(0,2*feet);
+        mirrored.scale(1,-1);
+        mirrored.setComposite(AlphaComposite.SrcOver.derive(light?.24f:.20f));
+        hit.icon().draw(mirrored,cx,Math.round(feet-size*.5f),size,accent);
+        mirrored.dispose();
+        hit.icon().draw(g,cx,Math.round(feet-size*.5f),size,accent);
+        g.setClip(before);
+        if (active) {
+            stroke(2.5f,style.visibleAccent());
+            g.drawRoundRect(x+1,y+1,w-2,h-2,2*r-2,2*r-2);
+        } else {
+            g.setStroke(new BasicStroke(1.5f));
+            g.setColor(alpha(light?Wings.mix(tone,0x59627a,.6):0xffffff,light?66:24));
+            g.drawRoundRect(x+1,y+1,w-2,h-2,2*r-2,2*r-2);
+        }
+        int quiet=light?0x4c5366:0xb6b6bc;
+        label(hit.name(),119,cy-16,29,SEMIBOLD,text);
+        if (hit.index()==0) label("Your character",119,cy+20,22,REGULAR,quiet);
+        else {
+            MenuIcon.STUDIO.draw(g,128,cy+20,22,accent);
+            label("Studio",146,cy+20,22,MEDIUM,quiet);
+        }
+        if (active) {
+            stroke(3,text);
+            int tip=w-22;
+            g.drawLine(tip-9,cy-9,tip,cy);
+            g.drawLine(tip,cy,tip-9,cy+9);
+        }
     }
 
     private void linkLabel(int i,boolean active) {
@@ -767,8 +872,10 @@ final class Menu {
     static final int UI_SOUNDS=43;
     private static final int[] SWITCH_IDS={TRACKER,ARMOR,POTIONS,MINIMAP,WATERMARK,SMOOTH_UI,NOTIFICATIONS};
     private static final int[] GEAR_IDS={GEAR,ARMOR_GEAR,POTION_GEAR,MINIMAP_GEAR,WATERMARK_GEAR,SMOOTH_UI_GEAR,NOTIFICATIONS_GEAR};
-    static int switchIndex(int control) {
-        for (int i=0;i<SWITCH_IDS.length;i++) if (SWITCH_IDS[i]==control) return i;
+    static int switchIndex(int control) { return index(SWITCH_IDS,control); }
+    static int gearIndex(int control) { return index(GEAR_IDS,control); }
+    private static int index(int[] ids,int control) {
+        for (int i=0;i<ids.length;i++) if (ids[i]==control) return i;
         return -1;
     }
     static final int SHORTCUT_OFFSET=ROW_TOP-(SHORTCUT_Y-SHORTCUT_TOP);
@@ -891,7 +998,7 @@ final class Menu {
     }
 
     private static int gearId(int page,int i) {
-        return page==VISUALS?worldGear(i):page==FIRST_PERSON && i==0?CUSTOMIZE:GEAR_IDS[i];
+        return page==VISUALS?worldGear(i):GEAR_IDS[i];
     }
 
     static boolean isGear(int page,int control) {
@@ -901,13 +1008,11 @@ final class Menu {
     }
 
     private void gear(int page,int i,int hover,int x,int y) {
-        boolean hands=page==FIRST_PERSON && i==0;
         boolean hot=hover==gearId(page,i);
         box(x,y-ACTION_H/2,GEARS_W,ACTION_H,18,gridControlColor(hot));
         int center=x+GEARS_W/2;
-        if (hands) MenuIcon.SLIDERS.draw(g,center-111,y,33,gearColor(hot));
-        else navIcon(SETTINGS,center-73,y,35,gearColor(hot));
-        centeredControl(hands?"Customization":"Settings",center+25,y,27,hot?text:secondary);
+        navIcon(SETTINGS,center-73,y,35,gearColor(hot));
+        centeredControl("Settings",center+25,y,27,hot?text:secondary);
     }
 
     static void paintTrackerDialog(BufferedImage image,TrackerDialog dialog,Appearance style) {
@@ -999,7 +1104,8 @@ final class Menu {
         if (dialog.outline()) { outlineControls(dialog); return; }
         if (dialog.hands()) { knifeControls(dialog); return; }
         if (dialog.fog()) { fogControls(dialog); return; }
-        if (dialog.auras() || dialog.jumpPulse() || dialog.constellations() || dialog.shatter()) { effectControls(hover,dialog.jumpPulse(),dialog.constellations(),dialog.shatter()); return; }
+        if (dialog.auras()) { auraControls(hover,dialog.auraPage); return; }
+        if (dialog.jumpPulse() || dialog.constellations() || dialog.shatter()) { effectControls(hover,dialog.jumpPulse(),dialog.constellations(),dialog.shatter()); return; }
         if (dialog.pearl()) { pearlControls(dialog); return; }
         if (dialog.wings()) { wingControls(dialog.hover); return; }
         if (dialog.studio()) { studioControls(dialog.hover); return; }
@@ -1084,15 +1190,8 @@ final class Menu {
         for (int i=0;i<ArrowPanel.SHAPES.length;i++) {
             int x=ArrowPanel.center(i);
             var shape=ArrowPanel.SHAPES[i];
-            boolean selected=shape==ArrowPanel.shape,hot=dialog.hover==ArrowPanel.STYLE+i;
-            box(x-w/2,y,w,h,19,light?(hot?0xdfe1ee:0xeaeaf1):(hot?0x303033:0x202023));
-            if (selected) {
-                g.setColor(new Color(0x1e000000|style.accent(),true));
-                g.fillRoundRect(x-w/2,y,w,h,38,38);
-                stroke(2.5f,style.visibleAccent());
-                g.drawRoundRect(x-w/2+1,y+1,w-2,h-2,36,36);
-            }
-            centeredControl(shape.label,x,y+h-30,26,selected||hot?text:secondary);
+            galleryTile(x,y+h/2,w,h,y+h-30,26,shape.label,shape==ArrowPanel.shape,dialog.hover==ArrowPanel.STYLE+i,
+                    PLAIN);
         }
         colorControls(dialog,ArrowPanel.COLOR_Y);
         for (int i=0;i<ArrowPanel.PARAMS.length;i++) {
@@ -1151,7 +1250,7 @@ final class Menu {
                 stroke(2.5f,style.visibleAccent());
                 g.drawRoundRect(x-w/2+1,y+1,w-2,h-2,36,36);
             }
-            box(x-44,y+16,88,88,0,light?0x636574:0x16161c);
+            box(x-44,y+16,88,88,0,floor());
             float line=OutlinePanel.Param.WIDTH.value*.024f;
             stroke(line*3,rgb);
             g.setColor(new Color(0x33000000|rgb,true));
@@ -1222,13 +1321,35 @@ final class Menu {
         }
     }
 
-    private void effectTile(int x,int y,int h,boolean active,boolean over,int accent) {
-        int bg=light?(over?0xd2d8e6:0xe2e6ef):(over?0x27272e:0x1c1c21);
-        box(x-112,y-h/2,224,h,18,bg);
+    /** The colors light the tile from below. */
+    private void effectTile(int x,int y,int w,int h,boolean active,boolean over,int accent,int... colors) {
+        int bg=light?(over?0xd2d8e6:0xe2e6ef):(over?0x262626:floor());
+        box(x-w/2,y-h/2,w,h,18,bg);
+        shine(x-w/2,y-h/2,w,h,18,active || over?1.25f:1,colors);
         if (active) {
             stroke(3f,accent);
-            g.drawRoundRect(x-111,y-h/2+1,222,h-2,34,34);
+            g.drawRoundRect(x-w/2+1,y-h/2+1,w-2,h-2,34,34);
         }
+    }
+
+    /** The one background of every live preview. In the light theme it is deep enough for light, which cannot be seen on white. */
+    private int floor() { return light?0x7a859c:0x1b1b1b; }
+    /** Text and icons that stand on that background. */
+    private int floorText(boolean strong) { return !light?strong?text:secondary:strong?0xffffff:0xe6e9f1; }
+    /** How far the screen of a light tile stays away from its edges. */
+    static final int SCREEN=7;
+    /** Where that screen ends, counted from the middle of the label. */
+    static final int SCREEN_END=17;
+    /** A tile with a live effect. In the light theme the tile frames the background of the effect. */
+    private void galleryTile(int x,int y,int w,int h,int labelY,int size,String name,boolean active,boolean over,int... colors) {
+        if (light) {
+            effectTile(x,y,w,h,active,over,style.visibleAccent());
+            int left=x-w/2+SCREEN,top=y-h/2+SCREEN,height=labelY-SCREEN_END-top;
+            box(left,top,w-2*SCREEN,height,13,floor());
+            shine(left,top,w-2*SCREEN,height,13,active || over?1.25f:1,colors);
+            labelY=(labelY-SCREEN_END+y+h/2)/2;
+        } else effectTile(x,y,w,h,active,over,style.visibleAccent(),colors);
+        centeredControl(name,x,labelY,size,active?text:secondary);
     }
 
     // Parts of the settings windows. The stage with the live preview comes first, then the options, then the sliders.
@@ -1251,13 +1372,43 @@ final class Menu {
         stroke(1.6f,light?0xdde0eb:0x2a2a2e);
         g.drawLine(32,y,728,y);
     }
-    /** The floor under a live preview, with a soft light in the accent color. */
+    /** The light behind a model. Only an effect that shines by itself colors its background. */
+    private static final int PLAIN=0xffffff;
+    /** The floor under a live preview. */
     private void stage(int y,int h) {
-        box(32,y,696,h,22,light?0xe8ecf3:0x191b22);
-        int accent=style.accent()&0xffffff;
-        g.setPaint(new RadialGradientPaint(new java.awt.geom.Point2D.Float(380,y+h*.55f),400,new float[]{0,1},
-                new Color[]{new Color((light?0x38000000:0x34000000)|accent,true),new Color(accent,true)}));
-        g.fillRoundRect(32,y,696,h,44,44);
+        box(32,y,696,h,22,floor());
+        shine(32,y,696,h,22,1,PLAIN);
+    }
+    private static boolean pale(int rgb) {
+        int r=rgb>>16&255,g=rgb>>8&255,b=rgb&255,top=Math.max(r,Math.max(g,b));
+        return (top-Math.min(r,Math.min(g,b)))*10<=top;
+    }
+    private static final int[] RAINBOW={0xff6f97,0x50edaf,0x9979ff};
+    private static final float[] FALL={0,.12f,.25f,.38f,.5f,.62f,.75f,.88f,1};
+    /** Light that rises from the lower edge and is gone before it reaches the top. Several colors stand next to each other. */
+    private void shine(int x,int y,int w,int h,int radius,float strength,int... colors) {
+        // White would only look like dust next to a real color.
+        if (colors.length==2) {
+            if (colors[0]==colors[1] || pale(colors[1])) colors=new int[]{colors[0]};
+            else if (pale(colors[0])) colors=new int[]{colors[1]};
+        }
+        // White is much brighter than a color, so it needs far less.
+        float alpha=colors.length==1 && pale(colors[0])?.09f:.28f;
+        for (int i=0;i<colors.length;i++) {
+            float[] hsb=Color.RGBtoHSB(colors[i]>>16&255,colors[i]>>8&255,colors[i]&255,null);
+            // The light is a little richer than the color itself.
+            int rgb=Color.HSBtoRGB(hsb[0],(float)Math.sqrt(hsb[1]),Math.max(hsb[2],.8f))&0xffffff;
+            var fade=new Color[FALL.length];
+            for (int j=0;j<fade.length;j++) {
+                float rest=1-FALL[j]*FALL[j];
+                fade[j]=new Color(Math.round(255*alpha*strength*rest*rest*rest)<<24|rgb,true);
+            }
+            double middle=colors.length==1?.5:.16+.68*i/(colors.length-1),half=colors.length==1?.74:.62;
+            g.setPaint(new RadialGradientPaint(new Point2D.Float(),1,new Point2D.Float(),FALL,fade,
+                    MultipleGradientPaint.CycleMethod.NO_CYCLE,MultipleGradientPaint.ColorSpaceType.SRGB,
+                    new AffineTransform(w*half,0,0,h*.86,x+w*middle,y+h)));
+            g.fillRoundRect(x,y,w,h,2*radius,2*radius);
+        }
     }
     private void outline(int x,int y,int w,int h,int radius) {
         g.setColor(new Color(0x1e000000|style.accent()&0xffffff,true));
@@ -1396,8 +1547,8 @@ final class Menu {
         box(x,y,w,h,19,over?hotTile():tile());
         if (active) outline(x,y,w,h,19);
         if (icon!=null) {
-            box(x+7,y+7,w-14,art,14,light?0xd9deea:0x18191f);
-            icon.draw(g,x+w/2,y+7+art/2,44,active?gearColor(false):secondary);
+            box(x+7,y+7,w-14,art,14,floor());
+            icon.draw(g,x+w/2,y+7+art/2,44,active && !light?gearColor(false):floorText(active));
         } else SkyTile.draw(g,x+7,y+7,w-14,art,14,ticks,weather);
         centeredControl(title,x+w/2,y+art+7+(h-art-7)/2,22,active||over?text:secondary);
     }
@@ -1410,8 +1561,7 @@ final class Menu {
             boolean active=i==CrosshairHud.style,over=hover==CrosshairHud.STYLE+i;
             box(x,y,224,h,19,over?hotTile():tile());
             if (active) outline(x,y,224,h,19);
-            // The game behind it is rarely white, so the floor stays dark in both themes.
-            box(x+8,y+8,208,CrosshairHud.ART_H,14,light?0x636574:0x16161c);
+            box(x+8,y+8,208,CrosshairHud.ART_H,14,floor());
             centeredControl(CrosshairHud.STYLES[i],x+112,y+h-22,24,active||over?text:secondary);
         }
         for (int i=0;i<CrosshairHud.CHIPS.length;i++)
@@ -1432,7 +1582,7 @@ final class Menu {
         for (int i=0;i<SmoothUi.CHIPS.length;i++) {
             int x=SmoothUi.tileX(i),y=SmoothUi.TILE_Y,w=SmoothUi.TILE_W,h=SmoothUi.TILE_H,cy=y+SmoothUi.ART_H+(h-SmoothUi.ART_H)/2;
             box(x,y,w,h,20,hover==SmoothUi.CHIP+i?hotTile():tile());
-            box(x+8,y+8,w-16,SmoothUi.ART_H-4,15,light?0xd9deea:0x18191f);
+            box(x+8,y+8,w-16,SmoothUi.ART_H-4,15,floor());
             (i==0?MenuIcon.HOTBAR:MenuIcon.CHAT).draw(g,x+34,cy+2,31,SmoothUi.on(i)?gearColor(false):secondary);
             label(i==0?"Hotbar":"Chat",x+62,cy+2,26,SEMIBOLD,text);
             dialog.smooth[i].draw(g,x+w-54,cy+2,.9,style);
@@ -1450,8 +1600,8 @@ final class Menu {
         effectReset(hover,hotTile(),tile());
         stage(STAGE_Y,NotificationsHud.STAGE_H);
         if (!NotificationsHud.chips[0] && !NotificationsHud.chips[1]) {
-            MenuIcon.BELL.draw(g,380,STAGE_Y+82,46,secondary);
-            centeredControl("Switch on modules or low armor",380,STAGE_Y+134,24,secondary);
+            MenuIcon.BELL.draw(g,380,STAGE_Y+82,46,floorText(false));
+            centeredControl("Switch on modules or low armor",380,STAGE_Y+134,24,floorText(false));
         }
         for (int i=0;i<NotificationsHud.CHIPS.length;i++)
             option(i,NotificationsHud.CHIPS.length,NotificationsHud.TILE_Y,NotificationsHud.ICONS[i],NotificationsHud.CHIPS[i],
@@ -1484,21 +1634,17 @@ final class Menu {
         segments(32,HandsPanel.TAB_Y,696,HandsPanel.TABS,HandsPanel.TAB_ICONS,24,tab,hover-HandsPanel.TAB);
         if (tab==0) {
             int i=Hands.style;
-            int tint=switch(i) { case 1 -> 0xecaa60; case 2 -> 0x8876ff; default -> 0x89baf0; };
             int left=KnifeGallery.LEFT,top=KnifeGallery.TOP;
-            box(left,top,KnifeGallery.WIDTH,KnifeGallery.STAGE,23,light?0xe8ecf3:0x191b22);
-            g.setPaint(new RadialGradientPaint(371,top+210,350,new float[]{0,1},
-                    new Color[]{new Color(0x4a000000|tint,true),new Color(tint,true)}));
-            g.fillRoundRect(left,top,KnifeGallery.WIDTH,KnifeGallery.STAGE,46,46);
-            label(Hands.NAMES[i],left+26,top+45,33,SEMIBOLD,text);
+            box(left,top,KnifeGallery.WIDTH,KnifeGallery.STAGE,23,floor());
+            shine(left,top,KnifeGallery.WIDTH,KnifeGallery.STAGE,23,1,PLAIN);
+            label(Hands.NAMES[i],left+26,top+45,33,SEMIBOLD,floorText(true));
             String finish=switch(i) { case 1 -> "Damascus"; case 2 -> "Spectrum"; default -> "Original"; };
-            centeredControl(finish,617,top+45,24,secondary);
-            centeredControl("Drag to rotate",380,top+KnifeGallery.STAGE-29,22,hover==KnifeGallery.ROTATE?text:secondary);
+            centeredControl(finish,617,top+45,24,floorText(false));
+            centeredControl("Drag to rotate",380,top+KnifeGallery.STAGE-29,22,floorText(hover==KnifeGallery.ROTATE));
             for (int j=0;j<Hands.NAMES.length;j++) {
                 int x=KnifeGallery.cardX(j)+KnifeGallery.CARD_W/2,y=KnifeGallery.CARD_Y;
                 boolean selected=i==j,over=hover==KnifeGallery.MODEL+j;
-                effectTile(x,y+KnifeGallery.CARD_H/2,KnifeGallery.CARD_H,selected,over,accent);
-                centeredControl(Hands.NAMES[j],x,y+144,26,selected||over?text:secondary);
+                galleryTile(x,y+KnifeGallery.CARD_H/2,224,KnifeGallery.CARD_H,y+144,26,Hands.NAMES[j],selected,over,PLAIN);
             }
             int by=KnifeGallery.BTN_Y;
             box(left,by,280,75,20,hover==KnifeGallery.SPIN?hot:tile);
@@ -1580,53 +1726,65 @@ final class Menu {
     }
 
     private void effectControls(int hover,boolean pulse,boolean stars,boolean glass) {
-        String[] styles=stars?Constellations.STYLES:glass?Shatter.STYLES:pulse?JumpPulse.STYLES:Auras.STYLES;
-        int selected=stars?Constellations.style:glass?Shatter.style:pulse?JumpPulse.style:Auras.style;
+        String[] styles=stars?Constellations.STYLES:glass?Shatter.STYLES:JumpPulse.STYLES;
+        int selected=stars?Constellations.style:glass?Shatter.style:JumpPulse.style;
         int tile=light?0xeceef6:0x222226,hot=light?0xdfe3f0:0x303036,accent=style.visibleAccent();
         effectReset(hover,hot,tile);
         for(int i=0;i<styles.length;i++) {
             int x=TrailPanel.styleX(i),y=AuraPanel.tileY(i);
-            effectTile(x,y,248,i==selected,hover==TrailPanel.STYLE+i,accent);
-            centeredControl(styles[i],x,y+94,25,i==selected?text:secondary);
+            galleryTile(x,y,224,248,y+94,25,styles[i],i==selected,hover==TrailPanel.STYLE+i,
+                    stars?Constellations.swatch(i,0):glass?Shatter.swatch(i,0):JumpPulse.swatch(i,0),
+                    stars?Constellations.swatch(i,1):glass?Shatter.swatch(i,1):JumpPulse.swatch(i,1));
         }
         int cy=stars?Constellations.COLORS:glass?Shatter.COLORS:AuraPanel.COLORS;
         colorStops(cy,hover,new String[]{"Core","Edge"},
-                stars?Constellations.color(0):glass?Shatter.color(0):pulse?JumpPulse.color(0):Auras.color(0),
-                stars?Constellations.color(1):glass?Shatter.color(1):pulse?JumpPulse.color(1):Auras.color(1));
+                stars?Constellations.color(0):glass?Shatter.color(0):JumpPulse.color(0),
+                stars?Constellations.color(1):glass?Shatter.color(1):JumpPulse.color(1));
         separator(cy+48);
-        if (pulse || stars || glass) {
-            boolean fight=stars || glass;
-            int y=stars?Constellations.TARGET_Y:glass?Shatter.TARGET_Y:JumpPulse.TRIGGER_Y;
-            label(fight?"Enemies":"Trigger",37,y,25,MEDIUM,text);
-            box(288,y-30,440,60,18,tile);
-            for(int i=0;i<2;i++) {
-                int x=JumpPulse.triggerX(i);
-                boolean active=(stars?Constellations.playersOnly:glass?Shatter.playersOnly:JumpPulse.landing)==(i==1);
-                if(active || hover==TrailPanel.MODE+i) {
-                    g.setColor(active?new Color(0x40000000|accent,true):new Color(hot));
-                    g.fillRoundRect(x-105,y-25,210,50,28,28);
-                }
-                centeredControl(fight?(i==0?"Everyone":"Players"):i==0?"Jump":"Landing",x,y,25,active?text:secondary);
+        boolean fight=stars || glass;
+        int y=stars?Constellations.TARGET_Y:glass?Shatter.TARGET_Y:JumpPulse.TRIGGER_Y;
+        label(fight?"Enemies":"Trigger",37,y,25,MEDIUM,text);
+        box(288,y-30,440,60,18,tile);
+        for(int i=0;i<2;i++) {
+            int x=JumpPulse.triggerX(i);
+            boolean active=(stars?Constellations.playersOnly:glass?Shatter.playersOnly:JumpPulse.landing)==(i==1);
+            if(active || hover==TrailPanel.MODE+i) {
+                g.setColor(active?new Color(0x40000000|accent,true):new Color(hot));
+                g.fillRoundRect(x-105,y-25,210,50,28,28);
             }
-            if (stars) for(int i=0;i<Constellations.PARAMS.length;i++) {
-                var p=Constellations.PARAMS[i];
-                parameterSlider(p.label,p.value+p.unit,p.value,p.min,p.max,Constellations.rowY(i),
-                        hover-TrailPanel.TRACK-i,hot,accent);
-            } else if (glass) for(int i=0;i<Shatter.PARAMS.length;i++) {
-                var p=Shatter.PARAMS[i];
-                parameterSlider(p.label,p.value+p.unit,p.value,p.min,p.max,Shatter.rowY(i),
-                        hover-TrailPanel.TRACK-i,hot,accent);
-            } else for(int i=0;i<JumpPulse.PARAMS.length;i++) {
-                var p=JumpPulse.PARAMS[i];
-                parameterSlider(p.label,p.value+p.unit,p.value,p.min,p.max,JumpPulse.rowY(i),
-                        hover-TrailPanel.TRACK-i,hot,accent);
-            }
-            return;
+            centeredControl(fight?(i==0?"Everyone":"Players"):i==0?"Jump":"Landing",x,y,25,active?text:secondary);
         }
-        for(int i=0;i<Auras.PARAMS.length;i++) {
-            var p=Auras.PARAMS[i];
-            parameterSlider(p.label,p.value+"%",p.value,p.min,p.max,AuraPanel.rowY(i),
+        if (stars) for(int i=0;i<Constellations.PARAMS.length;i++) {
+            var p=Constellations.PARAMS[i];
+            parameterSlider(p.label,p.value+p.unit,p.value,p.min,p.max,Constellations.rowY(i),
                     hover-TrailPanel.TRACK-i,hot,accent);
+        } else if (glass) for(int i=0;i<Shatter.PARAMS.length;i++) {
+            var p=Shatter.PARAMS[i];
+            parameterSlider(p.label,p.value+p.unit,p.value,p.min,p.max,Shatter.rowY(i),
+                    hover-TrailPanel.TRACK-i,hot,accent);
+        } else for(int i=0;i<JumpPulse.PARAMS.length;i++) {
+            var p=JumpPulse.PARAMS[i];
+            parameterSlider(p.label,p.value+p.unit,p.value,p.min,p.max,JumpPulse.rowY(i),
+                    hover-TrailPanel.TRACK-i,hot,accent);
+        }
+    }
+
+    private void auraControls(int hover,int page) {
+        int accent=style.visibleAccent(),first=AuraPanel.first(page),count=AuraPanel.count(page);
+        effectReset(hover,hotTile(),tile());
+        segments(32,AuraPanel.PAGE_Y,696,AuraPanel.PAGES,AuraPanel.PAGE_ICONS,24,page,hover-TrailPanel.MODE);
+        if (count==1) {
+            int y=AuraPanel.HERO_Y,h=AuraPanel.HERO_H;
+            galleryTile(380,y+h/2,696,h,y+h-30,25,Auras.STYLES[first],first==Auras.style,hover==TrailPanel.STYLE+first,Auras.light(first,0),Auras.light(first,1));
+        } else for (int i=0;i<count;i++) {
+            int x=TrailPanel.styleX(i),y=AuraPanel.tileY(i)+AuraPanel.SHIFT;
+            galleryTile(x,y,224,248,y+94,25,Auras.STYLES[first+i],first+i==Auras.style,hover==TrailPanel.STYLE+first+i,Auras.light(first+i,0),Auras.light(first+i,1));
+        }
+        colorStops(AuraPanel.AURA_COLORS,hover,new String[]{"Core","Edge"},Auras.color(0),Auras.color(1));
+        separator(AuraPanel.AURA_COLORS+48);
+        for (int i=0;i<Auras.PARAMS.length;i++) {
+            var p=Auras.PARAMS[i];
+            parameterSlider(p.label,p.value+"%",p.value,p.min,p.max,AuraPanel.rowY(i),hover-TrailPanel.TRACK-i,hotTile(),accent);
         }
     }
 
@@ -1657,10 +1815,10 @@ final class Menu {
     private void pearlControls(TrackerDialog dialog) {
         int hover=dialog.hover,tile=light?0xeceef6:0x222226,hot=light?0xdfe3f0:0x303036,accent=style.visibleAccent();
         effectReset(hover,hot,tile);
+        int[] glow=PearlHelper.custom==PearlHelper.RAINBOW?RAINBOW:new int[]{PearlHelper.color()};
         for(int i=0;i<PearlHelper.STYLES.length;i++) {
             int x=TrailPanel.styleX(i),y=AuraPanel.tileY(i);
-            effectTile(x,y,248,i==PearlHelper.style,hover==TrailPanel.STYLE+i,accent);
-            centeredControl(PearlHelper.STYLES[i],x,y+94,25,i==PearlHelper.style?text:secondary);
+            galleryTile(x,y,224,248,y+94,25,PearlHelper.STYLES[i],i==PearlHelper.style,hover==TrailPanel.STYLE+i,glow);
         }
         colorControls(dialog,PearlHelper.COLORS);
         for(int row=0;row<3;row++) {
@@ -1761,11 +1919,11 @@ final class Menu {
     private void trailControls(int hover) {
         int tile=light?0xeceef6:0x222226, hot=light?0xdfe3f0:0x303036, accent=style.visibleAccent();
         effectReset(hover,hot,tile);
+        int[] glow=Trails.rainbow?RAINBOW:Trails.solid?new int[]{Trails.startColor}:new int[]{Trails.end(),Trails.startColor};
         for (int i=0;i<Trails.STYLES.length;i++) {
             int x=TrailPanel.styleX(i),y=TrailPanel.styleY(i);
             boolean active=Trails.style==i;
-            effectTile(x,y,TrailPanel.TILE_H,active,hover==TrailPanel.STYLE+i,accent);
-            centeredControl(Trails.STYLES[i],x,y+29,23,active?text:secondary);
+            galleryTile(x,y,TrailPanel.TILE_W,TrailPanel.TILE_H,y+29,23,Trails.STYLES[i],active,hover==TrailPanel.STYLE+i,glow);
         }
         int my=TrailPanel.MODE_Y;
         box(32,my-34,696,68,20,tile);

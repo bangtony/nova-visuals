@@ -20,12 +20,9 @@ void main() {
         vec2 p=clamp(local+delta,margin,1.-margin);
         color+=textureLod(Sampler0,(floor(uv)+p)/grid,0.)*.25;
     }
-    float light=vertexColor.r;
-    float boost=mix(1.25,1.68,light);
-    color*=1.+boost*(1.-color.a);
+    color*=1.+1.25*(1.-color.a);
     color.a=min(color.a,1.);
     color.rgb=min(color.rgb,vec3(color.a));
-    color.rgb*=1.-.27*light;
     vec2 edge=min(local,1.-local);
     float fade=smoothstep(0.,.055,edge.x)*smoothstep(0.,.11,edge.y);
     fragColor=color*(fade*vertexColor.a*ColorModulator.a);

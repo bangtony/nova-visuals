@@ -2,6 +2,7 @@ package nova.visuals;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.textures.FilterMode;
@@ -31,6 +32,29 @@ public final class PlayerAuras {
             .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
             .withCull(false).build();
 
+    private static RenderPipeline.Builder bats(String name) {
+        var shader=Identifier.fromNamespaceAndPath("nova_visuals","core/bats");
+        return RenderPipeline.builder()
+                .withLocation(Identifier.fromNamespaceAndPath("nova_visuals","pipeline/"+name))
+                .withVertexShader(shader).withFragmentShader(shader)
+                .withBindGroupLayout(BindGroupLayout.builder()
+                        .withUniform("Projection",UniformType.UNIFORM_BUFFER)
+                        .withUniform("DynamicTransforms",UniformType.UNIFORM_BUFFER).build())
+                .withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withCull(false);
+    }
+    /** Small models that cover each other, so they write their depth. */
+    public static final RenderPipeline BATS=bats("bats")
+            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL,true))
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).build();
+    /** Only the depth, so that nothing inside a translucent bat shows through. */
+    public static final RenderPipeline BATS_DEPTH=bats("bats_depth")
+            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL,true))
+            .withColorTargetState(new ColorTargetState(Optional.empty(),GpuFormat.RGBA8_UNORM,ColorTargetState.WRITE_NONE)).build();
+    public static final RenderPipeline BATS_GLOW=bats("bats_glow")
+            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL,false))
+            .withColorTargetState(new ColorTargetState(BlendFunction.ADDITIVE)).build();
+    private static final int BAT_COUNT=20,BAT_QUADS=21;
+
     /** The light on the blocks around the player, added to the finished surfaces. */
     public static final RenderPipeline LIGHTS=RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath("nova_visuals","pipeline/aura_light"))
@@ -52,7 +76,7 @@ public final class PlayerAuras {
     private long lastFrame;
     private boolean shown,copied;
 
-    private final Matrix4f params=new Matrix4f();
+    private final Matrix4f params=new Matrix4f(),halo=new Matrix4f();
     private final Vector4f core=new Vector4f();
     private final Vector3f origin=new Vector3f();
     private double previous=Double.NaN,phase;
@@ -106,6 +130,10 @@ public final class PlayerAuras {
                 .m03(.12f+.88f*ambient).m13(device.getDeviceInfo().isZZeroToOne()?1:2);
         origin.set((float)(player.x-eye.x),(float)(player.y-eye.y),(float)(player.z-eye.z));
         settings(style,(float)phase);
+        if (style==Auras.NOCTURNE) {
+            int rgb=Auras.light(style,0);
+            core.set((rgb>>16&255)/255f,(rgb>>8&255)/255f,(rgb&255)/255f,core.w);
+        }
         params.m11(1.7f*LIGHT.value*.01f*OPACITY.value*.01f*(1-.8f*ambient));
         try (var pass=device.createCommandEncoder().createRenderPass(()->"Nova aura light",
                 target.getColorTextureView(),Optional.empty())) {
@@ -169,6 +197,7 @@ public final class PlayerAuras {
 
     void drawStyle(RenderPass pass,int style,float time,Matrix4f view,Vector3f offset) {
         settings(style,time);
+        if (style==Auras.NOCTURNE) { bats(pass,view,offset); return; }
         int quads=switch(style) {
             case 0 -> 3*192*2+3+68;
             case 1 -> 1+40+25+144; // hearth, volume slices, flame fronts, embers
@@ -182,5 +211,30 @@ public final class PlayerAuras {
         pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms()
                 .writeTransform(view,core,offset,params));
         EffectQuads.draw(pass,6*quads);
+    }
+
+    private void bats(RenderPass pass,Matrix4f view,Vector3f offset) {
+        var uniforms=RenderSystem.getDynamicUniforms();
+        params.m23(0);
+        pass.setPipeline(RenderSystem.getCompiledPipeline(OPACITY.value<90?BATS_DEPTH:BATS));
+        pass.setUniform("DynamicTransforms",uniforms.writeTransform(view,core,offset,params));
+        EffectQuads.draw(pass,6*BAT_COUNT*BAT_QUADS);
+        if (OPACITY.value<90) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(BATS));
+            EffectQuads.draw(pass,6*BAT_COUNT*BAT_QUADS);
+        }
+        // Dark wings do not shine by themselves, only bright ones and a glow above the usual one.
+        int skin=Auras.swatch(Auras.NOCTURNE,1),light=Auras.light(Auras.NOCTURNE,1);
+        float g=GLOW.value*.01f,seen=OPACITY.value*.01f/255;
+        float own=.32f*g*seen*Math.max(skin>>16&255,Math.max(skin>>8&255,skin&255))/255,common=.18f*Math.max(0,g-1)*seen;
+        // Another matrix, because the game takes a changed one for the same uniform.
+        halo.set(params);
+        halo.m20(Math.max((skin>>16&255)*own,(light>>16&255)*common))
+            .m21(Math.max((skin>>8&255)*own,(light>>8&255)*common))
+            .m22(Math.max((skin&255)*own,(light&255)*common)).m23(1);
+        if (Math.max(halo.m20(),Math.max(halo.m21(),halo.m22()))<.006f) return;
+        pass.setPipeline(RenderSystem.getCompiledPipeline(BATS_GLOW));
+        pass.setUniform("DynamicTransforms",uniforms.writeTransform(view,core,offset,halo));
+        EffectQuads.draw(pass,6*BAT_COUNT);
     }
 }

@@ -32,6 +32,9 @@ final class StudioPanel {
         };
     }
 
+    /** The same for the small room of a search result, which does not run through the spectrum. */
+    static int card(int stop) { return mode==RGB?HudSettings.style().visibleAccent()&0xffffff:swatch(stop,0); }
+
     enum Param {
         BRIGHTNESS("Brightness",0,200,100), CLOUDS("Clouds",0,200,100), EDGE("Wall light",0,200,100),
         STARS("Stars",0,300,100), STAR_SIZE("Star size",50,250,100), MOTION("Movement",0,300,100),

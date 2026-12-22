@@ -3,8 +3,8 @@
 layout(std140) uniform Projection { mat4 ProjMat; };
 layout(std140) uniform DynamicTransforms {
     mat4 ModelViewMat;    // the camera, it only looks up and down
-    mat4 TextureMat;      // [0] time, height of the jump, turn of the player, middle of the picture in the wall,
-                          // [1] middle and radius of the round room, how far behind the wall the reflections stand, brightness,
+    mat4 TextureMat;      // [0] time, height of the jump, turn of the player, how far the reflection in the wall stands aside,
+                          // [1] middle and radius of the round room, how far behind the wall the reflection stands, brightness,
                           // [2] color of the background, strength of the clouds,
                           // [3] light along the wall, reflections in the wall and in the floor
     vec4 ColorModulator;  // color of the light, and 1 in the light theme
@@ -82,14 +82,10 @@ vec3 glass(vec3 from,vec3 ray,float far,vec3 accent,float light,float time,float
     if (high<0.) {
         seen=mix(seen,ground(seen,light,mix(.55,.72,light)),smoothstep(0.,1.,-high/soft));
         // A trace of shadow under the feet of the reflection.
-        vec2 spot=from.xz-ray.xz*(from.y/ray.y),body=(vec2(abs(spot.x),spot.y)-TextureMat[1].z*vec2(-.268,1.))*3.4;
+        vec2 spot=from.xz-ray.xz*(from.y/ray.y),body=(spot-TextureMat[1].z*vec2(TextureMat[0].w,1.))*3.4;
         seen*=1.-mix(.55,.26,light)*exp(-dot(body,body))/(1.+7.*TextureMat[0].y);
     }
     return edge(mix(color,seen,shine),at.y,accent,light);
-}
-// The round wall shows the player from two sides. The two pictures fade out where they meet, behind the player.
-vec4 back(vec2 uv) {
-    return texture(Back,uv)*smoothstep(0.,.09,abs(uv.x*2.-1.-TextureMat[0].w));
 }
 
 void main() {
@@ -104,7 +100,7 @@ void main() {
     vec3 color;
     if (far<down) {
         color=glass(eye,ray,far,accent,light,time,shine);
-        vec4 seen=back(texCoord)*shine;
+        vec4 seen=texture(Back,texCoord)*shine;
         color=color*(1.-seen.a)+seen.rgb;
         // Whatever goes through the wall ends there.
         gl_FragDepth=ProjMat[3][2]*length(view)/far;
@@ -116,7 +112,7 @@ void main() {
         vec3 q=mat3(ModelViewMat)*(spot+up*((TextureMat[1].z-spot.z)/min(up.z,-1e-3))-eye);
         vec2 uv=.5+.5*(vec2(ProjMat[0][0]*q.x,ProjMat[1][1]*q.y)/max(.1,-q.z)-vec2(ProjMat[2][0],ProjMat[2][1]));
         if (all(lessThan(abs(uv-.5),vec2(.5)))) {
-            vec4 twice=back(uv)*shine*.85;
+            vec4 twice=texture(Back,uv)*shine*.85;
             color=color*(1.-twice.a)+twice.rgb;
         }
         // The floor is one still mirror. It only gets a little darker where you look straight down.

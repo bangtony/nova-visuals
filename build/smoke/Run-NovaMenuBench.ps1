@@ -180,7 +180,7 @@ public final class StandaloneSmoke {
         }
         private static final int VISUAL=((Number)value("Menu","VISUALS")).intValue(),HUD=((Number)value("Menu","HUD")).intValue(),
             COMBAT=((Number)value("Menu","COMBAT")).intValue(),PLAYERS=((Number)value("Menu","PLAYERS")).intValue(),
-            FIRST=((Number)value("Menu","FIRST_PERSON")).intValue(),SETTINGS=((Number)value("Menu","SETTINGS")).intValue();
+            FIRST=((Number)value("Menu","FIRST_PERSON")).intValue(),STUDIO=((Number)value("Menu","STUDIO")).intValue(),SETTINGS=((Number)value("Menu","SETTINGS")).intValue();
         private static Object value(String cls,String name) {
             try { return ((java.lang.reflect.Field)field(cls,name)).get(null); } catch(Exception e) { throw new RuntimeException(e); } }
         private static int menuInt(String name,Object... a) { try { return ((Number)call("Menu",null,name,a)).intValue(); } catch(Exception e) { throw new RuntimeException(e); } }
@@ -189,6 +189,8 @@ public final class StandaloneSmoke {
         private void page(double wait,int page) { then(wait,()->{ var q=linkPoint(link(page)); at(q[0],q[1]); }); then(.012,this::down); then(.05,this::up); }
         private double[] gear(int i) { return new double[]{menuInt("actionX",i)+num(value("Menu","GEARS_W"))/2,menuInt("cellY",i)+num(value("Menu","ACTION_Y"))}; }
         private double[] toggle(int i) { return new double[]{menuInt("switchX",i),menuInt("cellY",i)+num(value("Menu","SWITCH_Y"))}; }
+        private void tile(double wait,int i) { then(wait,()->{ var s=get(menu,"studio"); double tile=num(value("Studio","TILE_W"));
+            at(num(call("Studio",s,"dockX"))+i*(tile+num(value("Studio","TILE_GAP")))+tile/2,num(value("Studio","DOCK_Y"))+num(value("Studio","TILES_Y"))+30); }); then(.012,this::down); then(.05,this::up); }
         private void click(double wait,double[] q) { then(wait,()->at(q[0],q[1])); then(.012,this::down); then(.05,this::up); }
         private void gridSweep(int page) {
             int n=menuInt("rowCount",page); var pts=new java.util.ArrayList<double[]>();
@@ -285,7 +287,7 @@ public final class StandaloneSmoke {
                     snap(.1,"card"); click(.1,toggle(2)); then(.6,()->System.out.println("NOVA_SMOKE shatter after "+((java.lang.reflect.Field)field("Shatter","enabled")).get(null)));
                     click(.1,gear(2)); for(int i=0;i<3;i++) { int k=i; then(.05,()->inDialog(.19+.31*k,.25)); snap(1.6,"panel-"+i); snap(1.2,"panel-"+i+"b"); snap(.5,"panel-"+i+"c"); }
                     then(.05,this::esc); then(.4,()->{}); }
-                case "aura" -> { page(0,PLAYERS); then(.9,()->{}); click(.1,gear(1)); snap(1.8,"aura"); }
+                case "aura" -> { page(0,STUDIO); then(.9,()->{}); tile(.1,1); snap(1.8,"aura"); }
                 case "pearl" -> { page(0,COMBAT); then(.9,()->System.out.println("NOVA_SMOKE pearl before "+((java.lang.reflect.Field)field("PearlHelper","enabled")).get(null)));
                     snap(.1,"card"); click(.1,toggle(3)); then(.6,()->System.out.println("NOVA_SMOKE pearl after "+((java.lang.reflect.Field)field("PearlHelper","enabled")).get(null)));
                     click(.1,gear(3)); for(int i=0;i<3;i++) { int k=i; then(.05,()->inDialog(.19+.31*k,.25)); snap(1.6,"panel-"+i); snap(1.1,"panel-"+i+"b"); }
@@ -299,7 +301,7 @@ public final class StandaloneSmoke {
                     int[] all={((Number)value("Menu","HOME")).intValue(),((Number)value("Menu","PLAYER")).intValue(),VISUAL,PLAYERS,FIRST,HUD,COMBAT,SETTINGS};
                     shots("dark",all); double[] q={num(value("Menu","THEME_X")),num(value("Menu","THEME_Y"))}; click(.2,q); then(1.2,()->{});
                     shots("light",new int[]{all[0],VISUAL,HUD,SETTINGS}); click(.2,q); then(1.2,()->{}); }
-                case "knife" -> { page(0,FIRST); then(.7,()->{}); click(.1,gear(0)); then(4,()->{ phaseShot="knife-front"; });
+                case "knife" -> { page(0,STUDIO); then(.9,()->{}); tile(.1,4); then(4,()->{ phaseShot="knife-front"; });
                     then(8,()->{ ((java.lang.reflect.Field)field("KnifeGallery","yaw")).setFloat(null,2.6f); phaseShot="knife-back"; }); then(8,()->((java.lang.reflect.Field)field("KnifeGallery","yaw")).setFloat(null,0)); then(.1,this::esc); }
                 case "saved" -> { page(0,HUD); then(.8,()->{ before=saved(); });
                     for(int i=0;i<menuInt("rowCount",HUD);i++) { click(.1,toggle(i)); then(.8,()->compare("toggle")); }

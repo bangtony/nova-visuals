@@ -35,7 +35,9 @@ final class TrackerDialog {
     static final int MAX_H=Math.max(AuroraPanel.HEIGHT,TrailPanel.HEIGHT), AURORA_Y=447, AURORA_SPEED=30, SLOWER=31, FASTER=32, STOP=50;
     static final int PREVIEW=33, EYE_X=626;
     int worldRevision, colorStop=-1, auroraTab;
-    int fogTab, handsTab;
+    int fogTab, handsTab, auraPage;
+    /** What the drawing of the window depends on besides the settings. */
+    int tab() { return auras()?auraPage:handsTab; }
     static final int ACCENT=43;
     boolean arrows() { return widget==Widget.ARROWS; }
     boolean watermark() { return widget==Widget.WATERMARK; }
@@ -161,6 +163,7 @@ final class TrackerDialog {
         pickColor=previewSky=false;
         auroraTab=0;
         handsTab=0;
+        auraPage=AuraPanel.page(Auras.style);
         if (widget==Widget.SKY || playerEffect() || fog() || hands() || watermark() || timeWeather() || crosshair() || smoothUi() || notifications() || nametag() || uiSounds() || outline() || arrows()) worldRevision++;
         if (potions()) preview.open();
         position(centerX-width()*.5,center-height()*.5);
@@ -251,7 +254,7 @@ final class TrackerDialog {
         if (pearl()) return PearlHelper.hit(px,py);
         if (wings()) return Wings.hit(px,py);
         if (studio()) return StudioPanel.hit(px,py);
-        if (auras()) return AuraPanel.hit(px,py);
+        if (auras()) return AuraPanel.hit(auraPage,px,py);
         if (potions() && py>=198) return preview.hit(px,py);
         if (minimap() && Math.abs(py-ROTATION_Y)<=32 && Math.abs(px-687)<=50) return ROTATION;
         if (minimap() && Math.abs(py-ZOOM_Y)<=29) {
@@ -564,6 +567,8 @@ final class TrackerDialog {
             if (pressed==TrailPanel.COLOR || pressed==TrailPanel.COLOR+1) {
                 colorStop=pressed-TrailPanel.COLOR;
                 pickColor=true;
+            } else if (auras() && pressed>=TrailPanel.MODE && pressed<TrailPanel.MODE+AuraPanel.PAGES.length) {
+                auraPage=pressed-TrailPanel.MODE;
             } else if (constellations()?Constellations.select(pressed):shatter()?Shatter.select(pressed):pearl()?PearlHelper.select(pressed):studio()?StudioPanel.select(pressed):wings()?Wings.select(pressed):jumpPulse()?JumpPulse.select(pressed):auras()?AuraPanel.select(pressed):TrailPanel.select(pressed)) {
                 worldRevision++;
                 HudSettings.save();

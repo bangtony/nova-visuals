@@ -4,11 +4,32 @@ import static nova.visuals.TrailPanel.*;
 
 /** The aura editor shares the player effect controls and their action IDs. */
 final class AuraPanel {
-    static final int HEIGHT=1080, COLORS=681;
+    /** The colors under two rows of tiles. The other galleries use it too. */
+    static final int COLORS=681;
     static int tileY(int i) { return 238+260*(i/3); }
-    static int rowY(int i) { return COLORS+93+64*i; }
-    static int hit(double x,double y) {
-        return hit(x,y,Auras.STYLES.length,COLORS,rowY(0),Auras.PARAMS.length);
+
+    // The auras have two pages of tiles, so all of it starts below the tabs.
+    static final String[] PAGES={"Energy","Creatures"};
+    static final MenuIcon[] PAGE_ICONS={MenuIcon.AURAS,MenuIcon.BAT};
+    private static final int[] FIRST={0,Auras.NOCTURNE,Auras.STYLES.length};
+    static final int PAGE_Y=144, SHIFT=80, AURA_COLORS=COLORS+SHIFT, HEIGHT=1080+SHIFT;
+    /** The only creature so far takes both rows. */
+    static final int HERO_Y=TrackerDialog.HEADER+22+SHIFT, HERO_H=508, HERO_VIEW=456;
+    static int page(int style) { return style<Auras.NOCTURNE?0:1; }
+    static int first(int page) { return FIRST[page]; }
+    static int count(int page) { return FIRST[page+1]-FIRST[page]; }
+    static int rowY(int i) { return AURA_COLORS+93+64*i; }
+    static int hit(int page,double x,double y) {
+        if(Math.abs(y-PAGE_Y)<=34) {
+            int tab=Menu.segmentAt(x,32,696,PAGES.length);
+            return tab<0?-1:MODE+tab;
+        }
+        if(count(page)==1) {
+            if(x>=32 && x<728 && y>=HERO_Y && y<HERO_Y+HERO_H) return STYLE+first(page);
+            return hit(x,y,0,AURA_COLORS,rowY(0),Auras.PARAMS.length);
+        }
+        int id=hit(x,y-SHIFT,count(page),COLORS,rowY(0)-SHIFT,Auras.PARAMS.length);
+        return id>=STYLE && id<STYLE+count(page)?id+first(page):id;
     }
     static int hit(double x,double y,int styleCount,int colors,int firstRow,int paramCount) {
         for(int i=0;i<styleCount;i++)
