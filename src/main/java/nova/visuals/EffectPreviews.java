@@ -64,7 +64,7 @@ public final class EffectPreviews {
     private PlayerTrails.Gallery trails;
     private final Matrix4f swatches=new Matrix4f(),spans=new Matrix4f();
     private final Vector4f lighting=new Vector4f();
-    private boolean pending,showAuras,showPulses,showStars,showGlass,showPearls,lightTheme;
+    private boolean pending,showAuras,showPulses,showStars,showGlass,showPearls,showPerson,lightTheme;
     private long previous;
     private double phase;
     private long lastUse;
@@ -78,6 +78,7 @@ public final class EffectPreviews {
         atlas.showStars=panel.constellations();
         atlas.showGlass=panel.shatter();
         atlas.showPearls=panel.pearl();
+        atlas.showPerson=false;
         boolean tall=atlas.showAuras || atlas.showPulses || atlas.showStars || atlas.showGlass || atlas.showPearls;
         atlas.lightTheme=light;
         atlas.hover=panel.hover-TrailPanel.STYLE;
@@ -97,6 +98,19 @@ public final class EffectPreviews {
         }
     }
 
+    /** Your own model on the stage of the name tag, down to the belt. The lower edge is at y. */
+    static void person(GuiGraphicsExtractor g,int x,int y,int alpha,boolean light) {
+        if(atlas==null) atlas=new EffectPreviews();
+        atlas.showAuras=atlas.showPulses=atlas.showStars=atlas.showGlass=atlas.showPearls=false;
+        atlas.showPerson=true;
+        atlas.lightTheme=light;
+        atlas.hover=-1;
+        atlas.pending=true;
+        Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState.addGuiElement(
+                new BlitRenderState(TrackerPipelines.text,atlas.texture,new Matrix3x2f(g.pose()),
+                        x-CARD_W/2,y-AURA_H,x+CARD_W/2,y,.5f/W,1f/3-.5f/W,.5f-.5f/H,.5f/H,alpha<<24|0xffffff,null));
+    }
+
     public static void renderPending() {
         if(atlas==null) return;
         if(!atlas.pending) {
@@ -109,15 +123,15 @@ public final class EffectPreviews {
     }
 
     private int count() {
-        return showPearls?PearlHelper.STYLES.length:showGlass?Shatter.STYLES.length:showStars?Constellations.STYLES.length:showPulses?JumpPulse.STYLES.length:showAuras?Auras.STYLES.length:Trails.STYLES.length;
+        return showPerson?1:showPearls?PearlHelper.STYLES.length:showGlass?Shatter.STYLES.length:showStars?Constellations.STYLES.length:showPulses?JumpPulse.STYLES.length:showAuras?Auras.STYLES.length:Trails.STYLES.length;
     }
 
     private void render() {
         long now=System.nanoTime();
         double dt=Math.clamp((now-previous)*1e-9,0.,.075);
         previous=now;
-        boolean tall=showAuras || showPulses || showStars || showGlass || showPearls;
-        phase+=dt*.01*(showPearls?PearlHelper.Param.SPEED.value:showGlass?Shatter.Param.SPEED.value:showStars?Constellations.Param.SPEED.value:showPulses?JumpPulse.Param.SPEED.value:showAuras?Auras.Param.SPEED.value:Trails.Param.SPEED.get());
+        boolean tall=showPerson || showAuras || showPulses || showStars || showGlass || showPearls;
+        phase+=dt*.01*(showPerson?0:showPearls?PearlHelper.Param.SPEED.value:showGlass?Shatter.Param.SPEED.value:showStars?Constellations.Param.SPEED.value:showPulses?JumpPulse.Param.SPEED.value:showAuras?Auras.Param.SPEED.value:Trails.Param.SPEED.get());
         var mc=Minecraft.getInstance();
         var skin=mc.player==null?DefaultPlayerSkin.get(mc.getGameProfile()):mc.player.getSkin();
         if(!tall) {
@@ -148,23 +162,24 @@ public final class EffectPreviews {
             focus[i]+=((hover==i?1f:0f)-focus[i])*(float)(1.-Math.exp(-dt*10.));
             if(tall) {
                 for(int j=0;j<2;j++) swatches.set(i/2,2*(i%2)+j,
-                        showPearls?j==0?PearlHelper.core(phase):PearlHelper.swatch(phase):showGlass?Shatter.swatch(i,j):showStars?Constellations.swatch(i,j):showPulses?JumpPulse.swatch(i,j):Auras.swatch(i,j));
+                        showPerson?HudSettings.style().accent()&0xffffff:showPearls?j==0?PearlHelper.core(phase):PearlHelper.swatch(phase):showGlass?Shatter.swatch(i,j):showStars?Constellations.swatch(i,j):showPulses?JumpPulse.swatch(i,j):Auras.swatch(i,j));
             } else spans.set(i/4,i%4,trails.ageSpan(i,1+.04f*focus[i]));
         }
         if(!tall) swatches.m00(Trails.startColor).m01(Trails.end());
         lighting.set((float)phase,tall?-1:Trails.mode(),lightTheme?1:0,
-                showPearls?PearlHelper.style:showGlass?Shatter.style:showStars?Constellations.style:showPulses?JumpPulse.style:showAuras?Auras.style:Trails.style);
+                showPerson?-1:showPearls?PearlHelper.style:showGlass?Shatter.style:showStars?Constellations.style:showPulses?JumpPulse.style:showAuras?Auras.style:Trails.style);
         try(var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                 ()->"Nova effect previews",target.getColorTextureView(),TRANSPARENT,
                 target.getDepthTextureView(),OptionalDouble.of(0.))) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(BACKLIGHT));
             pass.setUniform("PreviewLight",uniforms.writeTransform(swatches,lighting,offset.zero(),spans));
-            pass.draw(3,1,0,0);
+            // The stage of the name tag has its own light.
+            if(!showPerson) pass.draw(3,1,0,0);
             for(int i=0;i<count;i++) {
                 int x=(i%3)*CELL,y=(i/3)*height;
                 pass.enableScissor(x,y,CELL,height);
                 float auraScale=showAuras?PlayerAuras.scale(i):1f;
-                float size=showPearls?PearlRenderer.Preview.SIZE:showGlass?3.5f:showStars?4.3f:showPulses?1.92f:showAuras?2.83f*Math.max(1f,auraScale):trails.viewWidth(i);
+                float size=showPerson?1.66f:showPearls?PearlRenderer.Preview.SIZE:showGlass?3.5f:showStars?4.3f:showPulses?1.92f:showAuras?2.83f*Math.max(1f,auraScale):trails.viewWidth(i);
                 // A shard carries the picture of a body that stood still, so this gallery does not zoom.
                 float zoom=(showGlass?1:1+.04f*focus[i])/size;
                 // Account for the atlas-to-card aspect ratio. One block must
@@ -178,7 +193,11 @@ public final class EffectPreviews {
                 if(!tall) projection.m31(projection.m31()-trails.centerY(i)*projection.m11());
                 var written=uniforms.writeTransform(projection).slice(0,64);
                 pass.setUniform("Projection",written);
-                if(showPearls) {
+                if(showPerson) {
+                    view.rotationX(.06f).rotateY(-.36f+.16f*(float)Math.sin(now%8_000_000_000L*1e-9*Math.PI/4));
+                    offset.set(0,0,-5).mulTransposeDirection(view).add(0,-1.56f,0);
+                    avatar(pass,skin,0);
+                } else if(showPearls) {
                     view.rotationX(.30f).rotateY(-.30f+.20f*focus[i]);
                     pearls.draw(pass,i,view);
                 } else if(showGlass) {

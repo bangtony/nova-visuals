@@ -2,6 +2,7 @@ package nova.visuals;
 
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.textures.FilterMode;
@@ -11,13 +12,14 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
+import net.minecraft.world.entity.HumanoidArm;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
 /** One transparent, depth-tested atlas for the live inspection view and three thumbnails. */
 final class KnifeGallery {
-    static final int HEIGHT=HandsPanel.HEIGHT,ROTATE=4000,SPIN=4001,EQUIP=4002,MODEL=4010;
+    static final int ROTATE=4000,SPIN=4001,EQUIP=4002,MODEL=4010;
     static final int LEFT=26,TOP=194,WIDTH=708,STAGE=400,CARD_Y=610,CARD_W=226,CARD_H=178,BTN_Y=808;
     private static final int W=1152,H=768,MAIN=546;
     private static KnifeGallery atlas;
@@ -27,6 +29,8 @@ final class KnifeGallery {
     private final TextureSetup texture=TextureSetup.singleTexture(target.getColorTextureView(),
             RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
     private final Matrix4f projection=new Matrix4f(),view=new Matrix4f();
+    private final PoseStack swing=new PoseStack();
+    private int tab;
     private boolean pending;
     private long lastUse;
 
@@ -56,10 +60,15 @@ final class KnifeGallery {
         } else return;
         HudSettings.save();
     }
-    static void submit(GuiGraphicsExtractor g,int alpha) {
+    static void submit(GuiGraphicsExtractor g,int alpha,int tab) {
         if (atlas==null) atlas=new KnifeGallery();
         atlas.pending=true;
+        atlas.tab=tab;
         var pose=new Matrix3x2f(g.pose());
+        if (tab>0) {
+            atlas.blit(pose,alpha,32,HandsPanel.STAGE_Y,696,HandsPanel.STAGE_H,0,0,W,MAIN);
+            return;
+        }
         atlas.blit(pose,alpha,LEFT+6,TOP+54,WIDTH-12,316,0,0,W,MAIN);
         for(int i=0;i<3;i++)
             atlas.blit(pose,alpha,cardX(i)+7,CARD_Y+5,CARD_W-14,122,i*W/3,MAIN,W/3,H-MAIN);
@@ -84,6 +93,7 @@ final class KnifeGallery {
         try(var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                 ()->"Nova knife gallery",target.getColorTextureView(),Optional.of(new Vector4f(0,0,0,0)),
                 target.getDepthTextureView(),OptionalDouble.of(0.))) {
+            if (tab>0) { stage(pass,Hands.style); return; }
             tile(pass,Hands.style,true,phase);
             for(int i=0;i<3;i++) tile(pass,i,false,phase);
         }
@@ -105,6 +115,46 @@ final class KnifeGallery {
             .rotateZ((i==0?.20f:-.26f)+(i==0?-angle:angle))
             .translate(i==0?.017f:i==1?.056f:.062f,i==0?-.026f:0,0);
         pass.enableScissor(x,y,w,h);
+        pass.setUniform("Projection",RenderSystem.getDynamicUniforms().writeTransform(projection).slice(0,64));
+        Hands.draw(pass,view,i,true);
+    }
+    /** The knife with the settings of the open tab: its place in the hand, the swing or the way it moves. */
+    private void stage(RenderPass pass,int i) {
+        double now=System.nanoTime()%60_000_000_000L*1e-9;
+        view.identity();
+        float angle=0;
+        if (tab==1) {
+            int base=HandsPanel.handTab==0?0:HandsPanel.POS_COUNT;
+            float side=HandsPanel.handTab==0?1:-1;
+            var p=HandsPanel.PARAMS;
+            view.translate(p[base].value*.0014f*side,p[base+1].value*.00036f,0)
+                .rotateY((float)Math.toRadians(p[base+5].value)*side)
+                .rotateX((float)Math.toRadians(p[base+4].value))
+                .rotateZ((float)Math.toRadians(p[base+6].value)*side)
+                .scale(p[base+3].value*.01f*(1+p[base+2].value*.003f));
+            if (side<0) view.rotateY((float)Math.PI);
+        } else if (tab==2) {
+            // Half the speed of a real hit, then a short rest.
+            float raw=(float)Math.min(1,now%1.5/.6);
+            swing.setIdentity();
+            HandsPanel.applyCustomSwing(raw>=1?0:raw,swing,1,HumanoidArm.RIGHT);
+            view.set(swing.last().pose());
+            view.m30(view.m30()*.16f).m31(view.m31()*.10f).m32(0);
+        } else {
+            float bob=HandsPanel.walkBobFactor(),sway=HandsPanel.Param.CAMERA_SWAY.value*.01f;
+            float run=(float)(.5-.5*Math.cos(now*.9))*HandsPanel.sprintFactor();
+            view.translate((float)(Math.sin(now*6)*.012*bob+Math.sin(now*1.7)*.035*sway),
+                    (float)(-Math.abs(Math.cos(now*6))*.007*bob),0)
+                .rotateZ(-.42f*run).rotateY((float)Math.cos(now*1.7)*.30f*sway);
+            long time=System.nanoTime();
+            angle=KnifeMotion.angle(i,KnifeMotion.seconds(time-time%5_000_000_000L,i,HandsPanel.inspectSpeed()));
+        }
+        view.scale(HandsPanel.knifeScale());
+        float zoom=(i==0?2.05f:1.80f)*(tab==3?.80f:1);
+        projection.identity().m00(2*zoom).m11(2f*MAIN*zoom*696/HandsPanel.STAGE_H/H).m22(.8f).m31((float)MAIN/H-1).m32(.65f);
+        view.rotateY(-.18f).rotateX(.19f).rotateZ((i==0?.20f:-.26f)+(i==0?-angle:angle))
+            .translate(i==0?.017f:i==1?.056f:.062f,i==0?-.026f:0,0);
+        pass.enableScissor(0,0,W,MAIN);
         pass.setUniform("Projection",RenderSystem.getDynamicUniforms().writeTransform(projection).slice(0,64));
         Hands.draw(pass,view,i,true);
     }

@@ -32,9 +32,11 @@ void main() {
         panelHeight=151.0;
         edge=roundedBox(p-vec2(158.0,75.5),vec2(158.0,75.5),14.0);
     } else if (potions && shape<0.5) {
-        float panelWidth=max(44.0,round(vertexColor.r*255.0)*2.0);
-        panelHeight=40.0;
-        edge=roundedBox(p-vec2(panelWidth*0.5,20.0),vec2(panelWidth*0.5,20.0),14.0);
+        // Free cards, see TrackerGlass.Card: name tag, notification, watermark.
+        float kind=floor(mod(packedStyle,64.0)/16.0);
+        vec2 size=vec2(round(vertexColor.r*255.0)*(kind>1.5?4.0:2.0),kind<0.5?40.0:kind<1.5?64.0:44.0);
+        panelHeight=size.y;
+        edge=roundedBox(p-size*0.5,size*0.5,kind<0.5?14.0:kind<1.5?17.0:15.0);
     } else if (shape>0.0) {
         // The free end is rounded. The docked end flares out into the screen edge.
         panelHeight=potions?20.0+54.0*floor(blue*0.5):74.0+54.0*floor(mod(packedStyle,64.0)/16.0);

@@ -295,7 +295,7 @@ public final class Core implements Hooks {
         layouts=null;
     }
     @Override public void overlay(Minecraft game,GuiRenderState gui) {
-        if (NotificationsHud.enabled && game.gui.screen() instanceof NovaScreen) {
+        if (NotificationsHud.busy() && game.gui.screen() instanceof NovaScreen) {
             var graphics=new GuiGraphicsExtractor(game,gui,0,0);
             graphics.nextStratum();
             NotificationsHud.render(graphics);

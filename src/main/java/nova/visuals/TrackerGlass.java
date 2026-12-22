@@ -97,10 +97,18 @@ public final class TrackerGlass {
         draw(pose,docked,1,64|(top?8:4),-20,-3,ArmorHud.W+20,ArmorHud.height(count)+3);
     }
 
-    static void pill(Matrix3x2f pose,int width,double visibility) {
-        // Bit 6 with shape 0 selects a generic 40px-tall frosted pill whose width is encoded in red (2px steps).
-        int w=Math.clamp((width+1)&~1,44,510);
-        draw(pose,w/510.0,visibility,64,-3,-3,w+3,43);
+    /** A free card of any width. The sizes are shared with tracker_glass.fsh. */
+    enum Card {
+        TAG(40,2), TOAST(NotificationsHud.CARD_H,2), BAR(WatermarkHud.H,4);
+        final int height,step;
+        Card(int height,int step) { this.height=height; this.step=step; }
+        /** Red carries the width in whole steps. */
+        int fit(int width) { return Math.clamp((width+step-1)/step*step,44,255*step); }
+    }
+    static void card(Matrix3x2f pose,Card card,int width,double visibility) {
+        // Bit 6 with shape 0 selects a free card. Bits 4 and 5 carry its kind.
+        int w=card.fit(width);
+        draw(pose,w/(255.0*card.step),visibility,64|card.ordinal()<<4,-3,-3,w+3,card.height+3);
     }
 
     static TextureSetup menu(Matrix3x2f pose,TextureSetup shell) {

@@ -17,7 +17,10 @@ public final class CrosshairHud {
     static final int[] INIT={6,2,3,5,95};
     static final String[] UNITS={" px"," px"," px"," px","%"};
 
-    static final int DIALOG_H=704, STYLE_Y=148, CHIP_Y=222, COLOR_Y=298;
+    static final MenuIcon[] ICONS={MenuIcon.DOT,MenuIcon.RING,MenuIcon.PULSE,MenuIcon.TARGET};
+
+    /** STYLE_Y is the top of the live tiles. */
+    static final int STYLE_Y=112, STYLE_H=196, ART_H=146, TILE_Y=362, COLOR_Y=452, DIALOG_H=846;
     static final int STYLE=7200, CHIP=7210, TRACK=7220, LESS=7230, MORE=7240;
 
     public static volatile boolean enabled;
@@ -31,18 +34,15 @@ public final class CrosshairHud {
 
     private CrosshairHud() {}
 
-    static int styleX(int i) { return 148+232*i; }
-    static int chipX(int i) { return 119+174*i; }
-    static int rowY(int i) { return 382+64*i; }
+    static int styleX(int i) { return Menu.optionX(i,STYLES.length); }
+    static int rowY(int i) { return 540+64*i; }
     static boolean isTrack(int id) { return id>=TRACK && id<TRACK+LABELS.length; }
 
     static int hit(double x,double y) {
-        if (Math.abs(y-STYLE_Y)<=30) {
-            for (int i=0;i<STYLES.length;i++) if (Math.abs(x-styleX(i))<110) return STYLE+i;
-        }
-        if (Math.abs(y-CHIP_Y)<=28) {
-            for (int i=0;i<CHIPS.length;i++) if (Math.abs(x-chipX(i))<82) return CHIP+i;
-        }
+        if (y>=STYLE_Y && y<STYLE_Y+STYLE_H)
+            for (int i=0;i<STYLES.length;i++) if (Math.abs(x-styleX(i))<=112) return STYLE+i;
+        int option=Menu.optionAt(x,y,TILE_Y,CHIPS.length);
+        if (option>=0) return CHIP+option;
         if (Math.abs(y-COLOR_Y)<=32) {
             if (x>=32 && x<=372) return TrackerDialog.ACCENT;
             if (x>=388 && x<=728) return TrackerDialog.COLOR;
@@ -128,31 +128,45 @@ public final class CrosshairHud {
         }
         spread+=(targetSpread-spread)*(float)-Math.expm1(-dt*18f);
 
-        int cx=g.guiWidth()/2, cy=g.guiHeight()/2;
-        int len=values[0], thick=values[1], gap=values[2]+Math.round(spread*values[3]);
-        int alpha=Math.round(values[4]*2.55f);
-
         boolean targeting=false;
         if (chips[3] && mc.hitResult instanceof EntityHitResult hit) {
             targeting=hit.getEntity() instanceof Player || hit.getEntity() instanceof LivingEntity;
         }
+        g.nextStratum();
+        draw(g,style,g.guiWidth()/2,g.guiHeight()/2,spread,targeting,1);
+    }
+
+    /** Every shape with the chosen sizes and colors. It answers a swing, and later a target. */
+    static void preview(GuiGraphicsExtractor g,double opacity) {
+        double t=System.nanoTime()%3_400_000_000L*1e-9;
+        float open=chips[2] && t>.5 && t<.95?(float)Math.sin((t-.5)/.45*Math.PI):0;
+        boolean target=chips[3] && t>1.7 && t<3;
+        int reach=values[2]+(chips[2]?values[3]:0)+values[0]+1;
+        float s=Math.min(4f,(ART_H*.5f-8)/reach);
+        var pose=g.pose();
+        g.nextStratum();
+        for (int i=0;i<STYLES.length;i++) {
+            pose.pushMatrix();
+            pose.translate(styleX(i),STYLE_Y+8+ART_H*.5f).scale(s,s);
+            draw(g,i,0,0,open,target,opacity);
+            pose.popMatrix();
+        }
+    }
+
+    private static void draw(GuiGraphicsExtractor g,int style,int cx,int cy,float spread,boolean targeting,double opacity) {
+        int len=values[0], thick=values[1], gap=values[2]+Math.round(spread*values[3]);
+        int alpha=(int)Math.round(values[4]*2.55*opacity);
         int baseRgb=custom>=0?custom:0xffffff;
         int rgb=targeting?HudSettings.style().visibleAccent():baseRgb;
         int color=(alpha<<24)|(rgb&0xffffff);
-        int outline=(Math.min(255,alpha)<<24)|0x0d0e14;
+        int outline=(alpha<<24)|0x0d0e14;
         boolean hasOutline=chips[1];
-
-        g.nextStratum();
         int halfLo=thick/2, halfHi=thick-halfLo;
 
         if (style==2) { // Circle (octagonal crisp ring)
             int r=Math.max(2,gap+len/2);
-            for (int a=0;a<24;a++) {
-                double ang=a*(Math.PI*2.0/24.0);
-                int px=cx+(int)Math.round(Math.cos(ang)*r);
-                int py=cy+(int)Math.round(Math.sin(ang)*r);
-                drawRect(g,px-halfLo,py-halfLo,px+halfHi,py+halfHi,color,outline,hasOutline);
-            }
+            if (hasOutline) ring(g,cx,cy,r,-halfLo-1,halfHi+1,outline);
+            ring(g,cx,cy,r,-halfLo,halfHi,color);
         } else {
             // Left, Right, Bottom
             drawRect(g,cx-gap-len,cy-halfLo,cx-gap,cy+halfHi,color,outline,hasOutline);
@@ -165,6 +179,22 @@ public final class CrosshairHud {
         }
         if (chips[0]) { // Center dot
             drawRect(g,cx-halfLo,cy-halfLo,cx+halfHi,cy+halfHi,color,outline,hasOutline);
+        }
+    }
+
+    /** One row at a time, so that the parts never lie over each other. */
+    private static void ring(GuiGraphicsExtractor g,int cx,int cy,int r,int inner,int outer,int color) {
+        double in=Math.max(0,r+inner),out=r+outer,span=Math.ceil(out);
+        for (int y=(int)-span;y<span;y++) {
+            double dy=y+.5;
+            if (Math.abs(dy)>=out) continue;
+            int far=(int)Math.round(Math.sqrt(out*out-dy*dy));
+            int near=Math.abs(dy)>=in?0:(int)Math.round(Math.sqrt(in*in-dy*dy));
+            if (near==0) g.fill(cx-far,cy+y,cx+far,cy+y+1,color);
+            else {
+                g.fill(cx-far,cy+y,cx-near,cy+y+1,color);
+                g.fill(cx+near,cy+y,cx+far,cy+y+1,color);
+            }
         }
     }
 

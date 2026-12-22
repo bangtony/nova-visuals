@@ -10,9 +10,12 @@ import java.awt.geom.Path2D;
 enum MenuIcon {
     MINIMAP, MAP_ZOOM, MAP_ROTATE, GLOBE, BRUSH, KEYBOARD, RESET,
     CLOCK, RAIN, FOG, SUN, SPARKLES, LEAF, SLIDERS, NEBULA,
-    EXPAND, DROPPER, KEY, HUD, TARGET, MOVE, ARMOR, INVENTORY, PERSON, SWORDS, POTION, PLAYERS, TRAILS, AURAS, HANDS, BLOCK, ARROWS, JUMP_PULSE, CONSTELLATIONS, SHATTER, PEARL;
+    EXPAND, DROPPER, KEY, HUD, TARGET, MOVE, ARMOR, INVENTORY, PERSON, SWORDS, POTION, PLAYERS, TRAILS, AURAS, HANDS, BLOCK, ARROWS, JUMP_PULSE, CONSTELLATIONS, SHATTER, PEARL,
+    BELL, WATERMARK, SMOOTH, NAMETAG, CROSSHAIR, WEATHER, KNIFE,
+    LOGO, TITLE, PING, GAUGE, PIN, SPEED, HEART, SWITCH, CORNER, DOT, RING, PULSE, HOTBAR, CHAT, WALK;
 
-    void draw(Graphics2D target,int cx,int cy,int size,int ink) {
+    void draw(Graphics2D target,int cx,int cy,int size,int ink) { draw(target,cx,cy,(double)size,ink); }
+    void draw(Graphics2D target,double cx,double cy,double size,int ink) {
         Graphics2D g=(Graphics2D)target.create();
         try {
             g.translate(cx,cy);
@@ -30,6 +33,165 @@ enum MenuIcon {
     private void symbol(Graphics2D g) {
         var p=new Path2D.Double();
         switch (this) {
+            case BELL -> {
+                p.moveTo(3.5,17);
+                p.curveTo(6.5,14.5,5.5,12,5.8,9);
+                p.curveTo(6.2,1,17.8,1,18.2,9);
+                p.curveTo(18.5,12,17.5,14.5,20.5,17);
+                p.closePath();
+                p.moveTo(9.3,20);
+                p.quadTo(12,23.4,14.7,20);
+            }
+            case WATERMARK -> {
+                // A status capsule with a mark and two values.
+                g.draw(new java.awt.geom.RoundRectangle2D.Double(1.2,6,21.6,12,8,8));
+                g.fill(new java.awt.geom.Ellipse2D.Double(4.6,9.8,4.4,4.4));
+                g.drawLine(12,12,14,12);
+                g.drawLine(17,12,19,12);
+            }
+            case SMOOTH -> {
+                // An easing curve between two points.
+                p.moveTo(4.5,19);
+                p.curveTo(14,19,10,5,19.5,5);
+                g.fill(new java.awt.geom.Ellipse2D.Double(1.6,16.4,5.2,5.2));
+                g.fill(new java.awt.geom.Ellipse2D.Double(17.2,2.4,5.2,5.2));
+            }
+            case NAMETAG -> {
+                g.draw(new java.awt.geom.RoundRectangle2D.Double(1.5,1.8,21,9,6,6));
+                g.drawLine(6,6,18,6);
+                g.draw(new java.awt.geom.Ellipse2D.Double(9.2,13,5.6,5));
+                p.moveTo(6,22.4);
+                p.quadTo(7,20.2,12,20.2);
+                p.quadTo(17,20.2,18,22.4);
+            }
+            case CROSSHAIR -> {
+                for (int i=0;i<4;i++) {
+                    g.drawLine(12,2,12,8);
+                    g.rotate(Math.PI/2,12,12);
+                }
+                g.fill(new java.awt.geom.Ellipse2D.Double(10.4,10.4,3.2,3.2));
+            }
+            case WEATHER -> {
+                p.moveTo(8,20.5);
+                p.curveTo(1.5,20.5,1.5,13,7.5,13);
+                p.curveTo(9,7.5,17,8.5,17,13.5);
+                p.curveTo(22.5,13.3,22.5,20.5,17,20.5);
+                p.closePath();
+                g.draw(new java.awt.geom.Arc2D.Double(11.5,3.6,8,8,-50,190,java.awt.geom.Arc2D.OPEN));
+                p.moveTo(15.2,.9); p.lineTo(15.2,1.3);
+                p.moveTo(21.4,3.2); p.lineTo(21.2,3.4);
+                p.moveTo(9.2,3.2); p.lineTo(9.5,3.5);
+            }
+            case KNIFE -> {
+                p.moveTo(9.5,14.5);
+                p.lineTo(18,3.5);
+                p.quadTo(22.5,1.5,20.5,6);
+                p.lineTo(12.5,17.5);
+                p.closePath();
+                p.moveTo(6.5,12.5); p.lineTo(14.5,19.5);
+                p.moveTo(8.6,16.6); p.lineTo(3.5,21.8);
+            }
+            case LOGO -> {
+                // The ring and the orbit of the Nova mark.
+                g.draw(new java.awt.geom.Ellipse2D.Double(5.6,5.6,12.8,12.8));
+                p.moveTo(1.4,19.4);
+                p.curveTo(3.5,21.5,20.5,9.5,22.6,4.6);
+            }
+            case TITLE -> {
+                p.moveTo(4,7.5); p.lineTo(4,4); p.lineTo(20,4); p.lineTo(20,7.5);
+                p.moveTo(12,4); p.lineTo(12,20);
+                p.moveTo(8.5,20); p.lineTo(15.5,20);
+            }
+            case PING -> {
+                p.moveTo(4,20); p.lineTo(4,16.5);
+                p.moveTo(9.3,20); p.lineTo(9.3,12.5);
+                p.moveTo(14.7,20); p.lineTo(14.7,8.5);
+                p.moveTo(20,20); p.lineTo(20,4);
+            }
+            case GAUGE -> {
+                g.draw(new java.awt.geom.Arc2D.Double(2,4,20,20,-20,220,java.awt.geom.Arc2D.OPEN));
+                p.moveTo(12,14); p.lineTo(16.4,9.2);
+                g.fill(new java.awt.geom.Ellipse2D.Double(10.2,12.2,3.6,3.6));
+            }
+            case PIN -> {
+                p.moveTo(12,22);
+                p.curveTo(6,15.5,4.4,13,4.4,9.6);
+                p.curveTo(4.4,-.6,19.6,-.6,19.6,9.6);
+                p.curveTo(19.6,13,18,15.5,12,22);
+                p.closePath();
+                g.draw(new java.awt.geom.Ellipse2D.Double(9.2,6.6,5.6,5.6));
+            }
+            case SPEED -> {
+                p.moveTo(13.5,1.8); p.lineTo(4.5,13.5); p.lineTo(11,13.5);
+                p.lineTo(10,22.2); p.lineTo(19.5,10); p.lineTo(12.8,10); p.closePath();
+            }
+            case HEART -> {
+                p.moveTo(12,21);
+                p.curveTo(4.5,15.2,2,12,2,8.4);
+                p.curveTo(2,2.4,9.6,1.6,12,7);
+                p.curveTo(14.4,1.6,22,2.4,22,8.4);
+                p.curveTo(22,12,19.5,15.2,12,21);
+                p.closePath();
+            }
+            case SWITCH -> {
+                g.draw(new java.awt.geom.RoundRectangle2D.Double(1.4,5.4,21.2,13.2,13.2,13.2));
+                g.fill(new java.awt.geom.Ellipse2D.Double(12.4,8.4,7.2,7.2));
+            }
+            case CORNER -> {
+                g.draw(new java.awt.geom.RoundRectangle2D.Double(2,3,20,18,5,5));
+                g.fill(new java.awt.geom.RoundRectangle2D.Double(12,5.8,7.4,5.2,2,2));
+            }
+            case DOT -> {
+                for (int i=0;i<4;i++) {
+                    g.drawLine(12,2,12,4);
+                    g.rotate(Math.PI/2,12,12);
+                }
+                g.fill(new java.awt.geom.Ellipse2D.Double(8.4,8.4,7.2,7.2));
+            }
+            case RING -> {
+                p.moveTo(9,2.5); p.lineTo(15,2.5); p.lineTo(15,9); p.lineTo(21.5,9);
+                p.lineTo(21.5,15); p.lineTo(15,15); p.lineTo(15,21.5); p.lineTo(9,21.5);
+                p.lineTo(9,15); p.lineTo(2.5,15); p.lineTo(2.5,9); p.lineTo(9,9); p.closePath();
+            }
+            case PULSE -> {
+                g.fill(new java.awt.geom.Ellipse2D.Double(10.2,10.2,3.6,3.6));
+                for (int i=0;i<4;i++) {
+                    g.drawLine(12,7,12,2);
+                    g.drawLine(10,4,12,2);
+                    g.drawLine(14,4,12,2);
+                    g.rotate(Math.PI/2,12,12);
+                }
+            }
+            case HOTBAR -> {
+                g.draw(new java.awt.geom.RoundRectangle2D.Double(1.5,7.5,21,9,4,4));
+                g.drawLine(8,8,8,16);
+                g.drawLine(16,8,16,16);
+                g.fill(new java.awt.geom.RoundRectangle2D.Double(10,10,4,4,1,1));
+            }
+            case CHAT -> {
+                p.moveTo(6,3.5);
+                p.lineTo(18,3.5);
+                p.quadTo(22,3.5,22,7.5);
+                p.lineTo(22,13);
+                p.quadTo(22,17,18,17);
+                p.lineTo(11,17);
+                p.lineTo(6,21.5);
+                p.lineTo(6,17);
+                p.quadTo(2,17,2,13);
+                p.lineTo(2,7.5);
+                p.quadTo(2,3.5,6,3.5);
+                p.closePath();
+                g.drawLine(7,8,17,8);
+                g.drawLine(7,12,13,12);
+            }
+            case WALK -> {
+                p.moveTo(2,9);
+                p.curveTo(5,3,8.5,3,12,9);
+                p.curveTo(15.5,15,19,15,22,9);
+                p.moveTo(2,17);
+                p.curveTo(5,11,8.5,11,12,17);
+                p.curveTo(15.5,23,19,23,22,17);
+            }
             case ARROWS -> {
                 p.moveTo(3,20); p.lineTo(12,3); p.lineTo(21,20);
                 p.lineTo(12,16); p.closePath();

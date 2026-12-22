@@ -14,7 +14,7 @@ A menu for Windows and Fabric Loader 0.20.1, Java 25. The mod runs on the client
   - While flying you can approach the aurora, pass through it and see it from above. Near folds shift more than distant ones. The galaxy and stars continue below the horizon wherever open sky is visible. Terrain and buildings cover the effect.
   - **Aurora speed** and **Star speed** are independent. **0%** stops the corresponding animation, and **300%** makes it three times faster than **100%**. Changing the style keeps the aurora speed. **Reset** restores the recommended speed of the chosen style. For fine adjustment, scroll the wheel over the slider. While you walk, the sky keeps its direction relative to the world.
 - **Particles** adds particles around the player. **Drift** mixes sparks, short trails and crescents. **Rise** lifts lights upward, **Snow** creates a snowfall.
-- **Time & Weather** changes the time of day and the weather only on your screen. Choose **Day**, **Sunset**, **Night** or **Custom** with its own slider, and **Clear**, **Rain** or **Thunder**. **Server** keeps what the server sends.
+- **Time & Weather** changes the time of day and the weather only on your screen. Choose **Day**, **Sunset**, **Night** or **Custom** with its own slider, and **Clear**, **Rain** or **Thunder**. **Default** keeps what the server sends.
 
 ## Visuals → Players → Trails
 
@@ -43,7 +43,7 @@ In the game, the knife is visible in first person while the main hand is empty. 
 
 While sprinting, the hand holds the knife close to the chest. Three movements alternate in a series of ordinary attacks. An attack interrupts the inspection. The knife is cosmetic and changes neither the inventory nor the attack damage.
 
-**Customization** has three more tabs. **Position** moves, turns and scales each hand, for knives, items or both. **Swing** offers **Vanilla**, **Smooth**, **Spin**, **Side** and **Stab** movements for items with their own power and speed. **Motion** sets the camera sway, the walk bob, the sprint tilt, the knife scale and the inspection speed. **Reset** restores all of them.
+**Customization** has three more tabs. Each of them shows the knife with the current values. **Position** moves, turns and scales each hand, for knives, items or both. **Swing** offers **Vanilla**, **Smooth**, **Spin**, **Side** and **Stab** movements for items with their own power and speed. **Motion** sets the camera sway, the walk bob, the sprint tilt, the knife scale and the inspection speed. **Reset** restores all of them.
 
 ## Visuals → First Person → Block Outline
 
@@ -89,11 +89,11 @@ The scale can be changed from 50% to 200%. Drag a corner of the frame, scroll th
 
 ## HUD → Watermark
 
-A small bar with the logo, title, ping, FPS, player name, coordinates, time and speed. Choose what it shows in the settings. Drag it in the chat or in **Edit layout**, and change its size with the wheel.
+A small bar with the logo, title, ping, FPS, player name, coordinates, time and speed. It is made of the same frosted glass as the other widgets and follows **Widget blur**. The settings show the bar itself, and each part has its own button. Drag it in the chat or in **Edit layout**, and change its size with the wheel.
 
 ## HUD → Smooth UI
 
-**Smooth hotbar** makes the selection glide between slots, and **Smooth chat** slides new messages in. Both have their own speed.
+**Smooth hotbar** makes the selection glide between slots, and **Smooth chat** slides new messages in. Both have their own speed, and the settings show them at work.
 
 ## HUD → NameTag
 
@@ -101,7 +101,7 @@ A glass tag above your character in third person and above other players, with t
 
 ## HUD → Notifications
 
-Cards in the corner tell which feature was switched on or off and which armor piece is about to break. Their duration, number, scale and corner can be changed. **Preview toast** shows an example.
+Cards in the corner tell which feature was switched on or off and which armor piece is about to break. Their duration, number, scale and corner can be changed. The settings play an example with the current values, and **Send test** shows it on the screen.
 
 ## Updates
 

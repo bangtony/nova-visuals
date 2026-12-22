@@ -33,8 +33,8 @@ public final class VisualsPackTest {
         CrosshairHud.enabled=true;
         CrosshairHud.style=1;
         CrosshairHud.custom=0x55ff99;
-        assert CrosshairHud.hit(CrosshairHud.styleX(2),CrosshairHud.STYLE_Y)==CrosshairHud.STYLE+2;
-        assert CrosshairHud.hit(CrosshairHud.chipX(3),CrosshairHud.CHIP_Y)==CrosshairHud.CHIP+3;
+        assert CrosshairHud.hit(CrosshairHud.styleX(2),CrosshairHud.STYLE_Y+20)==CrosshairHud.STYLE+2;
+        assert CrosshairHud.hit(Menu.optionX(3,4),CrosshairHud.TILE_Y)==CrosshairHud.CHIP+3;
         assert CrosshairHud.hit(100,CrosshairHud.COLOR_Y)==TrackerDialog.ACCENT;
         assert CrosshairHud.hit(500,CrosshairHud.COLOR_Y)==TrackerDialog.COLOR;
         assert CrosshairHud.adjust(CrosshairHud.MORE+0,2); // length 6 -> 8
@@ -52,7 +52,7 @@ public final class VisualsPackTest {
         assert SmoothUi.smoothHotbarX(100,3)==160;
         SmoothUi.onChatMessage();
         assert SmoothUi.chatOffsetY()>0f;
-        assert SmoothUi.hit(SmoothUi.chipX(1),SmoothUi.CHIP_Y)==SmoothUi.CHIP+1;
+        assert SmoothUi.hit(SmoothUi.tileX(1)+20,SmoothUi.TILE_Y+20)==SmoothUi.CHIP+1;
         assert SmoothUi.adjust(SmoothUi.MORE+0,3) && SmoothUi.values[0]==23;
         SmoothUi.save(p);
         SmoothUi.reset();
@@ -63,8 +63,8 @@ public final class VisualsPackTest {
         // 4. Notifications
         NotificationsHud.reset();
         NotificationsHud.enabled=true;
-        assert NotificationsHud.hit(NotificationsHud.chipX(2),NotificationsHud.CHIP_Y)==NotificationsHud.CHIP+2;
-        assert NotificationsHud.hit(380,NotificationsHud.TEST_Y)==NotificationsHud.TEST;
+        assert NotificationsHud.hit(Menu.optionX(2,3),NotificationsHud.TILE_Y)==NotificationsHud.CHIP+2;
+        assert NotificationsHud.hit(TrackerDialog.EDIT_X+50,NotificationsHud.TEST_Y)==NotificationsHud.TEST;
         assert NotificationsHud.adjust(NotificationsHud.MORE+0,2) && NotificationsHud.values[0]==5;
         NotificationsHud.module("Crosshair",true);
         NotificationsHud.save(p);
@@ -76,8 +76,8 @@ public final class VisualsPackTest {
         // 5. NameTag
         NameTagHud.reset();
         NameTagHud.enabled=true;
-        assert NameTagHud.hit(NameTagHud.chipX(0),NameTagHud.CHIP_Y)==NameTagHud.CHIP;
-        assert NameTagHud.hit(NameTagHud.chipX(3),NameTagHud.CHIP_Y)==NameTagHud.CHIP+3;
+        assert NameTagHud.hit(Menu.optionX(0,4),NameTagHud.TILE_Y)==NameTagHud.CHIP;
+        assert NameTagHud.hit(Menu.optionX(3,4),NameTagHud.TILE_Y)==NameTagHud.CHIP+3;
         assert NameTagHud.adjust(NameTagHud.MORE+0,2) && NameTagHud.values[0]==110;
         assert NameTagHud.drag(NameTagHud.TRACK+1,AuroraPanel.END) && NameTagHud.values[1]==100;
         NameTagHud.save(p);

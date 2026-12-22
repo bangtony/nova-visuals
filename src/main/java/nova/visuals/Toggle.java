@@ -25,6 +25,17 @@ final class Toggle {
         pulse = on ? 1 : 0;
     }
 
+    /** The same picture for another thread, while this switch goes on moving. */
+    Toggle still() {
+        var copy=new Toggle(on);
+        copy.position=position;
+        copy.velocity=velocity;
+        copy.color=color;
+        copy.pulse=pulse;
+        copy.hover=hover;
+        return copy;
+    }
+
     boolean isOn() { return on; }
     double position() { return position; }
     double color() { return color; }

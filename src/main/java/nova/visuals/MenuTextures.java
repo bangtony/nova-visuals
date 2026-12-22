@@ -481,7 +481,7 @@ public final class MenuTextures implements AutoCloseable {
     int hintHeight() { return hint.height; }
 
     private record DialogKey(TrackerDialog.Widget widget,int width,int height,int world,int preview,int hover,int scale,
-                             Appearance style) {}
+                             int tab,Appearance style) {}
     private Canvas dialogCanvas;
     private DialogKey dialogKey;
     /** True when the texture shows this widget. */
@@ -492,12 +492,14 @@ public final class MenuTextures implements AutoCloseable {
             dialogCanvas=new Canvas("tracker_settings",w,h);
         }
         dialogKey=new DialogKey(dialog.widget(),dialog.width(),dialog.height(),dialog.worldRevision,dialog.preview.revision,
-                dialog.hover==TrackerDialog.MOVE?-1:dialog.hover,dialog.scale(),style);
+                dialog.hover==TrackerDialog.MOVE?-1:dialog.hover,dialog.scale(),dialog.handsTab,style);
         dialogCanvas.update(dialogKey,()->PaintTape.record(()->Menu.paintTrackerDialog(dialogCanvas.image,dialog,style)));
         return dialogCanvas.shown instanceof DialogKey k && k.widget==dialog.widget();
     }
     boolean trackerCurrent() { return dialogKey.equals(dialogCanvas.shown); }
     int trackerHeight() { return ((DialogKey)dialogCanvas.shown).height; }
+    /** The tab on the texture. The live parts change together with it. */
+    int trackerTab() { return ((DialogKey)dialogCanvas.shown).tab; }
     void finishTracker() { dialogCanvas.finish(); }
     Identifier tracker() { return dialogCanvas.slot.id; }
 

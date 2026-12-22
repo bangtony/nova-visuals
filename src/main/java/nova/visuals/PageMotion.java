@@ -136,9 +136,9 @@ final class PageMotion {
         cardAlpha=startAlpha+(1-startAlpha)*fade(time(clock,0,128));
         // Sample the two rounded ends at native scale. Only the blank area
         // between them grows, so the label and outlines never stretch.
-        // Keep the concave corner fixed at the end of row one while the
+        // Keep the concave corner fixed at the end of the last full row while the
         // shorter final row unfolds. Only slice through straight edges.
-        int split=Menu.partialRow(page)?Menu.WORLD_BOTTOM+26:340;
+        int split=Menu.partialRow(page)?Menu.fullBottom(page)+26:340;
         bottom=Math.max(bottom,split+26);
         int skip=Menu.MAX_BOTTOM-bottom;
         out.slice(Surface.PAGE,140,split-140,Menu.LAYER_X,140,1,cardAlpha);

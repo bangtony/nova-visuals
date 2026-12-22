@@ -128,6 +128,9 @@ public final class NovaScreen extends Screen {
             return;
         }
         super.extractRenderState(graphics,mx,my,delta);
+        // The previews and the notifications above the menu use its current colors.
+        if (!style.equals(HudSettings.style())) HudSettings.style(style);
+        if (!tracker.visible()) releasePreviews();
         long frame=System.nanoTime();
         stats.frame(frame,minecraft.getFps());
         textures.beginFrame(openedAt==0);
@@ -310,11 +313,25 @@ public final class NovaScreen extends Screen {
         if (tracker.columnX()>0) Minimap.preview(g,(float)t);
         if (tracker.potions()) tracker.preview.draw(g,style,(int)Math.round(255*t));
         if (tracker.arrows()) PlayerArrows.previews(g,(int)Math.round(255*t),style.accent());
-        if (tracker.hands() && tracker.handsTab==0) KnifeGallery.submit(g,(int)Math.round(255*t));
+        if (tracker.hands()) KnifeGallery.submit(g,(int)Math.round(255*t),textures.trackerTab());
+        if (tracker.watermark()) WatermarkHud.preview(g,t);
+        if (tracker.notifications()) NotificationsHud.preview(g,t);
+        if (tracker.smoothUi()) SmoothUi.preview(g,t);
+        if (tracker.crosshair()) CrosshairHud.preview(g,t);
+        if (tracker.nametag()) {
+            EffectPreviews.person(g,380,Menu.STAGE_Y+NameTagHud.STAGE_H,(int)Math.round(255*t),style.light());
+            NameTagHud.preview(g,t);
+        }
         if (tracker.outline()) OutlinePanel.previews(g,(int)Math.round(255*t),BlockOutline.custom<0?style.accent():BlockOutline.custom);
         if (tracker.playerEffect()) EffectPreviews.submit(g,tracker,(int)Math.round(255*t),style.light());
         if (highlighted!=null && t==1) drawResultHighlight(g,now);
         pose.popMatrix();
+    }
+
+    private static void releasePreviews() {
+        NotificationsHud.releasePreview();
+        NameTagHud.releasePreview();
+        if (!WatermarkHud.enabled) WatermarkHud.resetRender();
     }
 
     private void drawKeyboard(GuiGraphicsExtractor g,MenuTextures.Palette palette) {
@@ -1116,6 +1133,7 @@ public final class NovaScreen extends Screen {
         for (Toggle widget:hudToggles) widget.settle();
         for (Toggle toggle : toggles) toggle.settle();
         releaseTexture();
+        releasePreviews();
         super.removed();
     }
 }

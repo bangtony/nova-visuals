@@ -6,6 +6,10 @@ Check only the current implementation. For every change, run targeted tests that
 
 Do not run tests for previously implemented features, or the full test suite, unless the user asks for it separately. If an existing scenario covers unrelated features, prepare a short separate one. A regular build packages the mod without full testing.
 
+## Style: mandatory for every change
+
+Read [STYLE.md](STYLE.md) before drawing anything the player sees: a card, a settings window, a widget, a notification, an icon or an effect. Use the existing parts of `Menu`, `HudPaint` and `TrackerGlass`, give every settings window a live preview and icons, and look at screenshots in both themes before finishing.
+
 ## Updates without a restart: mandatory for every change
 
 Players get a new version inside the running game, by pressing **U**. Every new feature and fix must turn on this way, without restarting Minecraft. Think about this before writing code.

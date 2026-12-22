@@ -55,7 +55,11 @@ public final class HandsPanel {
 
     static final Param[] PARAMS=Param.values();
     static final int POS_COUNT=7, SWING_COUNT=6, MOTION_COUNT=5;
-    static final int HEIGHT=924, TAB_Y=144, SUB_Y=232, AFFECT_Y=806;
+    static final MenuIcon[] TAB_ICONS={MenuIcon.KNIFE,MenuIcon.MOVE,MenuIcon.SWORDS,MenuIcon.WALK};
+    // The knives fill the whole window. The other tabs are as tall as their list of sliders.
+    static final int HEIGHT=924, TAB_Y=144, STAGE_Y=194, STAGE_H=176, SUB_Y=416;
+    static final int HAND_W=280, AFFECT_LEFT=324;
+    static int height(int tab) { return tab==0?HEIGHT:rowY(rowCount(tab)-1)+52; }
     static final int TAB=6000, HAND=6010, AFFECT=6020, SWING_STYLE=6030;
     static final int TRACK=6040, LESS=6050, MORE=6060;
 
@@ -70,10 +74,8 @@ public final class HandsPanel {
     private HandsPanel() {}
 
     static int tabX(int i) { return 119+174*i; }
-    static int handX(int i) { return 206+348*i; }
-    static int affectX(int i) { return 148+232*i; }
-    static int styleX(int i) { return 102+139*i; }
-    static int rowY(int i) { return 318+64*i; }
+    static int affectLeft(int tab) { return tab==1?AFFECT_LEFT:32; }
+    static int rowY(int i) { return 494+62*i; }
 
     static int rowCount(int tab) {
         return switch(tab) {
@@ -101,21 +103,11 @@ public final class HandsPanel {
             return -1;
         }
         if (tab==0) return KnifeGallery.hit(x,y);
-        if (tab==1) {
-            if (Math.abs(y-SUB_Y)<=32) {
-                for (int i=0;i<HANDS.length;i++) if (Math.abs(x-handX(i))<170) return HAND+i;
-            }
-            if (Math.abs(y-AFFECT_Y)<=32) {
-                for (int i=0;i<AFFECTS.length;i++) if (Math.abs(x-affectX(i))<112) return AFFECT+i;
-            }
-        } else if (tab==2) {
-            if (Math.abs(y-SUB_Y)<=32) {
-                for (int i=0;i<SWING_STYLES.length;i++) if (Math.abs(x-styleX(i))<68) return SWING_STYLE+i;
-            }
-        } else if (tab==3) {
-            if (Math.abs(y-SUB_Y)<=32) {
-                for (int i=0;i<AFFECTS.length;i++) if (Math.abs(x-affectX(i))<112) return AFFECT+i;
-            }
+        if (Math.abs(y-SUB_Y)<=34) {
+            int i=tab==2?Menu.segmentAt(x,32,696,SWING_STYLES.length):Menu.segmentAt(x,affectLeft(tab),728-affectLeft(tab),AFFECTS.length);
+            if (i>=0) return (tab==2?SWING_STYLE:AFFECT)+i;
+            i=tab==1?Menu.segmentAt(x,32,HAND_W,HANDS.length):-1;
+            return i>=0?HAND+i:-1;
         }
         int rows=rowCount(tab);
         for (int i=0;i<rows;i++) {

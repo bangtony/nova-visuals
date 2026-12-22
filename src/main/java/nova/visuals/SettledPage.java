@@ -30,7 +30,7 @@ final class SettledPage {
         digitBounds=bounds(0,1300,530,95);
         // Avoid shading the wallpaper behind the opaque part of the card.
         // Below the last full row the shorter panel exposes the wallpaper.
-        int bottom=(Menu.partialRow(page)?Menu.WORLD_BOTTOM:Menu.cardBottom(page))-15;
+        int bottom=Menu.fullBottom(page)-15;
         shell=new Group(setup,bounds(0,0,Menu.WIDTH,Menu.HEIGHT),new BlitRenderState[]{
                 background(setup,0,0,Menu.WIDTH,260),
                 background(setup,0,260,620,bottom),

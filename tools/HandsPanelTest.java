@@ -30,9 +30,9 @@ public final class HandsPanelTest {
         assert HandsPanel.hit(0,500,KnifeGallery.BTN_Y+30)==KnifeGallery.EQUIP;
 
         // Tab 1: Position (Main/Off hand, 7 sliders, Affect)
-        assert HandsPanel.hit(1,HandsPanel.handX(0),HandsPanel.SUB_Y)==HandsPanel.HAND;
-        assert HandsPanel.hit(1,HandsPanel.handX(1),HandsPanel.SUB_Y)==HandsPanel.HAND+1;
-        assert HandsPanel.hit(1,HandsPanel.affectX(2),HandsPanel.AFFECT_Y)==HandsPanel.AFFECT+2;
+        assert HandsPanel.hit(1,40,HandsPanel.SUB_Y)==HandsPanel.HAND;
+        assert HandsPanel.hit(1,32+HandsPanel.HAND_W-8,HandsPanel.SUB_Y)==HandsPanel.HAND+1;
+        assert HandsPanel.hit(1,720,HandsPanel.SUB_Y)==HandsPanel.AFFECT+2;
         for (int r=0;r<HandsPanel.POS_COUNT;r++) {
             assert HandsPanel.hit(1,AuroraPanel.MINUS,HandsPanel.rowY(r))==HandsPanel.LESS+r;
             assert HandsPanel.hit(1,AuroraPanel.PLUS,HandsPanel.rowY(r))==HandsPanel.MORE+r;
@@ -41,12 +41,12 @@ public final class HandsPanelTest {
 
         // Tab 2: Swing (5 styles, 6 sliders)
         for (int s=0;s<HandsPanel.SWING_STYLES.length;s++)
-            assert HandsPanel.hit(2,HandsPanel.styleX(s),HandsPanel.SUB_Y)==HandsPanel.SWING_STYLE+s;
+            assert HandsPanel.hit(2,32+696*(2*s+1)/10,HandsPanel.SUB_Y)==HandsPanel.SWING_STYLE+s;
         assert HandsPanel.rowCount(2)==HandsPanel.SWING_COUNT;
 
         // Tab 3: Motion (3 affects, 5 sliders)
         for (int a=0;a<HandsPanel.AFFECTS.length;a++)
-            assert HandsPanel.hit(3,HandsPanel.affectX(a),HandsPanel.SUB_Y)==HandsPanel.AFFECT+a;
+            assert HandsPanel.hit(3,32+696*(2*a+1)/6,HandsPanel.SUB_Y)==HandsPanel.AFFECT+a;
         assert HandsPanel.rowCount(3)==HandsPanel.MOTION_COUNT;
 
         // 3. Drag, adjust, persistence & reset

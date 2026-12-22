@@ -1,7 +1,7 @@
 package nova.visuals;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import java.awt.*;
+import java.awt.Graphics2D;
 import java.util.ArrayList;
 import java.util.Properties;
 import net.minecraft.client.DeltaTracker;
@@ -22,7 +22,9 @@ public final class NameTagHud {
     static final int[] INIT={100,42,32};
     static final String[] UNITS={"%"," cm"," m"};
 
-    static final int DIALOG_H=442, CHIP_Y=150;
+    static final MenuIcon[] ICONS={MenuIcon.PERSON,MenuIcon.PLAYERS,MenuIcon.LOGO,MenuIcon.HEART};
+
+    static final int STAGE_H=264, TILE_Y=438, DIALOG_H=710;
     static final int CHIP=7500, TRACK=7510, LESS=7520, MORE=7530;
 
     static volatile boolean enabled;
@@ -51,8 +53,7 @@ public final class NameTagHud {
 
     private NameTagHud() {}
 
-    static int chipX(int i) { return 119+174*i; }
-    static int rowY(int i) { return 242+64*i; }
+    static int rowY(int i) { return 532+64*i; }
     static boolean isTrack(int id) { return id>=TRACK && id<TRACK+LABELS.length; }
 
     public static void projection(Matrix4f matrix) {
@@ -135,7 +136,6 @@ public final class NameTagHud {
             tag.alpha=alpha;
         }
 
-        var pose=g.pose();
         for (int i=tags.size()-1;i>=0;i--) {
             var tag=tags.get(i);
             if (tag.seen!=now) {
@@ -149,16 +149,39 @@ public final class NameTagHud {
             tag.picture.request(look,paper->paint(paper,look));
             if (!tag.picture.ready()) continue;
             int w=tag.picture.result();
-            float s=tag.scale;
-            pose.pushMatrix();
-            pose.translate(tag.x-w*0.5f*s,tag.y-H*s).scale(s,s);
-            g.nextStratum();
-            TrackerGlass.pill(pose,w,tag.alpha);
-            g.nextStratum();
-            tag.picture.draw(g,w,H,Math.clamp(Math.round(tag.alpha*255f),0,255));
-            pose.popMatrix();
+            card(g,tag.picture,w,tag.x,tag.y,tag.scale,tag.alpha);
         }
     }
+
+    private static void card(GuiGraphicsExtractor g,PaintedTexture picture,int w,float x,float bottom,float s,float alpha) {
+        var pose=g.pose();
+        pose.pushMatrix();
+        pose.translate(x-w*0.5f*s,bottom-H*s).scale(s,s);
+        g.nextStratum();
+        TrackerGlass.card(pose,TrackerGlass.Card.TAG,w,alpha);
+        g.nextStratum();
+        picture.draw(g,w,H,Math.clamp(Math.round(alpha*255f),0,255));
+        pose.popMatrix();
+    }
+
+    private static PaintedTexture sample;
+    /** Your own tag above the model in the settings. The height and the size follow the sliders. */
+    static void preview(GuiGraphicsExtractor g,double opacity) {
+        if (sample==null) sample=new PaintedTexture("nametag",MAX_W,H);
+        var style=HudSettings.style();
+        var look=new Look(Minecraft.getInstance().getUser().getName(),200,0,style.light(),style.visibleAccent(),chips[2],chips[3]);
+        sample.request(look,paper->paint(paper,look));
+        if (!sample.ready()) return;
+        float s=1.15f*values[0]/100f;
+        float bottom=Math.max(HEAD_Y-values[1]*.65f,Menu.STAGE_Y+8+H*s);
+        card(g,sample,sample.result(),TrackerDialog.W*.5f,bottom,s,(float)opacity);
+    }
+    static void releasePreview() {
+        if (sample!=null) sample.release();
+        sample=null;
+    }
+    /** The top of the head of the model on the stage, see EffectPreviews.person. */
+    static final int HEAD_Y=Menu.STAGE_Y+STAGE_H-150;
 
     /** The tag of this player. A new one replaces the tag of somebody who is not on the screen. */
     private static Tag tag(int owner,long now) {
@@ -185,14 +208,14 @@ public final class NameTagHud {
 
     public static void resetRender() {
         hasMatrix=false;
+        releasePreview();
         for (var tag:tags) tag.picture.release();
         tags.clear();
     }
 
     static int hit(double x,double y) {
-        if (Math.abs(y-CHIP_Y)<=28) {
-            for (int i=0;i<CHIPS.length;i++) if (Math.abs(x-chipX(i))<82) return CHIP+i;
-        }
+        int option=Menu.optionAt(x,y,TILE_Y,CHIPS.length);
+        if (option>=0) return CHIP+option;
         for (int i=0;i<LABELS.length;i++) {
             if (Math.abs(y-rowY(i))>27) continue;
             if (Math.abs(x-AuroraPanel.MINUS)<=20) return LESS+i;
@@ -252,48 +275,33 @@ public final class NameTagHud {
     /** Artwork thread. Returns the width of the tag. */
     private static int paint(Graphics2D g,Look look) {
         boolean light=look.light;
-        int accent=look.accent&0xffffff;
-        Font nameFont=Menu.SEMIBOLD.deriveFont(14.5f);
-        Font hpFont=Menu.MEDIUM.deriveFont(13f);
-        FontMetrics fmName=g.getFontMetrics(nameFont);
-        FontMetrics fmHp=g.getFontMetrics(hpFont);
-        String hpStr=null;
+        var nameFont=HudPaint.font(Menu.SEMIBOLD,16f,look.name);
+        var healthFont=Menu.SEMIBOLD.deriveFont(15f);
+        String health=null;
         if (look.showHealth) {
             int total=look.health+look.absorption;
-            hpStr=(total%10==0?Integer.toString(total/10):(total/10)+"."+(total%10))+" HP";
+            health=total%10==0?Integer.toString(total/10):total/10+"."+total%10;
         }
-        int w=14*2+fmName.stringWidth(look.name);
-        if (look.showLogo) w+=28;
-        if (hpStr!=null) w+=18+fmHp.stringWidth(hpStr);
-        w=Math.clamp((w+1)&~1,60,MAX_W);
+        double name=HudPaint.width(g,nameFont,look.name),content=name;
+        if (look.showLogo) content+=33;
+        if (health!=null) content+=45+HudPaint.width(g,healthFont,health);
+        int w=Math.min(TrackerGlass.Card.TAG.fit((int)Math.ceil(content)+28),MAX_W);
 
-        float cursor=14f;
+        double at=(w-content)*.5,cy=H*.5;
         if (look.showLogo) {
-            float cx=cursor+10f, cy=H*0.5f;
-            g.setPaint(new RadialGradientPaint(cx,cy,18f,new float[]{0f,1f},
-                    new Color[]{new Color(0x66000000|accent,true),new Color(accent,true)}));
-            g.fillOval((int)(cx-18),(int)(cy-18),36,36);
-            NovaMark.draw(g,cx,cy,21,light);
-            cursor+=28f;
+            NovaMark.draw(g,at+12.5,cy,25,light);
+            at+=33;
         }
-
-        g.setFont(nameFont);
-        g.setColor(new Color(light?0x1c1e2c:0xf4f5fa));
-        g.drawString(look.name,cursor,Math.round((H+fmName.getAscent()-fmName.getDescent())*0.5f));
-        cursor+=fmName.stringWidth(look.name);
-
-        if (hpStr!=null) {
-            float dx=cursor+9f;
-            g.setColor(new Color(light?0x669aa0b8:0x55787e99,true));
-            g.setStroke(new BasicStroke(1.2f));
-            g.drawLine(Math.round(dx),12,Math.round(dx),H-12);
-            cursor+=18f;
-            g.setFont(hpFont);
-            g.setColor(new Color(look.absorption>0?(light?0xb87600:0xffd35c)
-                    :look.health<=60?(light?0xb41932:0xff777a)
+        HudPaint.text(g,nameFont,look.name,HudPaint.ink(light),at,cy);
+        at+=name;
+        if (health!=null) {
+            HudPaint.divider(g,light,at+12,cy,16);
+            int color=look.absorption>0?(light?0x986214:0xffdb79)
+                    :look.health<=60?HudPaint.warning(light)
                     :look.health<=120?(light?0x915200:0xffca5c)
-                    :(light?0x006a38:0x76f896)));
-            g.drawString(hpStr,cursor,Math.round((H+fmHp.getAscent()-fmHp.getDescent())*0.5f));
+                    :(light?0x006a38:0x76f896);
+            MenuIcon.HEART.draw(g,at+32,cy+.3,15,color);
+            HudPaint.text(g,healthFont,health,color,at+45,cy);
         }
         return w;
     }
