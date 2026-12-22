@@ -77,6 +77,7 @@ public final class NovaScreen extends Screen {
         if (!restored) {
             HudSettings.menu.restore(tracker,picker,keyboard,style);
             restored=true;
+            UiSounds.play(UiSounds.Kind.OPEN);
         }
         // Keep a single set of textures for the entire 70–100% range.
         var size=MenuTextures.Size.forWindow(width,height,minecraft.getWindow().getGuiScale());
@@ -638,6 +639,7 @@ public final class NovaScreen extends Screen {
             keyboard.anchor(textures.palette(style.light()).shortcutBounds,motion.shortcutTop());
             return true;
         } else if (control==Menu.THEME_BUTTON) {
+            UiSounds.play(UiSounds.Kind.OPEN);
             picker.progress=0;
             if (transition==null) transition = new ThemeTransition(style.light());
             style = style.withLight(!style.light());
@@ -849,6 +851,7 @@ public final class NovaScreen extends Screen {
                 else if (page==Menu.HUD) { HudSettings.inventory(on); toastName="Inventory"; }
                 else { HudSettings.enabled(on); toastName="Enemy tracker"; }
                 if (toastName!=null) NotificationsHud.module(toastName,on);
+                UiSounds.play(on?UiSounds.Kind.TOGGLE_ON:UiSounds.Kind.TOGGLE_OFF);
                 HudSettings.save();
             } else if (page==Menu.PLAYERS && (action==Menu.GEAR || action==Menu.ARMOR_GEAR)) {
                 tracker.show(action==Menu.GEAR?TrackerDialog.Widget.TRAILS:TrackerDialog.Widget.AURAS);
@@ -879,6 +882,7 @@ public final class NovaScreen extends Screen {
             Menu.saveWorldSwitch(pressed,on);
             String[] worldNames={"Particles","Nebula sky","Fog","Time & Weather"};
             if (pressed>=0 && pressed<worldNames.length) NotificationsHud.module(worldNames[pressed],on);
+            UiSounds.play(on?UiSounds.Kind.TOGGLE_ON:UiSounds.Kind.TOGGLE_OFF);
         }
         pressed = -1;
         return true;
@@ -887,6 +891,7 @@ public final class NovaScreen extends Screen {
     private void select(int next) {
         next=Menu.pageFor(next);
         if (page==next) return;
+        UiSounds.play(UiSounds.Kind.TAB);
         motion.retarget(page,next);
         highlighted=null;
         finishPicker();
@@ -1062,6 +1067,7 @@ public final class NovaScreen extends Screen {
 
     @Override public void onClose() {
         if (closing!=null) return;
+        UiSounds.play(UiSounds.Kind.TOGGLE_OFF);
         blurSearch();
         finishResize();
         if (openedAt!=0) closing=CloseFade.capture(minecraft);

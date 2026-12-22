@@ -134,10 +134,12 @@ final class TrackerDialog {
         open=waiting=true;
         last=System.nanoTime();
         hover=pressed=-1;
+        UiSounds.play(UiSounds.Kind.TAB);
     }
     void hide() {
         finish();
         if (previewSky) { previewSky=false; worldRevision++; }
+        if (open) UiSounds.play(UiSounds.Kind.TOGGLE_OFF);
         open=false;
         last=System.nanoTime();
     }
@@ -241,6 +243,7 @@ final class TrackerDialog {
             grabX=mx-x;
             grabY=my-y;
         } else if (pressed==Menu.SMALLER || pressed==Menu.LARGER) {
+            UiSounds.play(UiSounds.Kind.CLICK);
             step(pressed==Menu.LARGER?1:-1);
         } else if (pressed==ZOOM_LESS || pressed==ZOOM_MORE) {
             adjustZoom(pressed==ZOOM_MORE?1:-1);

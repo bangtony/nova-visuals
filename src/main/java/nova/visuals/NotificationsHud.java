@@ -83,6 +83,7 @@ public final class NotificationsHud {
     private static void push(String title,String subtitle,int accent) {
         while (active.size()>=values[1]) drop(0);
         active.add(new Toast(title,subtitle,accent,values[0]*1_000_000_000L));
+        UiSounds.play(UiSounds.Kind.NOTIFY);
     }
     private static void drop(int index) {
         var card=active.remove(index).card;

@@ -64,6 +64,7 @@ public final class Core implements Hooks {
 
     @Override public void start(Minecraft game) {
         MenuTextures.warmUp(game);
+        UiSounds.warmUp();
         Workers.FILES.execute(()->{
             Weaver.weave(Patches.class,true);
             Weaver.connect();
@@ -275,6 +276,7 @@ public final class Core implements Hooks {
         EffectPreviews.release();
         Hands.release();
         UpdateCard.release();
+        UiSounds.release();
     }
     @Override public boolean guiItem(GuiRenderState gui,FeatureRenderDispatcher features,GuiItemRenderState item) {
         return gear.draw(gui,features,item);
@@ -305,6 +307,7 @@ public final class Core implements Hooks {
     @Override public void prepare() {
         // Reads the settings. They are read again after the old version has saved them.
         HudSettings.style();
+        UiSounds.warmUp();
         Menu.SEMIBOLD.getSize();
         if (HudSettings.armor()) ArmorHud.warmUp();
         if (HudSettings.inventory()) InventoryHud.warmUp();
