@@ -33,9 +33,8 @@ public final class NameTagHud {
 
     private static final int H=40, MAX_W=420, MAX_SLOTS=8;
 
-    private static final Matrix4f proj=new Matrix4f(), clip=new Matrix4f();
+    private static final Matrix4f proj=new Matrix4f(), clip=new Matrix4f(), bob=new Matrix4f();
     private static final Vector4f tmp=new Vector4f();
-    private static Vec3 cameraPos=Vec3.ZERO;
     private static boolean hasMatrix;
 
     /** Everything that affects the pixels. */
@@ -63,9 +62,8 @@ public final class NameTagHud {
 
     public static void captureView(LevelRenderState state) {
         if (!enabled) { hasMatrix=false; return; }
-        var view=RenderSystem.getModelViewMatrixCopy();
-        clip.set(proj).mul(view);
-        cameraPos=state.cameraRenderState.pos;
+        // The bobbing alone. It is added while the world is drawn, after the HUD of the same frame.
+        state.cameraRenderState.projectionMatrix.invert(bob).mul(proj);
         hasMatrix=true;
     }
 
@@ -79,6 +77,11 @@ public final class NameTagHud {
         if (mc.level==null || mc.player==null || mc.gameRenderer.gameRenderState().guiRenderState.isHudHidden
                 || mc.gui.screen() instanceof NovaScreen || mc.gui.screen() instanceof EnemyEditor) return;
 
+        // The camera of this very frame. With the previous one the tag would trail behind the head on every turn.
+        var camera=mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
+        if (!camera.initialized) return;
+        clip.set(camera.projectionMatrix).mul(bob).mul(camera.viewRotationMatrix);
+        var cameraPos=camera.pos;
         float partial=delta.getGameTimeDeltaPartialTick(false);
         boolean thirdPerson=!mc.options.getCameraType().isFirstPerson();
         float heightOffset=values[1]*0.01f;

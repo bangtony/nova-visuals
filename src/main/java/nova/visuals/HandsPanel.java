@@ -275,13 +275,47 @@ public final class HandsPanel {
         if (scale!=1f) stack.scale(scale,scale,scale);
     }
 
-    static float swingPhase(float raw) {
-        float speed=Param.SWING_SPEED.value*.01f;
-        return Math.clamp(raw*speed,0f,1f);
+    /** The way of one hand through its swing. A slow swing goes on after the one of the game has ended. */
+    static final class Swing {
+        private float phase,last,pace;
+        private boolean active,next;
+        private long before,start;
+        float at(float raw,float speed,long now) {
+            if (now-before>500_000_000L) { active=next=false; last=0; }
+            float dt=(now-before)*1e-9f;
+            before=now;
+            if (raw>0 && (last==0 || raw<last-.1f)) {
+                start=now;
+                last=0;
+                pace=1/.3f;
+                // Finish the swing that is under way, then make the new one.
+                if (active) next=true;
+                else { active=true; phase=0; dt=0; }
+            }
+            // Haste and fatigue change how long a swing of the game takes.
+            if (raw>.15f && now>start) pace=Math.clamp(raw/((now-start)*1e-9f),.5f,20f);
+            float moved=raw>last?raw-last:0;
+            last=raw;
+            if (!active) return 0;
+            phase+=(raw>0 && moved>0 && !next?moved:dt*pace)*speed;
+            if (phase>=1) {
+                active=next && raw>0;
+                next=false;
+                phase=0;
+            }
+            return phase;
+        }
     }
+    private static final Swing[] swings={new Swing(),new Swing()};
 
     public static void applyCustomSwing(float rawSwing,PoseStack stack,int direction,HumanoidArm arm) {
-        float s=swingPhase(rawSwing);
+        float speed=Param.SWING_SPEED.value*.01f;
+        // At the usual speed the swing of the game already is the right one.
+        swing(speed==1?rawSwing:swings[arm==HumanoidArm.RIGHT?0:1].at(rawSwing,speed,System.nanoTime()),stack,direction);
+    }
+
+    /** From 0 to 1. Both ends are the resting hand. */
+    static void swing(float s,PoseStack stack,int direction) {
         float power=Param.SWING_POWER.value*.01f;
         float sqrtS=Mth.sqrt(s);
         float sinSqrt=Mth.sin(sqrtS*(float)Math.PI);
@@ -305,7 +339,8 @@ public final class HandsPanel {
             case 2 -> { // Spin
                 stack.translate(direction*-0.22f*sinSqrt*power,0.12f*sinLin*power,-0.18f*sinLin*power);
                 stack.rotateDegrees(Axis.YP,direction*45f);
-                stack.rotateDegrees(Axis.XP,-360f*s*power);
+                // Only whole turns end where they began.
+                stack.rotateDegrees(Axis.XP,-360f*s*(power==0?0:Math.max(1,Math.round(power))));
                 stack.rotateDegrees(Axis.ZP,direction*-18f*sinSqrt*power);
                 stack.rotateDegrees(Axis.YP,direction*-45f);
             }

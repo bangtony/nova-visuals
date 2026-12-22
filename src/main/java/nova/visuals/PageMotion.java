@@ -8,7 +8,7 @@ final class PageMotion {
         SHELL(Menu.WIDTH,Menu.HEIGHT), PAGE(Menu.LAYER_W,Menu.LAYER_H), SWITCHES(Menu.STRIP_W,Menu.STRIP_H),
         GEARS(Menu.GEARS_W,Menu.GEARS_H),
         CONTROLS(Menu.CONTROLS_W,Menu.CONTROLS_H), SHORTCUT(Menu.LAYER_W,Menu.SHORTCUT_H),
-        BLUR(Menu.CONTROLS_W,Menu.CONTROLS_H);
+        BLUR(Menu.CONTROLS_W,Menu.GLASS_H);
         final int width, height;
         Surface(int width,int height) { this.width=width; this.height=height; }
     }
@@ -162,7 +162,7 @@ final class PageMotion {
             double y=Menu.cellY(i)+12*(1-glide(time(local,0,212)));
             int h=Menu.CONTROLS_H/2;
             if (page==Menu.SETTINGS) {
-                out.slice(i>=2?Surface.BLUR:Surface.CONTROLS,(i%2)*h,h,Menu.actionX(i),y+Menu.ACTION_Y-h/2,1,alpha);
+                out.slice(i>=2?Surface.BLUR:Surface.CONTROLS,(i>=2?i-2:i)*h,h,Menu.actionX(i),y+Menu.ACTION_Y-h/2,1,alpha);
             } else {
                 out.slice(Surface.SWITCHES,i*Menu.ROW_H,Menu.ROW_H,Menu.switchX(i)-Menu.STRIP_W/2,y+Menu.SWITCH_Y-Menu.ROW_H/2,1,alpha);
                 int gearH=Menu.GEAR_H;

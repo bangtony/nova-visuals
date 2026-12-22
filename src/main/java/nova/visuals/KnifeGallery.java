@@ -12,7 +12,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
-import net.minecraft.world.entity.HumanoidArm;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -135,9 +134,10 @@ final class KnifeGallery {
             if (side<0) view.rotateY((float)Math.PI);
         } else if (tab==2) {
             // Half the speed of a real hit, then a short rest.
-            float raw=(float)Math.min(1,now%1.5/.6);
+            double length=.6/(HandsPanel.Param.SWING_SPEED.value*.01);
+            float phase=(float)Math.min(1,now%(length+.9)/length);
             swing.setIdentity();
-            HandsPanel.applyCustomSwing(raw>=1?0:raw,swing,1,HumanoidArm.RIGHT);
+            HandsPanel.swing(phase>=1?0:phase,swing,1);
             view.set(swing.last().pose());
             view.m30(view.m30()*.16f).m31(view.m31()*.10f).m32(0);
         } else {

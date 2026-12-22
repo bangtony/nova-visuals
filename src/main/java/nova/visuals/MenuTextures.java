@@ -222,7 +222,7 @@ public final class MenuTextures implements AutoCloseable {
     private record GearKey(int page,int hover,Appearance style) {}
     private record SwitchKey(int page,int revision,Appearance style) {}
     private record ControlKey(int hover,Appearance style,double scale) {}
-    private record GlassKey(int hover,int blur,int opacityHover,int opacity,Appearance style) {}
+    private record GlassKey(int hover,int blur,int opacityHover,int opacity,boolean sounds,Appearance style) {}
     private record ShortcutKey(List<Integer> keys,boolean hot,boolean detached,Appearance style) {}
 
     final class Palette {
@@ -276,7 +276,7 @@ public final class MenuTextures implements AutoCloseable {
             return shortcut;
         }
         private Canvas blur() {
-            if (blur==null) blur=surface("blur",Menu.CONTROLS_W,Menu.CONTROLS_H);
+            if (blur==null) blur=surface("blur",Menu.CONTROLS_W,Menu.GLASS_H);
             return blur;
         }
         private Sheet sheet(int page) {
@@ -345,9 +345,9 @@ public final class MenuTextures implements AutoCloseable {
                     case Menu.OPACITY_MORE -> Menu.LARGER;
                     default -> -1;
                 };
-                var glass=new GlassKey(hover,HudSettings.blur(),opacityHover,HudSettings.menuOpacity(),look);
+                var glass=new GlassKey(hover,HudSettings.blur(),opacityHover,HudSettings.menuOpacity(),control==Menu.UI_SOUNDS,look);
                 blur().update(glass,()->()->Menu.paintGlassControls(blur.image,look,glass.hover,glass.blur,
-                        glass.opacityHover,glass.opacity));
+                        glass.opacityHover,glass.opacity,glass.sounds));
                 var binding=new ShortcutKey(MenuKey.current(),control==Menu.SHORTCUT,detach,look);
                 shortcut().update(binding,()->PaintTape.record(()->Menu.paintShortcut(shortcut.image,look,
                         binding.keys,binding.hot,shortcutBounds,binding.detached)));

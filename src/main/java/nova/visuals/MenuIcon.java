@@ -12,7 +12,7 @@ enum MenuIcon {
     CLOCK, RAIN, FOG, SUN, SPARKLES, LEAF, SLIDERS, NEBULA,
     EXPAND, DROPPER, KEY, HUD, TARGET, MOVE, ARMOR, INVENTORY, PERSON, SWORDS, POTION, PLAYERS, TRAILS, AURAS, HANDS, BLOCK, ARROWS, JUMP_PULSE, CONSTELLATIONS, SHATTER, PEARL,
     BELL, WATERMARK, SMOOTH, NAMETAG, CROSSHAIR, WEATHER, KNIFE,
-    LOGO, TITLE, PING, GAUGE, PIN, SPEED, HEART, SWITCH, CORNER, DOT, RING, PULSE, HOTBAR, CHAT, WALK;
+    LOGO, TITLE, PING, GAUGE, PIN, SPEED, HEART, SWITCH, CORNER, DOT, RING, PULSE, HOTBAR, CHAT, WALK, SPEAKER, WARP, OPEN, CLOSE, TAB, CURSOR, SWITCH_OFF;
 
     void draw(Graphics2D target,int cx,int cy,int size,int ink) { draw(target,cx,cy,(double)size,ink); }
     void draw(Graphics2D target,double cx,double cy,double size,int ink) {
@@ -161,6 +161,52 @@ enum MenuIcon {
                     g.drawLine(14,4,12,2);
                     g.rotate(Math.PI/2,12,12);
                 }
+            }
+            case SWITCH_OFF -> {
+                g.draw(new java.awt.geom.RoundRectangle2D.Double(2,6,20,12,12,12));
+                g.draw(new java.awt.geom.Ellipse2D.Double(5.2,9.2,5.6,5.6));
+            }
+            case SPEAKER -> {
+                p.moveTo(11.5,4.5);
+                p.lineTo(6.8,8.5);
+                p.lineTo(3,8.5);
+                p.lineTo(3,15.5);
+                p.lineTo(6.8,15.5);
+                p.lineTo(11.5,19.5);
+                p.closePath();
+                p.moveTo(15.2,9);
+                p.quadTo(17.6,12,15.2,15);
+                p.moveTo(18.2,6);
+                p.quadTo(23,12,18.2,18);
+            }
+            case WARP -> {
+                // A frame and its slightly turned copy.
+                g.draw(new java.awt.geom.RoundRectangle2D.Double(2,7.5,14.5,11,4,4));
+                p.moveTo(7.5,4.5);
+                p.lineTo(19,4.5);
+                p.quadTo(22,4.5,22,7.5);
+                p.lineTo(22,14.5);
+            }
+            case OPEN, CLOSE -> {
+                g.draw(new java.awt.geom.RoundRectangle2D.Double(3,3,18,18,6,6));
+                g.drawLine(8,12,16,12);
+                if (this==OPEN) g.drawLine(12,8,12,16);
+            }
+            case TAB -> {
+                p.moveTo(2.5,19.5);
+                p.lineTo(2.5,6);
+                p.lineTo(11,6);
+                p.lineTo(13,10);
+                p.lineTo(21.5,10);
+                p.lineTo(21.5,19.5);
+                p.closePath();
+            }
+            case CURSOR -> {
+                p.moveTo(5,3.5);
+                p.lineTo(19.5,10.5);
+                p.lineTo(13,13);
+                p.lineTo(10.2,19.5);
+                p.closePath();
             }
             case HOTBAR -> {
                 g.draw(new java.awt.geom.RoundRectangle2D.Double(1.5,7.5,21,9,4,4));

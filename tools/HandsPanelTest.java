@@ -62,9 +62,21 @@ public final class HandsPanelTest {
         HandsPanel.swingStyle=2; // Spin
         assert HandsPanel.adjust(2,HandsPanel.MORE,1); // SWING_POWER 100 -> 105
         assert HandsPanel.hasCustomSwing();
-        assert HandsPanel.swingPhase(0.5f)==0.5f;
         HandsPanel.Param.SWING_SPEED.set(200);
-        assert HandsPanel.swingPhase(0.5f)==1.0f;
+        // One hit of 0.3 s. The hand must go all the way at every speed, without a jump back.
+        for (float speed:new float[]{.25f,.5f,2f}) {
+            var hand=new HandsPanel.Swing();
+            float last=0,top=0;
+            int end=0;
+            for (int ms=1;ms<=2000 && end==0;ms++) {
+                float raw=ms<300?ms/300f:0,phase=hand.at(raw,speed,1_000_000_000L+ms*1_000_000L);
+                assert phase>=last || last>.98f : speed+" fell from "+last+" to "+phase+" at "+ms;
+                if (phase<last) end=ms;
+                last=phase;
+                top=Math.max(top,phase);
+            }
+            assert top>.98f && Math.abs(end-300/speed)<300/speed*.05f+3 : speed+" ended at "+end;
+        }
 
         assert HandsPanel.adjust(3,HandsPanel.MORE+3,2); // KNIFE_SCALE 100 -> 102
         assert Math.abs(HandsPanel.knifeScale()-1.02f)<1e-5f;

@@ -98,7 +98,7 @@ public final class Core implements Hooks {
                 ShatterRenderer.CRACKS,ShatterRenderer.PIECES,ShatterRenderer.LIGHTS,
                 PearlRenderer.SHOWN,PearlRenderer.HIDDEN,PearlRenderer.LIGHTS,PearlMap.PIPELINE,
                 JumpPulseRenderer.PIPELINE,BlockOutline.FILL,BlockOutline.PREVIEW,
-                EffectPreviews.AVATAR,Hands.PIPELINE,HandLayer.RESOLVE,EffectPreviews.BACKLIGHT,
+                EffectPreviews.AVATAR,Hands.PIPELINE,HandLayer.RESOLVE,FrameWarp.PIPELINE,EffectPreviews.BACKLIGHT,
                 TrackerPipelines.capture,TrackerPipelines.blur,TrackerPipelines.glass,TrackerPipelines.arrows,
                 TrackerPipelines.menuGlass,Minimap.TERRAIN,Minimap.MARKER,TrackerPipelines.minimap,
                 TrackerPipelines.grid,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,
@@ -111,11 +111,13 @@ public final class Core implements Hooks {
         FogTerrain.capture(level,state);
     }
     @Override public void projection(Matrix4f projection) {
+        if (FrameWarp.enabled) FrameWarp.projection(projection);
         ShatterRenderer.projection(projection);
         PearlRenderer.projection(projection);
         NameTagHud.projection(projection);
     }
     @Override public void frame(LevelRenderState state) {
+        if (FrameWarp.enabled) FrameWarp.begin(state.cameraRenderState);
         var world=world();
         EffectQuads.prepareWorld();
         world.trails.prepare(state);
@@ -167,8 +169,10 @@ public final class Core implements Hooks {
         ConstellationRenderer.finishFrame();
         ShatterRenderer.finishFrame();
         PearlRenderer.finishFrame();
+        if (FrameWarp.enabled) FrameWarp.finish();
     }
     @Override public void worldClosed() {
+        FrameWarp.release();
         if (world==null) return;
         world.trails.close();
         world.pulses.close();
@@ -251,6 +255,7 @@ public final class Core implements Hooks {
     @Override public float rainLevel() { return TimeWeather.rainLevel(); }
     @Override public float thunderLevel() { return TimeWeather.thunderLevel(); }
     @Override public void disconnected() {
+        FrameWarp.release();
         Minimap.release();
         PlayerArrows.reset();
         EnemyHud.reset();
