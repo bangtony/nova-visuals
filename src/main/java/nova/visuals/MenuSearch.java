@@ -40,6 +40,7 @@ final class MenuSearch {
         index.add(new Hit(Menu.PLAYERS,1,"Auras","visuals players eclipse inferno sanctum tempest sakura aegis fire lightning shield aura аура аури ауры полум’я блискавки сакура щит"));
         index.add(new Hit(Menu.PLAYERS,2,"Jump Pulse","visuals players ripple mosaic solar vortex lotus runes jump landing circle wave blocks стрибок стрибки приземлення хвиля пульс коло прыжок приземление волна"));
         index.add(new Hit(Menu.PLAYERS,3,"NameTag","visuals players nametag nick name tag f5 third person blur health ник неймтег имя над головой ф5"));
+        index.add(new Hit(Menu.FIRST_PERSON,Menu.WARP_ROW,"Frame Warp","experimental first person camera mouse latency reprojection задержка мышь камера репроекция"));
         index.add(new Hit(Menu.FIRST_PERSON,3,"Crosshair","visuals first person sight dot reticle dynamic target прицел приціл перекрестие точка"));
         index.add(new Hit(Menu.FIRST_PERSON,2,"Player Arrows","visuals first person direction indicator pointer smooth follow стрілки напрямок гравці стрелки игроки"));
         index.add(new Hit(Menu.FIRST_PERSON,1,"Block Outline","visuals first person block highlight glow обводка блока контур підсвічування подсветка"));
@@ -49,6 +50,7 @@ final class MenuSearch {
         index.add(new Hit(Menu.SETTINGS,2,"Menu shortcut","hotkey keybind keyboard controls bind shortcuts клавіша бінд кнопка клавиатура settings"));
         index.add(new Hit(Menu.SETTINGS,4,"Menu opacity","background transparency topography glass settings прозорість непрозорість фон топографія прозрачность"));
         index.add(new Hit(Menu.SETTINGS,3,"Widget blur","blur glass hud widgets settings блюр розмиття скло размытие"));
+        index.add(new Hit(Menu.SETTINGS,5,"UI sounds","sound audio click pop kenney glass pack volume звуки звук клик пак громкость"));
         index.add(new Hit(Menu.HUD,0,Menu.hudName(0),"hud player items slots hotbar backpack inventory інвентар хотбар предмети рюкзак инвентарь"));
         index.add(new Hit(Menu.COMBAT,0,Menu.combatName(0),"combat pvp бій бой target health hp player ворог противник гравець здоров'я ціль хп цель враг трекер"));
         index.add(new Hit(Menu.COMBAT,1,Menu.combatName(1),"combat pvp visuals stars lines hit kill fight astral nebula zodiac сузір'я сузір’я зірки зорі удар бій перемога созвездия звезды"));

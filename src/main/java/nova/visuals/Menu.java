@@ -52,6 +52,8 @@ final class Menu {
             "Adjust the opacity of the topographic background. The header, sidebar and cards stay solid.");
     private static final Row BLUR_ROW=new Row(MenuIcon.FOG,"Widget blur",
             "Adjust the background blur for all HUD widgets. Set it to 0% for clear, tinted glass.");
+    private static final Row SOUNDS_ROW=new Row(MenuIcon.SLIDERS,"UI sounds",
+            "Choose a UI sound pack (Pop + Click, Crisp Pop, Velvet Click, Kenney Crisp, Soft Glass, Original) and volume.");
     private static final Row SHORTCUT_ROW=new Row(MenuIcon.KEY,"Menu shortcut",
             "Choose a key or a combination of keys to open and close Nova Visuals.");
     private static final Row[] HUD_ROWS={
@@ -80,6 +82,7 @@ final class Menu {
         new Row(MenuIcon.PERSON,"NameTag",
                 "Show a frosted-glass nametag with blur, logo and health above your head in F5 and over other players.")
     };
+    static final int WARP_ROW=4;
     private static final Row[] FIRST_ROWS={
         new Row(MenuIcon.HANDS,"Hands",
                 "Hold a cosmetic knife in your empty main hand in first person. Press F to spin it or Shift + F to swap hands."),
@@ -88,7 +91,9 @@ final class Menu {
         new Row(MenuIcon.ARROWS,"Player Arrows",
                 "Follow nearby players around your crosshair. An arrow below the crosshair points behind you."),
         new Row(MenuIcon.TARGET,"Crosshair",
-                "Replace the vanilla crosshair with a dynamic customizable sight that expands on swing or sprint and highlights targets.")
+                "Replace the vanilla crosshair with a dynamic customizable sight that expands on swing or sprint and highlights targets."),
+        new Row(MenuIcon.MAP_ROTATE,"Frame Warp",
+                "Preview late mouse turns in first person. Only the world moves. Aim updates normally. Fast turns may bend the edges.")
     };
     private static final Row[] COMBAT_ROWS={
         new Row(MenuIcon.TARGET,"Enemy tracker",
@@ -106,7 +111,7 @@ final class Menu {
         new Row(MenuIcon.MOVE,"Widget position",
                 "Open the layout editor to move the enemy tracker on your screen.")
     };
-    private static final Row[] APPEARANCE_ROWS={SCALE_ROW,ACCENT_ROW,BLUR_ROW,OPACITY_ROW};
+    private static final Row[] APPEARANCE_ROWS={SCALE_ROW,ACCENT_ROW,BLUR_ROW,OPACITY_ROW,SOUNDS_ROW};
     static final int CUSTOMIZE=31;
 
     private final int text, secondary, muted, card, line;
@@ -458,6 +463,12 @@ final class Menu {
                 g.translate(-2*CELL_W,CELL_H);
                 sliderBackground(-1);
                 slider(-1,HudSettings.menuOpacity(),0,100);
+                g.translate(CELL_W,0);
+                boolean sHot=hover==UI_SOUNDS;
+                box(GRID_X+34,SLIDER_Y-ACTION_H/2,GEARS_W,ACTION_H,18,gridControlColor(sHot));
+                int sc=GRID_X+34+GEARS_W/2;
+                MenuIcon.SLIDERS.draw(g,sc-102,SLIDER_Y,33,gearColor(sHot));
+                centeredControl("Customize",sc+20,SLIDER_Y,27,sHot?text:secondary);
             }
         } else emptyPage(page);
     }
@@ -751,6 +762,7 @@ final class Menu {
     static final int ARMOR=23, ARMOR_GEAR=24, POTIONS=25, POTION_GEAR=26;
     static final int MINIMAP=35, MINIMAP_GEAR=36, WATERMARK=37, WATERMARK_GEAR=38;
     static final int SMOOTH_UI=39, SMOOTH_UI_GEAR=40, NOTIFICATIONS=41, NOTIFICATIONS_GEAR=42;
+    static final int UI_SOUNDS=43;
     private static final int[] SWITCH_IDS={TRACKER,ARMOR,POTIONS,MINIMAP,WATERMARK,SMOOTH_UI,NOTIFICATIONS};
     private static final int[] GEAR_IDS={GEAR,ARMOR_GEAR,POTION_GEAR,MINIMAP_GEAR,WATERMARK_GEAR,SMOOTH_UI_GEAR,NOTIFICATIONS_GEAR};
     static int switchIndex(int control) {
@@ -768,8 +780,9 @@ final class Menu {
         if (widgetPage(page) && overSwitch(i,x,y)) return SWITCH_IDS[i];
         if (x<actionX(i) || x>=actionX(i)+GEARS_W || Math.abs(y-cellY(i)-ACTION_Y)>ACTION_H/2) return -1;
         if (page==VISUALS) return worldGear(i);
-        if (widgetPage(page)) return page==FIRST_PERSON && i==0?CUSTOMIZE:GEAR_IDS[i];
+        if (widgetPage(page)) return gearId(page,i);
         if (i==1) return PALETTE;
+        if (i==4) return UI_SOUNDS;
         x-=cellX(i)-GRID_X;
         if (Math.abs(x-MINUS_X)<=30) return i==2?BLUR_LESS:i==3?OPACITY_LESS:SMALLER;
         if (Math.abs(x-PLUS_X)<=30) return i==2?BLUR_MORE:i==3?OPACITY_MORE:LARGER;
@@ -867,15 +880,21 @@ final class Menu {
     }
 
     private static int gearId(int page,int i) {
+        if (page==FIRST_PERSON && i==WARP_ROW) return -1;
         return page==VISUALS?worldGear(i):page==FIRST_PERSON && i==0?CUSTOMIZE:GEAR_IDS[i];
     }
 
     static boolean isGear(int page,int control) {
+        if (control<0) return false;
         for (int i=0;i<rowCount(page);i++) if (gearId(page,i)==control) return true;
         return false;
     }
 
     private void gear(int page,int i,int hover,int x,int y) {
+        if (page==FIRST_PERSON && i==WARP_ROW) {
+            centeredControl("Experimental",x+GEARS_W/2,y,27,gearColor(false));
+            return;
+        }
         boolean hands=page==FIRST_PERSON && i==0;
         boolean hot=hover==gearId(page,i);
         box(x,y-ACTION_H/2,GEARS_W,ACTION_H,18,gridControlColor(hot));
@@ -903,7 +922,8 @@ final class Menu {
         g.setColor(dialogBorder(light));
         g.drawRoundRect(1,1,w-2,h-2,58,58);
         int header=TrackerDialog.HEADER,cy=header/2,cx=dialog.closeX();
-        if (dialog.nametag()) MenuIcon.PERSON.draw(g,50,cy,39,gearColor(false));
+        if (dialog.uiSounds()) MenuIcon.SLIDERS.draw(g,50,cy,39,gearColor(false));
+        else if (dialog.nametag()) MenuIcon.PERSON.draw(g,50,cy,39,gearColor(false));
         else if (dialog.notifications()) MenuIcon.CLOCK.draw(g,50,cy,39,gearColor(false));
         else if (dialog.smoothUi()) MenuIcon.SLIDERS.draw(g,50,cy,39,gearColor(false));
         else if (dialog.crosshair()) MenuIcon.TARGET.draw(g,50,cy,39,gearColor(false));
@@ -918,7 +938,7 @@ final class Menu {
         else if (dialog.pearl()) MenuIcon.PEARL.draw(g,50,cy,39,gearColor(false));
         else if (dialog.hands()) MenuIcon.HANDS.draw(g,50,cy,39,gearColor(false));
         else navIcon(SETTINGS,50,cy,38,gearColor(false));
-        label(dialog.nametag()?"NameTag":dialog.notifications()?"Notifications":dialog.smoothUi()?"Smooth UI":dialog.crosshair()?"Crosshair":dialog.timeWeather()?"Time & Weather":dialog.watermark()?"Watermark":dialog.arrows()?"Player Arrows":dialog.outline()?"Block Outline":dialog.hands()?"Hands":dialog.fog()?"Fog":dialog.jumpPulse()?"Jump Pulse":dialog.constellations()?"Constellations":dialog.shatter()?"Shatter":dialog.pearl()?"Pearl Helper":dialog.auras()?"Auras":dialog.trails()?"Trails":dialog.effect()!=null?dialog.effect().title:widget==TrackerDialog.Widget.ENEMY?combatName(0):hudName(widget==TrackerDialog.Widget.MINIMAP?3:dialog.potions()?2:single?1:0),85,cy,33,SEMIBOLD,text);
+        label(dialog.uiSounds()?"UI sounds":dialog.nametag()?"NameTag":dialog.notifications()?"Notifications":dialog.smoothUi()?"Smooth UI":dialog.crosshair()?"Crosshair":dialog.timeWeather()?"Time & Weather":dialog.watermark()?"Watermark":dialog.arrows()?"Player Arrows":dialog.outline()?"Block Outline":dialog.hands()?"Hands":dialog.fog()?"Fog":dialog.jumpPulse()?"Jump Pulse":dialog.constellations()?"Constellations":dialog.shatter()?"Shatter":dialog.pearl()?"Pearl Helper":dialog.auras()?"Auras":dialog.trails()?"Trails":dialog.effect()!=null?dialog.effect().title:widget==TrackerDialog.Widget.ENEMY?combatName(0):hudName(widget==TrackerDialog.Widget.MINIMAP?3:dialog.potions()?2:single?1:0),85,cy,33,SEMIBOLD,text);
         // The longest title reaches the middle.
         int grip=dialog.timeWeather()?w/2+58:w/2;
         for(int i=-2;i<=2;i++) {
@@ -946,6 +966,7 @@ final class Menu {
         stroke(1.6f,light?0xdde0eb:0x2a2a2e);
         g.drawLine(1,header,w-1,header);
         if (dialog.arrows() || dialog.minimap()) dimensionButtons(dialog);
+        if (dialog.uiSounds()) { uiSoundsControls(dialog); return; }
         if (dialog.nametag()) { nameTagControls(dialog); return; }
         if (dialog.notifications()) { notificationsControls(dialog); return; }
         if (dialog.smoothUi()) { smoothUiControls(dialog); return; }
@@ -1191,6 +1212,44 @@ final class Menu {
         box(TrailPanel.RESET_X-60,21,120,50,16,hover==TrailPanel.RESET?hot:tile);
         MenuIcon.RESET.draw(g,TrailPanel.RESET_X-35,46,27,ink);
         centeredControl("Reset",TrailPanel.RESET_X+14,46,22,ink);
+    }
+
+    private void uiSoundsControls(TrackerDialog dialog) {
+        int hover=dialog.hover, accent=style.visibleAccent();
+        int tile=light?0xeceef6:0x222226, hot=light?0xdfe3f0:0x303036;
+        effectReset(hover,hot,tile);
+
+        boolean enOver=hover==UiSounds.ENABLE;
+        box(32,UiSounds.ENABLE_Y-28,696,56,18,enOver?hot:tile);
+        if (UiSounds.enabled) {
+            g.setColor(new Color(0x28000000|accent,true));
+            g.fillRoundRect(32,UiSounds.ENABLE_Y-28,696,56,34,34);
+        }
+        label("Sound effects",58,UiSounds.ENABLE_Y,25,MEDIUM,text);
+        centeredControl(UiSounds.enabled?"Enabled":"Muted",656,UiSounds.ENABLE_Y,23,UiSounds.enabled?accent:secondary);
+
+        for (int i=0;i<UiSounds.PACKS.length;i++) {
+            int cx=UiSounds.packX(i), cy=UiSounds.packY(i);
+            boolean active=i==UiSounds.packIndex, over=hover==UiSounds.PACK+i;
+            box(cx-110,cy-30,220,60,18,over?hot:tile);
+            if (active) {
+                g.setColor(new Color(0x3a000000|accent,true));
+                g.fillRoundRect(cx-110,cy-30,220,60,34,34);
+            }
+            centeredControl(UiSounds.PACKS[i].label,cx,cy,24,active?text:secondary);
+        }
+
+        parameterSlider("Volume",UiSounds.volume+"%",UiSounds.volume,0,100,
+                UiSounds.VOL_Y,hover-UiSounds.TRACK,hot,accent);
+
+        stroke(1.6f,light?0xdde0eb:0x2a2a2e);
+        g.drawLine(32,436,728,436);
+        for (int i=0;i<UiSounds.KINDS.length;i++) {
+            int px=UiSounds.previewX(i), py=UiSounds.PREVIEW_Y;
+            boolean over=hover==UiSounds.PREVIEW+i;
+            box(px-45,py-24,90,48,14,over?hot:tile);
+            centeredControl(UiSounds.PREVIEW_LABELS[i],px,py,20,over?accent:text);
+        }
     }
 
     private void nameTagControls(TrackerDialog dialog) {

@@ -59,6 +59,9 @@ final class MenuState {
                 keyboard.show(shortcutDraft==null?MenuKey.current():shortcutDraft);
                 keyboard.position(number("keyboardX",keyboard.savedX()),number("keyboardY",keyboard.savedY()));
             }
+            else if(dialog.equals("UI_SOUNDS")) {
+                panel.restore(TrackerDialog.Widget.UI_SOUNDS,number("left",695),number("top",192),0);
+            }
             else if(stop==-1) picker.show(style.accent());
             return;
         }
@@ -72,6 +75,7 @@ final class MenuState {
             case INVENTORY,ARMOR,POTIONS,MINIMAP,WATERMARK,SMOOTH_UI,NOTIFICATIONS -> Menu.HUD;
             case TRAILS,AURAS,JUMP_PULSE,NAMETAG -> Menu.PLAYERS;
             case HANDS,OUTLINE,ARROWS,CROSSHAIR -> Menu.FIRST_PERSON;
+            case UI_SOUNDS -> Menu.SETTINGS;
         };
         if(page()!=owner) return;
         panel.restore(widget,number("left",695),number("top",192),number("auroraTab",0));

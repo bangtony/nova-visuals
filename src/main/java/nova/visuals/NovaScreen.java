@@ -22,7 +22,8 @@ public final class NovaScreen extends Screen {
     private static final Toggle[] toggles = Menu.toggles();
     private final Toggle[] combatToggles={new Toggle(HudSettings.enabled()),new Toggle(Constellations.enabled),new Toggle(Shatter.enabled),new Toggle(PearlHelper.enabled)};
     private final Toggle[] trailToggles={new Toggle(Trails.enabled),new Toggle(Auras.enabled),new Toggle(JumpPulse.enabled),new Toggle(NameTagHud.enabled)};
-    private final Toggle[] firstToggles={new Toggle(Hands.enabled),new Toggle(BlockOutline.enabled),new Toggle(ArrowPanel.enabled),new Toggle(CrosshairHud.enabled)};
+    private final Toggle[] firstToggles={new Toggle(Hands.enabled),new Toggle(BlockOutline.enabled),
+            new Toggle(ArrowPanel.enabled),new Toggle(CrosshairHud.enabled),new Toggle(FrameWarp.enabled)};
     private final Toggle[] hudToggles={new Toggle(HudSettings.inventory()),new Toggle(HudSettings.armor()),new Toggle(PotionHud.enabled),new Toggle(Minimap.enabled),new Toggle(WatermarkHud.enabled),new Toggle(SmoothUi.enabled),new Toggle(NotificationsHud.enabled)};
     private final TrackerDialog tracker=new TrackerDialog();
 
@@ -515,7 +516,7 @@ public final class NovaScreen extends Screen {
     }
 
     @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical) {
-        if (tracker.visible() && (tracker.minimap() || tracker.aurora() || tracker.playerEffect() || tracker.fog() || tracker.outline() || tracker.arrows())) {
+        if (tracker.visible() && (tracker.minimap() || tracker.aurora() || tracker.playerEffect() || tracker.fog() || tracker.outline() || tracker.arrows() || tracker.uiSounds() || tracker.nametag())) {
             if (!picker.open && vertical!=0) tracker.fineStep(vertical>0?1:-1);
             return true;
         }
@@ -646,6 +647,10 @@ public final class NovaScreen extends Screen {
         } else if (control==Menu.PALETTE) {
             transition = null;
             picker.show(style.accent());
+            return true;
+        } else if (control==Menu.UI_SOUNDS) {
+            transition = null;
+            tracker.show(TrackerDialog.Widget.UI_SOUNDS);
             return true;
         } else if (control==Menu.SMALLER || control==Menu.LARGER) {
             stepScale(control==Menu.LARGER?1:-1);
@@ -834,6 +839,11 @@ public final class NovaScreen extends Screen {
                 if (page==Menu.FIRST_PERSON && index==0) { Hands.enabled=on; toastName="Hands"; }
                 else if (page==Menu.FIRST_PERSON && index==2) { ArrowPanel.enabled=on; toastName="Player Arrows"; }
                 else if (page==Menu.FIRST_PERSON && index==3) { CrosshairHud.enabled=on; toastName="Crosshair"; }
+                else if (page==Menu.FIRST_PERSON && index==Menu.WARP_ROW) {
+                    FrameWarp.enabled=on;
+                    if (!on) FrameWarp.release();
+                    toastName="Frame Warp";
+                }
                 else if (page==Menu.FIRST_PERSON) { BlockOutline.enabled=on; toastName="Block Outline"; }
                 else if (page==Menu.PLAYERS && index==1) { Auras.enabled=on; toastName="Auras"; }
                 else if (page==Menu.PLAYERS && index==2) { JumpPulse.enabled=on; toastName="Jump Pulse"; }
@@ -1067,7 +1077,7 @@ public final class NovaScreen extends Screen {
 
     @Override public void onClose() {
         if (closing!=null) return;
-        UiSounds.play(UiSounds.Kind.TOGGLE_OFF);
+        UiSounds.play(UiSounds.Kind.CLOSE);
         blurSearch();
         finishResize();
         if (openedAt!=0) closing=CloseFade.capture(minecraft);
