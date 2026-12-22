@@ -73,6 +73,7 @@ public final class Core implements Hooks {
         SettingsFile.flush();
     }
     @Override public boolean key(long window,int action,KeyEvent event) {
+        if (Minecraft.getInstance().gui!=null && Minecraft.getInstance().gui.screen() instanceof NovaScreen menu) menu.walk.event(action,event);
         return UpdateCard.key(window,action,event) || MenuKey.handle(window,action,event)
                 || Hands.key(window,action,event) || Minimap.key(window,action,event);
     }
@@ -221,7 +222,8 @@ public final class Core implements Hooks {
         EnemyHud.render(graphics);
         PotionHud.render(graphics);
         WatermarkHud.render(graphics);
-        NotificationsHud.render(graphics);
+        // The menu blurs the HUD, so there the notifications go above it. See overlay.
+        if (!(Minecraft.getInstance().gui.screen() instanceof NovaScreen)) NotificationsHud.render(graphics);
     }
     @Override public boolean crosshair(GuiGraphicsExtractor graphics) {
         if (!CrosshairHud.enabled) return false;
@@ -280,7 +282,14 @@ public final class Core implements Hooks {
         if (layouts!=null) layouts.finish();
         layouts=null;
     }
-    @Override public void overlay(Minecraft game,GuiRenderState gui) { UpdateCard.render(game,gui); }
+    @Override public void overlay(Minecraft game,GuiRenderState gui) {
+        if (NotificationsHud.enabled && game.gui.screen() instanceof NovaScreen) {
+            var graphics=new GuiGraphicsExtractor(game,gui,0,0);
+            graphics.nextStratum();
+            NotificationsHud.render(graphics);
+        }
+        UpdateCard.render(game,gui);
+    }
     @Override public boolean mouse(long window,MouseButtonInfo button,int action) { return UpdateCard.mouse(window,button,action); }
 
     @Override public void prepare() {

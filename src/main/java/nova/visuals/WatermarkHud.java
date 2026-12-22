@@ -1,21 +1,14 @@
 package nova.visuals;
 
-import com.mojang.blaze3d.platform.NativeImage;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.textures.FilterMode;
 import java.awt.*;
-import java.awt.image.BufferedImage;
-import java.awt.image.DataBufferInt;
-import java.nio.ByteOrder;
 import java.time.LocalTime;
 import java.util.ArrayList;
+import java.util.List;
 import java.util.Locale;
 import java.util.Properties;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
-import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.Identifier;
 
 /** Sleek customizable status pill HUD with accent micro-icons (logo | player | fps | ping | time | coords | bps). */
 public final class WatermarkHud {
@@ -34,10 +27,13 @@ public final class WatermarkHud {
     static volatile int size=100, opacity=84, glow=100;
     static volatile double x=DEFAULT_X, y=DEFAULT_Y;
 
-    private static final Identifier ID=Identifier.fromNamespaceAndPath("nova_visuals","watermark_pill");
-    private static PillTexture texture;
+    private static PaintedTexture texture;
     private static int cachedW=296;
-    private static String lastKey="";
+    // The game itself changes these values at most once per tick.
+    private static final long TICK=50_000_000L;
+    private static long collected;
+    /** Everything that affects the pixels. */
+    private record Look(boolean logo,List<Segment> segments,boolean light,int accent,int opacity,int glow) {}
 
     private record Segment(int kind,String value,String unit) {}
     // kind: 0=title, 1=player, 2=fps, 3=ping, 4=time, 5=coords, 6=bps
@@ -159,30 +155,30 @@ public final class WatermarkHud {
     }
 
     public static void render(GuiGraphicsExtractor g) {
-        if (!enabled) return;
+        if (!enabled) {
+            if (texture!=null) resetRender();
+            return;
+        }
         var screen=Minecraft.getInstance().gui.screen();
         if (screen instanceof ChatScreen || screen instanceof NovaScreen || screen instanceof EnemyEditor) return;
         draw(g);
     }
 
     static void draw(GuiGraphicsExtractor g) {
-        var segments=collectSegments();
-        boolean logo=chips[0];
-        if (!logo && segments.isEmpty()) return;
-
-        var style=HudSettings.style();
-        boolean light=style.light();
-        int accent=style.visibleAccent();
-        var kb=new StringBuilder(96).append(logo?'1':'0').append('|').append(light?'L':'D')
-                .append('|').append(accent).append('|').append(opacity).append('|').append(glow);
-        for (var seg:segments) kb.append('|').append(seg.kind).append(':').append(seg.value).append(seg.unit);
-        String key=kb.toString();
-
-        if (texture==null) texture=new PillTexture();
-        if (!key.equals(lastKey)) {
-            cachedW=texture.paint(logo,segments,light,accent,opacity,glow);
-            lastKey=key;
+        if (texture==null) {
+            texture=new PaintedTexture("watermark",MAX_W,H);
+            collected=0;
         }
+        long now=System.nanoTime();
+        if (collected==0 || now-collected>=TICK) {
+            collected=now;
+            var style=HudSettings.style();
+            var look=new Look(chips[0],List.copyOf(collectSegments()),style.light(),style.visibleAccent(),opacity,glow);
+            texture.request(look,paper->paint(paper,look));
+        }
+        if (!texture.ready()) return;
+        cachedW=texture.result();
+        if (cachedW==0) return;
 
         int gw=g.guiWidth(), gh=g.guiHeight();
         float s=scale(gw,gh);
@@ -190,7 +186,7 @@ public final class WatermarkHud {
         var pose=g.pose();
         pose.pushMatrix();
         pose.translate(cx-cachedW*.5f*s,cy-H*.5f*s).scale(s,s);
-        g.blit(TrackerPipelines.text,ID,0,0,0,0,cachedW,H,cachedW,H,MAX_W,H,0xffffffff);
+        texture.draw(g,cachedW,H,255);
         pose.popMatrix();
     }
 
@@ -231,9 +227,8 @@ public final class WatermarkHud {
     }
 
     public static void resetRender() {
-        if (texture!=null) Minecraft.getInstance().getTextureManager().release(ID);
+        if (texture!=null) texture.release();
         texture=null;
-        lastKey="";
     }
 
     private static void drawMicroIcon(Graphics2D g,int kind,float cx,float cy,int accent) {
@@ -285,113 +280,85 @@ public final class WatermarkHud {
         } finally { ic.dispose(); }
     }
 
-    private static final class PillTexture extends DynamicTexture {
-        private final BufferedImage image=new BufferedImage(MAX_W*2,H*2,BufferedImage.TYPE_INT_ARGB_PRE);
-        private final int[] abgr=new int[MAX_W*2*H*2];
+    /** Artwork thread. Returns the width of the pill. */
+    private static int paint(Graphics2D g,Look look) {
+        boolean logo=look.logo,light=look.light;
+        var segments=look.segments;
+        int accent=look.accent,bgOpacity=look.opacity,glowPct=look.glow;
+        if (!logo && segments.isEmpty()) return 0;
+        Font valFont=Menu.SEMIBOLD.deriveFont(14.5f);
+        Font unitFont=Menu.REGULAR.deriveFont(13.5f);
+        FontMetrics fmVal=g.getFontMetrics(valFont);
+        FontMetrics fmUnit=g.getFontMetrics(unitFont);
+        int divW=20;
+        int iconSlot=18;
 
-        PillTexture() {
-            super("Nova watermark pill",MAX_W*2,H*2,false);
-            sampler=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-            Minecraft.getInstance().getTextureManager().register(ID,this);
+        int contentW=0;
+        if (logo) contentW+=26;
+        for (int i=0;i<segments.size();i++) {
+            var seg=segments.get(i);
+            if (logo || i>0) contentW+=divW;
+            if (seg.kind>0) contentW+=iconSlot;
+            contentW+=fmVal.stringWidth(seg.value);
+            if (!seg.unit.isEmpty()) contentW+=fmUnit.stringWidth(seg.unit);
+        }
+        int padX=16;
+        int pillW=Math.clamp(contentW+padX*2,60,MAX_W);
+
+        int bgAlpha=Math.round(bgOpacity*2.55f);
+        int bgRgb=light?0xf5f6fb:0x14151c;
+        if (bgAlpha>0) {
+            g.setColor(new Color((bgAlpha<<24)|bgRgb,true));
+            g.fillRoundRect(1,1,pillW-2,H-2,16,16);
+            int borderAlpha=Math.min(255,bgAlpha/3+32);
+            g.setColor(new Color((borderAlpha<<24)|(light?0xcbd0e0:0x36394a),true));
+            g.setStroke(new BasicStroke(1.2f));
+            g.drawRoundRect(1,1,pillW-2,H-2,16,16);
         }
 
-        int paint(boolean logo,ArrayList<Segment> segments,boolean light,int accent,int bgOpacity,int glowPct) {
-            var g=image.createGraphics();
-            int pillW;
-            try {
-                g.setComposite(AlphaComposite.Clear);
-                g.fillRect(0,0,MAX_W*2,H*2);
-                g.setComposite(AlphaComposite.SrcOver);
-                g.scale(2,2);
-                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,RenderingHints.VALUE_FRACTIONALMETRICS_ON);
-                g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_PURE);
+        int divColor=light?0x669aa0b8:0x55757a94;
+        int valInk=light?0x1c1e2c:0xf2f4fa;
+        int unitInk=light?0x6a6f85:0x8e93a8;
+        int baseValY=Math.round((H+fmVal.getAscent()-fmVal.getDescent())*.5f);
+        int baseUnitY=Math.round((H+fmUnit.getAscent()-fmUnit.getDescent())*.5f);
 
-                Font valFont=Menu.SEMIBOLD.deriveFont(14.5f);
-                Font unitFont=Menu.REGULAR.deriveFont(13.5f);
-                FontMetrics fmVal=g.getFontMetrics(valFont);
-                FontMetrics fmUnit=g.getFontMetrics(unitFont);
-                int divW=20;
-                int iconSlot=18;
-
-                int contentW=0;
-                if (logo) contentW+=26;
-                for (int i=0;i<segments.size();i++) {
-                    var seg=segments.get(i);
-                    if (logo || i>0) contentW+=divW;
-                    if (seg.kind>0) contentW+=iconSlot;
-                    contentW+=fmVal.stringWidth(seg.value);
-                    if (!seg.unit.isEmpty()) contentW+=fmUnit.stringWidth(seg.unit);
-                }
-                int padX=16;
-                pillW=Math.clamp(contentW+padX*2,60,MAX_W);
-
-                int bgAlpha=Math.round(bgOpacity*2.55f);
-                int bgRgb=light?0xf5f6fb:0x14151c;
-                if (bgAlpha>0) {
-                    g.setColor(new Color((bgAlpha<<24)|bgRgb,true));
-                    g.fillRoundRect(1,1,pillW-2,H-2,16,16);
-                    int borderAlpha=Math.min(255,bgAlpha/3+32);
-                    g.setColor(new Color((borderAlpha<<24)|(light?0xcbd0e0:0x36394a),true));
-                    g.setStroke(new BasicStroke(1.2f));
-                    g.drawRoundRect(1,1,pillW-2,H-2,16,16);
-                }
-
-                int divColor=light?0x669aa0b8:0x55757a94;
-                int valInk=light?0x1c1e2c:0xf2f4fa;
-                int unitInk=light?0x6a6f85:0x8e93a8;
-                int baseValY=Math.round((H+fmVal.getAscent()-fmVal.getDescent())*.5f);
-                int baseUnitY=Math.round((H+fmUnit.getAscent()-fmUnit.getDescent())*.5f);
-
-                float cursor=padX;
-                if (logo) {
-                    float cx=cursor+13f, cy=H*.5f;
-                    if (glowPct>0) {
-                        int ga=Math.clamp(Math.round(glowPct*.85f),0,150);
-                        g.setPaint(new RadialGradientPaint(cx,cy,20f,new float[]{0f,1f},
-                                new Color[]{new Color((ga<<24)|accent,true),new Color(accent,true)}));
-                        g.fillOval((int)(cx-20),(int)(cy-20),40,40);
-                    }
-                    NovaMark.draw(g,cx,cy,24,light);
-                    cursor+=26;
-                }
-
-                for (int i=0;i<segments.size();i++) {
-                    var seg=segments.get(i);
-                    if (logo || i>0) {
-                        float dx=cursor+divW*.5f;
-                        g.setColor(new Color(divColor,true));
-                        g.setStroke(new BasicStroke(1.2f));
-                        g.drawLine(Math.round(dx),13,Math.round(dx),H-13);
-                        cursor+=divW;
-                    }
-                    if (seg.kind>0) {
-                        drawMicroIcon(g,seg.kind,cursor+7f,H*.5f,accent);
-                        cursor+=iconSlot;
-                    }
-                    g.setFont(valFont);
-                    g.setColor(new Color(valInk));
-                    g.drawString(seg.value,cursor,baseValY);
-                    cursor+=fmVal.stringWidth(seg.value);
-                    if (!seg.unit.isEmpty()) {
-                        g.setFont(unitFont);
-                        g.setColor(new Color(unitInk));
-                        g.drawString(seg.unit,cursor,baseUnitY);
-                        cursor+=fmUnit.stringWidth(seg.unit);
-                    }
-                }
-            } finally { g.dispose(); }
-
-            int[] pixels=((DataBufferInt)image.getRaster().getDataBuffer()).getData();
-            for (int i=0;i<pixels.length;i++) {
-                int c=pixels[i];
-                int a=(c>>>24)&255, r=(c>>>16)&255, gr=(c>>>8)&255, b=c&255;
-                abgr[i]=(a<<24)|(b<<16)|(gr<<8)|r;
+        float cursor=padX;
+        if (logo) {
+            float cx=cursor+13f, cy=H*.5f;
+            if (glowPct>0) {
+                int ga=Math.clamp(Math.round(glowPct*.85f),0,150);
+                g.setPaint(new RadialGradientPaint(cx,cy,20f,new float[]{0f,1f},
+                        new Color[]{new Color((ga<<24)|accent,true),new Color(accent,true)}));
+                g.fillOval((int)(cx-20),(int)(cy-20),40,40);
             }
-            getPixels().getPixelBytes().order(ByteOrder.LITTLE_ENDIAN).asIntBuffer().put(abgr);
-            upload();
-            return pillW;
+            NovaMark.draw(g,cx,cy,24,light);
+            cursor+=26;
         }
+
+        for (int i=0;i<segments.size();i++) {
+            var seg=segments.get(i);
+            if (logo || i>0) {
+                float dx=cursor+divW*.5f;
+                g.setColor(new Color(divColor,true));
+                g.setStroke(new BasicStroke(1.2f));
+                g.drawLine(Math.round(dx),13,Math.round(dx),H-13);
+                cursor+=divW;
+            }
+            if (seg.kind>0) {
+                drawMicroIcon(g,seg.kind,cursor+7f,H*.5f,accent);
+                cursor+=iconSlot;
+            }
+            g.setFont(valFont);
+            g.setColor(new Color(valInk));
+            g.drawString(seg.value,cursor,baseValY);
+            cursor+=fmVal.stringWidth(seg.value);
+            if (!seg.unit.isEmpty()) {
+                g.setFont(unitFont);
+                g.setColor(new Color(unitInk));
+                g.drawString(seg.unit,cursor,baseUnitY);
+                cursor+=fmUnit.stringWidth(seg.unit);
+            }
+        }
+        return pillW;
     }
 }

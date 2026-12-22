@@ -916,9 +916,11 @@ final class Menu {
         else if (dialog.hands()) MenuIcon.HANDS.draw(g,50,cy,39,gearColor(false));
         else navIcon(SETTINGS,50,cy,38,gearColor(false));
         label(dialog.notifications()?"Notifications":dialog.smoothUi()?"Smooth UI":dialog.crosshair()?"Crosshair":dialog.timeWeather()?"Time & Weather":dialog.watermark()?"Watermark":dialog.arrows()?"Player Arrows":dialog.outline()?"Block Outline":dialog.hands()?"Hands":dialog.fog()?"Fog":dialog.jumpPulse()?"Jump Pulse":dialog.constellations()?"Constellations":dialog.shatter()?"Shatter":dialog.pearl()?"Pearl Helper":dialog.auras()?"Auras":dialog.trails()?"Trails":dialog.effect()!=null?dialog.effect().title:widget==TrackerDialog.Widget.ENEMY?combatName(0):hudName(widget==TrackerDialog.Widget.MINIMAP?3:dialog.potions()?2:single?1:0),85,cy,33,SEMIBOLD,text);
+        // The longest title reaches the middle.
+        int grip=dialog.timeWeather()?w/2+58:w/2;
         for(int i=-2;i<=2;i++) {
-            box(w/2+11*i-3,cy-8,6,6,3,light?0xb5bacb:0x555558);
-            box(w/2+11*i-3,cy+3,6,6,3,light?0xb5bacb:0x555558);
+            box(grip+11*i-3,cy-8,6,6,3,light?0xb5bacb:0x555558);
+            box(grip+11*i-3,cy+3,6,6,3,light?0xb5bacb:0x555558);
         }
         if (dialog.aurora() || dialog.fog()) {
             int eye=TrackerDialog.EYE_X;

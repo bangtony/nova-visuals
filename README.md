@@ -14,6 +14,7 @@ A menu for Windows and Fabric Loader 0.20.1, Java 25. The mod runs on the client
   - While flying you can approach the aurora, pass through it and see it from above. Near folds shift more than distant ones. The galaxy and stars continue below the horizon wherever open sky is visible. Terrain and buildings cover the effect.
   - **Aurora speed** and **Star speed** are independent. **0%** stops the corresponding animation, and **300%** makes it three times faster than **100%**. Changing the style keeps the aurora speed. **Reset** restores the recommended speed of the chosen style. For fine adjustment, scroll the wheel over the slider. While you walk, the sky keeps its direction relative to the world.
 - **Particles** adds particles around the player. **Drift** mixes sparks, short trails and crescents. **Rise** lifts lights upward, **Snow** creates a snowfall.
+- **Time & Weather** changes the time of day and the weather only on your screen. Choose **Day**, **Sunset**, **Night** or **Custom** with its own slider, and **Clear**, **Rain** or **Thunder**. **Server** keeps what the server sends.
 
 ## Visuals → Players → Trails
 
@@ -42,6 +43,8 @@ In the game, the knife is visible in first person while the main hand is empty. 
 
 While sprinting, the hand holds the knife close to the chest. Three movements alternate in a series of ordinary attacks. An attack interrupts the inspection. The knife is cosmetic and changes neither the inventory nor the attack damage.
 
+**Customization** has three more tabs. **Position** moves, turns and scales each hand, for knives, items or both. **Swing** offers **Vanilla**, **Smooth**, **Spin**, **Side** and **Stab** movements for items with their own power and speed. **Motion** sets the camera sway, the walk bob, the sprint tilt, the knife scale and the inspection speed. **Reset** restores all of them.
+
 ## Visuals → First Person → Block Outline
 
 Turn on **Block Outline** and aim at a block in first person. A thin outline and a translucent fill follow the shape of the block. In third person, the standard Minecraft highlight remains.
@@ -53,6 +56,10 @@ In **Settings**, choose **Custom** to set a separate color. **Accent** ties it t
 Press a preview card to choose a style. The first row has **Outline**, **Stars**, **Plasma**, **Nebula** and **Cobweb**. The second has **Ripple** (circles on water), **Hex** (a pulsing honeycomb), **Aurora** (northern lights), **Bolt** (lightning) and **Matrix** (a rain of symbols).
 
 **Line width** changes the thickness of the outline, **Fill strength** adjusts the fill, and **Effect speed** sets the speed of the pattern. At 0% fill, the outline remains. At 0% speed, the pattern freezes while **Smooth Follow** keeps working.
+
+## Visuals → First Person → Crosshair
+
+Turn on **Crosshair** to replace the standard sight with **Cross**, **T-Shape** or **Circle**. **Dynamic** opens it while you swing, sprint or jump, and **Target tint** colors it over a mob or a player. Length, thickness, gap, expansion, opacity and color can be changed. The attack indicator of the game stays.
 
 ## HUD → Inventory
 
@@ -79,6 +86,18 @@ Turn on **HUD → Armor info**. The widget shows only worn items and adapts its 
 Open the chat and drag the widget with the left mouse button. Bring it to the upper or lower edge to attach it. Pull it from the edge toward the center and release it where you want it to leave the widget in a free position. While editing, the lower edge is temporarily shifted above the chat field.
 
 The scale can be changed from 50% to 200%. Drag a corner of the frame, scroll the wheel over the widget, or use the **Widget size** slider under the gear next to **Armor info**. Position, attachment and scale are kept between launches.
+
+## HUD → Watermark
+
+A small bar with the logo, title, ping, FPS, player name, coordinates, time and speed. Choose what it shows in the settings. Drag it in the chat or in **Edit layout**, and change its size with the wheel.
+
+## HUD → Smooth UI
+
+**Smooth hotbar** makes the selection glide between slots, and **Smooth chat** slides new messages in. Both have their own speed.
+
+## HUD → Notifications
+
+Cards in the corner tell which feature was switched on or off and which armor piece is about to break. Their duration, number, scale and corner can be changed. **Preview toast** shows an example.
 
 ## Updates
 
@@ -113,6 +132,7 @@ The regular build uses Fabric Loader. The experimental build `./build.ps1 -Stand
 ## Controls
 
 - By default, right Shift opens the menu from the title screen, from pause or during the game. Esc or pressing the assigned shortcut again returns to the previous screen.
+- In the world, you can keep walking, jumping, sneaking and sprinting while the menu is open. The mouse belongs to the menu, so the view does not turn. While you type in the search or in a color field, the player stands still.
 - The left mouse button or the ↑ ↓ arrows switch between Home, Player, Visuals, HUD, Combat and Settings. Visuals has the subtabs World, Players and First Person. Settings is fixed at the bottom of the sidebar above FPS and GPU and stays available during a search.
 - The tab highlight keeps its width and stretches softly along the vertical. The transition takes 550 ms. When you switch quickly, the motion continues from the current shape. The World and Settings rows appear one after another.
 - In the upper right corner of every tab, the sun turns on the light theme and the moon brings back the dark one. The circular transition takes 550 ms. Clicking again reverses the direction.

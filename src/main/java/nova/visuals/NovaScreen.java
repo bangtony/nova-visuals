@@ -50,6 +50,7 @@ public final class NovaScreen extends Screen {
     private long highlightStart;
     private boolean openingSlash;
     private final MenuScale scale;
+    final MenuWalk walk=new MenuWalk(minecraft);
     private boolean draggingGlass,editingOpacity;
 
     private void dragGlass(double px) {
@@ -957,6 +958,7 @@ public final class NovaScreen extends Screen {
 
     @Override public boolean charTyped(CharacterEvent event) {
         if (closing!=null || keyboard.visible()) return true;
+        if (typing() && walk.held()) return true;
         if (search.focused) {
             String value=event.codepointAsString();
             boolean skip=openingSlash && value.equals("/");
@@ -970,8 +972,12 @@ public final class NovaScreen extends Screen {
         return true;
     }
 
+    /** Whether the letters go into the menu and not to the player. */
+    private boolean typing() { return search.focused || keyboard.visible() || picker.open && picker.field>=0; }
+
     @Override public boolean keyPressed(KeyEvent key) {
         if (closing!=null) return true;
+        if (!typing() && walk.takes(minecraft,key)) return true;
         if (tracker.visible() && !picker.open) {
             if (tracker.minimap() && Minimap.zoomKey(key)) {
                 tracker.worldRevision++;
@@ -1066,6 +1072,7 @@ public final class NovaScreen extends Screen {
 
     @Override public void tick() {
         super.tick();
+        walk.tick(minecraft,typing());
         if (closing!=null && closing.finished() && minecraft.gui.screen()==this)
             minecraft.gui.setScreen(parent);
     }

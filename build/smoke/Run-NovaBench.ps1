@@ -189,6 +189,10 @@ public final class StandaloneSmoke {
                 for(var c:new String[]{"Trails","JumpPulse","BlockOutline","ArrowPanel","PotionHud","Minimap"}) put(c,"enabled",true);
                 for(var c:new String[]{"tracking","armor","inventory"}) put("HudSettings",c,true);
             }
+            // Builds before 0.1.2 do not have these.
+            for(var c:new String[]{"WatermarkHud","CrosshairHud","SmoothUi","NotificationsHud","TimeWeather"}) try { put(c,"enabled",scene.equals("pack") || scene.equals(c)); } catch(ClassNotFoundException old) {}
+            if(scene.equals("pack") || scene.equals("WatermarkHud")) { var f=field("WatermarkHud","chips"); java.util.Arrays.fill((boolean[])((java.lang.reflect.Field)f).get(null),true); }
+            if(scene.equals("pack") || scene.equals("NotificationsHud")) { ((int[])((java.lang.reflect.Field)field("NotificationsHud","values")).get(null))[0]=60; var m=Class.forName("nova.visuals.NotificationsHud").getDeclaredMethod("module",String.class,boolean.class); m.setAccessible(true); for(int i=0;i<4;i++) m.invoke(null,"Trails",i%2==0); }
             if(scene.equals("map")) put("Minimap","enabled",true);
             if(scene.equals("hud")) { put("PotionHud","enabled",true); put("HudSettings","armor",true); put("HudSettings","inventory",true); }
             if(scene.equals("inventory")) put("HudSettings","inventory",true);
@@ -412,6 +416,7 @@ try {
     ) | Set-Content "$game\options.txt" -Encoding ascii
     $started = [DateTime]::UtcNow
     $process = Start-Process -FilePath $java -ArgumentList '@launch.args' -WorkingDirectory $game -WindowStyle Hidden -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+    $null = $process.Handle # Without this the exit code stays empty.
     if (!$process.WaitForExit($TimeoutSeconds * 1000)) {
         $process.Kill()
         $process.WaitForExit()

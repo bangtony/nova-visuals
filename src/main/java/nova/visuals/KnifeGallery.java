@@ -97,7 +97,7 @@ final class KnifeGallery {
         float tilt=KnifeMotion.ease(.57f,.97f,t)-KnifeMotion.ease(1.1f,1.53f,t);
         float u=hero?yaw:0,v=hero?pitch:0;
         float zoom=(i==0?4.18f:i==1?3.53f:3.36f)*(1-.50f*turning);
-        float sx=w*zoom,sy=h*zoom*(hero?(WIDTH-12)/330f:(CARD_W-14)/122f);
+        float sx=w*zoom,sy=h*zoom*(hero?(WIDTH-12)/316f:(CARD_W-14)/122f);
         projection.identity().m00(2*sx/W).m11(2*sy/H).m22(.8f)
             .m30((2f*x+w)/W-1).m31((2f*y+h)/H-1).m32(.65f);
         view.identity().rotateY(u-.18f+.27f*(float)Math.sin(phase+i)+(i==0?2.72f*KnifeMotion.closeUp(t):0))
