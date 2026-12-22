@@ -10,9 +10,9 @@ import java.awt.geom.Path2D;
 enum MenuIcon {
     MINIMAP, MAP_ZOOM, MAP_ROTATE, GLOBE, BRUSH, KEYBOARD, RESET,
     CLOCK, RAIN, FOG, SUN, SPARKLES, LEAF, SLIDERS, NEBULA,
-    EXPAND, DROPPER, KEY, HUD, TARGET, MOVE, ARMOR, INVENTORY, PERSON, SWORDS, POTION, PLAYERS, TRAILS, AURAS, HANDS, BLOCK, ARROWS, JUMP_PULSE, CONSTELLATIONS, SHATTER, PEARL,
+    EXPAND, DROPPER, KEY, HUD, TARGET, MOVE, ARMOR, INVENTORY, PERSON, SWORDS, POTION, PLAYERS, TRAILS, AURAS, HANDS, BLOCK, ARROWS, JUMP_PULSE, CONSTELLATIONS, SHATTER, PEARL, WINGS, DEMON_WINGS,
     BELL, WATERMARK, SMOOTH, NAMETAG, CROSSHAIR, WEATHER, KNIFE,
-    LOGO, TITLE, PING, GAUGE, PIN, SPEED, HEART, SWITCH, CORNER, DOT, RING, PULSE, HOTBAR, CHAT, WALK, SPEAKER, OPEN, CLOSE, TAB, CURSOR, SWITCH_OFF;
+    LOGO, TITLE, PING, GAUGE, PIN, SPEED, HEART, SWITCH, CORNER, DOT, RING, PULSE, HOTBAR, CHAT, WALK, SPEAKER, OPEN, CLOSE, TAB, CURSOR, SWITCH_OFF, STUDIO, TURNTABLE, FLIP;
 
     void draw(Graphics2D target,int cx,int cy,int size,int ink) { draw(target,cx,cy,(double)size,ink); }
     void draw(Graphics2D target,double cx,double cy,double size,int ink) {
@@ -41,6 +41,72 @@ enum MenuIcon {
                 p.closePath();
                 p.moveTo(9.3,20);
                 p.quadTo(12,23.4,14.7,20);
+            }
+            case STUDIO -> {
+                // A person on a lit disc.
+                g.draw(new java.awt.geom.Ellipse2D.Double(9.2,1.6,5.6,5.6));
+                p.moveTo(7.2,15.6);
+                p.lineTo(7.2,13.6);
+                p.curveTo(7.2,9.2,16.8,9.2,16.8,13.6);
+                p.lineTo(16.8,15.6);
+                p.moveTo(7.2,14.4);
+                p.curveTo(-1,16,-.4,21.8,12,21.8);
+                p.curveTo(24.4,21.8,25,16,16.8,14.4);
+            }
+            case TURNTABLE -> {
+                // A disc with an arrow around its edge.
+                g.draw(new java.awt.geom.Ellipse2D.Double(8.2,9.2,7.6,3.8));
+                p.moveTo(6.2,17.3);
+                p.curveTo(-1.6,14.8,1,4.8,12,4.8);
+                p.curveTo(23,4.8,25.6,14.8,17.6,17.4);
+                p.quadTo(15.6,18,13,18.1);
+                p.moveTo(16.2,14.8);
+                p.lineTo(12.6,18.1);
+                p.lineTo(16.2,21.4);
+            }
+            case FLIP -> {
+                // Two sides of one figure.
+                p.moveTo(12,2.4);
+                p.lineTo(12,5.2);
+                p.moveTo(12,9);
+                p.lineTo(12,11.8);
+                p.moveTo(12,15.6);
+                p.lineTo(12,18.4);
+                p.moveTo(12,21.4);
+                p.lineTo(12,21.6);
+                p.moveTo(8.2,5.6);
+                p.lineTo(8.2,18.4);
+                p.lineTo(1.8,18.4);
+                p.closePath();
+                p.moveTo(15.8,5.6);
+                p.lineTo(15.8,18.4);
+                p.lineTo(22.2,18.4);
+                p.closePath();
+            }
+            case WINGS -> {
+                for (int side=-1;side<2;side+=2) {
+                    p.moveTo(12+1.5*side,9.6);
+                    p.curveTo(12+2.7*side,5.6,12+6*side,3.4,12+10.6*side,3.2);
+                    p.quadTo(12+10.9*side,8,12+7.6*side,10.2);
+                    p.quadTo(12+8*side,14,12+4.8*side,14.9);
+                    p.quadTo(12+4.6*side,18.6,12+1.5*side,20.4);
+                    p.closePath();
+                    p.moveTo(12+7.6*side,10.2);
+                    p.lineTo(12+4.6*side,10.4);
+                }
+            }
+            case DEMON_WINGS -> {
+                for (int side=-1;side<2;side+=2) {
+                    p.moveTo(12+1.6*side,19.6);
+                    p.lineTo(12+1.6*side,13.4);
+                    p.lineTo(12+4.4*side,6.4);
+                    p.lineTo(12+4*side,3.4);
+                    p.moveTo(12+4.4*side,6.4);
+                    p.lineTo(12+10.7*side,5.2);
+                    p.quadTo(12+8.6*side,8.6,12+10.2*side,12.2);
+                    p.quadTo(12+6.8*side,12.8,12+6.9*side,18);
+                    p.quadTo(12+4.6*side,15.4,12+1.6*side,19.6);
+                }
             }
             case WATERMARK -> {
                 // A status capsule with a mark and two values.

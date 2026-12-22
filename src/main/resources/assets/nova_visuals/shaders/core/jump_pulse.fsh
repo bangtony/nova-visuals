@@ -4,7 +4,7 @@ layout(location=0) in vec2 local;
 layout(location=1) flat in vec4 core;    // RGB, elapsed traversals
 layout(location=2) flat in vec4 edge;    // RGB, style
 layout(location=3) flat in vec4 wave;    // radius, width, repeats, glow
-layout(location=4) flat in vec4 surface; // takeoff fraction, opacity, gallery scale
+layout(location=4) flat in vec4 surface; // takeoff fraction, opacity, scale of the plane: positive in the gallery, negative in the studio
 layout(location=5) in vec4 model; // atlas UV, contact height and block-aligned height
 layout(location=6) flat in float face;
 uniform sampler2D Blocks;

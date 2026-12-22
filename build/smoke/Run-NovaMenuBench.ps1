@@ -247,6 +247,12 @@ public final class StandaloneSmoke {
             clock=.7;
             switch(name) {
                 case "idle" -> { page(0,VISUAL); then(3,()->{}); }
+                // The empty studio, with demonic wings, and with every cosmetic at once.
+                case "studio","studiowings","studiofull" -> {
+                    then(0,()->{ for(var c:new String[]{"Trails","Auras","JumpPulse","Wings","Hands"}) put(c,"enabled",name.equals("studiofull") || c.equals("Wings") && name.equals("studiowings"));
+                        put("Wings","style",1); put("Studio","pose",0); put("Studio","spin",false); });
+                    page(0,((Number)value("Menu","STUDIO")).intValue()); then(5,()->{});
+                }
                 case "cursor" -> { for(int p:new int[]{VISUAL,HUD,PLAYERS,FIRST,COMBAT}) { page(0,p); then(.7,()->{}); gridSweep(p); sideSweep(); } }
                 case "tabs" -> { for(int k=0;k<4;k++) for(int p:new int[]{VISUAL,PLAYERS,FIRST,COMBAT,HUD,SETTINGS}) page(.28,p); }
                 case "dialogs" -> {

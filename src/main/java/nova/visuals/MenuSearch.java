@@ -7,7 +7,7 @@ import java.util.regex.Pattern;
 
 /** Search state lives only as long as the menu. All times are render-clock nanoseconds. */
 final class MenuSearch {
-    static final int WIDTH=510, HEADER=76, TOP=220, HEIGHT=Menu.SETTINGS_Y-TOP-16;
+    static final int WIDTH=510, HEADER=76, TOP=220, HEIGHT=Menu.STUDIO_Y-TOP-16;
     record Hit(int page,int index,String name,String keywords) {
         Hit { keywords=normalize(keywords); }
         boolean world() { return page==Menu.VISUALS; }
@@ -36,10 +36,12 @@ final class MenuSearch {
                 "time weather day sunset night rain thunder clear sky час погода время дождь гроза день ночь закат"};
         for(int i=0;i<Menu.WORLD_COUNT;i++)
             index.add(new Hit(Menu.VISUALS,i,Menu.rowName(i),Menu.rowDetail(i)+" "+aliases[i]+" world visuals"));
+        index.add(new Hit(Menu.STUDIO,0,"Studio","studio 3d scene preview player model character cosmetics rotate turn pose wardrobe trails auras wings knives background stars mirror reflection color студія студия фон зірки звёзды дзеркало зеркало сцена персонаж гравець модель косметика прев'ю прев’ю превью крутити гардероб"));
         index.add(new Hit(Menu.PLAYERS,0,"Trails","visuals players ribbon helix sparks wave rainbow gradient слід сліди шлейф трейли хвіст след трейлы"));
         index.add(new Hit(Menu.PLAYERS,1,"Auras","visuals players eclipse inferno sanctum tempest sakura aegis fire lightning shield aura аура аури ауры полум’я блискавки сакура щит"));
         index.add(new Hit(Menu.PLAYERS,2,"Jump Pulse","visuals players ripple mosaic solar vortex lotus runes jump landing circle wave blocks стрибок стрибки приземлення хвиля пульс коло прыжок приземление волна"));
         index.add(new Hit(Menu.PLAYERS,3,"NameTag","visuals players nametag nick name tag f5 third person blur health ник неймтег имя над головой ф5"));
+        index.add(new Hit(Menu.PLAYERS,4,"Wings","visuals players angel demon devil dragon bat wings feathers cosmetic cape back fly flap крила ангел демон диявол дракон пір'я пір’я крыла крылья дьявол перья"));
         index.add(new Hit(Menu.FIRST_PERSON,3,"Crosshair","visuals first person sight dot reticle dynamic target прицел приціл перекрестие точка"));
         index.add(new Hit(Menu.FIRST_PERSON,2,"Player Arrows","visuals first person direction indicator pointer smooth follow стрілки напрямок гравці стрелки игроки"));
         index.add(new Hit(Menu.FIRST_PERSON,1,"Block Outline","visuals first person block highlight glow обводка блока контур підсвічування подсветка"));

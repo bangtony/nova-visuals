@@ -481,7 +481,7 @@ public final class MenuTextures implements AutoCloseable {
     int hintHeight() { return hint.height; }
 
     private record DialogKey(TrackerDialog.Widget widget,int width,int height,int world,int preview,int hover,int scale,
-                             int tab,Appearance style) {}
+                             int tab,int fold,Appearance style) {}
     private Canvas dialogCanvas;
     private DialogKey dialogKey;
     /** True when the texture shows this widget. */
@@ -492,7 +492,7 @@ public final class MenuTextures implements AutoCloseable {
             dialogCanvas=new Canvas("tracker_settings",w,h);
         }
         dialogKey=new DialogKey(dialog.widget(),dialog.width(),dialog.height(),dialog.worldRevision,dialog.preview.revision,
-                dialog.hover==TrackerDialog.MOVE?-1:dialog.hover,dialog.scale(),dialog.handsTab,style);
+                dialog.hover==TrackerDialog.MOVE?-1:dialog.hover,dialog.scale(),dialog.handsTab,dialog.fold(),style);
         dialogCanvas.update(dialogKey,()->PaintTape.record(()->Menu.paintTrackerDialog(dialogCanvas.image,dialog,style)));
         return dialogCanvas.shown instanceof DialogKey k && k.widget==dialog.widget();
     }
@@ -500,8 +500,20 @@ public final class MenuTextures implements AutoCloseable {
     int trackerHeight() { return ((DialogKey)dialogCanvas.shown).height; }
     /** The tab on the texture. The live parts change together with it. */
     int trackerTab() { return ((DialogKey)dialogCanvas.shown).tab; }
+    int trackerFold() { return ((DialogKey)dialogCanvas.shown).fold; }
     void finishTracker() { dialogCanvas.finish(); }
     TextureSetup tracker() { return dialogCanvas.slot.setup(); }
+
+    private record StudioKey(Menu.StudioLook look,int revision) {}
+    private Canvas studioCanvas;
+    /** The controls of the studio. Null until painted. */
+    Identifier studio(Menu.StudioLook look,Toggle[] switches) {
+        if (studioCanvas==null) studioCanvas=canvas("studio_controls",Studio.DOCK_W,Studio.DOCK_H);
+        // The springs keep moving, so their positions are read here.
+        boolean ready=studioCanvas.update(new StudioKey(look,switchRevision),
+                ()->PaintTape.record(()->Menu.paintStudio(studioCanvas.image,switches,look)));
+        return ready?studioCanvas.slot.id:null;
+    }
 
     private record BoardKey(int revision,Appearance style) {}
     private record MorphKey(List<Integer> keys,boolean hot,Appearance style) {}
@@ -636,7 +648,7 @@ public final class MenuTextures implements AutoCloseable {
 
     @Override public void close() {
         for (var canvas:new Canvas[]{badgeCanvas,glintCanvas,frameCanvas,inputCanvas,cursorCanvas,resultCanvas,hintCanvas,
-                pickerCanvas,keyboardCanvas,dialogCanvas,morphCanvas,iconCanvas}) if (canvas!=null) canvas.release();
+                pickerCanvas,keyboardCanvas,dialogCanvas,morphCanvas,iconCanvas,studioCanvas}) if (canvas!=null) canvas.release();
         highlights.values().forEach(Canvas::release);
         if (keyHighlight!=null) keyHighlight.release();
         if (dark!=null) dark.release();

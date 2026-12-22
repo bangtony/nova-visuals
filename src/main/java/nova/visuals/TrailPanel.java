@@ -35,7 +35,7 @@ final class TrailPanel {
         }
         return -1;
     }
-    static boolean isTrack(int id) { return id>=TRACK && id<TRACK+Trails.PARAMS.length; }
+    static boolean isTrack(int id) { return id>=TRACK && id<LESS; }
     static boolean drag(int id,double x) {
         var p=Trails.PARAMS[id-TRACK];
         double t=Math.clamp((x-AuroraPanel.START)/(AuroraPanel.END-AuroraPanel.START),0,1);
@@ -64,7 +64,8 @@ final class TrailPanel {
     private static final Color[] SPECTRUM={new Color(0xff6f97),new Color(0xffbc6e),new Color(0xf5ef7c),
             new Color(0x50edaf),new Color(0x50ceff),new Color(0x9979ff),new Color(0xfa7bdc)};
     static Paint gradient(int left,int right) {
-        if (Trails.rainbow) return new LinearGradientPaint(left,0,right,0,STOPS,SPECTRUM);
+        if (Trails.rainbow) return spectrum(left,right);
         return new GradientPaint(left,0,new Color(Trails.end()),right,0,new Color(Trails.startColor));
     }
+    static Paint spectrum(int left,int right) { return new LinearGradientPaint(left,0,right,0,STOPS,SPECTRUM); }
 }

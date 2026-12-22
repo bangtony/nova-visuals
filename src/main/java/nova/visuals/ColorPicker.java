@@ -12,6 +12,9 @@ final class ColorPicker {
     static final int RGB_Y=344, HEX_Y=416, INPUT_H=60, COPY_X=244, SAMPLE_X=290, SAMPLE_W=W-PAD-SAMPLE_X;
     private double x=X,y=Y,grabX,grabY;
     private boolean moved;
+    // The place the player has chosen, while the picker stands over a window of the studio.
+    private double homeX=X,homeY=Y;
+    private boolean lent;
     private DialogBounds bounds=DialogBounds.DEFAULT;
     void bounds(DialogBounds bounds) {
         this.bounds=bounds;
@@ -34,10 +37,16 @@ final class ColorPicker {
     void showFor(TrackerDialog panel,int stop) {
         if (panel.outline() || panel.arrows() || panel.pearl()) originalCustom=panel.customColor();
         int color=panel.arrows()?ArrowPanel.color(HudSettings.style().accent()):panel.outline()?BlockOutline.color():panel.pearl()?PearlHelper.color():panel.fog()?FogPanel.colors[stop]:
-                panel.jumpPulse()?JumpPulse.color(stop):panel.constellations()?Constellations.color(stop):panel.shatter()?Shatter.color(stop):panel.auras()?Auras.color(stop):panel.trails()?Trails.color(stop):
+                panel.jumpPulse()?JumpPulse.color(stop):panel.constellations()?Constellations.color(stop):panel.shatter()?Shatter.color(stop):panel.wings()?Wings.color(stop):panel.studio()?StudioPanel.color(stop):panel.auras()?Auras.color(stop):panel.trails()?Trails.color(stop):
                 stop<0?panel.effect().color:Aurora.colors[stop];
         show(color,panel.effect(),stop);
         beside(panel);
+    }
+    /** Over the lower part of the settings, so that nothing hides the model of the studio. */
+    void over(TrackerDialog panel) {
+        x=bounds.x(panel.savedX()+(panel.width()-W)*.5,W);
+        y=bounds.y(panel.bottom()-H-32,H);
+        lent=true;
     }
     boolean panelColor() { return target==null && stop>=0; }
     int defaultColor(TrackerDialog panel) {
@@ -49,6 +58,8 @@ final class ColorPicker {
             if (panel.jumpPulse()) return JumpPulse.defaultColor(stop);
             if (panel.constellations()) return Constellations.defaultColor(stop);
             if (panel.shatter()) return Shatter.defaultColor(stop);
+            if (panel.wings()) return Wings.defaultColor(stop);
+            if (panel.studio()) return StudioPanel.defaultColor(stop);
             return panel.auras()?Auras.defaultColor(stop):Trails.defaultColor(stop);
         }
         return stop>=0?Aurora.palette(Aurora.preset)[stop]:target.defaultColor;
@@ -56,6 +67,13 @@ final class ColorPicker {
     boolean accent() { return target==null && stop<0; }
 
     void show(int color,WorldEffect effect,int stop) {
+        if(lent) {
+            x=homeX;
+            y=homeY;
+            lent=false;
+        }
+        homeX=x;
+        homeY=y;
         this.stop=stop;
         target=effect;
         if(!moved) {
@@ -89,10 +107,11 @@ final class ColorPicker {
     double left() { return x+W*.5*(1-scale()); }
     double top() { return y+H*.5*(1-scale()); }
     boolean moved() { return moved; }
-    int savedX() { return (int)Math.round(x); }
-    int savedY() { return (int)Math.round(y); }
+    int savedX() { return (int)Math.round(lent?homeX:x); }
+    int savedY() { return (int)Math.round(lent?homeY:y); }
     void position(double px,double py) {
         moved=true;
+        lent=false;
         x=bounds.x(px,W);
         y=bounds.y(py,H);
     }

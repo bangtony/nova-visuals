@@ -73,11 +73,12 @@ final class MenuState {
             case SKY,PARTICLES,FOG,TIME_WEATHER -> Menu.VISUALS;
             case ENEMY,CONSTELLATIONS,SHATTER,PEARL -> Menu.COMBAT;
             case INVENTORY,ARMOR,POTIONS,MINIMAP,WATERMARK,SMOOTH_UI,NOTIFICATIONS -> Menu.HUD;
-            case TRAILS,AURAS,JUMP_PULSE,NAMETAG -> Menu.PLAYERS;
+            case TRAILS,AURAS,JUMP_PULSE,NAMETAG,WINGS -> Menu.PLAYERS;
             case HANDS,OUTLINE,ARROWS,CROSSHAIR -> Menu.FIRST_PERSON;
             case UI_SOUNDS -> Menu.SETTINGS;
+            case STUDIO -> Menu.STUDIO;
         };
-        if(page()!=owner) return;
+        if(page()!=owner && !(page()==Menu.STUDIO && Studio.of(widget)>=0)) return;
         panel.restore(widget,number("left",695),number("top",192),number("auroraTab",0));
         panel.fogTab=Math.clamp(number("fogTab",0),0,1);
         if((panel.outline() || panel.arrows() || panel.pearl() || panel.crosshair()) && stop==0

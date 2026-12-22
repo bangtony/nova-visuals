@@ -338,6 +338,63 @@ public final class PlayerTrails implements AutoCloseable {
         public void close() { buffer.close(); }
     }
 
+    /** The chosen trail around the player in the studio. It starts at the back and follows every jump. */
+    static final class Studio implements AutoCloseable {
+        private static final int KNOTS=56;
+        // One for the player and one for each reflection, which has an eye of its own.
+        private final MappableRingBuffer[] buffers={buffer(),buffer(),buffer(),buffer(),buffer(),buffer()};
+        private static MappableRingBuffer buffer() {
+            return new MappableRingBuffer(()->"Nova studio trail",GpuBuffer.USAGE_MAP_WRITE|GpuBuffer.USAGE_UNIFORM,SIZE);
+        }
+        private final PlayerTrails path=new PlayerTrails();
+
+        /** The places of the feet as each eye sees them. */
+        void prepare(nova.visuals.Studio scene,org.joml.Vector3f[] feet) {
+            double lifetime=LENGTH.get()*.001,width=WIDTH.get()*.01,walking=scene.walking();
+            double length=3.1*Math.pow(lifetime/1.1,.42)*Math.pow(Math.max(1,width),.25);
+            double radius=1.02+.14*Math.max(0,width-1),from=scene.walked();
+            path.phase=scene.trailPhase();
+            path.count=KNOTS;
+            double time=scene.time();
+            for(int j=0;j<KNOTS;j++) {
+                Sample p=path.samples[j];
+                if(p==null) path.samples[j]=p=new Sample();
+                double age=1.-j/(KNOTS-1.),way=age*length;
+                // Around a standing player it flies in a circle. Behind a walking one it lies in a wide curve.
+                double a=(from-way)/radius,x=radius*Math.sin(a),z=radius*Math.cos(a);
+                double bend=.30*way,bx=way<1e-6?0:(1-Math.cos(bend))/.30,bz=-.19-(way<1e-6?0:Math.sin(bend)/.30);
+                p.x=x+(bx-x)*walking;
+                p.z=z+(bz-z)*walking;
+                p.y=scene.height(time-age*lifetime)+(1-walking)*.13*Math.sin(2*a+.7)+.055*age*Math.sin(2.05*way-1.6*time);
+                p.time=-age*lifetime;
+            }
+            // Glints are fixed to the length of the way, so they stay where the player has left them.
+            double end=20+scene.walked();
+            path.samples[KNOTS-1].distance=end;
+            for(int j=KNOTS-2;j>=0;j--) {
+                Sample p=path.samples[j],q=path.samples[j+1];
+                double dx=q.x-p.x,dy=q.y-p.y,dz=q.z-p.z,run=Math.max(1e-6,Math.hypot(dx,dz));
+                p.distance=q.distance-Math.sqrt(dx*dx+dy*dy+dz*dz);
+                p.rightX=(float)(dz/run);
+                p.rightZ=(float)(-dx/run);
+            }
+            path.samples[KNOTS-1].rightX=path.samples[KNOTS-2].rightX;
+            path.samples[KNOTS-1].rightZ=path.samples[KNOTS-2].rightZ;
+            for(int i=0;i<buffers.length;i++) try(var mapped=buffers[i].currentBuffer().map(false,true)) {
+                path.upload(mapped.data(),new Vec3(-feet[i].x,-feet[i].y,-feet[i].z),0.,lifetime,Trails.style);
+            }
+            EffectQuads.prepare(path.vertices);
+        }
+        void draw(RenderPass pass,int look) {
+            if(path.vertices==0) return;
+            pass.setPipeline(RenderSystem.getCompiledPipeline(path.activePipeline));
+            pass.setUniform("TrailPath",buffers[look].currentBuffer());
+            EffectQuads.draw(pass,path.vertices);
+        }
+        void finish() { for(var buffer:buffers) buffer.rotate(); }
+        public void close() { for(var buffer:buffers) buffer.close(); }
+    }
+
     public void draw(RenderPass pass) {
         if (frame==null || vertices==0) return;
         pass.setPipeline(RenderSystem.getCompiledPipeline(activePipeline));

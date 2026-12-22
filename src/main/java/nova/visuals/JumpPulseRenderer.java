@@ -194,6 +194,20 @@ public final class JumpPulseRenderer implements AutoCloseable {
     }
 
     void preview(RenderPass pass,int style,Matrix4f view,double phase) {
+        Look look=Look.current(style);
+        drawMesh(pass,view,new Vector3f(),plane(),6,look,(float)(phase%look.duration()),.5f,.5f,0,look.radius*1.15f);
+    }
+    /** One wave on the floor of the studio, this many seconds after the contact. It is as large as in the world. */
+    void studio(RenderPass pass,Matrix4f view,Vector3f offset,double seconds) {
+        Look look=Look.current(JumpPulse.style);
+        double age=seconds*look.speed;
+        if(age<0 || age>=look.duration()) return;
+        float size=look.radius*1.15f;
+        // The plane is two blocks wide. A negative size leaves out the faint floor of the gallery.
+        drawMesh(pass,new Matrix4f(view).scale(size,1,size),new Vector3f(offset.x/size,offset.y,offset.z/size),
+                plane(),6,look,(float)age,.5f,.5f,0,-size);
+    }
+    private GpuBuffer plane() {
         if(plane==null) {
             var bytes=MemoryUtil.memAlloc(QUAD_BYTES);
             try {
@@ -205,8 +219,7 @@ public final class JumpPulseRenderer implements AutoCloseable {
                 MemoryUtil.memFree(bytes);
             }
         }
-        Look look=Look.current(style);
-        drawMesh(pass,view,new Vector3f(),plane,6,look,(float)(phase%look.duration()),.5f,.5f,0,look.radius*1.15f);
+        return plane;
     }
 
     private void drawMesh(RenderPass pass,Matrix4f view,Vector3f offset,GpuBuffer mesh,int vertices,Look look,float age,

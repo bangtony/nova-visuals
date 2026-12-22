@@ -96,6 +96,9 @@ final class PageMotion {
         return 36+index*(world?39:76);
     }
 
+    /** The stage of the studio comes in together with the title. */
+    static double stageOpacity(double ms,boolean opening) { return fade(time(ms-(opening?OPEN_DELAY:0),0,240)); }
+
     static double rowReadyMs(MenuSearch.Hit hit,boolean opening) {
         int index=hit.page()==Menu.SETTINGS?(hit.cell()<0?4:hit.cell()):Math.min(hit.index(),Menu.rowCount(hit.page())-1);
         return (opening?OPEN_DELAY:0)+rowDelay(hit.world(),index)+ROW_TIME;
@@ -120,6 +123,7 @@ final class PageMotion {
         double clock=ms-(opening?OPEN_DELAY:0);
         double title=glide(time(clock,0,218));
         out.slice(Surface.PAGE,0,120,Menu.LAYER_X+direction*24*(1-title),0,1,fade(time(clock,0,165)));
+        if (page==Menu.STUDIO) return;
         if (!list(page)) {
             double p=glide(time(clock,0,290));
             out.slice(Surface.PAGE,550,320,Menu.LAYER_X,550+32*(1-p),1,fade(time(clock,0,195)));

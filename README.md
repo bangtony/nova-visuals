@@ -35,6 +35,12 @@ Choose a style by its animated preview. **Mosaic** lights up blocks in turn, **R
 
 **Radius** sets a radius from 1 to 10 blocks, and **Waves** from one to three waves per jump. **Speed**, **Width**, **Glow** and **Opacity** control the speed, width, glow and opacity. Changes are saved automatically.
 
+## Visuals → Players → Wings
+
+Turn on **Wings** and switch to third person (**F5** by default). Choose between **Feathered** wings that beat softly and **Demonic** ones: a bony frame with claws and a skin that fills with air on every beat. Only you see them. An elytra takes their place while you wear one.
+
+Feathered wings are **White** by default. Demonic ones have a **Palette**: eight sets of colors that run from the bones to the free edge. **Accent** ties the wings to the menu color, **Custom** has two colors, for the **Feathers** and the **Tips** or for the **Inside** and the **Edge** of the skin, and **RGB** runs through the spectrum. **Size** changes them from 50 to 160%, **Flap speed** from 0 to 300% and **Flap strength** from 0 to 150%. At 0% speed the wings hold still. **Shine**, from 0 to 200%, sets how strong the gloss is that runs over the wings while they beat and turn. **Glow in the dark** keeps them bright at night. The settings show your character with the current wings.
+
 ## Visuals → First Person → Hands
 
 Open **Customization** and choose **Karambit**, **Tanto** or **Stiletto**. The model in the gallery can be rotated with the mouse. The **Spin** button or the **F** key shows the spin. **Equip** turns the effect on. The choice is saved automatically.
@@ -180,6 +186,14 @@ Turn on **Pearl Helper** and take an ender pearl in either hand. A line runs fro
 A thrown pearl leaves a trail of light and sparks, and a thin line shows the rest of its path. Where it lands, there is a burst, and a beam in the accent color rises to the sky. It fades smoothly after 2.5 seconds. On the minimap, a line runs from you to the landing place (or from the previous pearl, if you throw several in a row), and the map glides there and zooms in a little, then returns.
 
 The settings have three styles of the line, **Comet**, **Helix** and **Dots**, the accent color, your own one or **RGB**, light split by a prism: a red, a green and a blue ray that weave around each other and shine white where they meet, switches for the beam and the minimap, **Beam on throw**, which raises the beam as soon as the pearl leaves the hand, and sliders for the width and opacity of the line, the glow, the light on blocks, the animation speed and how long the marker lasts. The effect is visible only to you. The game adds a small random deviation to every throw, usually a few tenths of a block, so the line in the hand shows the middle of it. After the throw, the path is exact. Some servers do not allow mods that show a trajectory: check their rules.
+
+## Studio
+
+**Studio**, above **Settings** in the menu, is a round mirrored room with your character in the middle. **Trails**, **Auras**, **Jump Pulse**, **Wings** and **Hands** have a tile below. The switch on a tile turns the effect on, and a click on the tile opens its settings next to the character, who shows every change at once.
+
+Drag to turn the camera and scroll to come as close or go as far away as you like. **Stand**, **Walk**, **Run** and **Jump** choose what the character does. The buttons next to them turn the character around slowly, show the other side, reset the camera and open the settings of the room.
+
+The room follows the **Accent** of the menu. **Palette** has eight pairs of colors, **Custom** has your own colors for the **Background** and the **Light**, and **RGB** runs through the spectrum. **Brightness**, **Clouds**, **Wall light**, **Stars**, **Star size**, **Movement**, **Wall reflection**, **Floor reflection** and **Room size** change the rest.
 
 ## Settings
 

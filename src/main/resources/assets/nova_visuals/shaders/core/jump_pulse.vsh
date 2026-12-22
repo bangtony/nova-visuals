@@ -22,9 +22,9 @@ void main() {
     edge=TextureMat[0];
     wave=TextureMat[1];
     surface=TextureMat[2];
-    // The gallery has a unit ground plane. In the level vertices are already
+    // The gallery and the studio have a unit ground plane. In the level vertices are already
     // in block units, relative to the exact (unrounded) point of contact.
-    local=Position.xz*(surface.w>0. ? surface.w : 1.);
+    local=Position.xz*(surface.w!=0. ? abs(surface.w) : 1.);
     model=vec4(UV0,Position.y,Position.y+TextureMat[3].x);
     face=Position.w;
     gl_Position=ProjMat*ModelViewMat*vec4(Position.xyz+ModelOffset,1.);

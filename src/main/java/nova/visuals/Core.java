@@ -96,6 +96,8 @@ public final class Core implements Hooks {
                 PlayerAuras.PIPELINE,PlayerAuras.LIGHTS,
                 ConstellationRenderer.PIPELINE,ConstellationRenderer.LIGHT_PIPELINE,
                 ShatterRenderer.CRACKS,ShatterRenderer.PIECES,ShatterRenderer.LIGHTS,
+                WingRenderer.PIPELINE,WingRenderer.PREVIEW,WingRenderer.DEMON,WingRenderer.DEMON_PREVIEW,
+                StudioRenderer.ROOM,StudioRenderer.AVATAR,StudioRenderer.STARS,StudioRenderer.FADE,TrackerPipelines.studio,
                 PearlRenderer.SHOWN,PearlRenderer.HIDDEN,PearlRenderer.LIGHTS,PearlMap.PIPELINE,
                 JumpPulseRenderer.PIPELINE,BlockOutline.FILL,BlockOutline.PREVIEW,
                 EffectPreviews.AVATAR,Hands.PIPELINE,HandLayer.RESOLVE,EffectPreviews.BACKLIGHT,
@@ -124,6 +126,7 @@ public final class Core implements Hooks {
         ConstellationRenderer.prepare(state);
         ShatterRenderer.prepare(state);
         PearlRenderer.prepare(state);
+        WingRenderer.prepare(state);
     }
     @Override public boolean sky(RenderTarget target,GpuBufferSlice fog,SkyRenderState state) {
         return NebulaSky.render(target,fog,state);
@@ -132,6 +135,7 @@ public final class Core implements Hooks {
     @Override public void behindTerrain(RenderPass pass) { NebulaSky.drawBehind(pass); }
     @Override public void solid(LevelRenderState state,RenderPass pass) {
         var world=world();
+        WingRenderer.draw(pass);
         world.pulses.draw(state,pass);
         AmbientParticles.draw(state,pass);
         world.trails.draw(pass);
@@ -169,6 +173,7 @@ public final class Core implements Hooks {
         PearlRenderer.finishFrame();
     }
     @Override public void worldClosed() {
+        WingRenderer.close();
         if (world==null) return;
         world.trails.close();
         world.pulses.close();
@@ -192,6 +197,7 @@ public final class Core implements Hooks {
     @Override public boolean hides(Entity entity) { return ShatterRenderer.hides(entity); }
     @Override public void model(LivingEntityRenderState state,EntityModel<?> model,PoseStack poses) {
         ShatterRenderer.capture(state,model,poses.last().pose());
+        WingRenderer.capture(state,model,poses);
     }
     @Override public void damage(ClientboundDamageEventPacket packet) {
         EnemyTracker.damage(packet);
@@ -265,6 +271,7 @@ public final class Core implements Hooks {
         TrackerGlass.capture();
         Minimap.renderPending();
         EffectPreviews.renderPending();
+        StudioRenderer.renderPending();
         Hands.renderPending();
     }
     @Override public void guiEnd() { gear.endFrame(); }
@@ -274,6 +281,8 @@ public final class Core implements Hooks {
         Minimap.release();
         TrackerGlass.release();
         EffectPreviews.release();
+        StudioRenderer.release();
+        WingRenderer.close();
         Hands.release();
         UpdateCard.release();
         UiSounds.release();
@@ -312,6 +321,7 @@ public final class Core implements Hooks {
         if (HudSettings.armor()) ArmorHud.warmUp();
         if (HudSettings.inventory()) InventoryHud.warmUp();
         if (PotionHud.enabled) PotionArt.warmUp();
+        if (Wings.enabled) WingRenderer.warmUp();
         Weaver.weave(Patches.class,false);
         try { new World(); }
         catch(RuntimeException ignored) {}

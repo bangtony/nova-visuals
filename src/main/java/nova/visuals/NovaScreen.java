@@ -21,11 +21,16 @@ public final class NovaScreen extends Screen {
     // The World switches share their animation state across menu sessions.
     private static final Toggle[] toggles = Menu.toggles();
     private final Toggle[] combatToggles={new Toggle(HudSettings.enabled()),new Toggle(Constellations.enabled),new Toggle(Shatter.enabled),new Toggle(PearlHelper.enabled)};
-    private final Toggle[] trailToggles={new Toggle(Trails.enabled),new Toggle(Auras.enabled),new Toggle(JumpPulse.enabled),new Toggle(NameTagHud.enabled)};
+    private final Toggle[] trailToggles={new Toggle(Trails.enabled),new Toggle(Auras.enabled),new Toggle(JumpPulse.enabled),new Toggle(NameTagHud.enabled),new Toggle(Wings.enabled)};
     private final Toggle[] firstToggles={new Toggle(Hands.enabled),new Toggle(BlockOutline.enabled),
             new Toggle(ArrowPanel.enabled),new Toggle(CrosshairHud.enabled)};
     private final Toggle[] hudToggles={new Toggle(HudSettings.inventory()),new Toggle(HudSettings.armor()),new Toggle(PotionHud.enabled),new Toggle(Minimap.enabled),new Toggle(WatermarkHud.enabled),new Toggle(SmoothUi.enabled),new Toggle(NotificationsHud.enabled)};
     private final TrackerDialog tracker=new TrackerDialog();
+    // The same switches as on the cards of these cosmetics.
+    private final Toggle[] studioToggles={trailToggles[0],trailToggles[1],trailToggles[2],trailToggles[4],firstToggles[0]};
+    private Studio studio;
+    /** The settings that open in the studio as soon as the previous ones have closed. */
+    private TrackerDialog.Widget following;
 
     private long lastFrame;
     private int pressed = -1;
@@ -77,6 +82,10 @@ public final class NovaScreen extends Screen {
         layoutMenu();
         if (!restored) {
             HudSettings.menu.restore(tracker,picker,keyboard,style);
+            if (page==Menu.STUDIO) {
+                tracker.fit();
+                if (picker.open) picker.over(tracker);
+            }
             restored=true;
             UiSounds.play(UiSounds.Kind.OPEN);
         }
@@ -135,7 +144,7 @@ public final class NovaScreen extends Screen {
         super.extractRenderState(graphics,mx,my,delta);
         // The previews and the notifications above the menu use its current colors.
         if (!style.equals(HudSettings.style())) HudSettings.style(style);
-        if (!tracker.visible()) releasePreviews();
+        if (!tracker.visible() && page!=Menu.STUDIO) releasePreviews();
         long frame=System.nanoTime();
         stats.frame(frame,minecraft.getFps());
         textures.beginFrame(openedAt==0);
@@ -148,17 +157,20 @@ public final class NovaScreen extends Screen {
             if (!tracker.visible()) highlighted=null;
         }
         search.advance(frame,(int)((mx-x)*Menu.WIDTH/w),(int)((my-y)*Menu.HEIGHT/h));
-        int hover=keyboard.visible() || tracker.visible() || picker.open?-1:link(mx,my);
-        if (search.coversLinks() && hover!=Menu.SETTINGS) hover=-1;
+        // The settings of the studio stand beside the scene, the rest of the page can still be used.
+        boolean covered=page==Menu.STUDIO?tracker.contains((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h):tracker.visible();
+        int hover=keyboard.visible() || covered || picker.open?-1:link(mx,my);
+        if (search.coversLinks() && hover!=Menu.SETTINGS && hover!=Menu.STUDIO) hover=-1;
         if (Menu.activeLink(hover,page) || transition!=null) hover=-1;
         int control=controlAt((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h);
-        if (tracker.visible() || keyboard.visible() || (picker.open && control==Menu.SHORTCUT)) control=-1;
+        if (covered || keyboard.visible() || (picker.open && control==Menu.SHORTCUT)) control=-1;
         boolean prepareTheme=control==Menu.THEME_BUTTON && !scale.dragging();
         if (scale.dragging()) control=Menu.SIZE_CONTROL;
         if (draggingGlass) control=editingOpacity?Menu.OPACITY:Menu.BLUR;
         if (picker.open) control=Menu.PALETTE_OPEN;
         if (transition!=null || control<Menu.SIZE_CONTROL) control=-1;
-        if (page==Menu.FIRST_PERSON && firstToggles[0].isOn()!=Hands.enabled) firstToggles[0].flip();
+        if ((page==Menu.FIRST_PERSON || page==Menu.STUDIO) && firstToggles[0].isOn()!=Hands.enabled) firstToggles[0].flip();
+        if (page==Menu.STUDIO) advanceStudio(frame,(mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h,covered || picker.open);
         Toggle[] switches=page==Menu.FIRST_PERSON?firstToggles:page==Menu.PLAYERS?trailToggles:page==Menu.HUD?hudToggles:page==Menu.COMBAT?combatToggles:toggles;
         double percent=page==Menu.COMBAT?HudSettings.scale():scale.preview();
         if (page==Menu.VISUALS) refreshSwitches(switches,row(mx,my),frame);
@@ -221,6 +233,7 @@ public final class NovaScreen extends Screen {
                     }
                     drawHint(graphics,now);
                 }
+                if (page==Menu.STUDIO) drawStudio(graphics,pageMs);
                 if (tracker.visible()) drawTracker(graphics,selected,now);
                 if ((page==Menu.SETTINGS || tracker.visible() && !picker.accent()) && (picker.open || picker.progress>0)) {
                     graphics.nextStratum();
@@ -251,6 +264,10 @@ public final class NovaScreen extends Screen {
                     minecraft.gameRenderer.gameRenderState().guiRenderState.addGuiElement(slice);
                 },page,pageMs,direction,opening,navigation,stats);
                 drawIcon(graphics,0xffffffff);
+                if (page==Menu.STUDIO) {
+                    drawStudio(graphics,pageMs);
+                    if (tracker.visible()) drawTracker(graphics,selected,now);
+                }
             }
         } finally {
             pose.popMatrix();
@@ -300,7 +317,7 @@ public final class NovaScreen extends Screen {
         double t=tracker.amount();
         if (t<=0) return;
         g.nextStratum();
-        if (!tracker.previewing()) {
+        if (!tracker.previewing() && page!=Menu.STUDIO) {
             dimWindow(g,palette,(style.light()?125:175)*t);
             g.nextStratum();
         }
@@ -314,7 +331,7 @@ public final class NovaScreen extends Screen {
         if (tracker.columnX()>0) Minimap.preview(g,(float)t);
         if (tracker.potions()) tracker.preview.draw(g,style,(int)Math.round(255*t));
         if (tracker.arrows()) PlayerArrows.previews(g,(int)Math.round(255*t),style.accent());
-        if (tracker.hands()) KnifeGallery.submit(g,(int)Math.round(255*t),textures.trackerTab());
+        if (tracker.hands()) KnifeGallery.submit(g,(int)Math.round(255*t),textures.trackerTab(),textures.trackerFold());
         if (tracker.watermark()) WatermarkHud.preview(g,t);
         if (tracker.notifications()) NotificationsHud.preview(g,t);
         if (tracker.smoothUi()) SmoothUi.preview(g,t);
@@ -324,10 +341,84 @@ public final class NovaScreen extends Screen {
             NameTagHud.preview(g,t);
         }
         if (tracker.outline()) OutlinePanel.previews(g,(int)Math.round(255*t),BlockOutline.custom<0?style.accent():BlockOutline.custom);
-        if (tracker.playerEffect()) EffectPreviews.submit(g,tracker,(int)Math.round(255*t),style.light());
+        if (tracker.wings()) {
+            if (textures.trackerFold()==0) EffectPreviews.wings(g,32,Menu.STAGE_Y,(int)Math.round(255*t));
+        }
+        else if (tracker.playerEffect() && !tracker.studio()) EffectPreviews.submit(g,tracker,(int)Math.round(255*t),style.light());
         if (highlighted!=null && t==1) drawResultHighlight(g,now);
         pose.popMatrix();
     }
+
+    private void advanceStudio(long now,double px,double py,boolean covered) {
+        if (studio==null) studio=new Studio();
+        if (following!=null && !tracker.visible()) {
+            tracker.show(following);
+            tracker.dock(Studio.RIGHT,Studio.Y+Studio.H*.5);
+            following=null;
+        }
+        studio.open(following!=null?Studio.of(following):tracker.isOpen()?Studio.of(tracker.widget()):-1);
+        studio.advance(now,px,py,following!=null || tracker.isOpen(),style.light(),covered);
+        refreshSwitches(studioToggles,studio.hover>=Studio.SWITCH && studio.hover<Studio.POSE?studio.hover-Studio.SWITCH:-1,now);
+    }
+
+    private void drawStudio(GuiGraphicsExtractor g,double ms) {
+        if (openedAt==0) return;
+        double opacity=PageMotion.stageOpacity(ms,opening);
+        int alpha=(int)Math.round(255*opacity);
+        if (alpha==0) return;
+        g.nextStratum();
+        StudioRenderer.submit(g,studio,alpha);
+        var controls=textures.studio(new Menu.StudioLook(studio.hover,studio.open(),
+                following==TrackerDialog.Widget.STUDIO || following==null && tracker.isOpen() && tracker.studio(),Studio.pose,Studio.spin,style),studioToggles);
+        if (controls==null) return;
+        g.nextStratum();
+        var pose=g.pose();
+        pose.pushMatrix();
+        pose.translate((float)studio.dockX(),(float)(Studio.DOCK_Y+16*(1-opacity)));
+        g.blit(RenderPipelines.GUI_TEXTURED,controls,0,0,0f,0f,Studio.DOCK_W,Studio.DOCK_H,Studio.DOCK_W,Studio.DOCK_H,
+                Studio.DOCK_W,Studio.DOCK_H,alpha<<24|0xffffff);
+        pose.popMatrix();
+    }
+
+    /** A finished click on the stage or on one of its controls. */
+    private void studioAction(int action) {
+        if (action>=Studio.TILE && action<Studio.TILE+Studio.NAMES.length || action==Studio.SETUP) {
+            var widget=action==Studio.SETUP?TrackerDialog.Widget.STUDIO:Studio.WIDGETS[action-Studio.TILE];
+            finishPicker();
+            picker.progress=0;
+            boolean same=following==widget || following==null && tracker.isOpen() && tracker.widget()==widget;
+            if (tracker.isOpen()) tracker.hide();
+            following=same?null:widget;
+        } else if (action>=Studio.SWITCH && action<Studio.SWITCH+Studio.NAMES.length) switchCosmetic(action-Studio.SWITCH);
+        else if (action>=Studio.POSE && action<Studio.POSE+Studio.POSES.length) {
+            if (Studio.pose!=action-Studio.POSE) UiSounds.play(UiSounds.Kind.TAB);
+            Studio.pose=action-Studio.POSE;
+            HudSettings.save();
+        } else if (action==Studio.SPIN) {
+            Studio.spin=!Studio.spin;
+            UiSounds.play(Studio.spin?UiSounds.Kind.TOGGLE_ON:UiSounds.Kind.TOGGLE_OFF);
+            HudSettings.save();
+        } else if (action==Studio.FLIP || action==Studio.RESET) {
+            UiSounds.play(UiSounds.Kind.CLICK);
+            if (action==Studio.FLIP) studio.flip();
+            else studio.front();
+        }
+    }
+    private void switchCosmetic(int i) {
+        studioToggles[i].flip();
+        boolean on=studioToggles[i].isOn();
+        switch(i) {
+            case Studio.TRAILS -> Trails.enabled=on;
+            case Studio.AURAS -> Auras.enabled=on;
+            case Studio.JUMP_PULSE -> JumpPulse.enabled=on;
+            case Studio.WINGS -> Wings.enabled=on;
+            default -> Hands.enabled=on;
+        }
+        NotificationsHud.module(Studio.NAMES[i],on);
+        UiSounds.play(on?UiSounds.Kind.TOGGLE_ON:UiSounds.Kind.TOGGLE_OFF);
+        HudSettings.save();
+    }
+    private boolean overPanel(double px,double py) { return page!=Menu.STUDIO || tracker.contains(px,py); }
 
     private static void releasePreviews() {
         NotificationsHud.releasePreview();
@@ -532,6 +623,13 @@ public final class NovaScreen extends Screen {
     }
 
     @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical) {
+        if (page==Menu.STUDIO && studio!=null && closing==null && !keyboard.visible()) {
+            double px=(mx-x)*Menu.WIDTH/w,py=(my-y)*Menu.HEIGHT/h;
+            if (!tracker.contains(px,py) && picker.hit(px,py)==-1 && studio.hit(px,py)>=0) {
+                studio.zoom(vertical,px,py);
+                return true;
+            }
+        }
         if (tracker.visible() && (tracker.minimap() || tracker.aurora() || tracker.playerEffect() || tracker.fog() || tracker.outline() || tracker.arrows() || tracker.uiSounds() || tracker.nametag())) {
             if (!picker.open && vertical!=0) tracker.fineStep(vertical>0?1:-1);
             return true;
@@ -548,8 +646,12 @@ public final class NovaScreen extends Screen {
         if (event.button()!=InputConstants.MOUSE_BUTTON_LEFT) return false;
         highlighted=null;
         double px=(event.x()-x)*Menu.WIDTH/w, py=(event.y()-y)*Menu.HEIGHT/h;
-        if (picker.open) { settingsClick(event.x(),event.y()); return true; }
-        if (tracker.visible()) {
+        // The model can be turned while a color is being chosen.
+        if (picker.open && !(page==Menu.STUDIO && picker.hit(px,py)==-1 && !tracker.contains(px,py))) {
+            settingsClick(event.x(),event.y());
+            return true;
+        }
+        if (tracker.visible() && overPanel(px,py)) {
             tracker.click(px,py);
             return true;
         }
@@ -569,13 +671,19 @@ public final class NovaScreen extends Screen {
             }
             return true;
         }
-        if (search.coversLinks() && px>=0 && px<=530 && py>=MenuSearch.TOP && py<Menu.SETTINGS_Y) {
+        if (search.coversLinks() && px>=0 && px<=530 && py>=MenuSearch.TOP && py<Menu.STUDIO_Y) {
             int i=search.hit(px,py);
             if (i>=0) openResult(search.results.get(i));
             else blurSearch();
             return true;
         }
         blurSearch();
+        if (page==Menu.STUDIO && studio!=null && studio.press(px,py)) {
+            transition=null;
+            if (doubleClick && studio.hit(px,py)==Studio.STAGE) studio.front();
+            return true;
+        }
+        if (picker.open) finishPicker();
         if (settingsClick(event.x(),event.y())) return true;
         pressed = row(event.x(),event.y());
         if (pressed>=0) {
@@ -716,6 +824,16 @@ public final class NovaScreen extends Screen {
                 Shatter.color(picker.stop,picker.rgb);
                 tracker.worldRevision++;
             }
+        } else if (picker.panelColor() && tracker.wings()) {
+            if (Wings.color(picker.stop)!=picker.rgb) {
+                Wings.color(picker.stop,picker.rgb);
+                tracker.worldRevision++;
+            }
+        } else if (picker.panelColor() && tracker.studio()) {
+            if (StudioPanel.color(picker.stop)!=picker.rgb) {
+                StudioPanel.color(picker.stop,picker.rgb);
+                tracker.worldRevision++;
+            }
         } else if (picker.panelColor() && tracker.auras()) {
             if (Auras.color(picker.stop)!=picker.rgb) {
                 Auras.color(picker.stop,picker.rgb);
@@ -784,6 +902,10 @@ public final class NovaScreen extends Screen {
             return true;
         }
         if (event.button()!=InputConstants.MOUSE_BUTTON_LEFT) return false;
+        if (studio!=null && studio.dragging()) {
+            studio.drag((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
+            return true;
+        }
         if (tracker.visible()) {
             tracker.drag((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
             return true;
@@ -812,6 +934,11 @@ public final class NovaScreen extends Screen {
             savePickedColor();
             return true;
         }
+        if (studio!=null && studio.dragging()) {
+            double px=(event.x()-x)*Menu.WIDTH/w,py=(event.y()-y)*Menu.HEIGHT/h;
+            studioAction(studio.release(px,py));
+            return true;
+        }
         if (tracker.visible()) {
             if (picker.open) return true;
             if (tracker.release((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h)) {
@@ -821,6 +948,7 @@ public final class NovaScreen extends Screen {
                 tracker.pickColor=false;
                 if (tracker.outline() || tracker.arrows() || tracker.crosshair()) HudSettings.style(style);
                 picker.showFor(tracker,tracker.colorStop);
+                if (page==Menu.STUDIO) picker.over(tracker);
             }
             return true;
         }
@@ -859,6 +987,7 @@ public final class NovaScreen extends Screen {
                 else if (page==Menu.PLAYERS && index==1) { Auras.enabled=on; toastName="Auras"; }
                 else if (page==Menu.PLAYERS && index==2) { JumpPulse.enabled=on; toastName="Jump Pulse"; }
                 else if (page==Menu.PLAYERS && index==3) { NameTagHud.enabled=on; toastName="NameTag"; }
+                else if (page==Menu.PLAYERS && index==4) { Wings.enabled=on; toastName="Wings"; }
                 else if (page==Menu.PLAYERS) { Trails.enabled=on; toastName="Trails"; }
                 else if (page==Menu.COMBAT && index==1) { Constellations.enabled=on; toastName="Constellations"; }
                 else if (page==Menu.COMBAT && index==2) { Shatter.enabled=on; toastName="Shatter"; }
@@ -881,7 +1010,7 @@ public final class NovaScreen extends Screen {
             } else if (action==Menu.MINIMAP_GEAR) {
                 tracker.show(page==Menu.COMBAT?TrackerDialog.Widget.PEARL:page==Menu.FIRST_PERSON?TrackerDialog.Widget.CROSSHAIR:page==Menu.PLAYERS?TrackerDialog.Widget.NAMETAG:TrackerDialog.Widget.MINIMAP);
             } else if (action==Menu.WATERMARK_GEAR) {
-                tracker.show(TrackerDialog.Widget.WATERMARK);
+                tracker.show(page==Menu.PLAYERS?TrackerDialog.Widget.WINGS:TrackerDialog.Widget.WATERMARK);
             } else if (action==Menu.SMOOTH_UI_GEAR) {
                 tracker.show(TrackerDialog.Widget.SMOOTH_UI);
             } else if (action==Menu.NOTIFICATIONS_GEAR) {
@@ -917,6 +1046,11 @@ public final class NovaScreen extends Screen {
         highlighted=null;
         finishPicker();
         picker.progress=0;
+        if (page==Menu.STUDIO) {
+            tracker.dismiss();
+            following=null;
+            studio=null;
+        }
         direction=Menu.linkBounds(next).y>Menu.linkBounds(page).y?1:-1;
         opening=false;
         openedAt=0;
@@ -979,7 +1113,7 @@ public final class NovaScreen extends Screen {
         select(result.page());
         hint.clear();
         if (result.page()==Menu.COMBAT && result.index()>=Menu.rowCount(Menu.COMBAT)) tracker.show(TrackerDialog.Widget.ENEMY);
-        highlighted=result;
+        highlighted=result.page()==Menu.STUDIO?null:result;
         highlightStart=0;
     }
 

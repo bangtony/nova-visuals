@@ -12,6 +12,11 @@ float stroke(float sd,float w) {
     float px=max(1.e-5,fwidth(sd));
     return clamp(.5+(w-abs(sd))/px,0.,1.)*min(1.,2.*w/px);
 }
+// A round glow that is really zero at the sides of its square.
+float halo(float d2,float falloff) {
+    float rest=exp2(-falloff);
+    return max(0.,exp2(-falloff*d2)-rest)/(1.-rest);
+}
 vec4 hash4(vec4 p) {
     p=fract(p*.1031);
     p*=p+33.33;
@@ -59,7 +64,7 @@ void main() {
         float d=length(p);
         float star=(p.x+p.y+14.*p.x*p.y-.72)/length(1.+14.*p);
         float core=part==6.?1.-smoothstep(.10,.32,d):1.-smoothstep(-.026,.038,star);
-        a=core+.78*g*exp2(-d*d*6.);
+        a=core+.78*g*halo(d*d,6.);
         col=mix(col,vec3(1.),.82*core);
     } else if(part==2.) {
         float h=localPos.y,r=length(localPos.xz);
@@ -112,9 +117,10 @@ void main() {
         float d=length(p);
         float spark=1.-smoothstep(.055,.21,d);
         col=mix(col,vec3(1.,.97,.77),spark*.85);
-        a=spark+.76*g*exp2(-9.*d*d);
+        a=spark+.76*g*halo(dot(uv,uv),9.);
     } else if(part==3.) {
         float r=length(uv),theta=atan(uv.y,uv.x+.00001);
+        if(r>1.34) discard;
         float ring=max(stroke(r-.9,.011),stroke(r-.705,.009));
         ring=max(ring,stroke(r-.944,.004));
         float tick=abs(sin(48.*theta));
@@ -130,7 +136,7 @@ void main() {
         col=mix(col,vec3(1.),.57*ink);
         a=ink+g*.5*glow+.08*(1.-smoothstep(.7,.9,r));
     } else if(part==4.) {
-        a=g*.65*exp2(-dot(uv,uv)*5.);
+        a=g*.65*halo(dot(uv,uv),5.);
     } else if(part==7.) {
         float d=length(uv);
         col=flameColor(.48);
@@ -139,7 +145,7 @@ void main() {
         float d=length(vec2(uv.x-clamp(uv.x,0.,span),uv.y));
         float bolt=stroke(d,.105);
         col=mix(col,vec3(1.),.94*bolt);
-        a=bolt+.62*g*exp2(-6.*d*d);
+        a=bolt+.62*g*halo(d*d,6.);
     } else if(part==9. || part==10.) {
         bool flower=part==9.;
         vec2 p=uv;
@@ -157,7 +163,7 @@ void main() {
             float stamen=1.-smoothstep(.095,.12,r);
             col=mix(col,vec3(1.,.86,.41),stamen);
         }
-        a=.99*petal+.31*g*exp2(-r*r*4.);
+        a=.99*petal+.31*g*halo(r*r,4.);
     } else if(part==11.) {
         // Two interleaved lattices with a whole number of cells around the equator.
         vec2 stride=vec2(1.,1.732051);

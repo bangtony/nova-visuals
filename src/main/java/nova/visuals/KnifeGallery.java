@@ -30,7 +30,7 @@ final class KnifeGallery {
     private final Matrix4f projection=new Matrix4f(),view=new Matrix4f();
     private final PoseStack swing=new PoseStack();
     private int tab;
-    private boolean pending;
+    private boolean pending,hero;
     private long lastUse;
 
     static int cardX(int i) { return LEFT+(CARD_W+15)*i; }
@@ -49,6 +49,8 @@ final class KnifeGallery {
     static void spin() {
         if (KnifeMotion.seconds(spinStart,Hands.style)>=KnifeMotion.duration(Hands.style)) spinStart=System.nanoTime();
     }
+    /** The knife in the hand of the studio turns together with the one in this window. */
+    static float spinAngle(int i) { return (i==0?-1:1)*KnifeMotion.angle(i,KnifeMotion.seconds(spinStart,i)); }
     static void select(int action) {
         if (action==SPIN) { spin(); return; }
         if (action==EQUIP) Hands.enabled=true;
@@ -59,16 +61,19 @@ final class KnifeGallery {
         } else return;
         HudSettings.save();
     }
-    static void submit(GuiGraphicsExtractor g,int alpha,int tab) {
+    static void submit(GuiGraphicsExtractor g,int alpha,int tab,int fold) {
         if (atlas==null) atlas=new KnifeGallery();
         atlas.pending=true;
         atlas.tab=tab;
         var pose=new Matrix3x2f(g.pose());
         if (tab>0) {
+            atlas.hero=true;
             atlas.blit(pose,alpha,32,HandsPanel.STAGE_Y,696,HandsPanel.STAGE_H,0,0,W,MAIN);
             return;
         }
-        atlas.blit(pose,alpha,LEFT+6,TOP+54,WIDTH-12,316,0,0,W,MAIN);
+        atlas.hero=fold==0;
+        if (atlas.hero) atlas.blit(pose,alpha,LEFT+6,TOP+54,WIDTH-12,316,0,0,W,MAIN);
+        pose.translate(0,-fold);
         for(int i=0;i<3;i++)
             atlas.blit(pose,alpha,cardX(i)+7,CARD_Y+5,CARD_W-14,122,i*W/3,MAIN,W/3,H-MAIN);
     }
@@ -93,7 +98,7 @@ final class KnifeGallery {
                 ()->"Nova knife gallery",target.getColorTextureView(),Optional.of(new Vector4f(0,0,0,0)),
                 target.getDepthTextureView(),OptionalDouble.of(0.))) {
             if (tab>0) { stage(pass,Hands.style); return; }
-            tile(pass,Hands.style,true,phase);
+            if (hero) tile(pass,Hands.style,true,phase);
             for(int i=0;i<3;i++) tile(pass,i,false,phase);
         }
     }

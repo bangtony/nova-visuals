@@ -180,6 +180,7 @@ public final class StandaloneSmoke {
                     if(p.toString().equals("SPEED")) { var f=p.getClass().getDeclaredField("value"); f.setAccessible(true); f.set(p,0); }
             }
             effect("SKY",all,all?1:-1); effect("PARTICLES",all,-1);
+            try { put("Wings","enabled",all); } catch(ClassNotFoundException old) {}
             for(var c:new String[]{"FogPanel","Trails","Auras","JumpPulse","Hands","BlockOutline","ArrowPanel","PotionHud","Minimap"}) put(c,"enabled",all);
             for(var c:new String[]{"tracking","armor","inventory"}) put("HudSettings",c,all);
             mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
@@ -203,6 +204,10 @@ public final class StandaloneSmoke {
             if(scene.startsWith("fog")) put("FogPanel","enabled",true);
             if(scene.equals("outline")) put("BlockOutline","enabled",true);
             if(scene.equals("hands")) put("Hands","enabled",true);
+            // The same view with and without the wings.
+            if(scene.equals("wings") || scene.equals("demon") || scene.equals("back")) mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
+            if(scene.equals("wings") || scene.equals("demon")) put("Wings","enabled",true);
+            if(scene.equals("demon")) put("Wings","style",1);
             if(scene.startsWith("aura") && scene.length()==5) {
                 put("Auras","enabled",true); put("Auras","style",scene.charAt(4)-'0');
                 mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);

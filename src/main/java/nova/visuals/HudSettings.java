@@ -43,6 +43,9 @@ final class HudSettings {
                 Constellations.load(values);
                 Shatter.load(values);
                 PearlHelper.load(values);
+                Wings.load(values);
+                Studio.load(values);
+                StudioPanel.load(values);
                 Hands.load(values);
                 BlockOutline.load(values);
                 ArrowPanel.load(values);
@@ -142,6 +145,9 @@ final class HudSettings {
         Constellations.save(values);
         Shatter.save(values);
         PearlHelper.save(values);
+        Wings.save(values);
+        Studio.save(values);
+        StudioPanel.save(values);
         Hands.save(values);
         BlockOutline.save(values);
         ArrowPanel.save(values);

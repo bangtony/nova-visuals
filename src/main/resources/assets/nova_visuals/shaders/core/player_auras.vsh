@@ -140,7 +140,9 @@ void main() {
         surface.x=13.;
     } else if (mode==2. && q==0) {
         surface.x=3.;
-        vec2 sigil=turn(t*.21)*corner*1.12;
+        // The square is larger than the rings, so that their glow ends before its sides.
+        uv=corner*1.35;
+        vec2 sigil=turn(t*.21)*uv*1.12;
         p=vec3(sigil.x,.036,sigil.y);
     } else if (mode==2. && q<=72) {
         bool halo=q<=8;

@@ -10,19 +10,19 @@ import javax.imageio.ImageIO;
 
 final class Menu {
     static final int WIDTH = 2150, HEIGHT = 1400;
-    static final int HOME = 0, PLAYER = 1, VISUALS = 2, WORLD = 3, SETTINGS = 4, HUD = 5, COMBAT = 6, PLAYERS = 7, FIRST_PERSON = 8;
-    private static final String[] NAMES = {"Home", "Player", "Visuals", "World", "Settings", "HUD", "Combat", "Players", "First Person"};
+    static final int HOME = 0, PLAYER = 1, VISUALS = 2, WORLD = 3, SETTINGS = 4, HUD = 5, COMBAT = 6, PLAYERS = 7, FIRST_PERSON = 8, STUDIO = 9;
+    private static final String[] NAMES = {"Home", "Player", "Visuals", "World", "Settings", "HUD", "Combat", "Players", "First Person", "Studio"};
     // Reserve the footer above the FPS / GPU readout, independent of the list.
-    static final int SETTINGS_Y = HEIGHT - 195;
+    static final int SETTINGS_Y = HEIGHT - 195, STUDIO_Y = SETTINGS_Y - 80;
     private static final Rectangle[] LINKS = {
         new Rectangle(25,295,480,75), new Rectangle(25,375,480,75),
         new Rectangle(25,455,480,75), new Rectangle(85,535,420,68),
         new Rectangle(25,SETTINGS_Y,480,75), new Rectangle(25,774,480,75),
         new Rectangle(25,854,480,75), new Rectangle(85,607,420,68),
-        new Rectangle(85,679,420,68)
+        new Rectangle(85,679,420,68), new Rectangle(25,STUDIO_Y,480,75)
     };
     static final int LINK_COUNT=LINKS.length;
-    private static final java.util.List<Integer> PAGE_ORDER=java.util.List.of(HOME,PLAYER,VISUALS,PLAYERS,FIRST_PERSON,HUD,COMBAT,SETTINGS);
+    private static final java.util.List<Integer> PAGE_ORDER=java.util.List.of(HOME,PLAYER,VISUALS,PLAYERS,FIRST_PERSON,HUD,COMBAT,STUDIO,SETTINGS);
     static int adjacentPage(int page,int step) {
         return PAGE_ORDER.get(Math.floorMod(PAGE_ORDER.indexOf(page)+step,PAGE_ORDER.size()));
     }
@@ -80,7 +80,9 @@ final class Menu {
         new Row(MenuIcon.JUMP_PULSE,"Jump Pulse",
                 "Send a wave of light across nearby blocks on jump or landing. Choose a pattern, colors and range."),
         new Row(MenuIcon.NAMETAG,"NameTag",
-                "Show a frosted-glass nametag with blur, logo and health above your head in F5 and over other players.")
+                "Show a frosted-glass nametag with blur, logo and health above your head in F5 and over other players."),
+        new Row(MenuIcon.WINGS,"Wings",
+                "Wear feathered or demonic wings that beat on your back. Choose their colors, size and speed. Visible in third person.")
     };
     private static final Row[] FIRST_ROWS={
         new Row(MenuIcon.HANDS,"Hands",
@@ -469,7 +471,7 @@ final class Menu {
                 g.translate(CELL_W,0);
                 soundsButton(hover==UI_SOUNDS);
             }
-        } else emptyPage(page);
+        } else if (page!=STUDIO) emptyPage(page);
     }
 
     private void sidebar(int page, int hover) {
@@ -917,15 +919,32 @@ final class Menu {
     }
 
     private void trackerDialog(TrackerDialog dialog) {
+        int fold=dialog.fold();
+        if (fold==0) { trackerContent(dialog); return; }
+        // The part above the stage, and below it the rest, moved up.
+        int w=dialog.width()+6,top=dialog.foldTop();
+        var clip=g.getClip();
+        g.clipRect(0,0,w,top);
+        trackerContent(dialog);
+        g.setClip(clip);
+        g.clipRect(0,top,w,dialog.height()+6-top);
+        g.translate(0,-fold);
+        trackerContent(dialog);
+        g.translate(0,fold);
+        g.setClip(clip);
+    }
+    private void trackerContent(TrackerDialog dialog) {
         var widget=dialog.widget();
         int hover=dialog.hover,percent=dialog.scale();
         boolean single=widget==TrackerDialog.Widget.ARMOR || dialog.potions();
-        int w=dialog.width(),h=dialog.height(),sy=dialog.sizeY(),ey=dialog.editY();
+        int w=dialog.width(),h=dialog.whole(),sy=dialog.sizeY(),ey=dialog.editY();
         // WindowFrame rounds the corners and draws the outline. Paint past the end, so the last pixels stay solid.
         g.setColor(new Color(light?0xfafafd:0x141416));
         g.fillRect(0,0,w+6,h+6);
         int header=TrackerDialog.HEADER,cy=header/2,cx=dialog.closeX();
         if (dialog.uiSounds()) MenuIcon.SPEAKER.draw(g,50,cy,39,gearColor(false));
+        else if (dialog.wings()) MenuIcon.WINGS.draw(g,50,cy,39,gearColor(false));
+        else if (dialog.studio()) MenuIcon.STUDIO.draw(g,50,cy,39,gearColor(false));
         else if (dialog.nametag()) MenuIcon.NAMETAG.draw(g,50,cy,39,gearColor(false));
         else if (dialog.notifications()) MenuIcon.BELL.draw(g,50,cy,39,gearColor(false));
         else if (dialog.smoothUi()) MenuIcon.SMOOTH.draw(g,50,cy,39,gearColor(false));
@@ -941,7 +960,7 @@ final class Menu {
         else if (dialog.pearl()) MenuIcon.PEARL.draw(g,50,cy,39,gearColor(false));
         else if (dialog.hands()) MenuIcon.HANDS.draw(g,50,cy,39,gearColor(false));
         else navIcon(SETTINGS,50,cy,38,gearColor(false));
-        label(dialog.uiSounds()?"UI sounds":dialog.nametag()?"NameTag":dialog.notifications()?"Notifications":dialog.smoothUi()?"Smooth UI":dialog.crosshair()?"Crosshair":dialog.timeWeather()?"Time & Weather":dialog.watermark()?"Watermark":dialog.arrows()?"Player Arrows":dialog.outline()?"Block Outline":dialog.hands()?"Hands":dialog.fog()?"Fog":dialog.jumpPulse()?"Jump Pulse":dialog.constellations()?"Constellations":dialog.shatter()?"Shatter":dialog.pearl()?"Pearl Helper":dialog.auras()?"Auras":dialog.trails()?"Trails":dialog.effect()!=null?dialog.effect().title:widget==TrackerDialog.Widget.ENEMY?combatName(0):hudName(widget==TrackerDialog.Widget.MINIMAP?3:dialog.potions()?2:single?1:0),85,cy,33,SEMIBOLD,text);
+        label(dialog.uiSounds()?"UI sounds":dialog.wings()?"Wings":dialog.studio()?"Studio":dialog.nametag()?"NameTag":dialog.notifications()?"Notifications":dialog.smoothUi()?"Smooth UI":dialog.crosshair()?"Crosshair":dialog.timeWeather()?"Time & Weather":dialog.watermark()?"Watermark":dialog.arrows()?"Player Arrows":dialog.outline()?"Block Outline":dialog.hands()?"Hands":dialog.fog()?"Fog":dialog.jumpPulse()?"Jump Pulse":dialog.constellations()?"Constellations":dialog.shatter()?"Shatter":dialog.pearl()?"Pearl Helper":dialog.auras()?"Auras":dialog.trails()?"Trails":dialog.effect()!=null?dialog.effect().title:widget==TrackerDialog.Widget.ENEMY?combatName(0):hudName(widget==TrackerDialog.Widget.MINIMAP?3:dialog.potions()?2:single?1:0),85,cy,33,SEMIBOLD,text);
         // The longest title reaches the middle.
         int grip=dialog.timeWeather()?w/2+58:w/2;
         for(int i=-2;i<=2;i++) {
@@ -982,6 +1001,8 @@ final class Menu {
         if (dialog.fog()) { fogControls(dialog); return; }
         if (dialog.auras() || dialog.jumpPulse() || dialog.constellations() || dialog.shatter()) { effectControls(hover,dialog.jumpPulse(),dialog.constellations(),dialog.shatter()); return; }
         if (dialog.pearl()) { pearlControls(dialog); return; }
+        if (dialog.wings()) { wingControls(dialog.hover); return; }
+        if (dialog.studio()) { studioControls(dialog.hover); return; }
         if (dialog.trails()) { trailControls(hover); return; }
         if (dialog.effect()!=null) { worldControls(dialog); return; }
         if (dialog.minimap()) {
@@ -1269,6 +1290,31 @@ final class Menu {
             centeredControl(names[i],(from+to)/2+shift,cy,size,i==active?this.text:secondary);
         }
     }
+    record StudioLook(int hover,int open,boolean setup,int pose,boolean spin,Appearance style) {}
+    /** The controls of the studio: poses and the camera, then a tile with a switch for every cosmetic. */
+    static void paintStudio(BufferedImage image,Toggle[] switches,StudioLook look) {
+        render(image,Studio.DOCK_W,Studio.DOCK_H,look.style,m -> {
+            int over=look.hover;
+            m.segments(0,34,Studio.SEGMENTS_W,Studio.POSES,null,23,look.pose,over>=Studio.POSE && over<Studio.SPIN?over-Studio.POSE:-1);
+            MenuIcon[] icons={MenuIcon.TURNTABLE,MenuIcon.FLIP,MenuIcon.RESET,MenuIcon.SLIDERS};
+            for (int i=0;i<Studio.BUTTONS;i++) {
+                int x=Studio.buttonX(i);
+                boolean on=i==0 && look.spin || Studio.SPIN+i==Studio.SETUP && look.setup,hot=over==Studio.SPIN+i;
+                m.box(x,0,Studio.BUTTON,Studio.BUTTON,20,hot?m.hotTile():m.tile());
+                if (on) m.outline(x,0,Studio.BUTTON,Studio.BUTTON,20);
+                icons[i].draw(m.g,x+Studio.BUTTON/2,34,30,on?m.gearColor(hot):hot?m.text:m.secondary);
+            }
+            for (int i=0;i<Studio.TILES;i++) {
+                int x=Studio.tileX(i),y=Studio.TILES_Y,cx=x+Studio.TILE_W/2;
+                boolean on=switches[i].isOn(),hot=over==Studio.TILE+i;
+                m.box(x,y,Studio.TILE_W,Studio.TILE_H,20,hot?m.hotTile():m.tile());
+                if (look.open==i) m.outline(x,y,Studio.TILE_W,Studio.TILE_H,20);
+                Studio.ICONS[i].draw(m.g,cx,y+31,31,on?m.gearColor(hot):m.secondary);
+                m.centeredControl(Studio.NAMES[i],cx,y+68,19,on || look.open==i?m.text:m.secondary);
+                switches[i].draw(m.g,cx,y+Studio.TILE_H-28,.66,look.style);
+            }
+        });
+    }
     /** A line with an icon and a button on the right, like the way to the layout editor. */
     private void action(int cy,MenuIcon icon,String title,MenuIcon buttonIcon,String button,boolean over) {
         icon.draw(g,49,cy,33,secondary);
@@ -1517,6 +1563,22 @@ final class Menu {
         }
     }
 
+    /** Two colors and a button that swaps them. */
+    private void colorStops(int cy,int hover,String[] names,int first,int second) {
+        for(int i=0;i<2;i++) {
+            int x=182+396*i;
+            box(x-150,cy-30,300,60,18,hover==TrailPanel.COLOR+i?hotTile():tile());
+            label(names[i],x-128,cy,25,MEDIUM,text);
+            box(x+45,cy-16,84,32,16,i==0?first:second);
+        }
+        if (hover==TrailPanel.SWAP) box(349,cy-30,62,60,18,hotTile());
+        stroke(3.3f,hover==TrailPanel.SWAP?text:secondary);
+        for (int s:new int[]{1,-1}) {
+            g.drawLine(380-16*s,cy-7*s,380+16*s,cy-7*s);
+            g.drawLine(380+16*s,cy-7*s,380+8*s,cy-15*s);
+        }
+    }
+
     private void effectControls(int hover,boolean pulse,boolean stars,boolean glass) {
         String[] styles=stars?Constellations.STYLES:glass?Shatter.STYLES:pulse?JumpPulse.STYLES:Auras.STYLES;
         int selected=stars?Constellations.style:glass?Shatter.style:pulse?JumpPulse.style:Auras.style;
@@ -1528,20 +1590,10 @@ final class Menu {
             centeredControl(styles[i],x,y+94,25,i==selected?text:secondary);
         }
         int cy=stars?Constellations.COLORS:glass?Shatter.COLORS:AuraPanel.COLORS;
-        for(int i=0;i<2;i++) {
-            int x=182+396*i;
-            box(x-150,cy-30,300,60,18,hover==TrailPanel.COLOR+i?hot:tile);
-            label(i==0?"Core":"Edge",x-128,cy,25,MEDIUM,text);
-            box(x+45,cy-16,84,32,16,stars?Constellations.color(i):glass?Shatter.color(i):pulse?JumpPulse.color(i):Auras.color(i));
-        }
-        if (hover==TrailPanel.SWAP) box(349,cy-30,62,60,18,hot);
-        stroke(3.3f,hover==TrailPanel.SWAP?text:secondary);
-        for (int s:new int[]{1,-1}) {
-            g.drawLine(380-16*s,cy-7*s,380+16*s,cy-7*s);
-            g.drawLine(380+16*s,cy-7*s,380+8*s,cy-15*s);
-        }
-        stroke(1.6f,light?0xdde0eb:0x2a2a2e);
-        g.drawLine(32,cy+48,728,cy+48);
+        colorStops(cy,hover,new String[]{"Core","Edge"},
+                stars?Constellations.color(0):glass?Shatter.color(0):pulse?JumpPulse.color(0):Auras.color(0),
+                stars?Constellations.color(1):glass?Shatter.color(1):pulse?JumpPulse.color(1):Auras.color(1));
+        separator(cy+48);
         if (pulse || stars || glass) {
             boolean fight=stars || glass;
             int y=stars?Constellations.TARGET_Y:glass?Shatter.TARGET_Y:JumpPulse.TRIGGER_Y;
@@ -1641,6 +1693,68 @@ final class Menu {
         for(int i=0;i<PearlHelper.PARAMS.length;i++) {
             var p=PearlHelper.PARAMS[i];
             parameterSlider(p.label,p.display(),p.value,p.min,p.max,PearlHelper.rowY(i),hover-TrailPanel.TRACK-i,hot,accent);
+        }
+    }
+
+    private static final MenuIcon[] WING_ICONS={MenuIcon.WINGS,MenuIcon.DEMON_WINGS};
+    private void wingControls(int hover) {
+        int accent=style.visibleAccent();
+        effectReset(hover,hotTile(),tile());
+        stage(STAGE_Y,Wings.STAGE_H);
+        segments(32,Wings.STYLE_Y,696,Wings.STYLES,WING_ICONS,25,Wings.style,hover-TrailPanel.STYLE);
+        segments(32,Wings.MODE_Y,696,Wings.modes(),null,25,Wings.mode,hover-TrailPanel.MODE);
+        int cy=Wings.COLORS;
+        if (Wings.mode==Wings.CUSTOM) colorStops(cy,hover,Wings.stops(),Wings.color(0),Wings.color(1));
+        else if (Wings.style==Wings.DEMONIC && Wings.mode==Wings.WHITE) {
+            for (int i=0;i<Wings.PALETTES.length;i++) {
+                var colors=Wings.PALETTES[i];
+                paletteChip(i,cy,i==Wings.palette,hover==Wings.PALETTE+i,new float[]{0,.5f,1},
+                        Wings.chip(colors[0]),Wings.chip(colors[1]),Wings.chip(colors[2]));
+            }
+        } else {
+            if (Wings.mode==Wings.RGB) g.setPaint(TrailPanel.spectrum(37,723));
+            else g.setColor(new Color(Wings.swatch(0)));
+            g.fillRoundRect(37,cy-9,686,18,18,18);
+            if (Wings.mode==Wings.WHITE && light) {
+                stroke(1.6f,0xbfc4d2);
+                g.drawRoundRect(37,cy-9,686,18,18,18);
+            }
+        }
+        separator(cy+48);
+        for (int i=0;i<Wings.PARAMS.length;i++) {
+            var p=Wings.PARAMS[i];
+            parameterSlider(p.label,p.value+"%",p.value,p.min,p.max,Wings.rowY(i),hover-TrailPanel.TRACK-i,hotTile(),accent);
+        }
+    }
+
+    /** One of the ready color sets in a row. */
+    private void paletteChip(int i,int cy,boolean active,boolean hot,float[] at,Color... colors) {
+        int x=Wings.chipX(i),y=cy-Wings.CHIP_H/2;
+        box(x,y,Wings.CHIP_W,Wings.CHIP_H,17,hot?hotTile():tile());
+        if (active) outline(x,y,Wings.CHIP_W,Wings.CHIP_H,17);
+        g.setPaint(new LinearGradientPaint(x+11,0,x+Wings.CHIP_W-11,0,at,colors));
+        g.fillRoundRect(x+11,cy-15,Wings.CHIP_W-22,30,16,16);
+    }
+    /** The scene itself shows what these settings do, so there is no preview in the window. */
+    private void studioControls(int hover) {
+        int accent=style.visibleAccent(),cy=StudioPanel.COLORS;
+        effectReset(hover,hotTile(),tile());
+        segments(32,StudioPanel.MODE_Y,696,StudioPanel.MODES,null,25,StudioPanel.mode,hover-TrailPanel.MODE);
+        if (StudioPanel.mode==StudioPanel.CUSTOM) colorStops(cy,hover,StudioPanel.STOPS,StudioPanel.color(0),StudioPanel.color(1));
+        else if (StudioPanel.mode==StudioPanel.PALETTE) {
+            for (int i=0;i<StudioPanel.PALETTES.length;i++) {
+                var colors=StudioPanel.PALETTES[i];
+                paletteChip(i,cy,i==StudioPanel.palette,hover==TrailPanel.STYLE+i,new float[]{0,1},new Color(colors[0]),new Color(colors[1]));
+            }
+        } else {
+            if (StudioPanel.mode==StudioPanel.RGB) g.setPaint(TrailPanel.spectrum(37,723));
+            else g.setColor(new Color(accent));
+            g.fillRoundRect(37,cy-9,686,18,18,18);
+        }
+        separator(cy+48);
+        for (int i=0;i<StudioPanel.PARAMS.length;i++) {
+            var p=StudioPanel.PARAMS[i];
+            parameterSlider(p.label,p.value+"%",p.value,p.min,p.max,StudioPanel.rowY(i),hover-TrailPanel.TRACK-i,hotTile(),accent);
         }
     }
 
@@ -2039,6 +2153,7 @@ final class Menu {
             case PLAYERS -> MenuIcon.PLAYERS;
             case FIRST_PERSON -> MenuIcon.TARGET;
             case COMBAT -> MenuIcon.SWORDS;
+            case STUDIO -> MenuIcon.STUDIO;
             default -> null;
         };
         if (icon!=null) {
