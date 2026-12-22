@@ -26,7 +26,7 @@ final class Updater {
     record Release(String version,String url,long size,String sha256,List<String> notes) {}
     enum Step { IDLE, DOWNLOAD, INSTALL, FAILED }
 
-    private static final long SECOND=1_000_000_000L,INTERVAL=5*SECOND,LONGEST=300*SECOND;
+    private static final long SECOND=1_000_000_000L,INTERVAL=5*SECOND,OFFLINE=20*SECOND,LONGEST=300*SECOND;
     // The properties let the test use a server of its own.
     private static final String REPOSITORY=System.getProperty("nova.updates.site","https://github.com/bangtony/nova-visuals"),
             API=System.getProperty("nova.updates.api","https://api.github.com/repos/bangtony/nova-visuals");
@@ -40,6 +40,7 @@ final class Updater {
     private static volatile long next=System.nanoTime()+INTERVAL;
     // Network thread only.
     private static long delay=INTERVAL;
+    private static int missing;
 
     private Updater() {}
 
@@ -61,11 +62,15 @@ final class Updater {
         return connection;
     }
 
+    // GitHub repeats its last answer to the same address for about two minutes, so a new release would show up that late.
+    // The address therefore changes every five seconds. All players still share one answer per address.
+    private static String fresh(String address) { return address+"?t="+System.currentTimeMillis()/5000; }
+
     // The address of the latest release redirects to its tag. This answer has no body
     // and does not count towards the 60 requests per hour that the API allows.
     private static void check() {
         try {
-            var connection=open(REPOSITORY+"/releases/latest");
+            var connection=open(fresh(REPOSITORY+"/releases/latest"));
             connection.setRequestMethod("HEAD");
             connection.setInstanceFollowRedirects(false);
             int code=connection.getResponseCode();
@@ -82,16 +87,18 @@ final class Updater {
             if(!version.matches("[0-9]+(\\.[0-9]+){1,2}") || !Build.newer(version,Boot.version())
                     || known!=null && known.version().equals(version)) return;
             var found=describe(version);
-            // The file of a new release may still be on its way to GitHub.
-            if(found==null) delay=60*SECOND;
+            // The file of a new release may still be on its way to GitHub. The first two minutes are the likely ones,
+            // and the pauses keep within the 60 requests per hour.
+            if(found==null) delay=(++missing<=12?10:120)*SECOND;
             else {
+                missing=0;
                 release=found;
                 step=Step.IDLE;
                 UpdateCard.offer();
             }
         } catch(IOException | RuntimeException e) {
             // No connection. Look less often until it is back.
-            delay=Math.min(delay*2,LONGEST);
+            delay=Math.min(delay*2,OFFLINE);
         } finally {
             next=System.nanoTime()+delay;
             checking=false;
@@ -99,7 +106,7 @@ final class Updater {
     }
 
     private static Release describe(String version) throws IOException {
-        var connection=open(API+"/releases/tags/v"+version);
+        var connection=open(fresh(API+"/releases/tags/v"+version));
         connection.setRequestProperty("Accept","application/vnd.github+json");
         if(connection.getResponseCode()!=200) return null;
         try(var in=new InputStreamReader(connection.getInputStream(),StandardCharsets.UTF_8)) {

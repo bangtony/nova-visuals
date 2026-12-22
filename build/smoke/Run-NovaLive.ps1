@@ -195,11 +195,11 @@ public final class StandaloneSmoke {
                     renderer=Thread.currentThread(); var th=new Thread(()->{ while(true) { try { Thread.sleep(1); } catch(InterruptedException e) { return; } STACKS.add(renderer.getStackTrace()); } }); th.setDaemon(true); th.start();
                     old=nova.boot.Boot.mod; since=System.nanoTime(); System.out.println("NOVA_SMOKE running "+nova.boot.Boot.version()); go(5000); }
                 case 3 -> { phase("before"); state(mc,"0.1.2",false,false,false); latest("0.2.0"); go(0); }
-                case 4 -> { within(15,"offer"); if(!page().equals("OFFER") || shown()<.999) return; u(mc); go(0); }
+                case 4 -> { within(15,"offer"); if(!page().equals("OFFER") || shown()<.999) return; System.out.printf("NOVA_SMOKE offer shown after %.1f s%n",(System.nanoTime()-since)/1e9); u(mc); go(0); }
                 case 5 -> { if(!exchanged(mc,"0.2.0")) return; phase("update 1"); go(3000); }
                 case 6 -> { state(mc,"0.2.0",true,true,true); shot(mc,"1-done"); go(7000); }
                 case 7 -> { phase("after 1"); old=nova.boot.Boot.mod; latest("0.3.0"); go(0); }
-                case 8 -> { within(15,"second offer"); if(!page().equals("OFFER") || shown()<.999) return; u(mc); go(0); }
+                case 8 -> { within(15,"second offer"); if(!page().equals("OFFER") || shown()<.999) return; System.out.printf("NOVA_SMOKE offer shown after %.1f s%n",(System.nanoTime()-since)/1e9); u(mc); go(0); }
                 case 9 -> { if(!exchanged(mc,"0.3.0")) return; phase("update 2"); go(3000); }
                 case 10 -> { state(mc,"0.3.0",true,false,false); if(count("shades")<20) throw new AssertionError("no player ticks"); shot(mc,"2-done"); go(7000); }
                 case 11 -> { phase("after 2"); var e=Class.forName("nova.visuals.NameTagHud",true,core()).getDeclaredField("enabled"); e.setAccessible(true); e.set(null,true);
