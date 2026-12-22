@@ -6,8 +6,11 @@ import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 import java.util.Optional;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.MouseHandler;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
@@ -43,6 +46,19 @@ final class FrameWarp {
 
     private FrameWarp() {}
 
+    // Loaded only on the enabled path. Read the game's flag without clearing it.
+    private static final class MouseState {
+        static final VarHandle IGNORE_FIRST;
+        static {
+            try {
+                IGNORE_FIRST=MethodHandles.privateLookupIn(MouseHandler.class,MethodHandles.lookup())
+                        .findVarHandle(MouseHandler.class,"ignoreFirstMove",boolean.class);
+            } catch (ReflectiveOperationException e) {
+                throw new ExceptionInInitializerError(e);
+            }
+        }
+    }
+
     static void projection(Matrix4f matrix) {
         projection.set(matrix);
         projected=true;
@@ -71,7 +87,7 @@ final class FrameWarp {
             SDL_PumpEvents();
             if (SDL_GetKeyboardFocus()!=window) return;
             var options=mc.options;
-            if (peek(SDL_GetWindowID(window),options.sensitivity().get(),
+            if (peek(SDL_GetWindowID(window),(boolean)MouseState.IGNORE_FIRST.get(mc.mouseHandler),options.sensitivity().get(),
                     options.invertMouseX().get(),options.invertMouseY().get())) {
                 draw(mc.gameRenderer.mainRenderTarget());
             }
@@ -82,7 +98,7 @@ final class FrameWarp {
         }
     }
 
-    static boolean peek(int window,double sensitivity,boolean invertX,boolean invertY) {
+    static boolean peek(int window,boolean ignoreFirst,double sensitivity,boolean invertX,boolean invertY) {
         if (events==null) events=SDL_Event.malloc(64);
         int count=SDL_PeepEvents(events,SDL_PEEKEVENT,SDL_EVENT_MOUSE_MOTION,SDL_EVENT_MOUSE_MOTION);
         // A truncated queue could predict a turn in the wrong direction.
@@ -91,6 +107,8 @@ final class FrameWarp {
         for (int i=0;i<count;i++) {
             long motion=events.address(i)+SDL_Event.MOTION;
             if (SDL_MouseMotionEvent.nwindowID(motion)!=window) continue;
+            // MouseHandler.onMove discards exactly one matching event after a grab.
+            if (ignoreFirst) { ignoreFirst=false; continue; }
             dx+=SDL_MouseMotionEvent.nxrel(motion);
             dy+=SDL_MouseMotionEvent.nyrel(motion);
         }
