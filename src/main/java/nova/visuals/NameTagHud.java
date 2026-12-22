@@ -1,19 +1,13 @@
 package nova.visuals;
 
-import com.mojang.blaze3d.platform.NativeImage;
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.renderpearl.api.textures.FilterMode;
 import java.awt.*;
-import java.awt.image.BufferedImage;
-import java.awt.image.DataBufferInt;
-import java.nio.ByteOrder;
+import java.util.ArrayList;
 import java.util.Properties;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
-import net.minecraft.client.renderer.texture.DynamicTexture;
-import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -36,18 +30,24 @@ public final class NameTagHud {
     static final int[] values=INIT.clone();
 
     private static final int H=40, MAX_W=420, MAX_SLOTS=8;
-    private static final Identifier ID=Identifier.fromNamespaceAndPath("nova_visuals","nametag_atlas");
 
     private static final Matrix4f proj=new Matrix4f(), clip=new Matrix4f();
     private static final Vector4f tmp=new Vector4f();
     private static Vec3 cameraPos=Vec3.ZERO;
     private static boolean hasMatrix;
 
-    private record Entry(String name,int hpTenths,int absTenths,float sx,float sy,float scale,float alpha) {}
-    private static final Entry[] drawn=new Entry[MAX_SLOTS];
-    private static final int[] widths=new int[MAX_SLOTS];
-    private static TagAtlas atlas;
-    private static String lastAtlasKey="";
+    /** Everything that affects the pixels. */
+    private record Look(String name,int health,int absorption,boolean light,int accent,boolean showLogo,boolean showHealth) {}
+    /** One tag with its own picture. It follows its player until that one is out of sight for a while. */
+    private static final class Tag {
+        int owner;
+        PaintedTexture picture;
+        Look look;
+        long seen;
+        float x,y,scale,alpha;
+    }
+    private static final long KEEP=5_000_000_000L;
+    private static final ArrayList<Tag> tags=new ArrayList<>(MAX_SLOTS);
 
     private NameTagHud() {}
 
@@ -69,7 +69,11 @@ public final class NameTagHud {
     }
 
     public static void render(GuiGraphicsExtractor g,DeltaTracker delta) {
-        if (!enabled || !hasMatrix) return;
+        if (!enabled) {
+            if (!tags.isEmpty()) resetRender();
+            return;
+        }
+        if (!hasMatrix) return;
         var mc=Minecraft.getInstance();
         if (mc.level==null || mc.player==null || mc.gameRenderer.gameRenderState().guiRenderState.isHudHidden
                 || mc.gui.screen() instanceof NovaScreen || mc.gui.screen() instanceof EnemyEditor) return;
@@ -81,6 +85,10 @@ public final class NameTagHud {
         int gw=g.guiWidth(), gh=g.guiHeight();
         float baseScale=EnemyHud.unit(gw,gh)*values[0]/100f;
 
+        var style=HudSettings.style();
+        boolean light=style.light();
+        int accent=style.visibleAccent();
+        long now=System.nanoTime();
         int count=0;
         for (Player player:mc.level.players()) {
             if (count>=MAX_SLOTS) break;
@@ -89,7 +97,9 @@ public final class NameTagHud {
                 if (!chips[0] || !thirdPerson) continue;
             } else {
                 if (!chips[1] || player.isRemoved() || !player.isAlive()
-                        || player.isSpectator() || player.isInvisibleTo(mc.player)) continue;
+                        || player.isSpectator() || player.isInvisibleTo(mc.player)
+                        // The game hides a sneaking player behind blocks, so this tag does not give them away either.
+                        || player.isDiscrete()) continue;
             }
             var pos=player.getPosition(partial);
             double wx=pos.x, wy=pos.y+player.getBbHeight()+heightOffset, wz=pos.z;
@@ -111,49 +121,72 @@ public final class NameTagHud {
 
             int hp=Math.round(player.getHealth()*10f);
             int abs=Math.round(player.getAbsorptionAmount()*10f);
-            drawn[count++]=new Entry(player.getName().getString(),hp,abs,sx,sy,baseScale*distScale,alpha);
-        }
-        if (count==0) return;
-
-        var style=HudSettings.style();
-        boolean light=style.light();
-        int accent=style.visibleAccent();
-        boolean showLogo=chips[2], showHp=chips[3];
-
-        var kb=new StringBuilder(128).append(light?'L':'D').append('|').append(accent)
-                .append('|').append(showLogo?'1':'0').append(showHp?'1':'0');
-        for (int i=0;i<count;i++) {
-            var e=drawn[i];
-            kb.append('|').append(e.name).append(':').append(e.hpTenths).append(':').append(e.absTenths);
-        }
-        String key=kb.toString();
-        if (atlas==null) atlas=new TagAtlas();
-        if (!key.equals(lastAtlasKey)) {
-            atlas.repaint(drawn,count,widths,light,accent,showLogo,showHp);
-            lastAtlasKey=key;
+            var tag=tag(player.getId(),now);
+            if (tag==null) break;
+            count++;
+            String name=player.getName().getString();
+            var look=tag.look;
+            if (look==null || look.health!=hp || look.absorption!=abs || look.light!=light || look.accent!=accent
+                    || look.showLogo!=chips[2] || look.showHealth!=chips[3] || !look.name.equals(name))
+                tag.look=new Look(name,hp,abs,light,accent,chips[2],chips[3]);
+            tag.x=sx;
+            tag.y=sy;
+            tag.scale=baseScale*distScale;
+            tag.alpha=alpha;
         }
 
         var pose=g.pose();
-        for (int i=0;i<count;i++) {
-            var e=drawn[i];
-            int w=widths[i];
-            float s=e.scale;
+        for (int i=tags.size()-1;i>=0;i--) {
+            var tag=tags.get(i);
+            if (tag.seen!=now) {
+                if (now-tag.seen>KEEP) {
+                    tag.picture.release();
+                    tags.remove(i);
+                }
+                continue;
+            }
+            var look=tag.look;
+            tag.picture.request(look,paper->paint(paper,look));
+            if (!tag.picture.ready()) continue;
+            int w=tag.picture.result();
+            float s=tag.scale;
             pose.pushMatrix();
-            pose.translate(e.sx-w*0.5f*s,e.sy-H*s).scale(s,s);
+            pose.translate(tag.x-w*0.5f*s,tag.y-H*s).scale(s,s);
             g.nextStratum();
-            TrackerGlass.pill(pose,w,e.alpha);
+            TrackerGlass.pill(pose,w,tag.alpha);
             g.nextStratum();
-            int a=Math.clamp(Math.round(e.alpha*255f),0,255);
-            g.blit(TrackerPipelines.text,ID,0,0,0,i*H,w,H,w,H,MAX_W,H*MAX_SLOTS,(a<<24)|0xffffff);
+            tag.picture.draw(g,w,H,Math.clamp(Math.round(tag.alpha*255f),0,255));
             pose.popMatrix();
         }
     }
 
+    /** The tag of this player. A new one replaces the tag of somebody who is not on the screen. */
+    private static Tag tag(int owner,long now) {
+        Tag free=null;
+        for (int i=0;i<tags.size();i++) {
+            var tag=tags.get(i);
+            if (tag.owner==owner) {
+                tag.seen=now;
+                return tag;
+            }
+            if (tag.seen!=now && (free==null || tag.seen<free.seen)) free=tag;
+        }
+        if (tags.size()<MAX_SLOTS) {
+            free=new Tag();
+            tags.add(free);
+        } else if (free==null) return null;
+        else free.picture.release();
+        free.picture=new PaintedTexture("nametag",MAX_W,H);
+        free.owner=owner;
+        free.look=null;
+        free.seen=now;
+        return free;
+    }
+
     public static void resetRender() {
         hasMatrix=false;
-        if (atlas!=null) Minecraft.getInstance().getTextureManager().release(ID);
-        atlas=null;
-        lastAtlasKey="";
+        for (var tag:tags) tag.picture.release();
+        tags.clear();
     }
 
     static int hit(double x,double y) {
@@ -216,91 +249,52 @@ public final class NameTagHud {
         for (int i=0;i<LABELS.length;i++) p.setProperty("nametag.p"+i,Integer.toString(values[i]));
     }
 
-    private static final class TagAtlas extends DynamicTexture {
-        private final BufferedImage image=new BufferedImage(MAX_W*2,H*MAX_SLOTS*2,BufferedImage.TYPE_INT_ARGB_PRE);
-        private final int[] abgr=new int[MAX_W*2*H*MAX_SLOTS*2];
+    /** Artwork thread. Returns the width of the tag. */
+    private static int paint(Graphics2D g,Look look) {
+        boolean light=look.light;
+        int accent=look.accent&0xffffff;
+        Font nameFont=Menu.SEMIBOLD.deriveFont(14.5f);
+        Font hpFont=Menu.MEDIUM.deriveFont(13f);
+        FontMetrics fmName=g.getFontMetrics(nameFont);
+        FontMetrics fmHp=g.getFontMetrics(hpFont);
+        String hpStr=null;
+        if (look.showHealth) {
+            int total=look.health+look.absorption;
+            hpStr=(total%10==0?Integer.toString(total/10):(total/10)+"."+(total%10))+" HP";
+        }
+        int w=14*2+fmName.stringWidth(look.name);
+        if (look.showLogo) w+=28;
+        if (hpStr!=null) w+=18+fmHp.stringWidth(hpStr);
+        w=Math.clamp((w+1)&~1,60,MAX_W);
 
-        TagAtlas() {
-            super("Nova nametags",MAX_W*2,H*MAX_SLOTS*2,false);
-            sampler=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
-            Minecraft.getInstance().getTextureManager().register(ID,this);
+        float cursor=14f;
+        if (look.showLogo) {
+            float cx=cursor+10f, cy=H*0.5f;
+            g.setPaint(new RadialGradientPaint(cx,cy,18f,new float[]{0f,1f},
+                    new Color[]{new Color(0x66000000|accent,true),new Color(accent,true)}));
+            g.fillOval((int)(cx-18),(int)(cy-18),36,36);
+            NovaMark.draw(g,cx,cy,21,light);
+            cursor+=28f;
         }
 
-        void repaint(Entry[] entries,int count,int[] outW,boolean light,int accent,boolean showLogo,boolean showHp) {
-            var g=image.createGraphics();
-            try {
-                g.setComposite(AlphaComposite.Clear);
-                g.fillRect(0,0,image.getWidth(),image.getHeight());
-                g.setComposite(AlphaComposite.SrcOver);
-                g.scale(2,2);
-                g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
-                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING,RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,RenderingHints.VALUE_FRACTIONALMETRICS_ON);
+        g.setFont(nameFont);
+        g.setColor(new Color(light?0x1c1e2c:0xf4f5fa));
+        g.drawString(look.name,cursor,Math.round((H+fmName.getAscent()-fmName.getDescent())*0.5f));
+        cursor+=fmName.stringWidth(look.name);
 
-                Font nameFont=Menu.SEMIBOLD.deriveFont(14.5f);
-                Font hpFont=Menu.MEDIUM.deriveFont(13f);
-                FontMetrics fmName=g.getFontMetrics(nameFont);
-                FontMetrics fmHp=g.getFontMetrics(hpFont);
-                int nameInk=light?0x1c1e2c:0xf4f5fa;
-                int divInk=light?0x669aa0b8:0x55787e99;
-
-                for (int i=0;i<count;i++) {
-                    var e=entries[i];
-                    int y0=i*H;
-                    String hpStr=null;
-                    if (showHp) {
-                        int total=e.hpTenths+e.absTenths;
-                        hpStr=(total%10==0?Integer.toString(total/10):(total/10)+"."+(total%10))+" HP";
-                    }
-                    int w=14*2+fmName.stringWidth(e.name);
-                    if (showLogo) w+=28;
-                    if (hpStr!=null) w+=18+fmHp.stringWidth(hpStr);
-                    w=Math.clamp((w+1)&~1,60,MAX_W);
-                    outW[i]=w;
-
-                    float cursor=14f;
-                    if (showLogo) {
-                        float cx=cursor+10f, cy=y0+H*0.5f;
-                        g.setPaint(new RadialGradientPaint(cx,cy,18f,new float[]{0f,1f},
-                                new Color[]{new Color(0x66000000|(accent&0xffffff),true),new Color(accent&0xffffff,true)}));
-                        g.fillOval((int)(cx-18),(int)(cy-18),36,36);
-                        NovaMark.draw(g,cx,cy,21,light);
-                        cursor+=28f;
-                    }
-
-                    g.setFont(nameFont);
-                    g.setColor(new Color(nameInk));
-                    int nameBase=y0+Math.round((H+fmName.getAscent()-fmName.getDescent())*0.5f);
-                    g.drawString(e.name,cursor,nameBase);
-                    cursor+=fmName.stringWidth(e.name);
-
-                    if (hpStr!=null) {
-                        float dx=cursor+9f;
-                        g.setColor(new Color(divInk,true));
-                        g.setStroke(new BasicStroke(1.2f));
-                        g.drawLine(Math.round(dx),y0+12,Math.round(dx),y0+H-12);
-                        cursor+=18f;
-
-                        int hpInk=e.absTenths>0?(light?0xb87600:0xffd35c)
-                                :e.hpTenths<=60?(light?0xb41932:0xff777a)
-                                :e.hpTenths<=120?(light?0x915200:0xffca5c)
-                                :(light?0x006a38:0x76f896);
-                        g.setFont(hpFont);
-                        g.setColor(new Color(hpInk));
-                        int hpBase=y0+Math.round((H+fmHp.getAscent()-fmHp.getDescent())*0.5f);
-                        g.drawString(hpStr,cursor,hpBase);
-                    }
-                }
-            } finally { g.dispose(); }
-
-            int[] pixels=((DataBufferInt)image.getRaster().getDataBuffer()).getData();
-            for (int i=0;i<pixels.length;i++) {
-                int c=pixels[i];
-                int a=(c>>>24)&255, r=(c>>>16)&255, gr=(c>>>8)&255, b=c&255;
-                abgr[i]=(a<<24)|(b<<16)|(gr<<8)|r;
-            }
-            getPixels().getPixelBytes().order(ByteOrder.LITTLE_ENDIAN).asIntBuffer().put(abgr);
-            upload();
+        if (hpStr!=null) {
+            float dx=cursor+9f;
+            g.setColor(new Color(light?0x669aa0b8:0x55787e99,true));
+            g.setStroke(new BasicStroke(1.2f));
+            g.drawLine(Math.round(dx),12,Math.round(dx),H-12);
+            cursor+=18f;
+            g.setFont(hpFont);
+            g.setColor(new Color(look.absorption>0?(light?0xb87600:0xffd35c)
+                    :look.health<=60?(light?0xb41932:0xff777a)
+                    :look.health<=120?(light?0x915200:0xffca5c)
+                    :(light?0x006a38:0x76f896)));
+            g.drawString(hpStr,cursor,Math.round((H+fmHp.getAscent()-fmHp.getDescent())*0.5f));
         }
+        return w;
     }
 }

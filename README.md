@@ -95,6 +95,10 @@ A small bar with the logo, title, ping, FPS, player name, coordinates, time and 
 
 **Smooth hotbar** makes the selection glide between slots, and **Smooth chat** slides new messages in. Both have their own speed.
 
+## HUD → NameTag
+
+A glass tag above your character in third person and above other players, with the logo, the name and the health. Choose in the settings whose tag is shown, and change the scale, the height and the distance. Other players have no tag while they sneak.
+
 ## HUD → Notifications
 
 Cards in the corner tell which feature was switched on or off and which armor piece is about to break. Their duration, number, scale and corner can be changed. **Preview toast** shows an example.
@@ -103,7 +107,7 @@ Cards in the corner tell which feature was switched on or off and which armor pi
 
 While the game runs, the mod checks the releases of this repository every five seconds in the background. When there is a newer one, a window in the upper right corner shows what is new. Press **U** to update or **N** to do it later. In the pause menu, the buttons can also be clicked.
 
-The bar shows the download. The new version then replaces the old one without a restart, and settings are kept. The file in `mods` is replaced after the game closes, and the previous one stays in `config/nova-visuals-update`. If a release changes how the mod connects to the game, the window says that it turns on after the next start.
+The bar shows the download. The new version then replaces the old one without a restart, and settings are kept. The file in `mods` is replaced after the game closes, and the previous one stays in `config/nova-visuals-update`. New features that connect to other places in the game are put into the running game as well. Only a release that changes the mixins themselves turns on after the next start, and the window says so.
 
 To publish a version, raise `version` in `src/main/resources/fabric.mod.json`, run `build.ps1` and create a release with the tag `vX.Y.Z` and the file `nova-visuals-X.Y.Z.jar`. Lines of its description that start with `- ` appear in the window.
 

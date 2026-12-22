@@ -15,6 +15,7 @@ $version = Get-Content "$Minecraft/versions/26.3/26.3.json" -Raw | ConvertFrom-J
 $cp = @("$Minecraft/versions/26.3/26.3.jar")
 if (!$Standalone) {
     $cp += "$Minecraft/libraries/net/fabricmc/sponge-mixin/0.17.5+mixin.0.8.7/sponge-mixin-0.17.5+mixin.0.8.7.jar"
+    $cp += Get-ChildItem "$Minecraft/libraries/org/ow2/asm" -Recurse -Filter 'asm*-9.10.1.jar' | ForEach-Object FullName
 }
 foreach ($lib in $version.libraries) {
     $path = Join-Path "$Minecraft/libraries" $lib.downloads.artifact.path
@@ -27,6 +28,8 @@ if (!$Standalone) {
     $artifact = "build/nova-visuals-$release.jar"
     $hooks = @(Get-ChildItem src/main/java/nova/boot,src/main/java/nova/visuals/mixin -Filter '*.java' | Sort-Object Name)
     $src += $hooks.FullName
+    # An update brings this one along, so it is not a part of the mark.
+    $hooks = @($hooks | Where-Object Name -ne 'Live.java')
     $manifest = @()
 } else {
     $classes = 'build/vanilla-classes'
@@ -42,6 +45,8 @@ if (!$Standalone) {
     $mark = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($text))).Replace('-','').Substring(0,16)
     New-Item -ItemType Directory -Path "$classes/nova/boot" -Force | Out-Null
     [IO.File]::WriteAllText("$PWD/$classes/nova/boot/build.properties","version=$release`nhooks=$mark`n")
+    # The mark of 0.1.2. New places in the game belong into Patches.java, then nobody has to restart.
+    if ($mark -ne 'D17D5D4859ED4343') { Write-Warning "The mixins or nova.boot have changed: this release will need a restart of the game." }
 }
 Copy-Item -Path src/shared/nova/visuals/* -Destination "$classes/nova/visuals" -Recurse -Force
 & "$bin/javac" --release 25 -proc:none -encoding UTF-8 -classpath ($cp -join ';') -d $classes $src

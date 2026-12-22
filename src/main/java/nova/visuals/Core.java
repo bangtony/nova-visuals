@@ -62,7 +62,13 @@ public final class Core implements Hooks {
         return world;
     }
 
-    @Override public void start(Minecraft game) { MenuTextures.warmUp(game); }
+    @Override public void start(Minecraft game) {
+        MenuTextures.warmUp(game);
+        Workers.FILES.execute(()->{
+            Weaver.weave(Patches.class,true);
+            Weaver.connect();
+        });
+    }
     @Override public void tick(Minecraft game) {
         PracticeArena.tick(game);
         PvpArena.tick(game);
@@ -303,6 +309,7 @@ public final class Core implements Hooks {
         if (HudSettings.armor()) ArmorHud.warmUp();
         if (HudSettings.inventory()) InventoryHud.warmUp();
         if (PotionHud.enabled) PotionArt.warmUp();
+        Weaver.weave(Patches.class,false);
         try { new World(); }
         catch(RuntimeException ignored) {}
     }
@@ -324,6 +331,7 @@ public final class Core implements Hooks {
         return menu;
     }
     @Override public void settle(Minecraft game,boolean menu) {
+        Weaver.connect();
         HudSettings.load();
         UpdateCard.updated();
         if (menu) game.gui.setScreen(new NovaScreen(game.gui.screen()));

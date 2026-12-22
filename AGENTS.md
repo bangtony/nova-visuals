@@ -103,7 +103,10 @@ Measure only the new feature and what it touches. This is part of the targeted c
 
 ### Updates without a restart
 
-- Mixins and `nova.boot` stay in the game until it closes. They only call `Boot.mod`, and all logic lives behind the `Hooks` interface in `Core`. A release that changes a mixin or `nova.boot` still installs itself, but turns on only after a restart. Do not touch them without need.
+- Every release must turn on without a restart. The mixins, `nova_visuals.mixins.json` and `nova.boot` stay in the game until it closes, so they are frozen: do not add, change or remove anything there. `build.ps1` warns when their mark has changed, and such a release needs a restart.
+- When a feature needs a new place in the game, write a static method with `@Patch` in `Patches.java`. It can run at the start or the end of a method, before, after or instead of a call. It is connected at the start of the game and also during an update of a running one. A patch that is no longer in the new version disappears.
+- A new version keeps every method of `Hooks`: the frozen mixins still call them.
+- A patch checks the switch of its feature on the first line. After adding one, check it with `build/smoke/Run-NovaLive.ps1`. Connecting new patches costs one pause of about 50 to 90 ms per update.
 - A new version replaces the old one in a running game. Whatever a class holds outside itself (graphics card objects, shutdown hooks, files, threads) must be released in `Core.leave`.
 - Check a change here with `build/smoke/Run-NovaUpdate.ps1`.
 
