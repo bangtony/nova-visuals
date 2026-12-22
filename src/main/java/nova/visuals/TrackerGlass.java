@@ -1,0 +1,206 @@
+package nova.visuals;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import java.util.Optional;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import org.lwjgl.system.MemoryStack;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.state.gui.BlitRenderState;
+import org.joml.Matrix3x2f;
+
+/** Shared region-based scene blur for HUD glass and the menu wallpaper. */
+public final class TrackerGlass {
+    private static Layer horizontal,vertical;
+    private static GpuBuffer kernelX,kernelY;
+    private static int strength=-1;
+    // Track each card separately so widgets far apart don't blur the area between them.
+    private record Region(int left,int bottom,int right,int top) {}
+    private static final java.util.ArrayList<Region> regions=new java.util.ArrayList<>(2);
+
+    private static final class Layer {
+        final GpuTexture scene;
+        final GpuTextureView view;
+        final TextureSetup setup;
+
+        Layer(int width,int height) {
+            var device=RenderSystem.getDevice();
+            scene=device.createTexture("Nova widget blur",GpuTexture.USAGE_RENDER_ATTACHMENT|GpuTexture.USAGE_TEXTURE_BINDING,
+                    GpuFormat.RGBA16_FLOAT,width,height,1,1);
+            view=device.createTextureView(scene);
+            setup=TextureSetup.singleTexture(view,RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+        }
+
+        void close() {
+            view.close();
+            scene.close();
+        }
+    }
+
+    private TrackerGlass() {}
+
+    // Precompute normalized, paired Gaussian samples only when the setting changes.
+    // X samples the scene directly at the midpoint of two pixels. Y samples the
+    // half-resolution intermediate at its exact texel centres.
+    private static GpuBuffer kernel(boolean x,int amount) {
+        double sigma=Math.max(.35,amount*.17)/(x?1:2);
+        int count=Math.min(26,(int)Math.ceil(sigma*1.5));
+        double first=x?.5:1,center=x?0:1,total=center;
+        try (var stack=MemoryStack.stackPush()) {
+            var bytes=stack.calloc(27*16);
+            for (int i=0;i<count;i++) {
+                double d=first+2*i;
+                double a=Math.exp(-d*d/(2*sigma*sigma));
+                double b=Math.exp(-(d+1)*(d+1)/(2*sigma*sigma));
+                double weight=a+b;
+                total+=2*weight;
+                bytes.putFloat(16+i*16,(float)(d+b/weight));
+                bytes.putFloat(20+i*16,(float)weight);
+            }
+            bytes.putFloat(0,x?1:0).putFloat(4,x?0:1).putFloat(8,(float)(center/total)).putFloat(12,count);
+            for (int i=0;i<count;i++) {
+                int index=20+i*16;
+                bytes.putFloat(index,(float)(bytes.getFloat(index)/total));
+            }
+            return RenderSystem.getDevice().createBuffer(()->"Nova blur weights",GpuBuffer.USAGE_UNIFORM,bytes);
+        }
+    }
+
+    static void draw(Matrix3x2f pose,double lock,double visibility) {
+        draw(pose,lock,visibility,0,-3,-37,363,115);
+    }
+
+    static void minimap(Matrix3x2f pose,float alpha) {
+        // Blur only the square frame. The coordinates sit below the glass.
+        draw(pose,0,alpha,12|16,-3,-3,Minimap.W+3,Minimap.W+3);
+    }
+
+    static void inventory(Matrix3x2f pose) {
+        draw(pose,0,1,12,-3,-3,InventoryHud.W+3,InventoryHud.H+3);
+    }
+
+    static void armor(Matrix3x2f pose,boolean top,double docked,int count) {
+        // Bits 4 and 5 carry the number of extra rows in the glass silhouette.
+        int shape=(top?8:4)|((count-1)<<4);
+        draw(pose,docked,1,shape,-20,-3,ArmorHud.W+20,ArmorHud.height(count)+3);
+    }
+
+    static void potions(Matrix3x2f pose,boolean top,double docked,int count) {
+        // Bit 6 selects the variable-length stack. Blue carries its row count
+        // and whether the background has been blurred.
+        draw(pose,docked,1,64|(top?8:4),-20,-3,ArmorHud.W+20,ArmorHud.height(count)+3);
+    }
+
+    static TextureSetup menu(Matrix3x2f pose,TextureSetup shell) {
+        // Only the wallpaper below the header needs a blurred scene.
+        if (prepare(pose,530,115,2135,1384)<0) return shell;
+        return menuSetup(shell);
+    }
+
+    // A theme reveal reuses the same capture for both palettes.
+    static TextureSetup menuSetup(TextureSetup shell) {
+        if (vertical==null) return shell;
+        return TextureSetup.doubleTexture(shell.texure0(),shell.sampler0(),vertical.view,vertical.setup.sampler0());
+    }
+
+    // Shell RGB is normally white. Carry the exact percentage in red and keep
+    // alpha independent for the opening animation and theme reveal.
+    static int menuColor(TextureSetup setup,int color) {
+        return setup.texure1()==null?color:(color&0xff00ffff)|(HudSettings.menuOpacity()<<16);
+    }
+
+    static RenderPipeline menuPipeline(TextureSetup setup) {
+        return setup.texure1()==null ? RenderPipelines.GUI_TEXTURED : TrackerPipelines.menuGlass;
+    }
+
+    private static int prepare(Matrix3x2f pose,int x0,int y0,int x1,int y1) {
+        var mc=Minecraft.getInstance();
+        var renderer=mc.gameRenderer;
+        var source=renderer.mainRenderTarget().getColorTexture();
+        if (source==null || source.isClosed()) return -1;
+        int w=source.getWidth(0),h=source.getHeight(0);
+        int amount=HudSettings.blur();
+        int width=amount==0?1:(w+1)/2,height=amount==0?1:(h+1)/2;
+        if (vertical==null || vertical.scene.getWidth(0)!=width || vertical.scene.getHeight(0)!=height || strength!=amount) {
+            release();
+            strength=amount;
+            vertical=new Layer(width,height);
+            if (amount>0) {
+                horizontal=new Layer(width,height);
+                kernelX=kernel(true,amount);
+                kernelY=kernel(false,amount);
+            }
+        }
+        if (amount>0) {
+            // Scissor in framebuffer coordinates. Include a small margin for bilinear sampling.
+            double unit=mc.getWindow().getGuiScale()*.5;
+            int l=Math.max(0,(int)Math.floor((pose.m20()+x0*pose.m00())*unit)-3);
+            int r=Math.min(width,(int)Math.ceil((pose.m20()+x1*pose.m00())*unit)+3);
+            int b=Math.max(0,height-(int)Math.ceil((pose.m21()+y1*pose.m11())*unit)-3);
+            int t=Math.min(height,height-(int)Math.floor((pose.m21()+y0*pose.m11())*unit)+3);
+            if (r>l && t>b) regions.add(new Region(l,b,r,t));
+        }
+        return (w&1)+2*(h&1);
+    }
+
+    private static void draw(Matrix3x2f pose,double lock,double visibility,int shape,int x0,int y0,int x1,int y1) {
+        int padding=prepare(pose,x0,y0,x1,y1);
+        if (padding<0) return;
+        int amount=strength;
+        var renderer=Minecraft.getInstance().gameRenderer;
+        int blue=(shape&64)==0?amount:Math.min(127,(y1-3-2*ArmorHud.PADDING)/ArmorHud.ROW_HEIGHT)*2+(amount>0?1:0);
+        int tint=((int)Math.round(visibility*255)<<24) | ((int)Math.round(lock*255)<<16)
+                | ((shape+padding+(HudSettings.style().light()?128:0))<<8) | blue;
+        renderer.gameRenderState().guiRenderState.addGuiElement(new BlitRenderState(
+                TrackerPipelines.glass,vertical.setup,new Matrix3x2f(pose),x0,y0,x1,y1,x0,x1,y0,y1,tint,null));
+    }
+
+    // Render after the world and before the HUD so labels and equipment stay sharp.
+    public static void capture() {
+        if (regions.isEmpty()) return;
+        try { blurRegions(); }
+        finally { regions.clear(); }
+    }
+
+    private static void blurRegions() {
+        var target=Minecraft.getInstance().gameRenderer.mainRenderTarget();
+        var pipeline=RenderSystem.getCompiledPipelineNullable(TrackerPipelines.blur);
+        var input=target.getColorTextureView();
+        if (pipeline==null || input==null) return;
+        var encoder=RenderSystem.getDevice().createCommandEncoder();
+        for (int i=0;i<2;i++) {
+            var output=i==0?horizontal.view:vertical.view;
+            int margin=i==0?(int)Math.ceil(strength*.255)+4:0;
+            try (var pass=encoder.createRenderPass(()->"Nova widget blur",output,Optional.empty())) {
+                pass.setPipeline(pipeline);
+                pass.setUniform("InSampler",input,RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+                pass.setUniform("NovaBlur",i==0?kernelX:kernelY);
+                for (int n=0;n<regions.size();n++) {
+                    Region region=regions.get(n);
+                    int lo=Math.max(0,region.bottom-margin);
+                    int hi=Math.min(output.getHeight(0),region.top+margin);
+                    pass.enableScissor(region.left,lo,region.right-region.left,hi-lo);
+                    pass.draw(3,1,0,0);
+                }
+            }
+            input=output;
+        }
+    }
+
+    public static void release() {
+        regions.clear();
+        if (horizontal!=null) horizontal.close();
+        if (vertical!=null) vertical.close();
+        if (kernelX!=null) kernelX.close();
+        if (kernelY!=null) kernelY.close();
+        horizontal=vertical=null;
+        kernelX=kernelY=null;
+        strength=-1;
+    }
+}

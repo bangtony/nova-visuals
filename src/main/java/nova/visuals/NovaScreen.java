@@ -1,0 +1,1083 @@
+package nova.visuals;
+
+import com.mojang.blaze3d.platform.InputConstants;
+import java.nio.file.Path;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.CharacterEvent;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.renderer.RenderPipelines;
+import net.minecraft.client.renderer.state.gui.BlitRenderState;
+import net.minecraft.network.chat.Component;
+import org.joml.Matrix3x2f;
+
+
+public final class NovaScreen extends Screen {
+    private MenuTextures textures;
+    private SettledPage settled;
+    private CloseFade closing;
+    // The World switches share their animation state across menu sessions.
+    private static final Toggle[] toggles = Menu.toggles();
+    private final Toggle[] combatToggles={new Toggle(HudSettings.enabled()),new Toggle(Constellations.enabled)};
+    private final Toggle[] trailToggles={new Toggle(Trails.enabled),new Toggle(Auras.enabled),new Toggle(JumpPulse.enabled)};
+    private final Toggle[] firstToggles={new Toggle(Hands.enabled),new Toggle(BlockOutline.enabled),new Toggle(ArrowPanel.enabled)};
+    private final Toggle[] hudToggles={new Toggle(HudSettings.inventory()),new Toggle(HudSettings.armor()),new Toggle(PotionHud.enabled),new Toggle(Minimap.enabled)};
+    private final TrackerDialog tracker=new TrackerDialog();
+
+    private long lastFrame;
+    private int pressed = -1;
+    private final FeatureHint hint=new FeatureHint();
+    private final Screen parent;
+    private int page = HudSettings.menu.page();
+    private final Navigation navigation=new Navigation(page);
+    private final PageMotion motion=new PageMotion();
+    private double x, y, w, h, fit;
+    private double trackerTop=Double.NaN;
+
+    private long openedAt;
+    private int direction = 1;
+    private boolean opening = true;
+    private boolean restored;
+    private final Path preferences;
+    private Appearance style;
+    private ThemeTransition transition;
+    private final ColorPicker picker=new ColorPicker();
+    private final ShortcutDialog keyboard=new ShortcutDialog();
+    private final MenuSearch search=new MenuSearch();
+    private MenuSearch.Hit highlighted;
+    private long highlightStart;
+    private boolean openingSlash;
+    private final MenuScale scale;
+    private boolean draggingGlass,editingOpacity;
+
+    private void dragGlass(double px) {
+        if (editingOpacity) HudSettings.menuOpacity(Menu.percentAt(px,3));
+        else HudSettings.blur(Menu.percentAt(px,2));
+    }
+    private final FrameStats stats=new FrameStats();
+
+    public void gpuSample(long nanos) { stats.gpuSample(nanos); }
+
+    public NovaScreen(Screen parent) {
+        super(Component.literal("Nova Visuals"));
+        this.parent = parent;
+        preferences = minecraft.gameDirectory.toPath().resolve("config/nova-visuals.properties");
+        style = Appearance.load(preferences);
+        scale = new MenuScale(style.size());
+    }
+
+    @Override protected void init() {
+        finishResize();
+        tracker.inWorld=minecraft.level!=null;
+        fit = Math.min((double)width/Menu.WIDTH,(double)height/Menu.HEIGHT);
+        layoutMenu();
+        if (!restored) {
+            HudSettings.menu.restore(tracker,picker,keyboard,style);
+            restored=true;
+        }
+        // Keep a single set of textures for the entire 70–100% range.
+        var size=MenuTextures.Size.forWindow(width,height,minecraft.getWindow().getGuiScale());
+        if (textures!=null && textures.matches(size)) return;
+        releaseTexture();
+        textures=new MenuTextures(minecraft.getTextureManager(),size);
+    }
+
+    private void layoutMenu() {
+        double factor=fit*scale.value()/100;
+        w=Menu.WIDTH*factor;
+        h=Menu.HEIGHT*factor;
+        x=(width-w)/2;
+        y=(height-h)/2;
+        var bounds=DialogBounds.forMenu(x,y,factor);
+        tracker.bounds(bounds);
+        picker.bounds(bounds);
+        keyboard.bounds(bounds);
+        if (search.focused) updateSearchArea();
+    }
+
+    private int link(double mx, double my) {
+        return Menu.linkAt((mx-x)*Menu.WIDTH/w, (my-y)*Menu.HEIGHT/h);
+    }
+
+    private int row(double mx, double my) {
+        return page==Menu.VISUALS ? Menu.worldRow((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h) : -1;
+    }
+
+    private void refreshSwitches(Toggle[] switches,int hovered,long now) {
+        double dt = lastFrame==0 ? 1.0/60 : (now-lastFrame)*1e-9;
+        lastFrame = now;
+        for (int i=0;i<switches.length;i++)
+            if (switches[i].advance(dt,i==hovered)) textures.invalidateSwitches();
+    }
+
+    @Override public void extractBackground(GuiGraphicsExtractor graphics,int mx,int my,float delta) {
+        if (tracker.previewing()) return;
+        if (closing==null || parent instanceof net.minecraft.client.gui.screens.PauseScreen)
+            super.extractBackground(graphics,mx,my,delta);
+    }
+
+    @Override public void extractRenderState(GuiGraphicsExtractor graphics,int mx,int my,float delta) {
+        if (closing!=null) {
+            if (parent!=null) parent.extractRenderState(graphics,mx,my,delta);
+            graphics.nextStratum();
+            closing.draw(minecraft,graphics);
+            return;
+        }
+        super.extractRenderState(graphics,mx,my,delta);
+        long frame=System.nanoTime();
+        stats.frame(frame,minecraft.getFps());
+        textures.beginFrame(openedAt==0);
+        double previousSize=scale.value();
+        scale.advance(frame);
+        if (previousSize!=scale.value()) layoutMenu();
+        if (keyboard.visible()) keyboard.advance(frame,(mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h);
+        if (tracker.visible()) {
+            tracker.advance(frame,picker.open?Double.NEGATIVE_INFINITY:(mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h);
+            if (!tracker.visible()) highlighted=null;
+        }
+        search.advance(frame,(int)((mx-x)*Menu.WIDTH/w),(int)((my-y)*Menu.HEIGHT/h));
+        int hover=keyboard.visible() || tracker.visible() || picker.open?-1:link(mx,my);
+        if (search.coversLinks() && hover!=Menu.SETTINGS) hover=-1;
+        if (Menu.activeLink(hover,page) || transition!=null) hover=-1;
+        int control=controlAt((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h);
+        if (tracker.visible() || keyboard.visible() || (picker.open && control==Menu.SHORTCUT)) control=-1;
+        boolean prepareTheme=control==Menu.THEME_BUTTON && !scale.dragging();
+        if (scale.dragging()) control=Menu.SIZE_CONTROL;
+        if (draggingGlass) control=editingOpacity?Menu.OPACITY:Menu.BLUR;
+        if (picker.open) control=Menu.PALETTE_OPEN;
+        if (transition!=null || control<Menu.SIZE_CONTROL) control=-1;
+        if (page==Menu.FIRST_PERSON && firstToggles[0].isOn()!=Hands.enabled) firstToggles[0].flip();
+        Toggle[] switches=page==Menu.FIRST_PERSON?firstToggles:page==Menu.PLAYERS?trailToggles:page==Menu.HUD?hudToggles:page==Menu.COMBAT?combatToggles:toggles;
+        double percent=page==Menu.COMBAT?HudSettings.scale():scale.preview();
+        if (page==Menu.VISUALS) refreshSwitches(switches,row(mx,my),frame);
+        if (Menu.widgetPage(page)) refreshSwitches(switches,Menu.switchIndex(control),frame);
+
+        var selected=textures.palette(style.light());
+        if (keyboard.visible()) {
+            boolean hot=keyboard.open || motion.overShortcut(selected.shortcutBounds,(mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h);
+            if (textures.keyboard(keyboard,style,hot) && textures.keyboardCurrent()) keyboard.waiting=false;
+        }
+        boolean board=keyboard.visible() && !keyboard.waiting;
+        long now=System.nanoTime();
+        navigation.updateHover(hover,now);
+        navigation.advance(now);
+        selected.update(page,control,style,switches,percent,board);
+        selected.updateSidebar(navigation);
+        // Prepare the alternate palette on hover, then reuse it throughout the reveal.
+        if (prepareTheme || transition!=null) {
+            var other=textures.palette(!style.light());
+            other.update(page,-1,style.withLight(!style.light()),switches,percent,false);
+            other.updateSidebar(navigation);
+        }
+        // Artwork arrives from the background threads. Animations start once it is there.
+        boolean ready=selected.ready(page);
+        if (transition!=null && ready && !transition.advance(style.light(),System.nanoTime())) transition=null;
+        textures.updateIcon(transition!=null ? transition.icon() : style.light()?1:0);
+        if (openedAt==0 && ready) openedAt=now;
+        for (int i=0;i<4 && openedAt!=0 && transition==null && !ready;i++) {
+            // The window was resized under an open menu. Do not show a frame without it.
+            selected.finish();
+            selected.update(page,control,style,switches,percent,board);
+            selected.updateSidebar(navigation);
+            textures.updateIcon(style.light()?1:0);
+            ready=selected.ready(page);
+        }
+        if (ready && transition==null && !picker.open) selected.prefetch();
+        if (tracker.visible()) {
+            boolean painted=textures.tracker(tracker,style);
+            // Another panel was opened while the previous one was still closing.
+            for (int i=0;i<4 && tracker.amount()>0 && !(painted && textures.trackerCurrent()) && (!painted || tracker.waiting);i++) {
+                textures.finishTracker();
+                painted=textures.tracker(tracker,style);
+            }
+            if (painted && textures.trackerCurrent()) tracker.waiting=false;
+        }
+        var pose=graphics.pose();
+        pose.pushMatrix();
+        try {
+            pose.translate((float)x,(float)y).scale((float)w/Menu.WIDTH,(float)h/Menu.HEIGHT);
+            double pageMs=openedAt==0?0:(now-openedAt)*1e-6;
+            if (transition==null) {
+                if (!tracker.previewing()) {
+                    drawPage(graphics,selected,pageMs);
+                    if (highlighted!=null && !tracker.visible()) drawResultHighlight(graphics,now);
+                    if (search.visible()) drawSearch(graphics,now);
+                    if (scale.opacity()>0) {
+                        dimWindow(graphics,selected,108*scale.opacity());
+                        graphics.nextStratum();
+                        drawScaleFrame(graphics);
+                    }
+                    drawHint(graphics,now);
+                }
+                if (tracker.visible()) drawTracker(graphics,selected,now);
+                if ((page==Menu.SETTINGS || tracker.visible() && !picker.accent()) && (picker.open || picker.progress>0)) {
+                    graphics.nextStratum();
+                    picker.advance(now,picker.hit((mx-x)*(double)Menu.WIDTH/w,(my-y)*(double)Menu.HEIGHT/h));
+                    if (textures.picker(picker,style)) picker.waiting=false;
+                    int alpha=(int)Math.round(picker.opacity()*255);
+                    if (alpha>0) {
+                        pose.pushMatrix();
+                        pose.translate((float)picker.left(),(float)picker.top()).scale((float)picker.scale(),(float)picker.scale());
+                        graphics.blit(RenderPipelines.GUI_TEXTURED,textures.picker(),0,0,0f,0f,
+                                ColorPicker.W,ColorPicker.H,ColorPicker.W,ColorPicker.H,ColorPicker.W,ColorPicker.H,
+                                (alpha<<24)|0xffffff);
+                        pose.popMatrix();
+                    }
+                }
+                // The closed board stands in for its button until the card is painted with it again.
+                if (board || !keyboard.visible() && page==Menu.SETTINGS && selected.detached()) drawKeyboard(graphics,selected);
+            } else {
+                hint.clear();
+                drawPage(graphics,textures.palette(transition.startedLight),pageMs);
+                var target=textures.palette(!transition.startedLight);
+                var bounds=new ScreenRectangle((int)x,(int)y,(int)Math.ceil(x+w)-(int)x,(int)Math.ceil(y+h)-(int)y);
+                var transform=new Matrix3x2f(pose);
+                double radius=transition.radius();
+                motion.paint((surface,srcY,height,left,top,zoom,opacity) -> {
+                    var setup=target.get(surface).setup();
+                    if (surface==PageMotion.Surface.SHELL) setup=TrackerGlass.menuSetup(setup);
+                    var slice=new RevealSlice(setup,bounds,transform,surface,
+                            srcY,height,(float)left,(float)top,(float)zoom,radius,((int)Math.round(255*opacity)<<24)|0xffffff);
+                    minecraft.gameRenderer.gameRenderState().guiRenderState.addGuiElement(slice);
+                },page,pageMs,direction,opening,navigation,stats);
+                drawIcon(graphics,0xffffffff);
+            }
+        } finally {
+            pose.popMatrix();
+        }
+    }
+
+    private void drawHint(GuiGraphicsExtractor g,long now) {
+        if (keyboard.visible() || picker.open || picker.progress>0 || draggingGlass || scale.moving() || scale.dragging()
+                || tracker.visible() || search.focused || !PageMotion.list(page)) {
+            hint.clear();
+            return;
+        }
+        var window=minecraft.getWindow();
+        double px=(minecraft.mouseHandler.getScaledXPos(window)-x)*Menu.WIDTH/w;
+        double py=(minecraft.mouseHandler.getScaledYPos(window)-y)*Menu.HEIGHT/h;
+        hint.advance(Menu.featureAt(page,px,py),px,py,now);
+        int alpha=(int)Math.round(hint.opacity()*255);
+        if (alpha==0) {
+            var next=hint.next(now);
+            if (next!=null) textures.hint(next,style);
+            return;
+        }
+        var texture=textures.hint(hint.row(),style);
+        if (texture==null) return;
+        int width=FeatureHint.WIDTH,height=textures.hintHeight();
+        g.nextStratum();
+        var pose=g.pose();
+        pose.pushMatrix();
+        pose.translate((float)hint.left(),(float)hint.top(height));
+        g.blit(RenderPipelines.GUI_TEXTURED,texture,0,0,0f,0f,width,height,
+                width,height,width,FeatureHint.MAX_HEIGHT,alpha<<24|0xffffff);
+        pose.popMatrix();
+    }
+
+    private void dimWindow(GuiGraphicsExtractor g,MenuTextures.Palette palette,double strength) {
+        var shell=motion.shell();
+        int alpha=(int)Math.round(strength*shell.opacity());
+        if (alpha==0) return;
+        var pose=g.pose();
+        pose.pushMatrix();
+        pose.translate(shell.x(),shell.y()).scale(shell.zoom(),shell.zoom());
+        g.blit(RenderPipelines.GUI_TEXTURED,palette.background.slot.id,0,0,0f,0f,
+                Menu.WIDTH,Menu.HEIGHT,Menu.WIDTH,Menu.HEIGHT,Menu.WIDTH,Menu.HEIGHT,alpha<<24);
+        pose.popMatrix();
+    }
+
+    private void drawTracker(GuiGraphicsExtractor g,MenuTextures.Palette palette,long now) {
+        double t=tracker.amount();
+        if (t<=0) return;
+        g.nextStratum();
+        if (!tracker.previewing()) {
+            dimWindow(g,palette,(style.light()?125:175)*t);
+            g.nextStratum();
+        }
+        var pose=g.pose();
+        pose.pushMatrix();
+        int width=tracker.width(),height=textures.trackerHeight();
+        // A new height takes effect together with its painting.
+        if (height==tracker.height() || Double.isNaN(trackerTop)) trackerTop=tracker.top();
+        pose.translate((float)tracker.left(),(float)trackerTop).scale((float)tracker.zoom());
+        g.blit(RenderPipelines.GUI_TEXTURED,textures.tracker(),0,0,0f,0f,
+                width,height,width,height,tracker.textureWidth(),tracker.textureHeight(),((int)Math.round(255*t)<<24)|0xffffff);
+        if (tracker.columnX()>0) Minimap.preview(g,(float)t);
+        if (tracker.potions()) tracker.preview.draw(g,style,(int)Math.round(255*t));
+        if (tracker.arrows()) PlayerArrows.previews(g,(int)Math.round(255*t),style.accent());
+        if (tracker.hands()) KnifeGallery.submit(g,(int)Math.round(255*t));
+        if (tracker.outline()) OutlinePanel.previews(g,(int)Math.round(255*t),BlockOutline.custom<0?style.accent():BlockOutline.custom);
+        if (tracker.playerEffect()) EffectPreviews.submit(g,tracker,(int)Math.round(255*t),style.light());
+        if (highlighted!=null && t==1) drawResultHighlight(g,now);
+        pose.popMatrix();
+    }
+
+    private void drawKeyboard(GuiGraphicsExtractor g,MenuTextures.Palette palette) {
+        if (!keyboard.open || keyboard.amount()<1) keyboard.anchor(palette.shortcutBounds,motion.shortcutTop());
+        var board=textures.keyboard();
+        double amount=keyboard.amount();
+        g.nextStratum();
+        dimWindow(g,palette,(style.light()?128:178)*amount);
+        g.nextStratum();
+        if (amount<1) KeyboardMorph.draw(g,keyboard,board,textures.keyboardMorph());
+        var pose=g.pose();
+        pose.pushMatrix();
+        pose.translate((float)keyboard.left(),(float)keyboard.top()).scale((float)keyboard.scale(),(float)keyboard.scale());
+        int width=ShortcutDialog.W,height=ShortcutDialog.H;
+        if (amount==1) g.blit(RenderPipelines.GUI_TEXTURED,board,0,0,0f,0f,
+                width,height,width,height,width,height,0xffffffff);
+        for (var cap:keyboard.keys()) drawKeyHover(g,cap,amount);
+        for (var cap:ShortcutDialog.ACTIONS) drawKeyHover(g,cap,amount);
+        pose.popMatrix();
+    }
+
+    private void drawKeyHover(GuiGraphicsExtractor g,ShortcutDialog.Cap cap,double opacity) {
+        double t=keyboard.hover(cap);
+        if (t<=0 || cap.code()==ShortcutDialog.SAVE && keyboard.selected.isEmpty()) return;
+        boolean key=cap.code()>0;
+        int alpha=(int)Math.round(opacity*t*t*(3-2*t)*(key && !style.light()?24:36));
+        int tint=!style.light()?0xffffff:key?0x286797:0;
+        g.blit(RenderPipelines.GUI_TEXTURED,textures.keyHighlight(),cap.x(),cap.y(),0f,0f,
+                cap.w(),cap.h(),96,96,96,96,alpha<<24|tint);
+    }
+
+    private void drawScaleFrame(GuiGraphicsExtractor g) {
+        int alpha=(int)Math.round(255*scale.opacity());
+        if (alpha==0) return;
+        int accent=scale.frameColor(style.visibleAccent());
+        int tint=(alpha<<24)|accent;
+        int percent=(int)Math.round(scale.preview());
+        double pixels=fit*minecraft.getWindow().getGuiScale()*percent/100;
+        if (!textures.scaleFrame(style,accent,percent,(int)Math.round(Menu.WIDTH*pixels),
+                (int)Math.round(Menu.HEIGHT*pixels))) return;
+        var texture=textures.scaleFrame();
+        var pose=g.pose();
+        float factor=(float)(scale.preview()/scale.value());
+        pose.pushMatrix();
+        pose.translate(Menu.WIDTH*(1-factor)/2,Menu.HEIGHT*(1-factor)/2).scale(factor,factor);
+        // Nine-slice outline. Stretch the straight edges, preserving all four corners.
+        int tile=Menu.FRAME_TILE, edge=Menu.FRAME_CORNER;
+        for (int j=0;j<3;j++) for (int i=0;i<3;i++) {
+            int left=i==0?0:i==1?edge:Menu.WIDTH-edge;
+            int top=j==0?0:j==1?edge:Menu.HEIGHT-edge;
+            int u=i==2?tile-edge:left, v=j==2?tile-edge:top;
+            g.blit(RenderPipelines.GUI_TEXTURED,texture,left,top,(float)u,(float)v,
+                    i==1?Menu.WIDTH-2*edge:edge,j==1?Menu.HEIGHT-2*edge:edge,
+                    i==1?tile-2*edge:edge,j==1?tile-2*edge:edge,tile,tile,tint);
+        }
+        // Two opposite glints travel along the rim and dissolve near the corners.
+        double phase=(scale.elapsed()%2.2)/2.2;
+        double sweep=phase*phase*(3-2*phase);
+        int gleam=(int)Math.round(alpha*Math.sin(Math.PI*phase));
+        int sw=Menu.GLINT_W, sh=Menu.GLINT_H;
+        for (int i=0;i<2;i++) {
+            pose.pushMatrix();
+            float left=(float)(28+(i==0?sweep:1-sweep)*(Menu.WIDTH-sw-56));
+            pose.translate(left,(i==0?1.5f:Menu.HEIGHT-1.5f)-sh/2f);
+            g.blit(RenderPipelines.GUI_TEXTURED,textures.scaleGlint(),0,0,0f,0f,
+                    sw,sh,sw,sh,sw,sh,(gleam<<24)|0xffffff);
+            pose.popMatrix();
+        }
+        pose.popMatrix();
+
+        // Keep the readout at a fixed screen size even as the frame contracts.
+        var badge=textures.scaleBadge();
+        double t=scale.elapsed();
+        double enter=1-Math.exp(-13*t)*Math.cos(15*t);
+        double exit=scale.dragging()?0:1-scale.opacity();
+        double unit=100/scale.value();
+        float zoom=(float)(unit*(.86+.14*enter-.06*exit));
+        float badgeY=(float)(Menu.HEIGHT*(1+factor)/2-unit*(82-32*(1-enter+exit)));
+        int bw=Menu.BADGE_W, bh=Menu.BADGE_H;
+        pose.pushMatrix();
+        pose.translate((Menu.WIDTH-bw*zoom)/2,badgeY-bh*zoom/2).scale(zoom,zoom);
+        g.blit(RenderPipelines.GUI_TEXTURED,badge,0,0,0f,0f,bw,bh,bw,bh,bw,bh,(alpha<<24)|0xffffff);
+        pose.popMatrix();
+    }
+
+    private void drawResultHighlight(GuiGraphicsExtractor g,long now) {
+        int width=Menu.HIGHLIGHT_W, height=highlighted.height();
+        int left=Menu.HIGHLIGHT_X,top=highlighted.top();
+        if (highlighted.cell()>=0) {
+            left=Menu.cellX(highlighted.cell());
+            width=Menu.CELL_W;
+        }
+        if (tracker.visible()) {
+            left=12;
+            width=tracker.width()-24;
+            height=112;
+            top=(highlighted.index()==Menu.rowCount(Menu.COMBAT)?TrackerDialog.SIZE_Y:TrackerDialog.EDIT_Y)-height/2;
+        }
+        var mask=textures.resultHighlight(width,height);
+        if (mask==null || openedAt==0) return;
+        // Start after the target has settled, or immediately on the current page.
+        if (highlightStart==0) {
+            long ready=openedAt+(long)(PageMotion.rowReadyMs(highlighted,opening)*1_000_000);
+            highlightStart=Math.max(now,ready);
+        }
+        double pulses=(now-highlightStart)/520_000_000.0;
+        if (pulses>=2) { highlighted=null; return; }
+        if (pulses<=0) return;
+        double wave=Math.sin(Math.PI*pulses);
+        int alpha=(int)Math.round(255*wave*wave);
+        if (alpha==0) return;
+        int accent=style.visibleAccent();
+        g.blit(RenderPipelines.GUI_TEXTURED,mask,left,top,
+                0f,0f,width,height,width,height,width,height,(alpha<<24)|accent);
+    }
+
+    private void drawSearch(GuiGraphicsExtractor g,long now) {
+        int blink=(int)Math.round(search.cursor(now)*255);
+        var field=textures.input(search,style,blink);
+        if (field!=null) g.blit(RenderPipelines.GUI_TEXTURED,field,37,140,
+                0f,0f,456,56,456,56,456,56,0xffffffff);
+        if (field!=null && blink>0 && blink<255 && textures.blinkingInput()!=null)
+            g.blit(RenderPipelines.GUI_TEXTURED,textures.blinkingInput(),37,140,
+                    0f,0f,456,56,456,56,456,56,(blink<<24)|0xffffff);
+        double fade=search.listAmount();
+        if (fade<=0) return;
+        int background=(int)Math.round(255*Math.min(1,fade*1.8));
+        int alpha=(int)Math.round(255*Math.max(0,(fade-.55)/.45));
+        g.fill(10,220,520,MenuSearch.TOP+MenuSearch.HEIGHT,(background<<24)|(style.light()?0xfafafd:0x0e0e0e));
+        var results=textures.results(search,style);
+        if (results==null) return;
+        int width=MenuSearch.WIDTH, header=MenuSearch.HEADER, row=search.rowHeight();
+        for (int i=-1;i<Math.max(1,search.results.size());i++) {
+            int source=i<0?0:header+i*row;
+            int height=i<0?header:row;
+            double p=i<0?1:search.itemAmount(i,now);
+            int opacity=(int)Math.round(alpha*p);
+            if (opacity==0) continue;
+            var pose=g.pose();
+            pose.pushMatrix();
+            pose.translate((float)(10+18*(1-p)),(float)(MenuSearch.TOP+source+10*(1-p)));
+            g.blit(RenderPipelines.GUI_TEXTURED,results,0,0,0f,(float)source,
+                    width,height,width,height,width,MenuSearch.HEIGHT,(opacity<<24)|0xffffff);
+            pose.popMatrix();
+        }
+    }
+
+    private void drawIcon(GuiGraphicsExtractor graphics,int color) {
+        graphics.blit(RenderPipelines.GUI_TEXTURED,textures.icon.id,Menu.THEME_X-40,Menu.THEME_Y-40,
+                0f,0f,80,80,80,80,80,80,color);
+    }
+
+    private void drawPage(GuiGraphicsExtractor graphics,MenuTextures.Palette palette,double ms) {
+        var pose=graphics.pose();
+        if (ms>=PageMotion.duration(page,opening) && PageMotion.list(page)
+                && !scale.moving() && transition==null) {
+            motion.settled(page);
+            var backdrop=TrackerGlass.menu(pose,palette.background.slot.setup());
+            if (settled==null || !settled.matches(page,palette,pose,backdrop))
+                settled=new SettledPage(page,palette,pose,navigation,textures.icon.setup(),backdrop);
+            var gui=minecraft.gameRenderer.gameRenderState().guiRenderState;
+            gui.addGuiElement(settled.shell);
+            drawHover(graphics,255);
+            settled.draw(gui,stats);
+            return;
+        }
+        motion.paint((surface,srcY,height,left,top,zoom,opacity) -> {
+            int alpha=(int)Math.round(opacity*255);
+            if (alpha==0) return;
+            int color=(alpha<<24)|0xffffff;
+            pose.pushMatrix();
+            pose.translate((float)left,(float)top).scale((float)zoom,(float)zoom);
+            if (surface==PageMotion.Surface.SHELL) {
+                var setup=TrackerGlass.menu(pose,palette.background.slot.setup());
+                minecraft.gameRenderer.gameRenderState().guiRenderState.addGuiElement(new BlitRenderState(
+                        TrackerGlass.menuPipeline(setup),setup,new Matrix3x2f(pose),
+                        0,0,Menu.WIDTH,Menu.HEIGHT,0,1,0,1,TrackerGlass.menuColor(setup,color),null));
+                if (transition==null) drawIcon(graphics,color);
+                drawHover(graphics,alpha);
+            } else {
+                graphics.blit(RenderPipelines.GUI_TEXTURED,palette.get(surface).id,0,0,0f,(float)srcY,
+                        surface.width,height,surface.width,height,surface.width,surface.height,color);
+            }
+            pose.popMatrix();
+        },page,ms,direction,opening,navigation,stats);
+    }
+
+    private void drawHover(GuiGraphicsExtractor graphics,int alpha) {
+        boolean light=transition==null?style.light():transition.startedLight;
+        int tint=light?0xe8ebf3:0x181818;
+        for (int i=0;i<Menu.LINK_COUNT;i++) {
+            int fade=(int)Math.round(alpha*navigation.hoverOpacity(i));
+            if (fade==0) continue;
+            var r=Menu.linkBounds(i);
+            graphics.blit(RenderPipelines.GUI_TEXTURED,textures.hover(i),r.x,r.y,
+                    0f,0f,r.width,r.height,r.width,r.height,r.width,r.height,(fade<<24)|tint);
+        }
+    }
+
+    @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical) {
+        if (tracker.visible() && (tracker.minimap() || tracker.aurora() || tracker.playerEffect() || tracker.fog() || tracker.outline() || tracker.arrows())) {
+            if (!picker.open && vertical!=0) tracker.fineStep(vertical>0?1:-1);
+            return true;
+        }
+        if (tracker.visible() && tracker.potions()) {
+            if (vertical!=0) tracker.preview.turn(vertical<0?1:-1);
+            return true;
+        }
+        return super.mouseScrolled(mx,my,horizontal,vertical);
+    }
+
+    @Override public boolean mouseClicked(MouseButtonEvent event,boolean doubleClick) {
+        if (closing!=null) return true;
+        if (event.button()!=InputConstants.MOUSE_BUTTON_LEFT) return false;
+        highlighted=null;
+        double px=(event.x()-x)*Menu.WIDTH/w, py=(event.y()-y)*Menu.HEIGHT/h;
+        if (picker.open) { settingsClick(event.x(),event.y()); return true; }
+        if (tracker.visible()) {
+            tracker.click(px,py);
+            return true;
+        }
+        if (keyboard.visible()) {
+            keyboard.click(px,py);
+            return true;
+        }
+        if (MenuSearch.field(px,py)) {
+            long now=System.nanoTime();
+            if (search.focused && px>=436 && !search.query.isEmpty()) {
+                search.anchor=0;
+                search.caret=search.query.length();
+                search.insert("",now);
+            } else {
+                focusSearch(now);
+                if (doubleClick) { search.anchor=0; search.caret=search.query.length(); }
+            }
+            return true;
+        }
+        if (search.coversLinks() && px>=0 && px<=530 && py>=MenuSearch.TOP && py<Menu.SETTINGS_Y) {
+            int i=search.hit(px,py);
+            if (i>=0) openResult(search.results.get(i));
+            else blurSearch();
+            return true;
+        }
+        blurSearch();
+        if (settingsClick(event.x(),event.y())) return true;
+        pressed = row(event.x(),event.y());
+        if (pressed>=0) {
+            transition=null;
+            return true;
+        }
+        int target = link(event.x(),event.y());
+        if (target < 0) return false;
+        select(target);
+        return true;
+    }
+
+    private int controlAt(double px,double py) {
+        if (page==Menu.SETTINGS && motion.overShortcut(textures.palette(style.light()).shortcutBounds,px,py))
+            return Menu.SHORTCUT;
+        return Menu.controlAt(page,px,py);
+    }
+
+    private boolean settingsClick(double mx,double my) {
+        double px = (mx-x)*Menu.WIDTH/w;
+        double py = (my-y)*Menu.HEIGHT/h;
+        int control = controlAt(px,py);
+        if (picker.open) {
+            int point=picker.hit(px,py);
+            if (point!=-1) {
+                if (point>=0 && point<=3) focusPicker(point);
+                else {
+                    focusPicker(-1);
+                    switch(point) {
+                        case ColorPicker.MOVE -> picker.beginMove(px,py);
+                        case ColorPicker.ORIGINAL -> picker.setRgb(picker.original);
+                        case ColorPicker.SV, ColorPicker.HUE -> {
+                            picker.drag=point;
+                            picker.dragTo(px,py);
+                        }
+                        case ColorPicker.RESET -> picker.setRgb(picker.defaultColor(tracker));
+                        case ColorPicker.COPY -> minecraft.keyboardHandler.setClipboard("#%06X".formatted(picker.rgb));
+                        case ColorPicker.CLOSE -> finishPicker();
+                    }
+                    if (picker.open) applyPickedColor();
+                }
+                return true;
+            }
+            finishPicker();
+            return true;
+        }
+        if (control==Menu.SKY_GEAR || control==Menu.PARTICLE_GEAR || control==Menu.FOG_GEAR) {
+            transition=null;
+            pressed=control;
+            return true;
+        }
+        if (control<0) return false;
+        if (Menu.widgetPage(page) && control!=Menu.THEME_BUTTON) {
+            transition=null;
+            pressed=control;
+            return true;
+        }
+        if (control==Menu.BLUR || control==Menu.BLUR_LESS || control==Menu.BLUR_MORE
+                || control==Menu.OPACITY || control==Menu.OPACITY_LESS || control==Menu.OPACITY_MORE) {
+            editingOpacity=control==Menu.OPACITY || control==Menu.OPACITY_LESS || control==Menu.OPACITY_MORE;
+            transition=null;
+            if (control==Menu.BLUR || control==Menu.OPACITY) {
+                draggingGlass=true;
+                dragGlass(px);
+            } else {
+                int delta=control==Menu.BLUR_MORE || control==Menu.OPACITY_MORE?1:-1;
+                if (editingOpacity) HudSettings.menuOpacity(HudSettings.menuOpacity()+delta);
+                else HudSettings.blur(HudSettings.blur()+delta);
+                HudSettings.save();
+            }
+            return true;
+        }
+        if (control==Menu.SHORTCUT) {
+            transition=null;
+            picker.progress=0;
+            pressed=-1;
+            keyboard.show(MenuKey.current());
+            keyboard.anchor(textures.palette(style.light()).shortcutBounds,motion.shortcutTop());
+            return true;
+        } else if (control==Menu.THEME_BUTTON) {
+            picker.progress=0;
+            if (transition==null) transition = new ThemeTransition(style.light());
+            style = style.withLight(!style.light());
+        } else if (control==Menu.PALETTE) {
+            transition = null;
+            picker.show(style.accent());
+            return true;
+        } else if (control==Menu.SMALLER || control==Menu.LARGER) {
+            stepScale(control==Menu.LARGER?1:-1);
+            return true;
+        } else {
+            transition = null;
+            scale.begin(px,System.nanoTime());
+            return true;
+        }
+        style.save(preferences);
+        return true;
+    }
+
+    private void stepScale(int delta) {
+        var next=style.withSize(style.size()+delta);
+        if (next.size()==style.size()) return;
+        transition=null;
+        style=next;
+        scale.aim(next.size(),System.nanoTime());
+        style.save(preferences);
+    }
+
+    private void applyPickedColor() {
+        if (picker.panelColor() && (tracker.outline() || tracker.arrows())) {
+            int value=picker.rgb==picker.original?picker.originalCustom:picker.rgb;
+            if (tracker.customColor()!=value) {
+                tracker.customColor(value);
+                tracker.worldRevision++;
+            }
+        } else if (picker.panelColor() && tracker.fog()) {
+            if (FogPanel.colors[picker.stop]!=picker.rgb) {
+                FogPanel.colors[picker.stop]=picker.rgb;
+                tracker.worldRevision++;
+            }
+        } else if (picker.panelColor() && tracker.jumpPulse()) {
+            if (JumpPulse.color(picker.stop)!=picker.rgb) {
+                JumpPulse.color(picker.stop,picker.rgb);
+                tracker.worldRevision++;
+            }
+        } else if (picker.panelColor() && tracker.constellations()) {
+            if (Constellations.color(picker.stop)!=picker.rgb) {
+                Constellations.color(picker.stop,picker.rgb);
+                tracker.worldRevision++;
+            }
+        } else if (picker.panelColor() && tracker.auras()) {
+            if (Auras.color(picker.stop)!=picker.rgb) {
+                Auras.color(picker.stop,picker.rgb);
+                tracker.worldRevision++;
+            }
+        } else if (picker.panelColor()) {
+            if (Trails.color(picker.stop)!=picker.rgb) {
+                Trails.color(picker.stop,picker.rgb);
+                tracker.worldRevision++;
+            }
+        } else if (picker.accent()) style=style.withAccent(picker.rgb);
+        else if (picker.stop>=0) {
+            if (Aurora.colors[picker.stop]!=picker.rgb) {
+                Aurora.colors[picker.stop]=picker.rgb;
+                tracker.worldRevision++;
+            }
+        } else if (picker.target.color!=picker.rgb) {
+            picker.target.color=picker.rgb;
+            tracker.worldRevision++;
+        }
+        if (picker.drag<0) savePickedColor();
+    }
+
+    private void savePickedColor() {
+        if (picker.rgb==picker.savedRgb) return;
+        if (picker.accent()) style.save(preferences);
+        else HudSettings.save();
+        picker.savedRgb=picker.rgb;
+    }
+
+    private void focusPicker(int field) {
+        if ((picker.field>=0)!=(field>=0)) minecraft.onTextInputFocusChange(this,field>=0);
+        picker.focus(field);
+    }
+
+    private void finishPicker() {
+        if (!picker.open) return;
+        if (picker.field>=0) focusPicker(-1);
+        savePickedColor();
+        picker.hide();
+    }
+
+    private void finishResize() {
+        tracker.finish();
+        if (draggingGlass) {
+            draggingGlass=false;
+            HudSettings.save();
+        }
+        if (!scale.dragging()) return;
+        int size=scale.release(System.nanoTime());
+        if (size==style.size()) return;
+        style=style.withSize(size);
+        style.save(preferences);
+    }
+
+    @Override public boolean mouseDragged(MouseButtonEvent event,double dx,double dy) {
+        if (closing!=null) return true;
+        if (keyboard.visible()) {
+            if (event.button()==InputConstants.MOUSE_BUTTON_LEFT)
+                keyboard.drag((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
+            return true;
+        }
+        if (picker.drag>=0 && event.button()==InputConstants.MOUSE_BUTTON_LEFT) {
+            picker.dragTo((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
+            applyPickedColor();
+            return true;
+        }
+        if (event.button()!=InputConstants.MOUSE_BUTTON_LEFT) return false;
+        if (tracker.visible()) {
+            tracker.drag((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
+            return true;
+        }
+        if (draggingGlass) {
+            dragGlass((event.x()-x)*Menu.WIDTH/w);
+            return true;
+        }
+        if (!scale.dragging()) return false;
+        scale.drag((event.x()-x)*Menu.WIDTH/w,System.nanoTime());
+        return true;
+    }
+
+    @Override public boolean mouseReleased(MouseButtonEvent event) {
+        if (closing!=null) return true;
+        if (keyboard.visible()) {
+            if (event.button()==InputConstants.MOUSE_BUTTON_LEFT)
+                keyboard.release((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
+            return true;
+        }
+        if (event.button()!=InputConstants.MOUSE_BUTTON_LEFT) return false;
+        if (picker.drag>=0) {
+            if (picker.drag==ColorPicker.MOVE)
+                picker.dragTo((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
+            picker.drag=-1;
+            savePickedColor();
+            return true;
+        }
+        if (tracker.visible()) {
+            if (picker.open) return true;
+            if (tracker.release((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h)) {
+                HudSettings.style(style);
+                minecraft.gui.setScreen(new EnemyEditor(this,tracker.widget()));
+            } else if (tracker.pickColor) {
+                tracker.pickColor=false;
+                if (tracker.outline() || tracker.arrows()) HudSettings.style(style);
+                picker.showFor(tracker,tracker.colorStop);
+            }
+            return true;
+        }
+        if (draggingGlass) {
+            dragGlass((event.x()-x)*Menu.WIDTH/w);
+            finishResize();
+            return true;
+        }
+        if (scale.dragging()) {
+            double px=(event.x()-x)*Menu.WIDTH/w;
+            scale.drag(px,System.nanoTime());
+            finishResize();
+            return true;
+        }
+        if (pressed<0) return false;
+        if (pressed==Menu.SKY_GEAR || pressed==Menu.PARTICLE_GEAR || pressed==Menu.FOG_GEAR) {
+            if (pressed==controlAt((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h))
+                tracker.show(pressed==Menu.FOG_GEAR?TrackerDialog.Widget.FOG:pressed==Menu.SKY_GEAR?TrackerDialog.Widget.SKY:TrackerDialog.Widget.PARTICLES);
+            pressed=-1;
+            return true;
+        }
+        if (Menu.widgetPage(page)) {
+            int action=pressed;
+            pressed=-1;
+            if (action!=controlAt((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h)) return true;
+            int index=Menu.switchIndex(action);
+            if (index>=0) {
+                Toggle widget=page==Menu.FIRST_PERSON?firstToggles[index]:page==Menu.PLAYERS?trailToggles[index]:page==Menu.HUD?hudToggles[index]:combatToggles[index];
+                widget.flip();
+                if (page==Menu.FIRST_PERSON && index==0) Hands.enabled=widget.isOn();
+                else if (page==Menu.FIRST_PERSON && index==2) ArrowPanel.enabled=widget.isOn();
+                else if (page==Menu.FIRST_PERSON) BlockOutline.enabled=widget.isOn();
+                else if (page==Menu.PLAYERS && index==1) Auras.enabled=widget.isOn();
+                else if (page==Menu.PLAYERS && index==2) JumpPulse.enabled=widget.isOn();
+                else if (page==Menu.PLAYERS) Trails.enabled=widget.isOn();
+                else if (page==Menu.COMBAT && index==1) Constellations.enabled=widget.isOn();
+                else if (action==Menu.POTIONS) PotionHud.enabled=widget.isOn();
+                else if (action==Menu.ARMOR) HudSettings.armor(widget.isOn());
+                else if (action==Menu.MINIMAP) Minimap.enabled=widget.isOn();
+                else if (page==Menu.HUD) HudSettings.inventory(widget.isOn());
+                else HudSettings.enabled(widget.isOn());
+                HudSettings.save();
+            } else if (page==Menu.PLAYERS && (action==Menu.GEAR || action==Menu.ARMOR_GEAR)) {
+                tracker.show(action==Menu.GEAR?TrackerDialog.Widget.TRAILS:TrackerDialog.Widget.AURAS);
+            } else if (page==Menu.FIRST_PERSON && (action==Menu.CUSTOMIZE || action==Menu.ARMOR_GEAR)) {
+                tracker.show(action==Menu.CUSTOMIZE?TrackerDialog.Widget.HANDS:TrackerDialog.Widget.OUTLINE);
+            } else if (action==Menu.MINIMAP_GEAR) {
+                tracker.show(TrackerDialog.Widget.MINIMAP);
+            } else if (action==Menu.POTION_GEAR) {
+                tracker.show(page==Menu.FIRST_PERSON?TrackerDialog.Widget.ARROWS:
+                        page==Menu.PLAYERS?TrackerDialog.Widget.JUMP_PULSE:TrackerDialog.Widget.POTIONS);
+            } else if (page==Menu.COMBAT && action==Menu.ARMOR_GEAR) {
+                tracker.show(TrackerDialog.Widget.CONSTELLATIONS);
+            } else if (action==Menu.GEAR || action==Menu.ARMOR_GEAR) {
+                tracker.show(action==Menu.ARMOR_GEAR?TrackerDialog.Widget.ARMOR:
+                        page==Menu.HUD?TrackerDialog.Widget.INVENTORY:TrackerDialog.Widget.ENEMY);
+            }
+            return true;
+        }
+        if (pressed==row(event.x(),event.y())) {
+            toggles[pressed].flip();
+            Menu.saveWorldSwitch(pressed,toggles[pressed].isOn());
+        }
+        pressed = -1;
+        return true;
+    }
+
+    private void select(int next) {
+        next=Menu.pageFor(next);
+        if (page==next) return;
+        motion.retarget(page,next);
+        highlighted=null;
+        finishPicker();
+        picker.progress=0;
+        direction=Menu.linkBounds(next).y>Menu.linkBounds(page).y?1:-1;
+        opening=false;
+        openedAt=0;
+        transition = null;
+        pressed = -1;
+        page = next;
+        navigation.select(page);
+        hint.clear();
+        lastFrame = 0;
+        textures.invalidateSwitches();
+        for (Toggle widget:combatToggles) widget.settle();
+        for(var toggle:trailToggles) toggle.settle();
+        for(var toggle:firstToggles) toggle.settle();
+        for (Toggle widget:hudToggles) widget.settle();
+        for (Toggle toggle : toggles) toggle.settle();
+    }
+
+    private void focusSearch(long now) {
+        highlighted=null;
+        finishPicker();
+        picker.progress=0;
+        transition=null;
+        pressed=-1;
+        if (!search.focused) {
+            updateSearchArea();
+            minecraft.onTextInputFocusChange(this,true);
+        }
+        search.focus(now);
+    }
+
+    private void updateSearchArea() {
+        minecraft.textInputManager().setTextInputArea((int)(x+25*w/Menu.WIDTH),(int)(y+130*h/Menu.HEIGHT),
+                (int)Math.ceil(x+505*w/Menu.WIDTH),(int)Math.ceil(y+205*h/Menu.HEIGHT));
+    }
+
+    private void blurSearch() {
+        if (!search.focused) return;
+        search.blur();
+        openingSlash=false;
+        minecraft.onTextInputFocusChange(this,false);
+    }
+
+    @Override public boolean isInputCaptured() {
+        return tracker.visible() || keyboard.visible() || picker.open || search.focused || super.isInputCaptured();
+    }
+
+    boolean blocksShortcut(int key) {
+        return closing!=null || search.focused || picker.open && picker.field>=0 && MenuKey.isColorInput(key);
+    }
+
+    boolean captureShortcut(int key,int action) {
+        if (!keyboard.visible()) return false;
+        if (action==InputConstants.PRESS || action==InputConstants.RELEASE)
+            keyboard.physical(key,action==InputConstants.PRESS);
+        return action!=InputConstants.RELEASE;
+    }
+
+    private void openResult(MenuSearch.Hit result) {
+        blurSearch();
+        select(result.page());
+        hint.clear();
+        if (result.page()==Menu.COMBAT && result.index()>=Menu.rowCount(Menu.COMBAT)) tracker.show(TrackerDialog.Widget.ENEMY);
+        highlighted=result;
+        highlightStart=0;
+    }
+
+    @Override public boolean charTyped(CharacterEvent event) {
+        if (closing!=null || keyboard.visible()) return true;
+        if (search.focused) {
+            String value=event.codepointAsString();
+            boolean skip=openingSlash && value.equals("/");
+            openingSlash=false;
+            if (!skip && event.isAllowedChatCharacter()) search.insert(value,System.nanoTime());
+            return true;
+        }
+        if (!picker.open || picker.field<0) return super.charTyped(event);
+        picker.type(event.codepointAsString(),false);
+        applyPickedColor();
+        return true;
+    }
+
+    @Override public boolean keyPressed(KeyEvent key) {
+        if (closing!=null) return true;
+        if (tracker.visible() && !picker.open) {
+            if (tracker.minimap() && Minimap.zoomKey(key)) {
+                tracker.worldRevision++;
+                return true;
+            }
+            switch (key.key()) {
+                case InputConstants.KEY_ESCAPE -> tracker.hide();
+                case org.lwjgl.sdl.SDLScancode.SDL_SCANCODE_F -> { if (tracker.hands()) KnifeGallery.spin(); }
+                case InputConstants.KEY_LEFT -> tracker.step(-1);
+                case InputConstants.KEY_RIGHT -> tracker.step(1);
+            }
+            return true;
+        }
+        if (keyboard.visible()) return captureShortcut(key.key(),InputConstants.PRESS);
+        openingSlash=false;
+        if (search.focused) {
+            long now=System.nanoTime();
+            if (key.isConfirmation()) {
+                if (search.current()!=null) openResult(search.current());
+            } else if (key.isSelectAll()) {
+                search.anchor=0;
+                search.move(search.query.length(),true,now);
+            } else if (key.isCopy() || key.isCut()) {
+                if (!search.selection().isEmpty()) {
+                    minecraft.keyboardHandler.setClipboard(search.selection());
+                    if (key.isCut()) search.insert("",now);
+                }
+            } else if (key.isPaste()) search.insert(minecraft.keyboardHandler.getClipboard(),now);
+            else switch(key.key()) {
+                case InputConstants.KEY_ESCAPE -> blurSearch();
+                case InputConstants.KEY_BACKSPACE -> search.erase(-1,now);
+                case InputConstants.KEY_DELETE -> search.erase(1,now);
+                case InputConstants.KEY_HOME -> search.move(0,key.hasShiftDown(),now);
+                case InputConstants.KEY_END -> search.move(search.query.length(),key.hasShiftDown(),now);
+                case InputConstants.KEY_LEFT,InputConstants.KEY_RIGHT -> {
+                    boolean left=key.key()==InputConstants.KEY_LEFT;
+                    int pos=search.adjacent(left?-1:1);
+                    if (!key.hasShiftDown() && search.caret!=search.anchor)
+                        pos=left?Math.min(search.caret,search.anchor):Math.max(search.caret,search.anchor);
+                    search.move(pos,key.hasShiftDown(),now);
+                }
+                case InputConstants.KEY_UP -> search.step(-1);
+                case InputConstants.KEY_DOWN,InputConstants.KEY_TAB -> search.step(1);
+            }
+            return true;
+        }
+        if (!picker.open && !draggingGlass && !scale.dragging() && key.key()==InputConstants.KEY_SLASH) {
+            focusSearch(System.nanoTime());
+            openingSlash=true;
+            return true;
+        }
+        if (picker.open) {
+            int k=key.key();
+
+            if (k==InputConstants.KEY_ESCAPE) finishPicker();
+            else if (key.isConfirmation()) finishPicker();
+            else if (k==InputConstants.KEY_TAB) focusPicker((picker.field+1)%4);
+            else if (key.isCopy())
+                minecraft.keyboardHandler.setClipboard(picker.field>0?picker.display(picker.field):"#%06X".formatted(picker.rgb));
+            else if (key.isPaste()) {
+                if (picker.field<0) focusPicker(0);
+                picker.type(minecraft.keyboardHandler.getClipboard(),true);
+            } else if (key.isSelectAll()) picker.focus(picker.field);
+            else if (k==InputConstants.KEY_BACKSPACE || k==InputConstants.KEY_DELETE) picker.backspace();
+            if (picker.open) applyPickedColor();
+            return true;
+        }
+        if (page==Menu.SETTINGS && (key.key()==InputConstants.KEY_LEFT || key.key()==InputConstants.KEY_RIGHT)) {
+            int delta=key.key()==InputConstants.KEY_RIGHT?1:-1;
+            if (!scale.dragging() && !draggingGlass) stepScale(delta);
+            return true;
+        }
+        if ((draggingGlass || scale.dragging()) && (key.key()==InputConstants.KEY_UP || key.key()==InputConstants.KEY_DOWN)) return true;
+        switch (key.key()) {
+            case InputConstants.KEY_UP -> select(Menu.adjacentPage(page,-1));
+            case InputConstants.KEY_DOWN -> select(Menu.adjacentPage(page,1));
+            default -> { return super.keyPressed(key); }
+        }
+        return true;
+    }
+
+    @Override public void onClose() {
+        if (closing!=null) return;
+        blurSearch();
+        finishResize();
+        if (openedAt!=0) closing=CloseFade.capture(minecraft);
+        if (closing==null) minecraft.gui.setScreen(parent);
+    }
+
+    @Override public void tick() {
+        super.tick();
+        if (closing!=null && closing.finished() && minecraft.gui.screen()==this)
+            minecraft.gui.setScreen(parent);
+    }
+
+    @Override public boolean isPauseScreen() { return parent!=null && parent.isPauseScreen(); }
+
+    private void releaseTexture() {
+        hint.clear();
+        settled=null;
+        transition = null;
+        if (textures!=null) textures.close();
+        textures=null;
+    }
+
+    public void saveSession() {
+        finishResize();
+        HudSettings.menu.remember(page,tracker,picker,keyboard);
+        if (picker.open && picker.accent()) style.save(preferences);
+        HudSettings.style(style);
+        HudSettings.save();
+    }
+
+    @Override public void removed() {
+        if (closing!=null) {
+            closing.close();
+            closing=null;
+        }
+        saveSession();
+        blurSearch();
+        if (picker.field>=0) focusPicker(-1);
+        for (Toggle widget:combatToggles) widget.settle();
+        for(var toggle:trailToggles) toggle.settle();
+        for(var toggle:firstToggles) toggle.settle();
+        for (Toggle widget:hudToggles) widget.settle();
+        for (Toggle toggle : toggles) toggle.settle();
+        releaseTexture();
+        super.removed();
+    }
+}
+
+

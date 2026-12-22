@@ -1,0 +1,14 @@
+{
+  "schemaVersion": 1,
+  "id": "nova_visuals",
+  "version": "0.1.0",
+  "name": "Nova Visuals",
+  "description": "Client-side visual settings and a customizable target HUD for Minecraft 26.3.",
+  "environment": "client",
+  "mixins": ["nova_visuals.mixins.json"],
+  "depends": {
+    "fabricloader": ">=0.20.1",
+    "minecraft": "26.3",
+    "java": ">=25"
+  }
+}

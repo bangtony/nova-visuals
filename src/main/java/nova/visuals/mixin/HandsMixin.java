@@ -1,0 +1,37 @@
+package nova.visuals.mixin;
+
+import com.mojang.blaze3d.vertex.PoseStack;
+import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.state.level.PlayerRenderState;
+import net.minecraft.world.entity.HumanoidArm;
+import nova.visuals.Hands;
+import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Shadow;
+import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+
+@Mixin(FirstPersonHandsAndItemsRenderer.class)
+abstract class HandsMixin {
+    @Shadow private void renderPlayerHand(PoseStack stack,SubmitNodeCollector nodes,int light,
+            HumanoidArm arm,PlayerRenderState player) { throw new AssertionError(); }
+
+    @Inject(method="renderPlayerArm",at=@At("HEAD"),cancellable=true)
+    private void novaVisuals$grip(PoseStack stack,SubmitNodeCollector nodes,int light,float equip,
+            float swing,HumanoidArm arm,PlayerRenderState player,CallbackInfo ci) {
+        var pose=Hands.pose(stack,light,equip,swing,arm,player);
+        if (pose==null) return;
+        stack.pushPose();
+        stack.mulPose(pose);
+        renderPlayerHand(stack,nodes,light,arm,player);
+        stack.popPose();
+        if (player.firstPersonHandsAndItems.offHandItem.isEmpty()) {
+            stack.pushPose();
+            stack.mulPose(Hands.supportPose());
+            renderPlayerHand(stack,nodes,light,arm==HumanoidArm.RIGHT?HumanoidArm.LEFT:HumanoidArm.RIGHT,player);
+            stack.popPose();
+        }
+        ci.cancel();
+    }
+}

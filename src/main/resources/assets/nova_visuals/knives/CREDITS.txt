@@ -1,0 +1,5 @@
+Kerambit (Karambit) CS:GO
+Mateusz Kołakowski (https://sketchfab.com/geppettoo)
+https://sketchfab.com/3d-models/kerambit-karambit-csgo-b8970d43642340dc90a74acf98b9e65c
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Adapted for Nova Visuals with a new coordinate basis, material shader and animation.

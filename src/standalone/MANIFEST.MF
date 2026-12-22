@@ -1,0 +1,5 @@
+Manifest-Version: 1.0
+Premain-Class: nova.visuals.NovaVisuals
+Implementation-Title: Nova Visuals
+Implementation-Version: 0.2.0+26.3
+

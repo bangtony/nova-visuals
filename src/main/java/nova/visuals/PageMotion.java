@@ -1,0 +1,179 @@
+package nova.visuals;
+
+/** Layout of the animated texture slices. All timing is in milliseconds. */
+final class PageMotion {
+    enum Surface {
+        NAV(Navigation.MASK_W,Navigation.MASK_H),
+        STATS(FrameStats.WIDTH,FrameStats.HEIGHT),
+        SHELL(Menu.WIDTH,Menu.HEIGHT), PAGE(Menu.LAYER_W,Menu.LAYER_H), SWITCHES(Menu.STRIP_W,Menu.STRIP_H),
+        GEARS(Menu.GEARS_W,Menu.GEARS_H),
+        CONTROLS(Menu.CONTROLS_W,Menu.CONTROLS_H), SHORTCUT(Menu.LAYER_W,Menu.SHORTCUT_H),
+        BLUR(Menu.CONTROLS_W,Menu.CONTROLS_H);
+        final int width, height;
+        Surface(int width,int height) { this.width=width; this.height=height; }
+    }
+    interface Painter {
+        void slice(Surface surface,int srcY,int height,double x,double y,double scale,double opacity);
+    }
+
+    private static double time(double ms,double delay,double duration) {
+        return Math.clamp((ms-delay)/duration,0.0,1.0);
+    }
+
+    private static double fade(double t) { return t*t*(3-2*t); }
+
+    private static double ease(double t) {
+        double r=1-t;
+        return 1-r*r*r*r;
+    }
+
+    private static double spring(double t) {
+        double r=1-t;
+        return 1+r*r*(1.45-2.45*r);
+    }
+
+    // The window and every dimming mask must share the same pose, including
+    // the brief overshoot beyond the resting bounds.
+    record Shell(float x,float y,float zoom,double opacity) {
+        static final Shell REST=new Shell(0,0,1,1);
+
+        static Shell openingAt(double ms) {
+            if (ms>=220) return REST;
+            double enter=time(ms,0,220);
+            double zoom=1-.045*(1-spring(enter));
+            return new Shell((float)(Menu.WIDTH*(1-zoom)/2),
+                    (float)(Menu.HEIGHT*(1-zoom)/2+18*(1-ease(enter))),
+                    (float)zoom,fade(time(ms,0,130)));
+        }
+    }
+    private Shell shell=Shell.REST;
+    Shell shell() { return shell; }
+
+    private static final int OPEN_DELAY=62, UNFOLD=324, ROW_TIME=244;
+    private static final int START_BOTTOM=400;
+    private int startBottom=START_BOTTOM, bottom=START_BOTTOM;
+    private double startAlpha, cardAlpha;
+    private double shortcutTop=Double.NaN;
+
+    double shortcutTop() {
+        return Double.isFinite(shortcutTop)?shortcutTop:Menu.SHORTCUT_TOP;
+    }
+
+    boolean overShortcut(java.awt.geom.RoundRectangle2D bounds,double x,double y) {
+        return Double.isFinite(shortcutTop) && bounds.contains(x,y-shortcutTop);
+    }
+
+    // Carry the actual visible edge across list tabs, even if the previous
+    // transition was interrupted before reaching its destination.
+    void retarget(int page,int next) {
+        shortcutTop=Double.NaN;
+        if (!list(page) || !list(next)) {
+            bottom=START_BOTTOM;
+            cardAlpha=0;
+        }
+        startBottom=bottom;
+        startAlpha=cardAlpha;
+    }
+
+    static boolean list(int page) {
+        return page==Menu.VISUALS || page==Menu.SETTINGS || Menu.widgetPage(page);
+    }
+
+    void settled(int page) {
+        shell=Shell.REST;
+        shortcutTop=page==Menu.SETTINGS?Menu.SHORTCUT_TOP:Double.NaN;
+        bottom=Menu.cardBottom(page);
+        cardAlpha=1;
+    }
+
+    // Zero speed at both ends, with most of the motion in the first half.
+    private static double glide(double t) {
+        double r=1-t;
+        return 1-r*r*r*(1+3*t);
+    }
+
+    private static int rowDelay(boolean world,int index) {
+        return 36+index*(world?39:76);
+    }
+
+    static double rowReadyMs(MenuSearch.Hit hit,boolean opening) {
+        int index=hit.page()==Menu.SETTINGS?(hit.cell()<0?4:hit.cell()):Math.min(hit.index(),Menu.rowCount(hit.page())-1);
+        return (opening?OPEN_DELAY:0)+rowDelay(hit.world(),index)+ROW_TIME;
+    }
+
+    static int duration(int page,boolean opening) {
+        boolean world=page==Menu.VISUALS;
+        int last=page==Menu.SETTINGS?4:Menu.rowCount(page)-1;
+        return (opening?OPEN_DELAY:0)+Math.max(UNFOLD,rowDelay(world,last)+ROW_TIME);
+    }
+
+    static void draw(Painter out,int page,double ms,int direction,boolean opening,Navigation nav) {
+        new PageMotion().paint(out,page,ms,direction,opening,nav,null);
+    }
+
+    void paint(Painter out,int page,double ms,int direction,boolean opening,Navigation nav,FrameStats stats) {
+        shell=opening?Shell.openingAt(ms):Shell.REST;
+        out.slice(Surface.SHELL,0,Menu.HEIGHT,shell.x,shell.y,shell.zoom,shell.opacity);
+        nav.draw(out,shell.x,shell.y,shell.zoom,shell.opacity);
+        if (stats!=null) stats.draw(out,shell.x,shell.y,shell.zoom,shell.opacity);
+
+        double clock=ms-(opening?OPEN_DELAY:0);
+        double title=glide(time(clock,0,218));
+        out.slice(Surface.PAGE,0,120,Menu.LAYER_X+direction*24*(1-title),0,1,fade(time(clock,0,165)));
+        if (!list(page)) {
+            double p=glide(time(clock,0,290));
+            out.slice(Surface.PAGE,550,320,Menu.LAYER_X,550+32*(1-p),1,fade(time(clock,0,195)));
+            return;
+        }
+
+        boolean world=page==Menu.VISUALS;
+        int target=Menu.cardBottom(page);
+        // A short Settings card opened from Home must clear its second
+        // control before that control fades in. Shrinking keeps the long ease.
+        int unfold=!world && startBottom<target?208:UNFOLD;
+        double progress=glide(time(clock,0,unfold));
+        bottom=startBottom+(int)Math.round((target-startBottom)*progress);
+        cardAlpha=startAlpha+(1-startAlpha)*fade(time(clock,0,128));
+        // Sample the two rounded ends at native scale. Only the blank area
+        // between them grows, so the label and outlines never stretch.
+        // Keep the concave corner fixed at the end of row one while the
+        // shorter final row unfolds. Only slice through straight edges.
+        int split=Menu.partialRow(page)?Menu.WORLD_BOTTOM+26:340;
+        bottom=Math.max(bottom,split+26);
+        int skip=Menu.MAX_BOTTOM-bottom;
+        out.slice(Surface.PAGE,140,split-140,Menu.LAYER_X,140,1,cardAlpha);
+        out.slice(Surface.PAGE,split+skip,bottom-split+15,Menu.LAYER_X,split,1,cardAlpha);
+
+        if (page==Menu.SETTINGS) {
+            double local=clock-rowDelay(false,4);
+            if (local>0) {
+                double dy=28*(1-glide(time(local,0,ROW_TIME)));
+                shortcutTop=Math.max(Menu.SHORTCUT_TOP+dy,bottom+18);
+                out.slice(Surface.SHORTCUT,0,Menu.SHORTCUT_H,Menu.LAYER_X,
+                        shortcutTop,1,fade(time(local,0,180)));
+            }
+        }
+        double arrival=clock-rowDelay(world,0);
+        line(out,Menu.ROW_OFFSET+Menu.ROW_TOP,Menu.ROW_TOP,target-Menu.ROW_TOP,arrival,12);
+        for (int i=0;i<Menu.rowCount(page);i++) {
+            double local=clock-rowDelay(world,i);
+            if (local<=0) continue;
+            double alpha=fade(time(local,0,158));
+            double y=Menu.cellY(i)+12*(1-glide(time(local,0,212)));
+            int h=Menu.CONTROLS_H/2;
+            if (page==Menu.SETTINGS) {
+                out.slice(i>=2?Surface.BLUR:Surface.CONTROLS,(i%2)*h,h,Menu.actionX(i),y+Menu.ACTION_Y-h/2,1,alpha);
+            } else {
+                out.slice(Surface.SWITCHES,i*Menu.ROW_H,Menu.ROW_H,Menu.switchX(i)-Menu.STRIP_W/2,y+Menu.SWITCH_Y-Menu.ROW_H/2,1,alpha);
+                int gearH=Menu.GEAR_H;
+                out.slice(Surface.GEARS,i*gearH,gearH,Menu.actionX(i),y+Menu.ACTION_Y-gearH/2,1,alpha);
+            }
+        }
+    }
+
+    private static void line(Painter out,int source,int y,int height,double ms,int travel) {
+        if (ms<=0) return;
+        double shift=travel*(1-glide(time(ms,0,212)));
+        out.slice(Surface.PAGE,source,height,Menu.LAYER_X,y+shift,1,fade(time(ms,0,156)));
+    }
+}

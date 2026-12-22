@@ -1,0 +1,357 @@
+package nova.visuals;
+
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.*;
+import java.nio.ByteBuffer;
+import net.minecraft.client.renderer.MappableRingBuffer;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.Vec3;
+
+import static nova.visuals.Trails.Param.*;
+
+/** The path belongs to this level renderer and only follows its local avatar. */
+public final class PlayerTrails implements AutoCloseable {
+    public static final RenderPipeline PIPELINE=pipeline("player_trails");
+    public static final RenderPipeline MODELS=pipeline("trail_models");
+    private static RenderPipeline pipeline(String name) {
+        Identifier shader=Identifier.fromNamespaceAndPath("nova_visuals","core/"+name);
+        return RenderPipeline.builder()
+            .withLocation(Identifier.fromNamespaceAndPath("nova_visuals","pipeline/"+name))
+            .withVertexShader(shader).withFragmentShader(shader)
+            .withBindGroupLayout(BindGroupLayout.builder()
+                    .withUniform("Projection",UniformType.UNIFORM_BUFFER)
+                    .withUniform("DynamicTransforms",UniformType.UNIFORM_BUFFER)
+                    .withUniform("TrailPath",UniformType.UNIFORM_BUFFER).build())
+            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL,false))
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+            .withCull(false).build();
+    }
+
+    // At most 72 committed samples per second plus a live tip. Both vec4 arrays
+    // and the header together fit below the 16 KiB minimum uniform block size.
+    private static final int CAPACITY=256, HEADER=5*16, SIZE=HEADER+CAPACITY*32;
+    private static final class Sample {
+        double x,y,z,time,distance;
+        float rightX,rightZ;
+    }
+    private final Sample[] samples=new Sample[CAPACITY];
+    private int first,count,avatarId,vertices;
+    private double previousTime,clock,phase,px,py,pz;
+    private long previousFrame;
+    private MappableRingBuffer path;
+    private GpuBuffer frame;
+    private RenderPipeline activePipeline;
+
+    private Sample point(int index) { return samples[(first+index)&(CAPACITY-1)]; }
+
+    private void append(double x,double y,double z,float yaw,double time) {
+        // Keep replacing the newest point at high refresh rates, without
+        // quantizing the attachment at the player's back to the sample rate.
+        if (count>1 && point(count-1).time-point(count-2).time<1./72.) count--;
+        if (count==CAPACITY) { first++; count--; }
+        int index=(first+count)&(CAPACITY-1);
+        Sample p=samples[index];
+        if (p==null) samples[index]=p=new Sample();
+        double angle=Math.toRadians(yaw);
+        p.rightX=(float)Math.cos(angle);
+        p.rightZ=(float)Math.sin(angle);
+        p.x=x+.19*p.rightZ;
+        p.y=y;
+        p.z=z-.19*p.rightX;
+        p.time=time;
+        p.distance=0;
+        if (count>0) {
+            Sample last=point(count-1);
+            double dx=p.x-last.x,dy=p.y-last.y,dz=p.z-last.z;
+            p.distance=last.distance+Math.sqrt(dx*dx+dy*dy+dz*dz);
+            // Strafe and walking backward must not coil the helix along its
+            // own axis. Transport the last lateral direction around turns.
+            double run=Math.hypot(x-px,z-pz);
+            p.rightX=last.rightX;
+            p.rightZ=last.rightZ;
+            if (run>.0001) {
+                double rx=(z-pz)/run,rz=(px-x)/run;
+                if (rx*last.rightX+rz*last.rightZ<0) { rx=-rx; rz=-rz; }
+                double blend=count==1?1:1-Math.exp(-24*Math.max(0,time-last.time));
+                rx=last.rightX+blend*(rx-last.rightX);
+                rz=last.rightZ+blend*(rz-last.rightZ);
+                double norm=Math.hypot(rx,rz);
+                p.rightX=(float)(rx/norm);
+                p.rightZ=(float)(rz/norm);
+                if (count==1) { last.rightX=p.rightX; last.rightZ=p.rightZ; }
+            }
+        }
+        count++;
+        px=x; py=y; pz=z;
+    }
+
+    // Server time corrections can move gameTime backwards or skip entire
+    // ticks. Keep one monotonic timeline for every knot, including the tip.
+    // A paused world still has zero delta.
+    private double advanceClock(LevelRenderState state) {
+        long frameTime=System.nanoTime();
+        double world=(state.gameTime+(double)state.worldPartialTicks)*.05;
+        double elapsed=previousFrame==0?0:(frameTime-previousFrame)*1.e-9;
+        double delta=world-previousTime;
+        previousTime=world;
+        previousFrame=frameTime;
+        if (delta<0 || delta>elapsed+.09) delta=elapsed;
+        delta=Math.clamp(delta,0.,.10);
+        clock+=delta;
+        return delta;
+    }
+
+    public void prepare(LevelRenderState state) {
+        frame=null;
+        var camera=state.cameraRenderState;
+        var player=state.playerRenderState.avatarRenderState;
+        if (!Trails.enabled || camera.isFirstPerson || camera.entityRenderState.doesMobEffectBlockSky
+                || (player!=null && (player.isSpectator || player.isInvisible || player.deathTime>0))) {
+            count=0;
+            previousFrame=0;
+            return;
+        }
+        double dt=advanceClock(state),now=clock;
+        phase+=dt*SPEED.get()*.01;
+        double lifetime=LENGTH.get()*.001;
+        while (count>0 && now-point(0).time>lifetime) { first++; count--; }
+        // An absent render sample need not discard the still-visible path.
+        if (state.playerRenderState.hasPlayer && player!=null) {
+            double dx=player.x-px,dy=player.y-py,dz=player.z-pz;
+            double move=dx*dx+dy*dy+dz*dz;
+            double limit=1.75+dt*56.;
+            if (avatarId!=player.id || move>limit*limit) count=0;
+            avatarId=player.id;
+            if (count==0 || move>1e-8) append(player.x,player.y,player.z,player.bodyRot,now);
+            else if (count==1) point(0).time=now;
+        }
+        if (count<2 || OPACITY.get()==0) return;
+
+        if (path==null) path=new MappableRingBuffer(()->"Nova player trail",
+                GpuBuffer.USAGE_UNIFORM|GpuBuffer.USAGE_MAP_WRITE,SIZE);
+        frame=path.currentBuffer();
+        try (var mapped=frame.map(false,true)) {
+            upload(mapped.data(),camera.pos,now,lifetime,Trails.style);
+        }
+        EffectQuads.prepare(vertices);
+    }
+
+    private static void color(ByteBuffer data,int rgb,float alpha) {
+        data.putFloat((rgb>>16&255)/255f).putFloat((rgb>>8&255)/255f).putFloat((rgb&255)/255f).putFloat(alpha);
+    }
+
+    private void upload(ByteBuffer data,Vec3 eye,double now,double lifetime,int style) {
+        int strands=switch(style) { case 0,Trails.VOLT -> 1; case 1 -> 2; case 3 -> 3; default -> 0; };
+        // Each model is assembled by trail_models.vsh in the local frame of
+        // the path. One draw call covers all its instances.
+        int modelQuads=switch(style) {
+            case Trails.CUBES -> 6*5*5;
+            case Trails.CHAIN -> 36*12;
+            case Trails.ATOM -> 3*40*8+4*12*8;
+            case Trails.BLADES -> 4*8*4;
+            case Trails.PLANES -> 6;
+            default -> 0;
+        };
+        // Local light falloff around the corners, edges and orbiting balls.
+        // Omit those patches entirely with Glow turned off.
+        int lights=GLOW.get()==0?0:switch(style) {
+            case Trails.CUBES -> 8;
+            case Trails.CHAIN -> 12;
+            case Trails.ATOM,Trails.PLANES -> 4;
+            case Trails.BLADES -> 5;
+            default -> 0;
+        };
+        modelQuads+=lights;
+        activePipeline=modelQuads>0?MODELS:PIPELINE;
+        boolean tangent=modelQuads>0 || style==0 || style==Trails.VOLT || style==Trails.ECHO;
+        double start=point(0).distance, end=point(count-1).distance;
+        // A long frame covers more of the arc. Keep the same spatial
+        // resolution on low-FPS jumps without over-tessellating short steps.
+        int divisions=Math.clamp((int)Math.ceil(52.*(end-start)/(count-1)),6,36);
+        int segments=(count-1)*divisions;
+        // Give the two wide luminous rails their own vertices. Triangles
+        // from the soft halo never interpolate across the centre of a bend.
+        int ribbonQuads=strands*segments*(style==0?6:2);
+        // Fixed distances along the path keep individual glints anchored when
+        // the oldest knots expire, independent of frame rate or walking speed.
+        double spacing=switch(style) {
+            case 2 -> .056;
+            case Trails.SAKURA -> .095;
+            case Trails.ECHO -> .52;
+            case Trails.PRISM -> .21;
+            case Trails.LUNA -> .37;
+            case Trails.CUBES -> .245;
+            case Trails.CHAIN -> .225*Math.max(.4,WIDTH.get()*.01);
+            case Trails.ATOM -> .76;
+            case Trails.BLADES -> .44;
+            case Trails.PLANES -> .68*Math.max(1.,WIDTH.get()*.009);
+            default -> .24;
+        };
+        // Leave room for enlarged models along the path. Chain and Planes
+        // already compute their pitch from width above.
+        if(style==Trails.CUBES || style==Trails.ATOM || style==Trails.BLADES)
+            spacing*=Math.max(1.,WIDTH.get()*.01);
+        // A chain changes pitch with density. Limit the pitch range so
+        // the links still interlock at both ends of the slider.
+        spacing*=style==Trails.CHAIN?Math.pow(100./DENSITY.get(),.20):100./DENSITY.get();
+        int lastSpark=(int)Math.floor(point(count-1).distance/spacing);
+        // Bound work on long, high-speed paths at maximum density.
+        int limit=modelQuads>0?Math.min(256,32768/modelQuads):512;
+        int firstSpark=Math.max(lastSpark-limit+1,(int)Math.ceil(point(0).distance/spacing));
+        int sprites=style==Trails.VOLT?0:Math.max(0,lastSpark-firstSpark+1);
+        vertices=6*(ribbonQuads+sprites*Math.max(1,modelQuads));
+        color(data,Trails.startColor,OPACITY.get()*.01f);
+        color(data,Trails.end(),GLOW.get()*.01f);
+        data.putFloat(style).putFloat(WIDTH.get()*.01f).putFloat(TWIST.get()*.01f).putFloat((float)phase);
+        data.putFloat(count).putFloat(segments).putFloat(modelQuads>0?lights:ribbonQuads).putFloat(Trails.rainbow?1:0);
+        double cameraRange=Math.sqrt(eye.distanceToSqr(px,py+1.6,pz));
+        data.putFloat(firstSpark).putFloat((float)spacing).putFloat((float)Math.clamp(cameraRange*.42,.36,1.9))
+                .putFloat(modelQuads>0?modelQuads:divisions);
+        float height=HEIGHT.get()*.01f;
+        // Smooth the path over a fixed number of blocks, independent of
+        // render FPS. The wider the strip, the more room a landing needs.
+        double radius=.4+WIDTH.get()*.005;
+        int left=0,right=0;
+        for (int i=0;i<count;i++) {
+            Sample p=point(i);
+            while (left<i && p.distance-point(left).distance>=radius) left++;
+            while (right<count-1 && point(right+1).distance-p.distance<radius) right++;
+            double dx=0,dy=0,dz=0,total=0,tx=0,ty=0,tz=0;
+            double edge=Math.min(end-p.distance,p.distance-start);
+            if (end-start>.08) {
+                for (int j=left;j<=right;j++) {
+                    Sample q=point(j);
+                    double t=(q.distance-p.distance)/radius;
+                    double w=1-t*t;
+                    // Weight by arc length, so a cluster of samples from
+                    // a slow tick cannot pull the curve towards itself.
+                    Sample a=point(Math.max(0,j-1)),b=point(Math.min(count-1,j+1));
+                    w=w*w*w;
+                    if (tangent) {
+                        // Differentiate along the same kernel as the position.
+                        // No frame-dependent look-ahead at a landing.
+                        tx+=w*(b.x-a.x);
+                        ty+=w*(b.y-a.y);
+                        tz+=w*(b.z-a.z);
+                    }
+                    w*=b.distance-a.distance;
+                    dx+=w*(q.x-p.x);
+                    dy+=w*(q.y-p.y);
+                    dz+=w*(q.z-p.z);
+                    total+=w;
+                }
+            }
+            double blend=Math.min(1.,edge/radius);
+            double scale=total>1.e-9?blend*blend*(3.-2.*blend)/total:0.;
+            data.putFloat((float)(p.x-eye.x+dx*scale)).putFloat((float)(p.y-eye.y+dy*scale)+height).putFloat((float)(p.z-eye.z+dz*scale))
+                    .putFloat((float)Math.clamp((now-p.time)/lifetime,0.,1.));
+            int off=HEADER+16*(CAPACITY+i);
+            if (tangent) {
+                if (total<1.e-9) {
+                    Sample a=point(Math.max(0,i-1)),b=point(Math.min(count-1,i+1));
+                    tx=b.x-a.x; ty=b.y-a.y; tz=b.z-a.z;
+                    total=Math.max(1.e-9,b.distance-a.distance);
+                }
+                data.putFloat(off,(float)(tx/total)).putFloat(off+4,(float)(tz/total)).putFloat(off+12,(float)(ty/total));
+            } else data.putFloat(off,p.rightX).putFloat(off+4,p.rightZ).putFloat(off+12,0);
+            data.putFloat(off+8,(float)p.distance);
+        }
+    }
+
+    /** A separate history for the gallery. The live path and saved style stay untouched. */
+    static final class Gallery implements AutoCloseable {
+        private static final int STRIDE=(SIZE+255)&~255;
+        private final MappableRingBuffer buffer=new MappableRingBuffer(()->"Nova trail previews",
+                GpuBuffer.USAGE_MAP_WRITE|GpuBuffer.USAGE_UNIFORM,STRIDE*Trails.STYLES.length);
+        private final PlayerTrails path=new PlayerTrails();
+        private final int[] counts=new int[Trails.STYLES.length];
+        private float width,length;
+
+        float ageSpan(int style,float zoom) {
+            return viewWidth(style)/(length*zoom);
+        }
+
+        float viewWidth(int style) {
+            // The gallery is a side view. Leave extra room for particles
+            // drifting above and below the visible centreline.
+            float spread=switch(style) {
+                case Trails.CHAIN, Trails.VOLT, 0 -> 1.9f;
+                case Trails.ATOM, 1, 3 -> 2.8f;
+                case Trails.LUNA, Trails.BLADES, Trails.CUBES, 2 -> 3.85f;
+                default -> 3.35f;
+            };
+            return Math.max(Math.max(3.74f,length+.42f*width),spread*width+.24f);
+        }
+
+        float centerY(int style) {
+            return switch(style) {
+                case Trails.LUNA,Trails.PLANES,2 -> .16f*width;
+                case Trails.SAKURA -> -.12f;
+                default -> 0f;
+            };
+        }
+
+        void prepare(double time) {
+            double lifetime=LENGTH.get()*.001;
+            path.phase=time;
+            // Keep knots and glints anchored in distance as they travel left.
+            path.count=25;
+            width=WIDTH.get()*.01f;
+            length=(float)(3.57*Math.pow(lifetime/1.1,.42)*Math.pow(Math.max(1f,width),.32));
+            double end=20.+time*1.72;
+            for(int j=0;j<path.count;j++) {
+                Sample p=path.samples[j];
+                if(p==null) path.samples[j]=p=new Sample();
+                double age=1.-j/24.,x=age*length;
+                p.x=.45*length-x;
+                p.y=.145*Math.sin(2.05*x-1.6*time)+.11-.23*age;
+                p.z=.21*Math.cos(1.42*x-time);
+                p.rightX=0; p.rightZ=-1;
+                p.time=-age*lifetime;
+                p.distance=end-x;
+            }
+            path.px=.45*length;
+            // Follow large height changes so even the extreme settings stay in frame.
+            Vec3 eye=new Vec3(0.,.90+.87*(HEIGHT.get()*.01-.9),5.);
+            try(var mapped=buffer.currentBuffer().map(false,true)) {
+                var data=mapped.data();
+                for(int i=0;i<counts.length;i++) {
+                    path.upload(data.slice(i*STRIDE,SIZE).order(data.order()),eye,0.,lifetime,i);
+                    counts[i]=path.vertices;
+                }
+            }
+            int largest=0;
+            for(int count:counts) largest=Math.max(largest,count);
+            EffectQuads.prepare(largest);
+        }
+        void draw(RenderPass pass,int style) {
+            if(counts[style]==0) return;
+            pass.setPipeline(RenderSystem.getCompiledPipeline(style>=Trails.CUBES?MODELS:PIPELINE));
+            pass.setUniform("TrailPath",buffer.currentBuffer().slice(style*STRIDE,SIZE));
+            EffectQuads.draw(pass,counts[style]);
+        }
+        void finish() { buffer.rotate(); }
+        public void close() { buffer.close(); }
+    }
+
+    public void draw(RenderPass pass) {
+        if (frame==null || vertices==0) return;
+        pass.setPipeline(RenderSystem.getCompiledPipeline(activePipeline));
+        pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy()));
+        pass.setUniform("TrailPath",frame);
+        EffectQuads.draw(pass,vertices);
+    }
+
+    public void finish() {
+        if (frame!=null) { path.rotate(); frame=null; }
+    }
+
+    @Override public void close() {
+        if (path!=null) path.close();
+        path=null; frame=null; count=0; previousFrame=0;
+    }
+}

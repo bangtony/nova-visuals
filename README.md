@@ -1,0 +1,185 @@
+# Nova Visuals · Minecraft 26.3
+
+A menu for Windows and Fabric Loader 0.20.1, Java 25. The mod runs on the client. Fabric API does not have to be installed separately for it.
+
+## Visuals → World
+
+**Nebula sky** and **Particles** have separate switches and settings gears. For each effect, the **Color** button opens a palette with HEX and RGB fields. **Speed** changes the speed from 0 to 300%. At zero the animation freezes. Settings are kept between launches.
+
+- **Nebula sky** replaces the sky and clouds of the Overworld. Choose the **Mist** haze, the **Aurora** northern lights or the **Vortex** spiral. **Stars** turns on the stars. Their color also sets the tint of the spiral. Light on blocks and the time of day are preserved. Underwater, in the Nether and in the End the sky stays standard.
+- For **Aurora**, turn on **Nebula sky** in **Visuals → World**, press the gear and choose **Aurora**. The eye icon hides the main menu and the blur, leaving the panel over the sky. Drag it by its title. Pressing the eye again or closing the panel brings the menu back.
+  - In **Style**, choose **Boreal** for mint folds, **Glacier** for blue and violet bands, **Solar** for pink rays, **Horizon** for a faint glow near the horizon, **Twilight** for a pink and blue sky, or **Arctic** for green arcs. Choosing a profile replaces the current aurora settings. **Reset** in the panel restores the chosen profile.
+  - Open **Edge**, **Body**, **Top**, **Sky** or **Horizon** to change the color of the lower edge, the middle, the tips of the rays, the sky or the horizon. In the palette, press **Done** to confirm the color. **Reset** in the palette restores only the selected color.
+  - In **Light**, change the brightness, halo, softness, ray detail, saturation and starlight. In **Shape**, the **Altitude** slider sets the height of the layer in the world, and **Height** sets its thickness. Width, folds, number of layers and direction can also be changed here. **Motion** offers drift, waves, flicker, tilt, scattering and a pattern variant.
+  - While flying you can approach the aurora, pass through it and see it from above. Near folds shift more than distant ones. The galaxy and stars continue below the horizon wherever open sky is visible. Terrain and buildings cover the effect.
+  - **Aurora speed** and **Star speed** are independent. **0%** stops the corresponding animation, and **300%** makes it three times faster than **100%**. Changing the style keeps the aurora speed. **Reset** restores the recommended speed of the chosen style. For fine adjustment, scroll the wheel over the slider. While you walk, the sky keeps its direction relative to the world.
+- **Particles** adds particles around the player. **Drift** mixes sparks, short trails and crescents. **Rise** lifts lights upward, **Snow** creates a snowfall.
+
+## Visuals → Players → Trails
+
+Turn on **Trails**, switch to third person (**F5** by default) and start moving. The trail appears behind your character and gradually fades after you stop. It is visible only on your client.
+
+Press the gear next to the switch to choose **Ribbon**, **Helix** (a double spiral), **Sparks** or **Wave** (three waves).
+
+- **Solid** sets a single color. In **Gradient**, press **Start** for the color near the back and **End** for the tip of the trail. The button between them swaps the colors. **Rainbow** changes hues smoothly.
+- **Lifetime** sets the fade time from 0.2 to 3 seconds. The faster you move, the longer the trail. **Width** adjusts the width, **Height** sets the height above the feet.
+- **Opacity** controls opacity, **Glow** the glow, **Speed** the animation speed, **Twist** the twisting, and **Density** the number of sparks.
+- Drag the sliders, or use the wheel or the ± buttons. Changes are saved automatically. **Reset** restores the default look and leaves the Trails switch as it is.
+
+## Visuals → Players → Jump Pulse
+
+Turn on **Jump Pulse** and choose in **Settings → Trigger** when to launch the wave. **Jump** fires at the moment of take-off, **Landing** only at the moment of landing after a jump or fall. Each wave stays in place and follows the steps of the terrain. The effect is visible in first and third person.
+
+Choose a style by its animated preview. **Mosaic** lights up blocks in turn, **Ripple** draws thin rings, and **Solar** sends out rays along the edge of the wave. **Vortex** twists five arcs of light, **Lotus** opens two rows of petals, and **Runes** rotates a geometric ornament. Each style has its own pair of colors, **Core** and **Edge**.
+
+**Radius** sets a radius from 1 to 10 blocks, and **Waves** from one to three waves per jump. **Speed**, **Width**, **Glow** and **Opacity** control the speed, width, glow and opacity. Changes are saved automatically.
+
+## Visuals → First Person → Hands
+
+Open **Customization** and choose **Karambit**, **Tanto** or **Stiletto**. The model in the gallery can be rotated with the mouse. The **Spin** button or the **F** key shows the spin. **Equip** turns the effect on. The choice is saved automatically.
+
+In the game, the knife is visible in first person while the main hand is empty. **F** starts a spin with a change of grip and a short inspection of the blade. **Shift + F** keeps the usual swapping of items between hands. If the other hand is occupied, your item stays in it.
+
+While sprinting, the hand holds the knife close to the chest. Three movements alternate in a series of ordinary attacks. An attack interrupts the inspection. The knife is cosmetic and changes neither the inventory nor the attack damage.
+
+## Visuals → First Person → Block Outline
+
+Turn on **Block Outline** and aim at a block in first person. A thin outline and a translucent fill follow the shape of the block. In third person, the standard Minecraft highlight remains.
+
+In **Settings**, choose **Custom** to set a separate color. **Accent** ties it to the menu color again. The mod keeps the choice after a restart.
+
+**Smooth Follow** is on by default. When you move the crosshair to another block, the outline glides to it after a short delay. **Follow speed** adjusts the speed of the transition from 25% to 300%. Turn off **Smooth Follow** for instant switching.
+
+Press a preview card to choose a style. The first row has **Outline**, **Stars**, **Plasma**, **Nebula** and **Cobweb**. The second has **Ripple** (circles on water), **Hex** (a pulsing honeycomb), **Aurora** (northern lights), **Bolt** (lightning) and **Matrix** (a rain of symbols).
+
+**Line width** changes the thickness of the outline, **Fill strength** adjusts the fill, and **Effect speed** sets the speed of the pattern. At 0% fill, the outline remains. At 0% speed, the pattern freezes while **Smooth Follow** keeps working.
+
+## HUD → Inventory
+
+Turn on **Inventory** in the **HUD** tab. The three upper rows repeat the layout of the 27 inventory slots. The lower row shows the 9 hotbar slots. All 36 cells have a background with 4% opacity. The selected slot is highlighted with the accent color. The count is shown for stacks of two or more items.
+
+When all 36 slots are empty, the panel disappears from the game and the chat. Worn armor and an item in the other hand do not affect this. In **Edit layout**, the grid is available for adjustment even without items.
+
+- In the chat, drag the panel by its middle. Change the size with the wheel over the panel, or drag a corner of the frame.
+- Through the gear next to **Inventory**, choose **Widget size** for a scale from 50% to 200%, or **Edit layout** to move and resize. In the editor, the **R** key restores the initial position and scale.
+- Position and scale are saved separately from other widgets.
+
+## HUD → Potions
+
+Turn on **Potions** to see active effects in one column. Under the icon there is a countdown in minutes and seconds. The last ten seconds are highlighted in red, and endless effects are marked with ∞. When an effect ends, the others take the free space. An empty column disappears.
+
+- The gear opens **Live preview** with the current effects. Click an icon or **Split** to separate an effect, or **Join** to return it to the column. If there are more than four effects, page through the preview with the wheel or the buttons next to the page number.
+- Open the chat and drag the group or a separate effect by its middle. Panels snap near the upper and lower edges. To detach a panel, pull it away from the edge.
+- **Widget size** changes the scale of all Potions panels. In the chat, the wheel and the corner handles resize only the selected panel. The mod remembers the position and size of separated effects by their type.
+
+## HUD → Armor info
+
+Turn on **HUD → Armor info**. The widget shows only worn items and adapts its height to their number. If all four slots are empty, the panel and the editing frame disappear until armor is put on again. The position is kept. Yellow means 21–50% durability, red means 20% or less. For an item without wear, only its icon is shown.
+
+Open the chat and drag the widget with the left mouse button. Bring it to the upper or lower edge to attach it. Pull it from the edge toward the center and release it where you want it to leave the widget in a free position. While editing, the lower edge is temporarily shifted above the chat field.
+
+The scale can be changed from 50% to 200%. Drag a corner of the frame, scroll the wheel over the widget, or use the **Widget size** slider under the gear next to **Armor info**. Position, attachment and scale are kept between launches.
+
+## Frosted glass and the training map
+
+**Settings → Widget blur** changes the strength of the blur under the widgets in both themes. The initial value is 60%. At 0%, a translucent panel remains. The “−” and “+” buttons change the value by one percentage point. The setting is stored in `config/nova-visuals-hud.properties`.
+
+Turn on **Combat → Enemy tracker** and open **Singleplayer → Nova Training Grounds**. The arena has five motionless training players with different gear. Come closer, aim and hit. One counted hit takes 4 HP. After 12 seconds without hits, health is restored. After a defeat, the opponent returns in about 2.5 seconds.
+
+For another profile, unpack the [map archive](maps/Nova-Training-Grounds.zip) into `game/saves`. The `Nova Training Grounds` folder must contain `level.dat` and `nova-training-v1.marker` side by side. The mod creates the training players locally and only on the marked map. Opening the world to LAN removes them until you enter it again.
+
+## PvP arena
+
+Open **Singleplayer → Nova PvP Arena**. The opponent, Rival, wears diamond armor. He attacks, runs, jumps, lands critical hits and retreats to eat a golden apple. His hits knock you back but take no health. Your hits deal normal damage. After dying he returns in about 2.5 seconds. A netherite set and an enchanted sword are given on the first visit.
+
+**Nova PvP Arena Easy** is the same arena with a weaker opponent: he aims slowly and roughly, hits less often, sometimes freezes, lands no critical hits and eats no apples.
+
+For another profile, unpack the [map archive](maps/Nova-PvP-Arena.zip) or the [easy map](maps/Nova-PvP-Arena-Easy.zip) into `game/saves`. The opponent is created by the mod, and only in a world with the file `nova-pvp-v1.marker` or `nova-pvp-easy-v1.marker`.
+
+## Single-file installation
+
+For a Minecraft 26.3 profile with Fabric Loader 0.20.1 and Java 25, a single file, `nova-visuals-0.1.0.jar`, in `game/mods` is enough. Fabric API, WorldEdit and other mods are not required. They take no part in starting the menu. All textures and animations are inside the JAR. The profile may have its own additional mods.
+
+The regular build uses Fabric Loader. The experimental build `./build.ps1 -Standalone`, for a separate launch through the JVM, is not needed in this profile and is not installed together with the Fabric version.
+
+## Controls
+
+- By default, right Shift opens the menu from the title screen, from pause or during the game. Esc or pressing the assigned shortcut again returns to the previous screen.
+- The left mouse button or the ↑ ↓ arrows switch between Home, Player, Visuals, HUD, Combat and Settings. Visuals has the subtabs World, Players and First Person. Settings is fixed at the bottom of the sidebar above FPS and GPU and stays available during a search.
+- The tab highlight keeps its width and stretches softly along the vertical. The transition takes 550 ms. When you switch quickly, the motion continues from the current shape. The World and Settings rows appear one after another.
+- In the upper right corner of every tab, the sun turns on the light theme and the moon brings back the dark one. The circular transition takes 550 ms. Clicking again reverses the direction.
+- Move the cursor over a row in World, Appearance or Shortcuts and hold it there for 1.5 seconds. A description appears near the cursor and follows it within the row. When the cursor leaves the row, the hint fades out smoothly.
+- To find a setting, press / and type its name.
+
+## Combat → Enemy tracker
+
+Turn on Enemy tracker and aim at another player. The card shows their skin, name, HP, armor and the items in their hands. The health bar has moving diagonal stripes in the accent color. Extra health from absorption is shown in gold near the name. The accuracy of HP depends on the data the server sends to the client.
+
+When the server confirms the damage you dealt, a Target label slides out above the card. The target stays pinned for 60 seconds after the last hit. Hitting another player changes the target. When the time is up, the label hides, and the card fades out smoothly if you have already aimed away. If the player dies or disappears from the client world, the pin ends earlier.
+
+Press the gear of **Enemy tracker**. The settings window can be dragged by its title. To return to the Combat tab, press Esc or the cross, or click outside the window.
+
+- **Widget size** changes the size of the card from 50% to 200% regardless of the menu scale.
+- If Enemy tracker is on, the editor can be opened right in the chat. Scroll the wheel over the widget or drag a corner of the frame. To move the card, drag it by its middle. Outside the card, the wheel scrolls the chat. Changes are saved when the chat closes.
+- Without a target, the chat shows a sample card, and during a fight the current target. The widget and the editor use the Nova Visuals theme.
+- **Widget position → Edit layout** opens a sample card. Drag it with the mouse. Drag a corner of the frame or scroll the wheel to change its size.
+- **R** restores the initial position and the 100% scale. **Esc** or **Enter** saves the changes and returns to the menu. HUD settings are stored in `game/config/nova-visuals-hud.properties`.
+
+## Combat → Constellations
+
+Turn on **Constellations** and hit an enemy. Each hit lights a star around them, and streams of light join the stars into a figure. Every star follows the enemy on its own: the figure stretches while they run and gathers again when they slow down. If the enemy regains health, the stars return to them one by one. A kill sets the figure off in a burst of light.
+
+**Settings** has three styles, **Astral**, **Nebula** and **Zodiac**, each with its own pair of colors. The sliders control size, number of stars, lifetime, speed, glow, light on blocks and opacity. **Light on blocks** sets how strongly the stars light the blocks nearby. The light is stronger at night and weaker by day.
+
+## Settings
+
+- Menu scale changes the scale of the menu within 70–100%. Press a mark or drag the handle. The size changes when the mouse button is released. The − and + buttons or the ← and → arrows change the scale by one percentage point.
+- Accent color opens the palette. The lower strip sets the hue. In the rectangle, moving right increases saturation, and moving up increases brightness.
+- For an exact choice, enter six HEX digits or R, G, B values from 0 to 255. Tab switches fields. The copy button near HEX copies the color. Ctrl+V pastes a code with or without #.
+- Done, Enter or a click outside the palette saves the changes. Esc or × cancels them. Reset restores the default accent #C989FA.
+- The choice is stored in the profile's `game/config/nova-visuals.properties`. The initial values are 94%, #C989FA and the dark theme.
+
+### Shortcuts → Menu shortcut
+
+Press the current key. On the on-screen keyboard, the first click replaces the previous binding, and the following ones add or remove keys. You can also press a combination on the physical keyboard. The keys work together. Left and right modifiers are distinguished.
+
+More keys adds the numeric keypad. Compact returns to the compact layout and keeps the selection. Clear clears the selection, Reset selects right Shift. Press Save to save. Esc, × or a click outside the keyboard closes it without saving. To assign Esc, select it with the mouse.
+
+If the system intercepts the chosen combination, close the game and rename `game/config/nova-visuals-shortcut.properties`. After the next launch, right Shift works again.
+
+## Building
+
+In PowerShell 7, run `./build.ps1 -Jdk 'C:\path\to\jdk-25'` from the project root. By default the script uses JAVA_HOME or a local JDK 25 from the Codex environment. Libraries are taken from the already installed version 26.3 in NOVA Utilities. If needed, the `-Minecraft` parameter points to the root that contains the versions and libraries folders.
+
+The script creates the background and writes `build/nova-visuals-0.1.0.jar`. To check the text mask, run `./build.ps1 -Check NavigationMask`. The full set of checks is turned on separately with `-Check Full`. The script does not update the installed mod automatically. The installation place in the profile is `game/mods`.
+
+The rules for changes, performance limits and measurements are in [AGENTS.md](AGENTS.md).
+
+## Logo and typography
+
+[NovaMark.java](src/main/java/nova/visuals/NovaMark.java) stores the Nova mark on a 32 × 18 grid. The colors are chosen separately for dark and light backgrounds. During the build, transparent PNGs of both variants are created in the build folder.
+
+[Poppins](https://fonts.google.com/specimen/Poppins) is embedded in the JAR together with the [SIL OFL 1.1 license](src/shared/nova/visuals/fonts/OFL.txt). Regular is used for descriptions, Medium for navigation, SemiBold for headings, and Bold for the name Nova Visuals.
+
+## How similar menus work
+
+The [Fantasy page](https://fantasyvisuals.cc/) shows the look of Visuals → World. The page does not confirm the implementation language of the menu or the loader. Below are other open projects and their technical solutions.
+
+| Example | How it works | What is useful for Nova |
+|---|---|---|
+| [Fabric 26.3 · Custom Screens](https://docs.fabricmc.net/26.3/develop/rendering/gui/custom-screens) | A custom Screen receives its dimensions in init and passes graphics to the game in extractRenderState. | A separate window over the game, input handling and returning to the previous screen. |
+| [Vellum · notes on the 26.3 GUI](https://github.com/MaxLeiter/vellum/blob/main/docs/MC_26_3_GUI_API.md) | Describes blit, textures, layers, clipping and shaders. [Vellum](https://github.com/MaxLeiter/vellum) supports HTML, CSS and JavaScript for Minecraft screens. | Can serve as a base for complex layouts. The current version of Nova uses only its own Java code and the standard way of drawing textures. |
+| [Glintwein](https://github.com/xtrafrancyz/glintwein) | An MSDF atlas stores distances to letter outlines. A shader restores a crisp edge at different scales. Similar draw commands are grouped. | Useful for a scalable HUD and frequent text changes. The listed builds include 26.1.2. |
+| [Blaze3D Render Kit](https://github.com/Dotoryy/blaze3d-renderkit) | In the version for 26.2, shaders compute the distance to the edge of a rounded panel. Blur and glow have separate passes. | A reference for future animations, needs adapting to 26.3. |
+| [NVGRenderer](https://github.com/Noamm9/NVGRenderer) | Wraps NanoVG to draw vector elements, text and images in Fabric 1.21.11. | An example of another way to get smooth outlines. The dependencies are meant for another version of the game. |
+| [OneConfig](https://github.com/Polyfrost/OneConfig) | Has an editor for the position, size and look of HUD elements. | A model of how to separate widget editing from normal play. |
+
+## Decisions behind this design
+
+[KeyboardMixin.java](src/main/java/nova/visuals/mixin/KeyboardMixin.java) listens for right Shift in Minecraft. [NovaScreen.java](src/main/java/nova/visuals/NovaScreen.java) converts screen coordinates to the coordinates of the 2150 × 1400 layout. [Menu.java](src/main/java/nova/visuals/Menu.java) draws outlines and Poppins text through Java2D. [Contours.java](tools/Contours.java) generates the black background with graphite topographic lines during the build.
+
+[MenuTextures.java](src/main/java/nova/visuals/MenuTextures.java) stores the textures of both themes and updates the tab highlight and the theme icon separately. [RevealSlice.java](src/main/java/nova/visuals/RevealSlice.java) opens the new theme inside a circle through the Minecraft graphical interface. The radius follows the curve `cubic-bezier(0.25, 0.03, 0.11, 0.91)` over 550 ms. The position of the circle is computed from the time of every game frame. The menu sets no FPS limit of its own.
+
+The switches use a separate narrow texture. [Toggle.java](src/main/java/nova/visuals/Toggle.java) reproduces the motion of the compact BANGTool switch from rra_ultra.lua. A spring controls the position and stretching, the color smoothly approaches its final value, and turning on starts a short wave. When nothing changes, the game shows the ready textures again. This suits static settings. For constantly moving widgets, it is better to draw the changing parts separately through the [HUD API](https://docs.fabricmc.net/26.3/develop/rendering/hud), so that the whole panel is not uploaded to the graphics card again.
+
+The [26.3 rendering documentation](https://docs.fabricmc.net/26.3/develop/rendering/basic-concepts) explains why one should work through the game's graphics layer with support for OpenGL and Vulkan. Nova passes the texture through GuiGraphicsExtractor. Tested on OpenGL at 1440 × 900 and 1280 × 720. Vulkan has not been tested.

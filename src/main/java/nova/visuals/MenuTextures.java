@@ -1,0 +1,642 @@
+package nova.visuals;
+
+import java.awt.image.BufferedImage;
+import java.lang.ref.SoftReference;
+import java.nio.ByteBuffer;
+import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.concurrent.Future;
+import java.util.function.Supplier;
+import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuTexture;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.texture.AbstractTexture;
+import net.minecraft.client.renderer.texture.TextureManager;
+import net.minecraft.resources.Identifier;
+import org.lwjgl.system.MemoryUtil;
+
+/**
+ * Menu artwork. Java2D runs on two background threads: one repaints the small
+ * live surfaces, the other prepares whole pages ahead of time. The render
+ * thread only records what to paint and copies finished pixels to the GPU.
+ */
+public final class MenuTextures implements AutoCloseable {
+    private final TextureManager manager;
+    private final Size size;
+    private Palette dark,light;
+    private final Canvas iconCanvas;
+    final Slot icon;
+    private final Slot hover,subHover;
+    private int switchRevision;
+
+    record Size(int pw,int ph) {
+        static Size forWindow(int width,int height,double guiScale) {
+            double fit=Math.min((double)width/Menu.WIDTH,(double)height/Menu.HEIGHT);
+            double density=Math.min(1.5,fit*guiScale);
+            return new Size(Math.max(1,(int)Math.round(Menu.WIDTH*density)),
+                    Math.max(1,(int)Math.round(Menu.HEIGHT*density)));
+        }
+
+        int width(int w) { return Math.max(1,Math.round((float)pw*w/Menu.WIDTH)); }
+        int height(int h) { return Math.max(1,Math.round((float)ph*h/Menu.HEIGHT)); }
+        BufferedImage image(int w,int h) {
+            return new BufferedImage(width(w),height(h),BufferedImage.TYPE_INT_ARGB);
+        }
+    }
+
+    // Only the static artwork is shared. The game's texture manager stays on the render thread.
+    private record Opening(Size size,boolean light,int[] shell,int[] world,Menu.NavigationArt labels) {}
+    private static volatile SoftReference<Opening> prepared=new SoftReference<>(null);
+
+    public static void warmUp(Minecraft client) {
+        var window=client.getWindow();
+        var size=Size.forWindow(window.getGuiScaledWidth(),window.getGuiScaledHeight(),window.getGuiScale());
+        var config=client.gameDirectory.toPath().resolve("config/nova-visuals.properties");
+        Workers.PAGES.execute(() -> {
+            var style=Appearance.load(config);
+            var shell=size.image(Menu.WIDTH,Menu.HEIGHT);
+            Menu.paintShell(shell,style);
+            var world=size.image(Menu.LAYER_W,Menu.LAYER_H);
+            Menu.paintLayers(world,Menu.VISUALS,-1,style);
+            var labels=new Menu.NavigationArt(size.image(Navigation.MASK_W,Navigation.MASK_H),style);
+            Menu.paintThemeButton(size.image(80,80),style.light()?1:0);
+            prepared=new SoftReference<>(new Opening(size,style.light(),PixelPatch.argb(shell),PixelPatch.argb(world),labels));
+            MapLabels.warmUp();
+        });
+    }
+
+    private static final class MenuTexture extends AbstractTexture {
+        MenuTexture(String name,int width,int height) {
+            var device=RenderSystem.getDevice();
+            texture=device.createTexture(name,GpuTexture.USAGE_COPY_DST|GpuTexture.USAGE_TEXTURE_BINDING,
+                    GpuFormat.RGBA8_UNORM,width,height,1,1);
+            textureView=device.createTextureView(texture);
+            sampler=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+        }
+    }
+
+    final class Slot {
+        final Identifier id;
+        final MenuTexture texture;
+        final TextureSetup setup;
+
+        Slot(String name,int width,int height) {
+            id=Identifier.fromNamespaceAndPath("nova_visuals",name);
+            texture=new MenuTexture("Nova "+name,width,height);
+            setup=TextureSetup.singleTexture(texture.getTextureView(),texture.getSampler());
+            manager.register(id,texture);
+        }
+
+        void upload(ByteBuffer rgba,int x,int y,int w,int h) {
+            RenderSystem.getDevice().createCommandEncoder().writeToTexture(texture.getTexture(),rgba,0,0,x,y,w,h);
+        }
+
+        TextureSetup setup() { return setup; }
+        void release() { manager.release(id); }
+    }
+
+    // Faster repaints than this cannot reach the display.
+    private static final long REPAINT=4_000_000L;
+
+    /** A live surface. Its last finished painting stays visible while the next one is drawn. */
+    final class Canvas {
+        final Slot slot;
+        // Both belong to the artwork thread.
+        private final BufferedImage image;
+        private final PixelPatch.Tracker pixels=new PixelPatch.Tracker();
+        private Future<PixelPatch> job;
+        private Object next,shown;
+        private long started;
+
+        Canvas(String name,int width,int height) {
+            slot=new Slot(name,width,height);
+            image=new BufferedImage(width,height,BufferedImage.TYPE_INT_ARGB);
+        }
+
+        /** Starts a repaint when the key is new. True once the texture holds a painting. */
+        boolean update(Object key,Supplier<Runnable> painter) {
+            poll(false);
+            if (job==null && !key.equals(shown)) {
+                long now=System.nanoTime();
+                if (shown==null || now-started>=REPAINT) {
+                    var work=painter.get();
+                    started=now;
+                    next=key;
+                    job=Workers.ART.submit(()->{
+                        work.run();
+                        return pixels.changes(image);
+                    });
+                }
+            }
+            return shown!=null;
+        }
+
+        private void poll(boolean wait) {
+            if (job==null || !wait && !job.isDone()) return;
+            var patch=PixelPatch.result(job);
+            job=null;
+            shown=next;
+            patch.upload(slot.texture.getTexture());
+        }
+
+        void finish() {
+            poll(true);
+            started=System.nanoTime()-REPAINT;
+        }
+
+        void release() {
+            var last=job;
+            job=null;
+            if (last!=null) Workers.ART.execute(()->PixelPatch.discard(()->last.get().rgba()));
+            slot.release();
+        }
+    }
+
+    // Bytes copied to static layers per frame: ahead of time, and when the page waits for them.
+    private static final int QUIET=1<<19, URGENT=1<<22;
+    private int allowance;
+
+    /** A large layer that never changes while visible. Copied to the GPU over several frames. */
+    final class Sheet {
+        final Slot slot;
+        private final int width,height;
+        private Future<ByteBuffer> job;
+        private ByteBuffer pixels;
+        private int row;
+        private Object next,shown;
+
+        Sheet(String name,int w,int h) {
+            width=size.width(w);
+            height=size.height(h);
+            slot=new Slot(name,width,height);
+        }
+
+        boolean holds(Object key) { return key.equals(shown); }
+
+        void request(Object key,Callable<ByteBuffer> painter) {
+            if (job!=null || pixels!=null || holds(key)) return;
+            next=key;
+            job=Workers.PAGES.submit(painter);
+        }
+
+        void advance(boolean wait) {
+            if (job!=null && (wait || job.isDone())) {
+                pixels=PixelPatch.result(job);
+                job=null;
+                row=0;
+                shown=null;
+            }
+            if (pixels==null) return;
+            int stride=width*4;
+            int rows=Math.min(height-row,wait?height:allowance/stride);
+            if (rows<=0) return;
+            allowance-=rows*stride;
+            slot.upload(MemoryUtil.memSlice(pixels,row*stride,rows*stride),0,row,width,rows);
+            row+=rows;
+            if (row<height) return;
+            MemoryUtil.memFree(pixels);
+            pixels=null;
+            shown=next;
+        }
+
+        void release() {
+            var last=job;
+            job=null;
+            if (last!=null) Workers.PAGES.execute(()->PixelPatch.discard(last::get));
+            if (pixels!=null) MemoryUtil.memFree(pixels);
+            pixels=null;
+            slot.release();
+        }
+    }
+
+    // Reused by the page thread only.
+    private BufferedImage layers;
+
+    // Everything that affects the pixels of each surface.
+    private record PageKey(int page,int accent) {}
+    private record GearKey(int page,int hover,Appearance style) {}
+    private record SwitchKey(int page,int revision,Appearance style) {}
+    private record ControlKey(int hover,Appearance style,double scale) {}
+    private record GlassKey(int hover,int blur,int opacityHover,int opacity,Appearance style) {}
+    private record ShortcutKey(List<Integer> keys,boolean hot,boolean detached,Appearance style) {}
+
+    final class Palette {
+        final Sheet background;
+        private final Sheet[] pages=new Sheet[Menu.LINK_COUNT];
+        private final Canvas switches,nav,stats;
+        private Canvas gears,settings,shortcut,blur;
+        final java.awt.geom.RoundRectangle2D shortcutBounds=new java.awt.geom.RoundRectangle2D.Double();
+        private final String prefix;
+        // Artwork thread only.
+        private Menu.NavigationArt labels;
+        private BufferedImage controlBase;
+        private int controlHover;
+        private int current=-1,displayed=-1;
+        private Appearance style;
+
+        Palette(String prefix) {
+            this.prefix=prefix;
+            background=new Sheet(prefix+"_shell",Menu.WIDTH,Menu.HEIGHT);
+            nav=surface("navigation",Navigation.MASK_W,Navigation.MASK_H);
+            switches=surface("switches",Menu.STRIP_W,Menu.STRIP_H);
+            stats=surface("stats",FrameStats.WIDTH,FrameStats.HEIGHT);
+        }
+
+        private Canvas surface(String name,int w,int h) { return canvas(prefix+"_"+name,w,h); }
+
+        Slot get(PageMotion.Surface surface) {
+            return switch(surface) {
+                case SHELL -> background.slot;
+                case NAV -> nav.slot;
+                case STATS -> stats.slot;
+                case PAGE -> sheet(displayed<0?current:displayed).slot;
+                case SWITCHES -> switches.slot;
+                case GEARS -> gears().slot;
+                case CONTROLS -> settings().slot;
+                case SHORTCUT -> shortcut().slot;
+                case BLUR -> blur().slot;
+            };
+        }
+
+        private Canvas gears() {
+            if (gears==null) gears=surface("gears",Menu.GEARS_W,Menu.GEARS_H);
+            return gears;
+        }
+        private Canvas settings() {
+            if (settings==null) settings=surface("controls",Menu.CONTROLS_W,Menu.CONTROLS_H);
+            return settings;
+        }
+        private Canvas shortcut() {
+            if (shortcut==null) shortcut=surface("shortcut",Menu.LAYER_W,Menu.SHORTCUT_H);
+            return shortcut;
+        }
+        private Canvas blur() {
+            if (blur==null) blur=surface("blur",Menu.CONTROLS_W,Menu.CONTROLS_H);
+            return blur;
+        }
+        private Sheet sheet(int page) {
+            if (pages[page]==null) pages[page]=new Sheet(prefix+"_page_"+page,Menu.LAYER_W,Menu.LAYER_H);
+            return pages[page];
+        }
+
+        // Only the empty pages show the accent colour.
+        private PageKey key(int page) { return new PageKey(page,PageMotion.list(page)?0:style.accent()); }
+
+        private void request(int page) {
+            var look=style;
+            sheet(page).request(key(page),()->{
+                var art=prepared.get();
+                int w=size.width(Menu.LAYER_W),h=size.height(Menu.LAYER_H);
+                if (page==Menu.VISUALS && art!=null && art.size.equals(size) && art.light==look.light())
+                    return PixelPatch.pack(art.world,w,0,0,w,h);
+                if (layers==null) layers=image(Menu.LAYER_W,Menu.LAYER_H);
+                Menu.paintLayers(layers,page,-1,look);
+                return PixelPatch.pack(PixelPatch.argb(layers),w,0,0,w,h);
+            });
+        }
+
+        /** The shell, the page and its controls all show their own pixels. Until then the previous page stays. */
+        boolean ready(int page) {
+            boolean ready=page==current && background.holds(prefix) && sheet(page).holds(key(page))
+                    && nav.shown!=null && stats.shown!=null && iconCanvas.shown!=null && controlsReady(page);
+            if (ready) displayed=page;
+            return ready;
+        }
+
+        private boolean controlsReady(int page) {
+            if (page==Menu.SETTINGS) return settings().shown!=null && shortcut().shown!=null && blur().shown!=null;
+            if (!PageMotion.list(page)) return true;
+            return gears().shown instanceof GearKey g && g.page==page && switches.shown instanceof SwitchKey s && s.page==page;
+        }
+
+        /** The shortcut card is painted without its button while the keyboard replaces it. */
+        boolean detached() { return shortcut!=null && shortcut.shown instanceof ShortcutKey s && s.detached; }
+
+        void update(int page,int control,Appearance look,Toggle[] toggles,double scale,boolean detach) {
+            style=look;
+            current=page;
+            background.request(prefix,()->{
+                var art=prepared.get();
+                if (art!=null && art.size.equals(size) && art.light==look.light())
+                    return PixelPatch.pack(art.shell,size.pw(),0,0,size.pw(),size.ph());
+                var shell=image(Menu.WIDTH,Menu.HEIGHT);
+                Menu.paintShell(shell,look);
+                return PixelPatch.pack(PixelPatch.argb(shell),size.pw(),0,0,size.pw(),size.ph());
+            });
+            request(page);
+            background.advance(false);
+            sheet(page).advance(false);
+            stats.update(prefix,()->()->Menu.paintStats(stats.image,look));
+            if (page==Menu.SETTINGS) {
+                int hover=switch(control) {
+                    case Menu.BLUR -> Menu.SIZE_CONTROL;
+                    case Menu.BLUR_LESS -> Menu.SMALLER;
+                    case Menu.BLUR_MORE -> Menu.LARGER;
+                    default -> -1;
+                };
+                int opacityHover=switch(control) {
+                    case Menu.OPACITY -> Menu.SIZE_CONTROL;
+                    case Menu.OPACITY_LESS -> Menu.SMALLER;
+                    case Menu.OPACITY_MORE -> Menu.LARGER;
+                    default -> -1;
+                };
+                var glass=new GlassKey(hover,HudSettings.blur(),opacityHover,HudSettings.menuOpacity(),look);
+                blur().update(glass,()->()->Menu.paintGlassControls(blur.image,look,glass.hover,glass.blur,
+                        glass.opacityHover,glass.opacity));
+                var binding=new ShortcutKey(MenuKey.current(),control==Menu.SHORTCUT,detach,look);
+                shortcut().update(binding,()->PaintTape.record(()->Menu.paintShortcut(shortcut.image,look,
+                        binding.keys,binding.hot,shortcutBounds,binding.detached)));
+                boolean own=control==Menu.SMALLER || control==Menu.LARGER || control==Menu.SIZE_CONTROL
+                        || control==Menu.PALETTE || control==Menu.PALETTE_OPEN;
+                var controls=new ControlKey(own?control:-1,look,scale);
+                settings().update(controls,()->()->{
+                    if (controlBase==null || controlHover!=controls.hover) {
+                        if (controlBase==null) controlBase=image(Menu.CONTROLS_W,Menu.CONTROLS_H);
+                        Menu.paintControlBackground(controlBase,controls.hover,look);
+                        controlHover=controls.hover;
+                    }
+                    Menu.paintControls(settings.image,controlBase,controls.hover,look,controls.scale,false);
+                });
+            } else if (PageMotion.list(page)) {
+                var gear=new GearKey(page,Menu.isGear(page,control)?control:-1,look);
+                gears().update(gear,()->()->Menu.paintGear(gears.image,page,gear.hover,look));
+                // The springs keep moving, so their positions are read here.
+                switches.update(new SwitchKey(page,switchRevision,look),
+                        ()->PaintTape.record(()->Menu.paintSwitches(switches.image,toggles,look)));
+            }
+        }
+
+        void updateSidebar(Navigation motion) {
+            nav.update(motion.revision(),()->{
+                var look=style;
+                double sub=motion.sub;
+                var child=motion.subOutline();
+                var outline=motion.outline();
+                return ()->{
+                    if (labels==null) {
+                        var art=prepared.get();
+                        labels=art!=null && art.size.equals(size) && art.light==look.light()?art.labels:
+                                new Menu.NavigationArt(nav.image,look);
+                    }
+                    labels.paint(nav.image,sub,child,outline);
+                };
+            });
+        }
+
+        /** Loads the other pages, one at a time, so that switching tabs needs no painting. */
+        void prefetch() {
+            for (int page=0;page<pages.length;page++) {
+                if (page==current || Menu.pageFor(page)!=page) continue;
+                if (pages[page]!=null && pages[page].holds(key(page))) continue;
+                request(page);
+                pages[page].advance(false);
+                return;
+            }
+        }
+
+        /** Catch up at once. Needed only when the window changes under a visible menu. */
+        void finish() {
+            background.advance(true);
+            sheet(current).advance(true);
+            for (var canvas:new Canvas[]{nav,stats,switches,gears,settings,shortcut,blur,iconCanvas})
+                if (canvas!=null) canvas.finish();
+        }
+
+        void release() {
+            background.release();
+            for (var page:pages) if (page!=null) page.release();
+            for (var canvas:new Canvas[]{nav,stats,switches,gears,settings,shortcut,blur})
+                if (canvas!=null) canvas.release();
+        }
+    }
+
+    MenuTextures(TextureManager manager,Size size) {
+        this.manager=manager;
+        this.size=size;
+        iconCanvas=canvas("icon",80,80);
+        icon=iconCanvas.slot;
+        hover=hoverMask(Menu.HOME);
+        subHover=hoverMask(Menu.WORLD);
+    }
+
+    private BufferedImage image(int w,int h) { return size.image(w,h); }
+    private Canvas canvas(String name,int w,int h) { return new Canvas(name,size.width(w),size.height(h)); }
+
+    boolean matches(Size other) { return size.equals(other); }
+    /** Call once per frame, before the updates. */
+    void beginFrame(boolean waiting) { allowance=waiting?URGENT:QUIET; }
+    Palette palette(boolean isLight) {
+        if (isLight && light==null) light=new Palette("light");
+        if (!isLight && dark==null) dark=new Palette("dark");
+        return isLight?light:dark;
+    }
+    void invalidateSwitches() { switchRevision++; }
+
+    void updateIcon(double progress) {
+        iconCanvas.update(progress,()->()->Menu.paintThemeButton(iconCanvas.image,progress));
+    }
+
+    // Small flat masks, painted once.
+    private Slot hoverMask(int link) {
+        var r=Menu.linkBounds(link);
+        var mask=image(r.width,r.height);
+        Menu.paintHover(mask,link);
+        return mask("hover_"+link,mask);
+    }
+
+    private Slot mask(String name,BufferedImage image) {
+        int w=image.getWidth(),h=image.getHeight();
+        var slot=new Slot(name,w,h);
+        var bytes=PixelPatch.pack(PixelPatch.argb(image),w,0,0,w,h);
+        try { slot.upload(bytes,0,0,w,h); }
+        finally { MemoryUtil.memFree(bytes); }
+        return slot;
+    }
+
+    Identifier hover(int link) {
+        return (Menu.subLink(link)?subHover:hover).id;
+    }
+
+    private static final class Hint {
+        final Menu.Row row;
+        final Appearance style;
+        volatile int height;
+        Hint(Menu.Row row,Appearance style) { this.row=row; this.style=style; }
+    }
+    private Canvas hintCanvas;
+    private Hint hint;
+    /** Painted during the dwell time. Null until this description is ready. */
+    Identifier hint(Menu.Row row,Appearance style) {
+        if (hintCanvas==null) hintCanvas=new Canvas("feature_hint",FeatureHint.WIDTH*3/2,FeatureHint.MAX_HEIGHT*3/2);
+        if (hint==null || hint.row!=row || !hint.style.equals(style)) hint=new Hint(row,style);
+        var card=hint;
+        hintCanvas.update(card,()->()->card.height=FeatureHint.paint(hintCanvas.image,row,style));
+        return card==hintCanvas.shown?hintCanvas.slot.id:null;
+    }
+    int hintHeight() { return hint.height; }
+
+    private record DialogKey(TrackerDialog.Widget widget,int width,int height,int world,int preview,int hover,int scale,
+                             Appearance style) {}
+    private Canvas dialogCanvas;
+    private DialogKey dialogKey;
+    /** True when the texture shows this widget. */
+    boolean tracker(TrackerDialog dialog,Appearance style) {
+        int w=size.width(dialog.textureWidth()),h=size.height(dialog.textureHeight());
+        if (dialogCanvas==null || dialogCanvas.image.getWidth()!=w || dialogCanvas.image.getHeight()!=h) {
+            if (dialogCanvas!=null) dialogCanvas.release();
+            dialogCanvas=new Canvas("tracker_settings",w,h);
+        }
+        dialogKey=new DialogKey(dialog.widget(),dialog.width(),dialog.height(),dialog.worldRevision,dialog.preview.revision,
+                dialog.hover==TrackerDialog.MOVE?-1:dialog.hover,dialog.scale(),style);
+        dialogCanvas.update(dialogKey,()->PaintTape.record(()->Menu.paintTrackerDialog(dialogCanvas.image,dialog,style)));
+        return dialogCanvas.shown instanceof DialogKey k && k.widget==dialog.widget();
+    }
+    boolean trackerCurrent() { return dialogKey.equals(dialogCanvas.shown); }
+    int trackerHeight() { return ((DialogKey)dialogCanvas.shown).height; }
+    void finishTracker() { dialogCanvas.finish(); }
+    Identifier tracker() { return dialogCanvas.slot.id; }
+
+    private record BoardKey(int revision,Appearance style) {}
+    private record MorphKey(List<Integer> keys,boolean hot,Appearance style) {}
+    private Canvas keyboardCanvas,morphCanvas;
+    private Slot keyHighlight;
+    private boolean boardCurrent;
+    /** Paints the board and the pieces of its opening animation. True when both exist. */
+    boolean keyboard(ShortcutDialog dialog,Appearance style,boolean hot) {
+        if (keyboardCanvas==null) {
+            keyboardCanvas=canvas("shortcut_dialog",ShortcutDialog.W,ShortcutDialog.H);
+            morphCanvas=new Canvas("shortcut_morph",ShortcutArt.MORPH_W*2,ShortcutArt.MORPH_H*2);
+            var mask=new BufferedImage(96,96,BufferedImage.TYPE_INT_ARGB);
+            Menu.render(mask,96,96,style,m->{
+                m.g.setColor(java.awt.Color.WHITE);
+                m.g.fillRoundRect(0,0,96,96,20,20);
+            });
+            keyHighlight=mask("shortcut_hover",mask);
+        }
+        var key=new BoardKey(dialog.revision,style);
+        keyboardCanvas.update(key,()->PaintTape.record(()->ShortcutArt.paint(keyboardCanvas.image,style,dialog)));
+        boardCurrent=key.equals(keyboardCanvas.shown);
+        var morph=new MorphKey(MenuKey.current(),hot,style);
+        morphCanvas.update(morph,()->()->ShortcutArt.paintMorph(morphCanvas.image,style,morph.keys,hot));
+        return keyboardCanvas.shown!=null && morphCanvas.shown!=null;
+    }
+    boolean keyboardCurrent() { return boardCurrent; }
+    Identifier keyboard() { return keyboardCanvas.slot.id; }
+    Identifier keyHighlight() { return keyHighlight.id; }
+    Identifier keyboardMorph() { return morphCanvas.slot.id; }
+
+    private record PickerKey(int revision,boolean light) {}
+    private Canvas pickerCanvas;
+    // Render thread: the state recorded into the cached background.
+    private BufferedImage pickerBase;
+    private double pickerHue=-1;
+    private boolean pickerLight;
+    private int pickerHeader;
+    /** True when the texture shows the latest state of the picker. */
+    boolean picker(ColorPicker picker,Appearance style) {
+        if (pickerCanvas==null) {
+            pickerCanvas=canvas("picker",ColorPicker.W,ColorPicker.H);
+            pickerBase=image(ColorPicker.W,ColorPicker.H);
+        }
+        var key=new PickerKey(picker.revision,style.light());
+        pickerCanvas.update(key,()->PaintTape.record(()->{
+            int header=picker.hover==ColorPicker.CLOSE || picker.hover==ColorPicker.RESET || picker.hover==ColorPicker.MOVE ? picker.hover : -1;
+            if (pickerHue!=picker.hue || pickerLight!=style.light() || header!=pickerHeader) {
+                Menu.paintPickerBackground(pickerBase,picker,style);
+                pickerHue=picker.hue;
+                pickerLight=style.light();
+                pickerHeader=header;
+            }
+            Menu.paintPickerFields(pickerCanvas.image,pickerBase,picker,style);
+        }));
+        return key.equals(pickerCanvas.shown);
+    }
+    Identifier picker() { return pickerCanvas.slot.id; }
+
+    private record InputKey(String text,int caret,int anchor,double focus,Appearance style) {}
+    private Canvas inputCanvas,cursorCanvas;
+    /** Null until the field has been painted once. */
+    Identifier input(MenuSearch search,Appearance style,int blink) {
+        if (inputCanvas==null) inputCanvas=canvas("input",456,56);
+        double focus=search.focusAmount();
+        var key=new InputKey(search.query,search.caret,search.anchor,focus,style);
+        inputCanvas.update(key,()->PaintTape.record(()->Menu.paintInput(inputCanvas.image,style,search,focus,
+                focus==1?0:blink/255.0)));
+        if (focus==1) {
+            if (cursorCanvas==null) cursorCanvas=canvas("input_cursor",456,56);
+            cursorCanvas.update(key,()->PaintTape.record(()->Menu.paintInput(cursorCanvas.image,style,search,1,1)));
+        }
+        if (inputCanvas.shown==null) return null;
+        var withCursor=blinkingInput();
+        return blink==255 && withCursor!=null?withCursor:inputCanvas.slot.id;
+    }
+
+    /** The same field with its caret. Null while the focus animation draws the caret itself. */
+    Identifier blinkingInput() {
+        return inputCanvas.shown instanceof InputKey field && field.focus==1 && cursorCanvas!=null
+                && cursorCanvas.shown!=null?cursorCanvas.slot.id:null;
+    }
+
+    private Canvas frameCanvas,glintCanvas,badgeCanvas;
+    // Artwork thread only.
+    private BufferedImage badgeBase;
+    private BadgeKey badgeShown;
+    private record BadgeKey(int accent,int percent,int width,int height,Appearance style) {
+        boolean sameBase(BadgeKey other) { return other!=null && accent==other.accent && style.light()==other.style.light(); }
+    }
+
+    /** True when the frame, its glint and the readout are painted. */
+    boolean scaleFrame(Appearance style,int accent,int percent,int width,int height) {
+        if (frameCanvas==null) {
+            frameCanvas=new Canvas("scale_frame",Menu.FRAME_TILE,Menu.FRAME_TILE);
+            glintCanvas=new Canvas("scale_glint",Menu.GLINT_W,Menu.GLINT_H);
+            badgeCanvas=canvas("scale_badge",Menu.BADGE_W,Menu.BADGE_H);
+        }
+        boolean ready=frameCanvas.update("frame",()->()->Menu.paintScaleFrame(frameCanvas.image));
+        ready&=glintCanvas.update("glint",()->()->Menu.paintScaleGlint(glintCanvas.image));
+        var key=new BadgeKey(accent,percent,width,height,style);
+        ready&=badgeCanvas.update(key,()->()->{
+            if (badgeBase==null) badgeBase=image(Menu.BADGE_W,Menu.BADGE_H);
+            if (!key.sameBase(badgeShown)) Menu.paintBadgeBackground(badgeBase,style,accent);
+            badgeShown=key;
+            Menu.paintScaleBadge(badgeCanvas.image,badgeBase,style,percent,width,height);
+        });
+        return ready;
+    }
+    Identifier scaleFrame() { return frameCanvas.slot.id; }
+    Identifier scaleGlint() { return glintCanvas.slot.id; }
+    Identifier scaleBadge() { return badgeCanvas.slot.id; }
+
+    private final java.util.Map<Integer,Canvas> highlights=new java.util.HashMap<>();
+    /** Null until painted. */
+    Identifier resultHighlight(int width,int height) {
+        int key=(width<<16)|height;
+        var canvas=highlights.computeIfAbsent(key,k->canvas("search_highlight_"+width+"x"+height,width,height));
+        boolean ready=canvas.update(key,()->()->Menu.paintResultHighlight(canvas.image,width,height));
+        return ready?canvas.slot.id:null;
+    }
+
+    private record ResultKey(int revision,boolean light) {}
+    private Canvas resultCanvas;
+    /** Null until painted. */
+    Identifier results(MenuSearch search,Appearance style) {
+        if (resultCanvas==null) resultCanvas=canvas("results",MenuSearch.WIDTH,MenuSearch.HEIGHT);
+        boolean ready=resultCanvas.update(new ResultKey(search.revision,style.light()),
+                ()->PaintTape.record(()->Menu.paintResults(resultCanvas.image,style,search)));
+        return ready?resultCanvas.slot.id:null;
+    }
+
+    @Override public void close() {
+        for (var canvas:new Canvas[]{badgeCanvas,glintCanvas,frameCanvas,inputCanvas,cursorCanvas,resultCanvas,hintCanvas,
+                pickerCanvas,keyboardCanvas,dialogCanvas,morphCanvas,iconCanvas}) if (canvas!=null) canvas.release();
+        highlights.values().forEach(Canvas::release);
+        if (keyHighlight!=null) keyHighlight.release();
+        if (dark!=null) dark.release();
+        if (light!=null) light.release();
+        hover.release();
+        subHover.release();
+    }
+}

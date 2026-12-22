@@ -1,0 +1,153 @@
+package nova.visuals;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Properties;
+import net.minecraft.client.Minecraft;
+
+/** The position is the normalized centre of the card, independent of GUI scale. */
+final class HudSettings {
+    static final int MIN=50,MAX=200,STEP=5;
+    private static final Path CONFIG=Minecraft.getInstance().gameDirectory.toPath().resolve("config");
+    private static final Path FILE=CONFIG.resolve("nova-visuals-hud.properties");
+    static final MenuState menu=new MenuState();
+    private static int size=100,blur=60,menuOpacity=98;
+    enum Dock { TOP, BOTTOM, FREE }
+    private static boolean tracking,armor,inventory;
+    static final double INVENTORY_X=.81,INVENTORY_Y=.37;
+    private static double inventoryX=INVENTORY_X,inventoryY=INVENTORY_Y;
+    private static int inventoryScale=100;
+    private static Dock armorDock=Dock.BOTTOM;
+    private static double armorX=.76,armorY=.5;
+    private static int armorScale=100;
+    private static double x=.5,y=.68;
+    private static Appearance style=Appearance.load(CONFIG.resolve("nova-visuals.properties"));
+
+    static {
+        if (Files.isRegularFile(FILE)) {
+            var values=new Properties();
+            try (var in=Files.newInputStream(FILE)) {
+                values.load(in);
+                menu.load(values);
+                for (var effect:WorldEffect.values()) effect.load(values);
+                Aurora.load(values);
+                FogPanel.load(values);
+                Trails.load(values);
+                Auras.load(values);
+                JumpPulse.load(values);
+                Constellations.load(values);
+                Hands.load(values);
+                BlockOutline.load(values);
+                ArrowPanel.load(values);
+                PotionHud.load(values);
+                Minimap.load(values);
+                inventory=Boolean.parseBoolean(values.getProperty("inventory","false"));
+                inventoryScale(Integer.parseInt(values.getProperty("inventoryScale","100")));
+                inventoryPosition(Double.parseDouble(values.getProperty("inventoryX",Double.toString(INVENTORY_X))),
+                                  Double.parseDouble(values.getProperty("inventoryY",Double.toString(INVENTORY_Y))));
+                tracking=Boolean.parseBoolean(values.getProperty("enemyTracker","false"));
+                armor=Boolean.parseBoolean(values.getProperty("armorInfo","false"));
+                String previous=Boolean.parseBoolean(values.getProperty("armorTop","false"))?"TOP":"BOTTOM";
+                armorDock=switch(values.getProperty("armorDock",previous)) {
+                    case "TOP" -> Dock.TOP;
+                    case "FREE" -> Dock.FREE;
+                    default -> Dock.BOTTOM;
+                };
+                armorY(Double.parseDouble(values.getProperty("armorY","0.5")));
+                armorX(Double.parseDouble(values.getProperty("armorX","0.76")));
+                armorScale(Integer.parseInt(values.getProperty("armorScale","100")));
+                blur(Integer.parseInt(values.getProperty("widgetBlur","60")));
+                if (values.containsKey("menuOpacity")) menuOpacity(Integer.parseInt(values.getProperty("menuOpacity")));
+                scale(Integer.parseInt(values.getProperty("scale","100")));
+                position(Double.parseDouble(values.getProperty("x","0.5")),
+                         Double.parseDouble(values.getProperty("y","0.68")));
+            } catch (IOException | IllegalArgumentException e) {
+                System.err.println("[Nova Visuals] Invalid HUD settings: "+e);
+            }
+        }
+    }
+
+    static boolean playerArrows() { return ArrowPanel.enabled; }
+    static boolean blockOutline() { return BlockOutline.enabled; }
+    static boolean hands() { return Hands.enabled; }
+    static boolean fog() { return FogPanel.enabled; }
+    static boolean active(WorldEffect effect) { return effect.enabled; }
+    static boolean enabled() { return tracking; }
+    static void enabled(boolean value) {
+        tracking=value;
+        if (!value) EnemyTracker.reset();
+    }
+    static boolean inventory() { return inventory; }
+    static void inventory(boolean value) { inventory=value; }
+    static int inventoryScale() { return inventoryScale; }
+    static void inventoryScale(int value) { inventoryScale=Math.clamp(value,MIN,MAX); }
+    static double inventoryX() { return inventoryX; }
+    static double inventoryY() { return inventoryY; }
+    static void inventoryPosition(double x,double y) {
+        if (Double.isFinite(x) && Double.isFinite(y)) {
+            inventoryX=Math.clamp(x,0,1);
+            inventoryY=Math.clamp(y,0,1);
+        }
+    }
+    static boolean armor() { return armor; }
+    static void armor(boolean value) { armor=value; }
+    static Dock armorDock() { return armorDock; }
+    static void armorDock(Dock dock) { armorDock=dock; }
+    static double armorY() { return armorY; }
+    static void armorY(double value) { if (Double.isFinite(value)) armorY=Math.clamp(value,0,1); }
+    static double armorX() { return armorX; }
+    static void armorX(double value) { if (Double.isFinite(value)) armorX=Math.clamp(value,0,1); }
+    static int armorScale() { return armorScale; }
+    static void armorScale(int value) { armorScale=Math.clamp(value,MIN,MAX); }
+    static int menuOpacity() { return menuOpacity; }
+    static void menuOpacity(int value) { menuOpacity=Math.clamp(value,0,100); }
+    static int blur() { return blur; }
+    static void blur(int value) { blur=Math.clamp(value,0,100); }
+    static int scale() { return size; }
+    static void scale(int value) { size=Math.clamp(value,MIN,MAX); }
+    static Appearance style() { return style; }
+    static void style(Appearance value) { style=value; }
+    static double x() { return x; }
+    static double y() { return y; }
+    static void position(double cx,double cy) {
+        if (Double.isFinite(cx) && Double.isFinite(cy)) {
+            x=Math.clamp(cx,0,1);
+            y=Math.clamp(cy,0,1);
+        }
+    }
+
+    static void save() {
+        var values=new Properties();
+        menu.save(values);
+        for (var effect:WorldEffect.values()) effect.save(values);
+        Aurora.save(values);
+        FogPanel.save(values);
+        Trails.save(values);
+        Auras.save(values);
+        JumpPulse.save(values);
+        Constellations.save(values);
+        Hands.save(values);
+        BlockOutline.save(values);
+        ArrowPanel.save(values);
+        PotionHud.save(values);
+        Minimap.save(values);
+        values.setProperty("enemyTracker",Boolean.toString(tracking));
+        values.setProperty("inventory",Boolean.toString(inventory));
+        values.setProperty("inventoryScale",Integer.toString(inventoryScale));
+        values.setProperty("inventoryX",Double.toString(inventoryX));
+        values.setProperty("inventoryY",Double.toString(inventoryY));
+        values.setProperty("armorInfo",Boolean.toString(armor));
+        values.setProperty("armorDock",armorDock.name());
+        values.setProperty("armorY",Double.toString(armorY));
+        values.setProperty("armorX",Double.toString(armorX));
+        values.setProperty("armorScale",Integer.toString(armorScale));
+        values.setProperty("menuOpacity",Integer.toString(menuOpacity));
+        values.setProperty("widgetBlur",Integer.toString(blur));
+        values.setProperty("scale",Integer.toString(size));
+        values.setProperty("x",Double.toString(x));
+        values.setProperty("y",Double.toString(y));
+        SettingsFile.save(FILE,values,"Nova Visuals HUD","[Nova Visuals] Cannot save HUD layout: ");
+    }
+}

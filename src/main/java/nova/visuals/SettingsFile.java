@@ -1,0 +1,42 @@
+package nova.visuals;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.util.Properties;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+
+/** Settings reach the disk on their own thread. A newer version replaces one still waiting. */
+public final class SettingsFile {
+    private record Version(Properties values,String title,String error) {}
+    private static final ConcurrentHashMap<Path,Version> waiting=new ConcurrentHashMap<>();
+
+    static { Runtime.getRuntime().addShutdownHook(new Thread(SettingsFile::writeAll,"Nova settings exit")); }
+
+    private SettingsFile() {}
+
+    /** The properties must not change afterwards. */
+    static void save(Path file,Properties values,String title,String error) {
+        if (waiting.put(file,new Version(values,title,error))==null) Workers.FILES.execute(SettingsFile::writeAll);
+    }
+
+    private static synchronized void writeAll() {
+        for (var file:waiting.keySet()) {
+            var version=waiting.remove(file);
+            if (version==null) continue;
+            try {
+                Files.createDirectories(file.getParent());
+                Path tmp=file.resolveSibling(file.getFileName()+".tmp");
+                try (var out=Files.newOutputStream(tmp)) { version.values.store(out,version.title); }
+                Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException e) {
+                System.err.println(version.error+e);
+            }
+        }
+    }
+
+    /** Returns once everything saved so far is on disk. */
+    public static void flush() { writeAll(); }
+}

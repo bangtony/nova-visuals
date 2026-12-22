@@ -1,0 +1,10 @@
+# Build output and test game folders. Only the check scripts named in AGENTS.md are kept.
+build/*
+!build/smoke/
+build/smoke/*
+!build/smoke/Run-Nova*.ps1
+!build/smoke/Run-Arena.ps1
+!build/smoke/NovaShotDiff.java
+logs/
+*.class
+hs_err_pid*

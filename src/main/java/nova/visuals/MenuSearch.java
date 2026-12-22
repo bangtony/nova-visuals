@@ -1,0 +1,154 @@
+package nova.visuals;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Locale;
+import java.util.regex.Pattern;
+
+/** Search state lives only as long as the menu. All times are render-clock nanoseconds. */
+final class MenuSearch {
+    static final int WIDTH=510, HEADER=76, TOP=220, HEIGHT=Menu.SETTINGS_Y-TOP-16;
+    record Hit(int page,int index,String name,String keywords) {
+        Hit { keywords=normalize(keywords); }
+        boolean world() { return page==Menu.VISUALS; }
+        int cell() { return page==Menu.SETTINGS?(index==2?-1:index>2?index-1:index):index; }
+        int height() { return cell()<0?190:Menu.CELL_H; }
+        int top() { return cell()<0?Menu.SHORTCUT_Y:Menu.cellY(cell()); }
+    }
+
+    private static final Pattern SEPARATORS=Pattern.compile("[\\s_-]+");
+    private static final List<Hit> index=buildIndex();
+    List<Hit> results=List.of();
+    String query="";
+    int caret, anchor, revision;
+    int selected=-1;
+    boolean focused;
+    private boolean showing;
+    private long last,blink,entered;
+    private double focusTime,listTime;
+    private int pointerX=-1,pointerY=-1;
+
+    private static List<Hit> buildIndex() {
+        var index=new ArrayList<Hit>();
+        String[] aliases={"частинки частицы sparks snow rise drift",
+                "aurora vortex mist skybox aura galaxy night space stars небо скайбокс аура туманність космос зорі зірки звезды",
+                "fog haze horizon mist density wind sunset туман імла дымка густина вітер захід"};
+        for(int i=0;i<Menu.WORLD_COUNT;i++)
+            index.add(new Hit(Menu.VISUALS,i,Menu.rowName(i),Menu.rowDetail(i)+" "+aliases[i]+" world visuals"));
+        index.add(new Hit(Menu.PLAYERS,0,"Trails","visuals players ribbon helix sparks wave rainbow gradient слід сліди шлейф трейли хвіст след трейлы"));
+        index.add(new Hit(Menu.PLAYERS,1,"Auras","visuals players eclipse inferno sanctum tempest sakura aegis fire lightning shield aura аура аури ауры полум’я блискавки сакура щит"));
+        index.add(new Hit(Menu.PLAYERS,2,"Jump Pulse","visuals players ripple mosaic solar vortex lotus runes jump landing circle wave blocks стрибок стрибки приземлення хвиля пульс коло прыжок приземление волна"));
+        index.add(new Hit(Menu.FIRST_PERSON,2,"Player Arrows","visuals first person direction indicator pointer smooth follow стрілки напрямок гравці стрелки игроки"));
+        index.add(new Hit(Menu.FIRST_PERSON,1,"Block Outline","visuals first person block highlight glow обводка блока контур підсвічування подсветка"));
+        index.add(new Hit(Menu.FIRST_PERSON,0,"Hands","visuals first person customization knife knives karambit tanto stiletto spin руки ножі ніж керамбіт карамбит"));
+        index.add(new Hit(Menu.SETTINGS,0,"Menu scale","window size resize розмір масштаб размер вікно settings"));
+        index.add(new Hit(Menu.SETTINGS,1,"Accent color","palette colour акцент колір палітра цвет палитра settings"));
+        index.add(new Hit(Menu.SETTINGS,2,"Menu shortcut","hotkey keybind keyboard controls bind shortcuts клавіша бінд кнопка клавиатура settings"));
+        index.add(new Hit(Menu.SETTINGS,4,"Menu opacity","background transparency topography glass settings прозорість непрозорість фон топографія прозрачность"));
+        index.add(new Hit(Menu.SETTINGS,3,"Widget blur","blur glass hud widgets settings блюр розмиття скло размытие"));
+        index.add(new Hit(Menu.HUD,0,Menu.hudName(0),"hud player items slots hotbar backpack inventory інвентар хотбар предмети рюкзак инвентарь"));
+        index.add(new Hit(Menu.COMBAT,0,Menu.combatName(0),"combat pvp бій бой target health hp player ворог противник гравець здоров'я ціль хп цель враг трекер"));
+        index.add(new Hit(Menu.COMBAT,1,Menu.combatName(1),"combat pvp visuals stars lines hit kill fight astral nebula zodiac сузір'я сузір’я зірки зорі удар бій перемога созвездия звезды"));
+        index.add(new Hit(Menu.HUD,1,Menu.hudName(1),"hud player armor armour equipment durability helmet boots leggings chestplate броня броні міцність прочность"));
+        index.add(new Hit(Menu.HUD,2,Menu.hudName(2),"hud player potions potion effects timers buffs зілля ефекти таймер зелья эффекты"));
+        index.add(new Hit(Menu.HUD,3,Menu.hudName(3),"hud map compass terrain navigation мапа мінікарта карта миникарта компас навігація"));
+        index.add(new Hit(Menu.COMBAT,2,Menu.combatName(2),"combat enemy tracker scale resize розмір масштаб размер віджет виджет"));
+        index.add(new Hit(Menu.COMBAT,3,Menu.combatName(3),"combat enemy tracker edit layout move position перемістити позиція віджет виджет"));
+        return List.copyOf(index);
+    }
+
+    static boolean field(double x,double y) { return x>=25 && x<505 && y>=130 && y<205; }
+    void focus(long now) {
+        if (!focused) {
+            query="";
+            caret=anchor=0;
+            focused=true;
+            last=now;
+        }
+        blink=now;
+    }
+    void blur() {
+        focused=false;
+        showing=false;
+    }
+    boolean visible() { return focused || focusTime>0 || listTime>0; }
+    boolean coversLinks() { return showing || listTime>0; }
+    double focusAmount() { return ThemeTransition.radiusFraction(focusTime); }
+    double listAmount() { return listTime*listTime*(3-2*listTime); }
+    double itemAmount(int i,long now) {
+        return ThemeTransition.radiusFraction(Math.clamp(((now-entered)*1e-6-i*27)/245,0.0,1.0));
+    }
+    double cursor(long now) {
+        return Math.clamp(.5+2*Math.cos((now-blink)*1e-9*2*Math.PI),0.0,1.0);
+    }
+    void advance(long now,int x,int y) {
+        double dt=(now-last)*1e-6;
+        last=now;
+        focusTime=Math.clamp(focusTime+dt/(focused?215:-185),0.0,1.0);
+        listTime=Math.clamp(listTime+dt/(showing?150:-145),0.0,1.0);
+        if (!focused && focusTime==0) { query=""; caret=anchor=0; }
+        if (pointerX!=x || pointerY!=y) {
+            pointerX=x; pointerY=y;
+            select(hit(x,y));
+        }
+    }
+    private void select(int index) {
+        if (selected==index) return;
+        selected=index;
+        revision++;
+    }
+    int rowHeight() { return Math.min(100,(HEIGHT-HEADER)/Math.max(1,results.size())); }
+    int hit(double x,double y) {
+        if (!showing || x<25 || x>=505 || y<TOP+HEADER) return -1;
+        int i=(int)(y-TOP-HEADER)/rowHeight();
+        return i<results.size()?i:-1;
+    }
+    // Enter can open the first match without pre-highlighting it.
+    Hit current() { return showing && !results.isEmpty()?results.get(Math.max(0,selected)):null; }
+    void step(int direction) {
+        if (!showing || results.isEmpty()) return;
+        if (selected<0) select(direction>0?0:results.size()-1);
+        else select(Math.floorMod(selected+direction,results.size()));
+    }
+    void move(int to,boolean extend,long now) {
+        caret=to;
+        if (!extend) anchor=caret;
+        blink=now;
+    }
+    int adjacent(int dir) {
+        return dir<0 ? (caret==0?0:query.offsetByCodePoints(caret,-1))
+                     : (caret==query.length()?caret:query.offsetByCodePoints(caret,1));
+    }
+    String selection() { return query.substring(Math.min(anchor,caret),Math.max(anchor,caret)); }
+    void erase(int dir,long now) {
+        if (anchor==caret) anchor=adjacent(dir);
+        insert("",now);
+    }
+    void insert(String value,long now) {
+        int a=Math.min(anchor,caret), b=Math.max(anchor,caret);
+        int available=64-query.codePointCount(0,a)-query.codePointCount(b,query.length());
+        StringBuilder clean=new StringBuilder();
+        value.codePoints().filter(c->!Character.isISOControl(c)).limit(available).forEach(clean::appendCodePoint);
+        query=query.substring(0,a)+clean+query.substring(b);
+        move(a+clean.length(),false,now);
+        select(-1);
+        String key=normalize(query);
+        if (key.isEmpty()) { showing=false; return; }
+        var matches=new ArrayList<Hit>();
+        for (var hit:index)
+            if (normalize(hit.name).startsWith(key)) matches.add(hit);
+        for (var hit:index)
+            if (!matches.contains(hit) && normalize(hit.name).contains(key)) matches.add(hit);
+        if (key.length()>=2) for (var hit:index)
+            if (!matches.contains(hit) && hit.keywords.contains(key)) matches.add(hit);
+        if (!showing || !matches.equals(results)) {
+            entered=now;
+            results=matches;
+            revision++;
+        }
+        showing=true;
+    }
+    private static String normalize(String s) {
+        return SEPARATORS.matcher(s.toLowerCase(Locale.ROOT)).replaceAll("");
+    }
+}
