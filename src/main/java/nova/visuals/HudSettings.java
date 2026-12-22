@@ -23,9 +23,12 @@ final class HudSettings {
     private static double armorX=.76,armorY=.5;
     private static int armorScale=100;
     private static double x=.5,y=.68;
-    private static Appearance style=Appearance.load(CONFIG.resolve("nova-visuals.properties"));
+    private static Appearance style;
 
-    static {
+    static { load(); }
+
+    static void load() {
+        style=Appearance.load(CONFIG.resolve("nova-visuals.properties"));
         if (Files.isRegularFile(FILE)) {
             var values=new Properties();
             try (var in=Files.newInputStream(FILE)) {
@@ -38,6 +41,8 @@ final class HudSettings {
                 Auras.load(values);
                 JumpPulse.load(values);
                 Constellations.load(values);
+                Shatter.load(values);
+                PearlHelper.load(values);
                 Hands.load(values);
                 BlockOutline.load(values);
                 ArrowPanel.load(values);
@@ -128,6 +133,8 @@ final class HudSettings {
         Auras.save(values);
         JumpPulse.save(values);
         Constellations.save(values);
+        Shatter.save(values);
+        PearlHelper.save(values);
         Hands.save(values);
         BlockOutline.save(values);
         ArrowPanel.save(values);

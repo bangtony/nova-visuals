@@ -45,14 +45,14 @@ public final class ConstellationsTest {
         swarm(1/60f);
         swarm(1/12f);
         int x=Menu.switchX(1),y=Menu.cellY(1);
-        assert Menu.rowCount(Menu.COMBAT)==2;
+        assert Menu.rowCount(Menu.COMBAT)==4;
         assert "Constellations".equals(Menu.featureAt(Menu.COMBAT,x,y+Menu.SWITCH_Y).title());
         assert Menu.controlAt(Menu.COMBAT,x,y+Menu.ACTION_Y)==Menu.ARMOR_GEAR;
-        for(String query:new String[]{"Constellations","сузір","Widget size","Widget position"}) {
+        for(String query:new String[]{"Constellations","сузір","Shatter","Pearl Helper","перл","Widget size","Widget position"}) {
             var search=new MenuSearch();
             search.insert(query,1L);
             var hit=search.results.getFirst();
-            int index=query.equals("Widget size")?2:query.equals("Widget position")?3:1;
+            int index=query.equals("Shatter")?2:query.equals("Pearl Helper")||query.equals("перл")?3:query.equals("Widget size")?4:query.equals("Widget position")?5:1;
             assert hit.page()==Menu.COMBAT && hit.index()==index:query+" "+hit;
         }
 

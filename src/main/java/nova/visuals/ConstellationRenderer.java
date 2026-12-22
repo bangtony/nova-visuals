@@ -322,7 +322,11 @@ public final class ConstellationRenderer {
 
     /** Stars shine brightly at night and in caves, and only tint the ground in daylight. */
     private static void surroundings(Figure f,LevelRenderState state,float dt) {
-        spot.set(f.x,f.y,f.z);
+        float bright=brightness(level,spot.set(f.x,f.y,f.z),state);
+        f.ambient=f.ambient<0?bright:f.ambient+(bright-f.ambient)*(1-(float)Math.exp(-dt*3));
+    }
+    /** How bright the world is at this place, from 0 to 1. */
+    static float brightness(net.minecraft.client.multiplayer.ClientLevel level,net.minecraft.core.BlockPos spot,LevelRenderState state) {
         var sky=state.skyRenderState;
         float day=0;
         if(sky.skybox==DimensionType.Skybox.OVERWORLD) {
@@ -330,8 +334,7 @@ public final class ConstellationRenderer {
             day*=day*(3-2*day)*(.6f+.4f*sky.rainBrightness);
         }
         float open=level.getBrightness(LightLayer.SKY,spot)/15f*(.27f+.73f*day);
-        float bright=Math.max(open,level.getBrightness(LightLayer.BLOCK,spot)/15f);
-        f.ambient=f.ambient<0?bright:f.ambient+(bright-f.ambient)*(1-(float)Math.exp(-dt*3));
+        return Math.max(open,level.getBrightness(LightLayer.BLOCK,spot)/15f);
     }
 
     private static GpuBuffer write(GpuBuffer buffer,ConstellationFigure shape) {

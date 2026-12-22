@@ -9,7 +9,7 @@ import net.minecraft.client.renderer.CloudRenderer;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
-import nova.visuals.AtmosphericFog;
+import nova.boot.Boot;
 import org.spongepowered.asm.mixin.Final;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -24,7 +24,6 @@ abstract class AtmosphericFogMixin {
     @Shadow @Final private LevelRenderState levelRenderState;
     @Shadow @Final private GameRenderer gameRenderer;
     @Shadow @Final private CloudRenderer cloudRenderer;
-    @Unique private final AtmosphericFog novaVisuals$fog=new AtmosphericFog();
     @Unique private CloudStatus novaVisuals$clouds;
 
     // Classic clouds write depth. Draw them after the fog so that the shader
@@ -32,7 +31,7 @@ abstract class AtmosphericFogMixin {
     @Redirect(method="executeClassicTransparency",at=@At(value="INVOKE",
             target="Lnet/minecraft/client/renderer/CloudRenderer;render(Lnet/minecraft/client/CloudStatus;Lcom/mojang/renderpearl/api/commands/RenderPass;)V"))
     private void novaVisuals$deferClouds(CloudRenderer renderer,CloudStatus status,RenderPass pass) {
-        if (novaVisuals$fog.active(levelRenderState,gameRenderer.mainRenderTarget())) novaVisuals$clouds=status;
+        if (Boot.mod.delaysClouds(levelRenderState,gameRenderer.mainRenderTarget())) novaVisuals$clouds=status;
         else renderer.render(status,pass);
     }
 
@@ -41,8 +40,7 @@ abstract class AtmosphericFogMixin {
             target="Lcom/mojang/renderpearl/api/commands/RenderPass;close()V"))
     private void novaVisuals$drawFog(CallbackInfo ci) {
         var target=gameRenderer.mainRenderTarget();
-        nova.visuals.ConstellationRenderer.lightBlocks(levelRenderState,target);
-        if (novaVisuals$fog.active(levelRenderState,target)) novaVisuals$fog.draw(levelRenderState,target);
+        Boot.mod.surfaces(levelRenderState,target);
         if (novaVisuals$clouds!=null) {
             var status=novaVisuals$clouds;
             novaVisuals$clouds=null;
@@ -53,12 +51,11 @@ abstract class AtmosphericFogMixin {
                 cloudRenderer.render(status,pass);
             }
         }
-        nova.visuals.ConstellationRenderer.drawDeferred(levelRenderState,target);
+        Boot.mod.effects(levelRenderState,target);
     }
 
     @Inject(method={"resetLevelRenderData","close"},at=@At("HEAD"))
     private void novaVisuals$resetFog(CallbackInfo ci) {
         novaVisuals$clouds=null;
-        novaVisuals$fog.reset();
     }
 }

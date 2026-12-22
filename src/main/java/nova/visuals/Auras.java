@@ -18,7 +18,8 @@ final class Auras {
 
     enum Param {
         RADIUS("Radius",65,160,100), SPEED("Speed",0,300,100),
-        OPACITY("Opacity",0,100,90), GLOW("Glow",0,200,100);
+        OPACITY("Opacity",0,100,90), GLOW("Glow",0,200,100),
+        LIGHT("Light on blocks",0,200,100);
 
         final String label,key;
         final int min,max,initial;

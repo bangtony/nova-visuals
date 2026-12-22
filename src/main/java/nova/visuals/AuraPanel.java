@@ -4,7 +4,7 @@ import static nova.visuals.TrailPanel.*;
 
 /** The aura editor shares the player effect controls and their action IDs. */
 final class AuraPanel {
-    static final int HEIGHT=1016, COLORS=681;
+    static final int HEIGHT=1080, COLORS=681;
     static int tileY(int i) { return 238+260*(i/3); }
     static int rowY(int i) { return COLORS+93+64*i; }
     static int hit(double x,double y) {

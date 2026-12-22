@@ -2,6 +2,6 @@
   "required": true,
   "package": "nova.visuals.mixin",
   "compatibilityLevel": "JAVA_25",
-  "client": ["KeyboardMixin", "RespawnStateAccessor", "HandsMixin", "BlockOutlineMixin", "OutlineRenderType", "HandsPassMixin", "MinecraftMixin", "EnemyHudMixin", "EnemyDamageMixin", "TrackerPipelineMixin", "TrackerGearMixin", "TrackerShaderMixin", "TrackerChatMixin", "PracticeHitMixin", "NebulaExtractMixin", "NebulaRendererMixin", "AmbientParticlesMixin", "JumpPulseMixin", "JumpLandingMixin", "AtmosphericFogMixin", "TerrainChangesMixin"],
+  "client": ["KeyboardMixin", "RespawnStateAccessor", "HandsMixin", "BlockOutlineMixin", "OutlineRenderType", "HandsPassMixin", "MinecraftMixin", "EnemyHudMixin", "EnemyDamageMixin", "TrackerPipelineMixin", "TrackerGearMixin", "TrackerShaderMixin", "TrackerChatMixin", "PracticeHitMixin", "NebulaExtractMixin", "NebulaRendererMixin", "AmbientParticlesMixin", "JumpPulseMixin", "JumpLandingMixin", "ModelPartAccessor", "ShatterEntityMixin", "ShatterModelMixin", "ShatterPoofMixin", "ShatterProjectionMixin", "PearlThrownMixin", "AtmosphericFogMixin", "TerrainChangesMixin", "OverlayMixin", "MouseMixin", "PipelineCacheAccessor", "PipelinesAccessor", "RenderSystemAccessor"],
   "injectors": { "defaultRequire": 1 }
 }

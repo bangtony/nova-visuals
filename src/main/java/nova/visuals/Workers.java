@@ -9,7 +9,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 /** Background threads of the mod. They end after a while without work. */
 final class Workers {
     /** One thread each, so that jobs of one owner never overlap. */
-    static final ExecutorService ART=pool("Nova menu artwork",1), PAGES=pool("Nova menu pages",1), FILES=pool("Nova settings",1);
+    static final ExecutorService ART=pool("Nova menu artwork",1), PAGES=pool("Nova menu pages",1), FILES=pool("Nova settings",1),
+            NET=pool("Nova updates",1);
     /** Leaves cores for the render thread, the server and the game's own chunk builders. */
     static final int COUNT=Math.clamp(Runtime.getRuntime().availableProcessors()/2-1,1,6);
     static final ExecutorService POOL=pool("Nova worker",COUNT);

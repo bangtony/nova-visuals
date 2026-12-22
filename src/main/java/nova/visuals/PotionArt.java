@@ -21,6 +21,15 @@ final class PotionArt extends DynamicTexture {
     private PotionArt() {
         super("Nova effect timers",W*3,H*3,false);
         sampler=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+        getPixels().getPixelBytes().order(ByteOrder.BIG_ENDIAN).asIntBuffer().put(Painted.RGBA);
+        Minecraft.getInstance().getTextureManager().register(ID,this);
+        upload();
+    }
+    /** Painted once. */
+    private static final class Painted { static final int[] RGBA=paint(); }
+    /** Background thread. */
+    static void warmUp() { Painted.RGBA.clone(); }
+    private static int[] paint() {
         var image=new BufferedImage(W*3,H*3,BufferedImage.TYPE_INT_ARGB_PRE);
         var g=image.createGraphics();
         try {
@@ -37,9 +46,7 @@ final class PotionArt extends DynamicTexture {
         } finally { g.dispose(); }
         int[] pixels=((DataBufferInt)image.getRaster().getDataBuffer()).getData();
         for(int i=0;i<pixels.length;i++) pixels[i]=Integer.rotateLeft(pixels[i],8);
-        getPixels().getPixelBytes().order(ByteOrder.BIG_ENDIAN).asIntBuffer().put(pixels);
-        Minecraft.getInstance().getTextureManager().register(ID,this);
-        upload();
+        return pixels;
     }
 
     static void release() {

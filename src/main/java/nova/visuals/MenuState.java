@@ -68,7 +68,7 @@ final class MenuState {
         catch(IllegalArgumentException invalid) { return; }
         int owner=switch(widget) {
             case SKY,PARTICLES,FOG -> Menu.VISUALS;
-            case ENEMY,CONSTELLATIONS -> Menu.COMBAT;
+            case ENEMY,CONSTELLATIONS,SHATTER,PEARL -> Menu.COMBAT;
             case INVENTORY,ARMOR,POTIONS,MINIMAP -> Menu.HUD;
             case TRAILS,AURAS,JUMP_PULSE -> Menu.PLAYERS;
             case HANDS,OUTLINE,ARROWS -> Menu.FIRST_PERSON;
@@ -76,7 +76,7 @@ final class MenuState {
         if(page()!=owner) return;
         panel.restore(widget,number("left",695),number("top",192),number("auroraTab",0));
         panel.fogTab=Math.clamp(number("fogTab",0),0,1);
-        if((panel.outline() || panel.arrows()) && stop==0
+        if((panel.outline() || panel.arrows() || panel.pearl()) && stop==0
                 || panel.fog() && stop>=0 && stop<FogPanel.colors.length
                 || panel.playerEffect() && (stop==0 || stop==1)
                 || panel.effect()!=null && stop==-1

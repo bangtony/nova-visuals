@@ -48,7 +48,7 @@ The main thread draws the frame, so any extra work in it immediately eats FPS. O
 - Draw the heavy part that does not depend on the camera into a separate texture, and update it only when the change is already visible. The aurora field works this way.
 - Leave the shader as early as possible: drop an empty pixel through `discard`, and do not compute expensive noise where its contribution is smaller than one step of 8-bit color. Check that this has not changed the picture.
 - Blur once per frame for all widgets through `TrackerGlass`, and only within the cards. Do not add a second blur pass.
-- Register every new `RenderPipeline` in `TrackerPipelineMixin`, so that it does not compile in the middle of the game.
+- Add every new `RenderPipeline` to `Core.pipelines`, so that it does not compile in the middle of the game.
 - Depth is reversed here (closer means larger). Check device capabilities through `getDeviceInfo()` and leave a fallback path.
 
 ### What to do: textures, buffers, memory
@@ -100,6 +100,12 @@ Measure only the new feature and what it touches. This is part of the targeted c
 6. Compare looks with screenshots of the same state: `Run-NovaCheck.ps1` for the world, the `shots` scene for the menu, `java build/smoke/NovaShotDiff.java <screenshot folder> <old tag> <new tag> x y w h <tolerance>` for pixels (it skips the lower left corner with the FPS counter). Capture an animation in the same phase, and wait for loading to finish. Otherwise the difference means nothing.
 7. Run only one measurement at a time. The user's game must be closed during it. Their profile is read-only.
 8. Make sure the scenario really did what it was supposed to: the clicks worked, the panel opened, the effect is visible in the screenshot.
+
+### Updates without a restart
+
+- Mixins and `nova.boot` stay in the game until it closes. They only call `Boot.mod`, and all logic lives behind the `Hooks` interface in `Core`. A release that changes a mixin or `nova.boot` still installs itself, but turns on only after a restart. Do not touch them without need.
+- A new version replaces the old one in a running game. Whatever a class holds outside itself (graphics card objects, shutdown hooks, files, threads) must be released in `Core.leave`.
+- Check a change here with `build/smoke/Run-NovaUpdate.ps1`.
 
 ### Before finishing
 

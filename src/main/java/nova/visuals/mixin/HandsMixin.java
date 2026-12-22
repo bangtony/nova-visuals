@@ -5,7 +5,7 @@ import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import net.minecraft.world.entity.HumanoidArm;
-import nova.visuals.Hands;
+import nova.boot.Boot;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
@@ -20,7 +20,7 @@ abstract class HandsMixin {
     @Inject(method="renderPlayerArm",at=@At("HEAD"),cancellable=true)
     private void novaVisuals$grip(PoseStack stack,SubmitNodeCollector nodes,int light,float equip,
             float swing,HumanoidArm arm,PlayerRenderState player,CallbackInfo ci) {
-        var pose=Hands.pose(stack,light,equip,swing,arm,player);
+        var pose=Boot.mod.handPose(stack,light,equip,swing,arm,player);
         if (pose==null) return;
         stack.pushPose();
         stack.mulPose(pose);
@@ -28,7 +28,7 @@ abstract class HandsMixin {
         stack.popPose();
         if (player.firstPersonHandsAndItems.offHandItem.isEmpty()) {
             stack.pushPose();
-            stack.mulPose(Hands.supportPose());
+            stack.mulPose(Boot.mod.supportPose());
             renderPlayerHand(stack,nodes,light,arm==HumanoidArm.RIGHT?HumanoidArm.LEFT:HumanoidArm.RIGHT,player);
             stack.popPose();
         }

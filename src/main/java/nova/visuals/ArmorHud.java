@@ -7,6 +7,7 @@ import java.awt.*;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
 import java.nio.ByteOrder;
+import java.util.concurrent.atomic.AtomicReference;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.ChatScreen;
@@ -128,6 +129,8 @@ public final class ArmorHud {
     }
 
     private static final HudItems items=new HudItems(SLOTS.length);
+    /** Background thread. */
+    static void warmUp() { Labels.ready.set(Labels.paint()); }
     public static void reset() {
         items.clear();
         if (labels!=null) Minecraft.getInstance().getTextureManager().release(ID);
@@ -137,9 +140,16 @@ public final class ArmorHud {
     // Render the finite set of possible values once. Damage changes only the atlas UVs.
     private static final class Labels extends DynamicTexture {
         static final int CELL=62,ROW=36,WIDTH=CELL*11,HEIGHT=ROW*19;
-        Labels() {
-            super("Nova armor labels",WIDTH*2,HEIGHT*2,false);
+        /** Painted ahead by a new version of the mod. The next texture takes it. */
+        static final AtomicReference<NativeImage> ready=new AtomicReference<>();
+        Labels() { this(ready.getAndSet(null)); }
+        private Labels(NativeImage image) {
+            super(()->"Nova armor labels",image!=null?image:paint());
             sampler=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+            Minecraft.getInstance().getTextureManager().register(ID,this);
+            upload();
+        }
+        static NativeImage paint() {
             var image=new BufferedImage(WIDTH*2,HEIGHT*2,BufferedImage.TYPE_INT_ARGB);
             var g=image.createGraphics();
             try {
@@ -160,10 +170,9 @@ public final class ArmorHud {
             } finally { g.dispose(); }
             int[] pixels=((DataBufferInt)image.getRaster().getDataBuffer()).getData();
             for (int i=0;i<pixels.length;i++) pixels[i]=(pixels[i]>>>24)*0x01010101;
-            NativeImage target=getPixels();
+            var target=new NativeImage(WIDTH*2,HEIGHT*2,false);
             target.getPixelBytes().order(ByteOrder.BIG_ENDIAN).asIntBuffer().put(pixels);
-            Minecraft.getInstance().getTextureManager().register(ID,this);
-            upload();
+            return target;
         }
 
         void blit(GuiGraphicsExtractor g,int y,int index,int color) {

@@ -11,7 +11,8 @@ public final class EffectQuads {
 
     public static void prepareWorld() {
         if(Auras.enabled || HudSettings.active(WorldEffect.PARTICLES)) prepare(6*2048);
-        else if(Constellations.enabled) prepare(ConstellationRenderer.INDICES);
+        else if(Constellations.enabled || PearlHelper.enabled)
+            prepare(Constellations.enabled?Math.max(ConstellationRenderer.INDICES,PearlRenderer.INDICES):PearlRenderer.INDICES);
     }
 
     static void prepare(int indices) {

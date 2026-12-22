@@ -10,7 +10,7 @@ import java.awt.geom.Path2D;
 enum MenuIcon {
     MINIMAP, MAP_ZOOM, MAP_ROTATE, GLOBE, BRUSH, KEYBOARD, RESET,
     CLOCK, RAIN, FOG, SUN, SPARKLES, LEAF, SLIDERS, NEBULA,
-    EXPAND, DROPPER, KEY, HUD, TARGET, MOVE, ARMOR, INVENTORY, PERSON, SWORDS, POTION, PLAYERS, TRAILS, AURAS, HANDS, BLOCK, ARROWS, JUMP_PULSE, CONSTELLATIONS;
+    EXPAND, DROPPER, KEY, HUD, TARGET, MOVE, ARMOR, INVENTORY, PERSON, SWORDS, POTION, PLAYERS, TRAILS, AURAS, HANDS, BLOCK, ARROWS, JUMP_PULSE, CONSTELLATIONS, SHATTER, PEARL;
 
     void draw(Graphics2D target,int cx,int cy,int size,int ink) {
         Graphics2D g=(Graphics2D)target.create();
@@ -120,6 +120,31 @@ enum MenuIcon {
                 double[] size={2.1,2.6,2.1,2.9,2.3};
                 for(int i=0;i<at.length;i++)
                     g.fill(new java.awt.geom.Ellipse2D.Double(at[i][0]-size[i],at[i][1]-size[i],2*size[i],2*size[i]));
+            }
+            case SHATTER -> {
+                // A pane with a hole and cracks, and one shard that has already left it.
+                double[][] pane={{3,5},{15.5,2.5},{17,10},{12.5,13},{14.5,20.5},{4.5,21.5}};
+                p.moveTo(pane[0][0],pane[0][1]);
+                for(int i=1;i<pane.length;i++) p.lineTo(pane[i][0],pane[i][1]);
+                p.closePath();
+                p.moveTo(12.5,13);
+                p.lineTo(7.5,11);
+                p.lineTo(3.6,12.5);
+                p.moveTo(7.5,11);
+                p.lineTo(9,3.8);
+                p.moveTo(7.5,11);
+                p.lineTo(8.3,21.1);
+                p.moveTo(17.5,14);
+                p.lineTo(22,12);
+                p.lineTo(20.5,18.5);
+                p.closePath();
+            }
+            case PEARL -> {
+                // The path of a throw and the pearl at its end.
+                p.moveTo(2.2,20.5);
+                p.curveTo(3.6,8.5,9.5,2.2,14.6,8.4);
+                g.draw(new java.awt.geom.Ellipse2D.Double(11.6,11.2,10.4,10.4));
+                g.draw(new java.awt.geom.Arc2D.Double(14,13.6,5.6,5.6,95,80,java.awt.geom.Arc2D.OPEN));
             }
             case JUMP_PULSE -> {
                 g.draw(new java.awt.geom.Ellipse2D.Double(1.5,12,21,9));

@@ -32,7 +32,9 @@ final class ConstellationLight {
     private ConstellationLight() {}
 
     /** A shader cannot read the image it draws into. Copy the scene, but only while there is something to light. */
-    static void capture(RenderTarget target) {
+    static void capture(RenderTarget target) { capture(target,Integer.MAX_VALUE,Integer.MAX_VALUE); }
+    /** Only the corner of the screen up to this pixel. A copy cannot start anywhere else, see ShatterRenderer. */
+    static void capture(RenderTarget target,int right,int top) {
         var source=target.getColorTexture();
         int w=source.getWidth(0),h=source.getHeight(0);
         var device=RenderSystem.getDevice();
@@ -42,7 +44,7 @@ final class ConstellationLight {
                     source.getFormat(),w,h,1,1);
             view=device.createTextureView(scene);
         }
-        device.createCommandEncoder().copyTextureToTexture(source,scene,0,0,0,0,0,w,h);
+        device.createCommandEncoder().copyTextureToTexture(source,scene,0,0,0,0,0,Math.min(w,right),Math.min(h,top));
     }
     static void bind(RenderPass pass,RenderTarget target) {
         var sampler=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
@@ -50,6 +52,8 @@ final class ConstellationLight {
         pass.setUniform("Scene",view,sampler);
         pass.setUniform("WorldDepth",target.getDepthTextureView(),sampler);
     }
+    /** The last copy of the scene. Broken glass bends it. */
+    static GpuTextureView scene() { return view; }
     static void close() {
         if(scene==null) return;
         view.close();

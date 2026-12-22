@@ -16,7 +16,7 @@ public final class PvpArena {
     static final double CENTER=.5, FLOOR=4;
     private static final int RETURN=50;
     private static ClientLevel checked;
-    private static PvpArena active;
+    private static volatile PvpArena active;
     private final MinecraftServer server;
     private final Runnable step=this::step;
     private PvpRival rival;
@@ -44,6 +44,16 @@ public final class PvpArena {
         if(active!=null && mc.player!=null && !mc.isPaused()) active.server.execute(active.step);
     }
 
+    /** The opponent belongs to this version of the mod. The next one brings its own. */
+    static void close() {
+        var arena=active;
+        active=null;
+        if(arena!=null) arena.server.execute(()->{
+            if(arena.rival!=null) arena.server.getPlayerList().remove(arena.rival);
+            arena.rival=null;
+        });
+    }
+
     static ServerPlayer opponent(ServerLevel level,ServerPlayer self) {
         ServerPlayer best=null;
         for(var p:level.players()) if(p!=self && p.isAlive() && !p.isSpectator()
@@ -57,7 +67,7 @@ public final class PvpArena {
     }
 
     private void step() {
-        if(!server.isRunning()) return;
+        if(!server.isRunning() || active!=this) return;
         ServerPlayer foe=opponent(server.overworld(),rival);
         if(foe==null) return;
         // The game puts a new player at the bottom of this world. Nobody belongs below the arena.

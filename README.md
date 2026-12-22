@@ -80,6 +80,14 @@ Open the chat and drag the widget with the left mouse button. Bring it to the up
 
 The scale can be changed from 50% to 200%. Drag a corner of the frame, scroll the wheel over the widget, or use the **Widget size** slider under the gear next to **Armor info**. Position, attachment and scale are kept between launches.
 
+## Updates
+
+While the game runs, the mod checks the releases of this repository every five seconds in the background. When there is a newer one, a window in the upper right corner shows what is new. Press **U** to update or **N** to do it later. In the pause menu, the buttons can also be clicked.
+
+The bar shows the download. The new version then replaces the old one without a restart, and settings are kept. The file in `mods` is replaced after the game closes, and the previous one stays in `config/nova-visuals-update`. If a release changes how the mod connects to the game, the window says that it turns on after the next start.
+
+To publish a version, raise `version` in `src/main/resources/fabric.mod.json`, run `build.ps1` and create a release with the tag `vX.Y.Z` and the file `nova-visuals-X.Y.Z.jar`. Lines of its description that start with `- ` appear in the window.
+
 ## Frosted glass and the training map
 
 **Settings → Widget blur** changes the strength of the blur under the widgets in both themes. The initial value is 60%. At 0%, a translucent panel remains. The “−” and “+” buttons change the value by one percentage point. The setting is stored in `config/nova-visuals-hud.properties`.
@@ -98,7 +106,7 @@ For another profile, unpack the [map archive](maps/Nova-PvP-Arena.zip) or the [e
 
 ## Single-file installation
 
-For a Minecraft 26.3 profile with Fabric Loader 0.20.1 and Java 25, a single file, `nova-visuals-0.1.0.jar`, in `game/mods` is enough. Fabric API, WorldEdit and other mods are not required. They take no part in starting the menu. All textures and animations are inside the JAR. The profile may have its own additional mods.
+For a Minecraft 26.3 profile with Fabric Loader 0.20.1 and Java 25, a single file, `nova-visuals-X.Y.Z.jar` from the latest release, in `game/mods` is enough. Fabric API, WorldEdit and other mods are not required. They take no part in starting the menu. All textures and animations are inside the JAR. The profile may have its own additional mods.
 
 The regular build uses Fabric Loader. The experimental build `./build.ps1 -Standalone`, for a separate launch through the JVM, is not needed in this profile and is not installed together with the Fabric version.
 
@@ -131,6 +139,20 @@ Turn on **Constellations** and hit an enemy. Each hit lights a star around them,
 
 **Settings** has three styles, **Astral**, **Nebula** and **Zodiac**, each with its own pair of colors. The sliders control size, number of stars, lifetime, speed, glow, light on blocks and opacity. **Light on blocks** sets how strongly the stars light the blocks nearby. The light is stronger at night and weaker by day.
 
+## Combat → Shatter
+
+Turn on **Shatter** and hit an enemy. Each hit cracks them like glass, right where it lands. The less health they have left, the denser the cracks, and when they heal, the cracks close again. A kill freezes the body for a moment and breaks it into glass shards that keep its colors, fall, bounce off blocks and fade away. The cracks and the shards glow softly and light the blocks around them.
+
+The settings have three styles, **Crystal**, **Prism** and **Molten**, each with its own two colors. You can choose between all enemies and players only, and set the number of shards, the burst force, the speed, how long cracks and shards last, the glow, the light on blocks and the volume of the kill sound. The effect is visible only to you and works together with Constellations.
+
+## Combat → Pearl Helper
+
+Turn on **Pearl Helper** and take an ender pearl in either hand. A line runs from the pearl along its real path to the block where it will land, and a marker lies on that surface: **Rings**, **Vortex** or **Sigil**, with its own size and spin. The path counts gravity, drag, water, your own movement and everything alive in the way. The part behind a hill stays faintly visible. While the pearl is on cooldown, the line is dim.
+
+A thrown pearl leaves a trail of light and sparks, and a thin line shows the rest of its path. Where it lands, there is a burst, and a beam in the accent color rises to the sky. It fades smoothly after 2.5 seconds. On the minimap, a line runs from you to the landing place (or from the previous pearl, if you throw several in a row), and the map glides there and zooms in a little, then returns.
+
+The settings have three styles of the line, **Comet**, **Helix** and **Dots**, the accent color, your own one or **RGB**, light split by a prism: a red, a green and a blue ray that weave around each other and shine white where they meet, switches for the beam and the minimap, **Beam on throw**, which raises the beam as soon as the pearl leaves the hand, and sliders for the width and opacity of the line, the glow, the light on blocks, the animation speed and how long the marker lasts. The effect is visible only to you. The game adds a small random deviation to every throw, usually a few tenths of a block, so the line in the hand shows the middle of it. After the throw, the path is exact. Some servers do not allow mods that show a trajectory: check their rules.
+
 ## Settings
 
 - Menu scale changes the scale of the menu within 70–100%. Press a mark or drag the handle. The size changes when the mouse button is released. The − and + buttons or the ← and → arrows change the scale by one percentage point.
@@ -151,7 +173,7 @@ If the system intercepts the chosen combination, close the game and rename `game
 
 In PowerShell 7, run `./build.ps1 -Jdk 'C:\path\to\jdk-25'` from the project root. By default the script uses JAVA_HOME or a local JDK 25 from the Codex environment. Libraries are taken from the already installed version 26.3 in NOVA Utilities. If needed, the `-Minecraft` parameter points to the root that contains the versions and libraries folders.
 
-The script creates the background and writes `build/nova-visuals-0.1.0.jar`. To check the text mask, run `./build.ps1 -Check NavigationMask`. The full set of checks is turned on separately with `-Check Full`. The script does not update the installed mod automatically. The installation place in the profile is `game/mods`.
+The script creates the background and writes `build/nova-visuals-X.Y.Z.jar` with the version from `fabric.mod.json`. To check the text mask, run `./build.ps1 -Check NavigationMask`. The full set of checks is turned on separately with `-Check Full`. The script does not update the installed mod automatically. The installation place in the profile is `game/mods`.
 
 The rules for changes, performance limits and measurements are in [AGENTS.md](AGENTS.md).
 

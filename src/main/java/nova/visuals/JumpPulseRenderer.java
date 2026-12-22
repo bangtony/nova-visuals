@@ -37,9 +37,6 @@ import static nova.visuals.JumpPulse.Param.*;
 
 /** A short-lived decal built from the exposed terrain at takeoff or touch-down. */
 public final class JumpPulseRenderer implements AutoCloseable {
-    /** Only the local player records the pre-travel position of a jump. */
-    public interface JumpSource { void novaVisuals$recordJump(); }
-
     private static final Identifier SHADER=Identifier.fromNamespaceAndPath("nova_visuals","core/jump_pulse");
     public static final RenderPipeline PIPELINE=RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath("nova_visuals","pipeline/jump_pulse"))

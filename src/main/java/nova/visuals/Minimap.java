@@ -19,6 +19,7 @@ import net.minecraft.client.input.KeyEvent;
 import net.minecraft.data.AtlasIds;
 import static org.lwjgl.sdl.SDLScancode.*;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix3x2f;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
@@ -151,6 +152,7 @@ public final class Minimap {
     private long lastUse;
     private final MapLabels labels=new MapLabels();
     private float markerAngle;
+    private Vec3 player;
 
     private Minimap() {}
 
@@ -179,7 +181,8 @@ public final class Minimap {
         if(map==null) map=new Minimap();
         float delta=mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         float yaw=(float)Math.toRadians((smoothRotation?mc.player.getViewYRot(delta):mc.player.getYRot())%360);
-        map.markerAngle=map.terrain.update(mc.level,mc.player.getPosition(delta),yaw);
+        map.player=mc.player.getPosition(delta);
+        map.markerAngle=map.terrain.update(mc.level,PearlMap.focus(map.player),map.player.y,PearlMap.zoom(),yaw);
         map.pending=true;
         int tint=(Math.round(alpha*255)<<24)|0xffffff;
         var pose=g.pose();
@@ -216,10 +219,13 @@ public final class Minimap {
             pass.setUniform("WorldLight",Minecraft.getInstance().gameRenderer.levelLightmap(),
                     RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             map.terrain.draw(pass);
+            PearlMap.draw(pass,map.terrain);
             pass.setPipeline(RenderSystem.getCompiledPipeline(MARKER));
             int accent=HudSettings.style().accent();
             var view=new Matrix4f().rotationY(map.markerAngle).setTranslation(
-                    ((accent>>16)&255)/255f,((accent>>8)&255)/255f,(accent&255)/255f);
+                    ((accent>>16)&255)/255f,((accent>>8)&255)/255f,(accent&255)/255f)
+                    // Away from the middle only while the map follows a pearl.
+                    .m03(map.terrain.mapX(map.player)).m13(map.terrain.mapY(map.player));
             pass.setUniform("MapView",RenderSystem.getDynamicUniforms().writeTransform(view).slice(0,64));
             // One shadow and two shallow faces of the folded needle.
             pass.draw(12,1,0,0);
@@ -232,5 +238,6 @@ public final class Minimap {
         map.labels.close();
         map.target.destroyBuffers();
         map=null;
+        PearlMap.reset();
     }
 }

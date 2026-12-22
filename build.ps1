@@ -23,8 +23,10 @@ foreach ($lib in $version.libraries) {
 $src = @(Get-ChildItem src/main/java/nova/visuals -File -Filter '*.java' | ForEach-Object FullName)
 if (!$Standalone) {
     $classes = 'build/mod-classes'
-    $artifact = 'build/nova-visuals-0.1.0.jar'
-    $src += (Get-ChildItem src/main/java/nova/visuals/mixin -Filter '*.java').FullName
+    $release = (Get-Content src/main/resources/fabric.mod.json -Raw | ConvertFrom-Json).version
+    $artifact = "build/nova-visuals-$release.jar"
+    $hooks = @(Get-ChildItem src/main/java/nova/boot,src/main/java/nova/visuals/mixin -Filter '*.java' | Sort-Object Name)
+    $src += $hooks.FullName
     $manifest = @()
 } else {
     $classes = 'build/vanilla-classes'
@@ -33,7 +35,14 @@ if (!$Standalone) {
     $manifest = @('--manifest','src/standalone/MANIFEST.MF')
 }
 New-Item -ItemType Directory -Path "$classes/nova/visuals",build/tools -Force | Out-Null
-if (!$Standalone) { Copy-Item src/main/resources/* $classes -Recurse -Force }
+if (!$Standalone) {
+    Copy-Item src/main/resources/* $classes -Recurse -Force
+    # The part that lives inside the game. A release with another mark needs a restart, see nova.boot.Boot.
+    $text = (@($hooks) + (Get-Item src/main/resources/nova_visuals.mixins.json) | ForEach-Object { [IO.File]::ReadAllText($_.FullName) -replace "`r",'' }) -join "`n"
+    $mark = [BitConverter]::ToString([Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::UTF8.GetBytes($text))).Replace('-','').Substring(0,16)
+    New-Item -ItemType Directory -Path "$classes/nova/boot" -Force | Out-Null
+    [IO.File]::WriteAllText("$PWD/$classes/nova/boot/build.properties","version=$release`nhooks=$mark`n")
+}
 Copy-Item -Path src/shared/nova/visuals/* -Destination "$classes/nova/visuals" -Recurse -Force
 & "$bin/javac" --release 25 -proc:none -encoding UTF-8 -classpath ($cp -join ';') -d $classes $src
 if ($LASTEXITCODE) { throw 'Compilation failed' }

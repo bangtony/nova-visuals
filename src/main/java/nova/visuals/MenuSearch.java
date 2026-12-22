@@ -49,11 +49,13 @@ final class MenuSearch {
         index.add(new Hit(Menu.HUD,0,Menu.hudName(0),"hud player items slots hotbar backpack inventory інвентар хотбар предмети рюкзак инвентарь"));
         index.add(new Hit(Menu.COMBAT,0,Menu.combatName(0),"combat pvp бій бой target health hp player ворог противник гравець здоров'я ціль хп цель враг трекер"));
         index.add(new Hit(Menu.COMBAT,1,Menu.combatName(1),"combat pvp visuals stars lines hit kill fight astral nebula zodiac сузір'я сузір’я зірки зорі удар бій перемога созвездия звезды"));
+        index.add(new Hit(Menu.COMBAT,2,Menu.combatName(2),"combat pvp visuals glass broken cracks shards hit kill fight crystal prism molten скло розбите тріщина тріщини уламки друзки осколки удар вбивство стекло разбитое трещина трещины"));
         index.add(new Hit(Menu.HUD,1,Menu.hudName(1),"hud player armor armour equipment durability helmet boots leggings chestplate броня броні міцність прочность"));
         index.add(new Hit(Menu.HUD,2,Menu.hudName(2),"hud player potions potion effects timers buffs зілля ефекти таймер зелья эффекты"));
         index.add(new Hit(Menu.HUD,3,Menu.hudName(3),"hud map compass terrain navigation мапа мінікарта карта миникарта компас навігація"));
-        index.add(new Hit(Menu.COMBAT,2,Menu.combatName(2),"combat enemy tracker scale resize розмір масштаб размер віджет виджет"));
-        index.add(new Hit(Menu.COMBAT,3,Menu.combatName(3),"combat enemy tracker edit layout move position перемістити позиція віджет виджет"));
+        index.add(new Hit(Menu.COMBAT,3,Menu.combatName(3),"combat pvp ender pearl enderpearl trajectory path aim line landing beam marker throw teleport перл перли ендер траєкторія крива лінія промінь маркер приціл телепорт кидок жемчуг эндер траектория луч бросок"));
+        index.add(new Hit(Menu.COMBAT,4,Menu.combatName(4),"combat enemy tracker scale resize розмір масштаб размер віджет виджет"));
+        index.add(new Hit(Menu.COMBAT,5,Menu.combatName(5),"combat enemy tracker edit layout move position перемістити позиція віджет виджет"));
         return List.copyOf(index);
     }
 

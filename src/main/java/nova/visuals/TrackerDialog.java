@@ -30,7 +30,7 @@ final class TrackerDialog {
     int editY() { return sizeY()+EDIT_Y-SIZE_Y; }
     int textureWidth() { return W+columnX(); }
     int textureHeight() { return minimap()?MAP_H:MAX_H; }
-    enum Widget { ENEMY, ARMOR, INVENTORY, POTIONS, SKY, PARTICLES, TRAILS, AURAS, FOG, HANDS, OUTLINE, ARROWS, JUMP_PULSE, MINIMAP, CONSTELLATIONS }
+    enum Widget { ENEMY, ARMOR, INVENTORY, POTIONS, SKY, PARTICLES, TRAILS, AURAS, FOG, HANDS, OUTLINE, ARROWS, JUMP_PULSE, MINIMAP, CONSTELLATIONS, SHATTER, PEARL }
     static final int COLOR=40, STARS=41, MODE=42, COLOR_Y=246, MODE_Y=348;
     static final int MAX_H=Math.max(AuroraPanel.HEIGHT,TrailPanel.HEIGHT), AURORA_Y=447, AURORA_SPEED=30, SLOWER=31, FASTER=32, STOP=50;
     static final int PREVIEW=33, EYE_X=626;
@@ -38,9 +38,10 @@ final class TrackerDialog {
     int fogTab;
     static final int ACCENT=43;
     boolean arrows() { return widget==Widget.ARROWS; }
-    int customColor() { return arrows()?ArrowPanel.custom:BlockOutline.custom; }
+    int customColor() { return arrows()?ArrowPanel.custom:pearl()?PearlHelper.custom:BlockOutline.custom; }
     void customColor(int value) {
         if (arrows()) ArrowPanel.custom=value;
+        else if (pearl()) PearlHelper.custom=value;
         else BlockOutline.custom=value;
     }
     boolean outline() { return widget==Widget.OUTLINE; }
@@ -63,8 +64,10 @@ final class TrackerDialog {
     boolean auras() { return widget==Widget.AURAS; }
     boolean jumpPulse() { return widget==Widget.JUMP_PULSE; }
     boolean constellations() { return widget==Widget.CONSTELLATIONS; }
-    /** Panels with a style gallery, two colors and a list of sliders. */
-    boolean playerEffect() { return trails() || auras() || jumpPulse() || constellations(); }
+    boolean shatter() { return widget==Widget.SHATTER; }
+    boolean pearl() { return widget==Widget.PEARL; }
+    /** Panels with a style gallery, colors and a list of sliders. */
+    boolean playerEffect() { return trails() || auras() || jumpPulse() || constellations() || shatter() || pearl(); }
     private Widget widget=Widget.ENEMY;
     private boolean open;
     Widget widget() { return widget; }
@@ -74,7 +77,7 @@ final class TrackerDialog {
     int plus() { return potions()?436:598; }
     int start() { return minus()+45; }
     int end() { return plus()-45; }
-    int height() { return minimap()?MAP_H:arrows()?ArrowPanel.HEIGHT:outline()?OutlinePanel.HEIGHT:hands()?KnifeGallery.HEIGHT:fog()?FogPanel.H:constellations()?Constellations.HEIGHT:jumpPulse()?JumpPulse.HEIGHT:auras()?AuraPanel.HEIGHT:trails()?TrailPanel.HEIGHT:aurora()?AuroraPanel.HEIGHT:effect()!=null?412:potions()?preview.height():widget==Widget.ARMOR?ARMOR_H:H; }
+    int height() { return minimap()?MAP_H:arrows()?ArrowPanel.HEIGHT:outline()?OutlinePanel.HEIGHT:hands()?KnifeGallery.HEIGHT:fog()?FogPanel.H:constellations()?Constellations.HEIGHT:shatter()?Shatter.HEIGHT:pearl()?PearlHelper.HEIGHT:jumpPulse()?JumpPulse.HEIGHT:auras()?AuraPanel.HEIGHT:trails()?TrailPanel.HEIGHT:aurora()?AuroraPanel.HEIGHT:effect()!=null?412:potions()?preview.height():widget==Widget.ARMOR?ARMOR_H:H; }
     int scale() {
         return switch(widget) {
             case ENEMY -> HudSettings.scale();
@@ -83,7 +86,7 @@ final class TrackerDialog {
             case MINIMAP -> Minimap.size;
             case POTIONS -> PotionHud.group.size;
             case SKY, PARTICLES -> effect().speed;
-            case TRAILS, AURAS, JUMP_PULSE, CONSTELLATIONS, FOG, HANDS, OUTLINE, ARROWS -> 0;
+            case TRAILS, AURAS, JUMP_PULSE, CONSTELLATIONS, SHATTER, PEARL, FOG, HANDS, OUTLINE, ARROWS -> 0;
         };
     }
     private void scale(int value) {
@@ -147,7 +150,7 @@ final class TrackerDialog {
     private boolean draggingSlider() { return pressed==Menu.SIZE_CONTROL || pressed==TILT || pressed==MAP_ZOOM || pressed==AURORA_SPEED || AuroraPanel.isTrack(pressed) || TrailPanel.isTrack(pressed) || FogPanel.track(pressed) || OutlinePanel.track(pressed) || ArrowPanel.track(pressed); }
     int activeSliderY() {
         if (FogPanel.track(pressed)) return FogPanel.rowY(pressed-FogPanel.TRACK);
-        if (TrailPanel.isTrack(pressed)) return constellations()?Constellations.rowY(pressed-TrailPanel.TRACK):jumpPulse()?JumpPulse.rowY(pressed-TrailPanel.TRACK):auras()?AuraPanel.rowY(pressed-TrailPanel.TRACK):TrailPanel.rowY(pressed-TrailPanel.TRACK);
+        if (TrailPanel.isTrack(pressed)) return constellations()?Constellations.rowY(pressed-TrailPanel.TRACK):shatter()?Shatter.rowY(pressed-TrailPanel.TRACK):pearl()?PearlHelper.rowY(pressed-TrailPanel.TRACK):jumpPulse()?JumpPulse.rowY(pressed-TrailPanel.TRACK):auras()?AuraPanel.rowY(pressed-TrailPanel.TRACK):TrailPanel.rowY(pressed-TrailPanel.TRACK);
         if (AuroraPanel.isTrack(pressed)) return AuroraPanel.rowY(pressed-AuroraPanel.TRACK);
         if (pressed==AURORA_SPEED) return AURORA_Y;
         if (pressed==TILT) return TILT_Y;
@@ -173,6 +176,8 @@ final class TrackerDialog {
         if (trails()) return TrailPanel.hit(px,py);
         if (jumpPulse()) return JumpPulse.hit(px,py);
         if (constellations()) return Constellations.hit(px,py);
+        if (shatter()) return Shatter.hit(px,py);
+        if (pearl()) return PearlHelper.hit(px,py);
         if (auras()) return AuraPanel.hit(px,py);
         if (potions() && py>=198) return preview.hit(px,py);
         if (minimap() && Math.abs(py-ROTATION_Y)<=32 && Math.abs(px-687)<=50) return ROTATION;
@@ -262,7 +267,7 @@ final class TrackerDialog {
             if (FogPanel.drag(fogTab,pressed,(mx-left())/zoom())) worldRevision++;
         } else if (TrailPanel.isTrack(pressed)) {
             double px=(mx-left())/zoom();
-            if (constellations()?Constellations.drag(pressed,px):jumpPulse()?JumpPulse.drag(pressed,px):auras()?AuraPanel.drag(pressed,px):TrailPanel.drag(pressed,px)) worldRevision++;
+            if (constellations()?Constellations.drag(pressed,px):shatter()?Shatter.drag(pressed,px):pearl()?PearlHelper.drag(pressed,px):jumpPulse()?JumpPulse.drag(pressed,px):auras()?AuraPanel.drag(pressed,px):TrailPanel.drag(pressed,px)) worldRevision++;
         } else if (AuroraPanel.isTrack(pressed)) {
             if (AuroraPanel.drag(auroraTab,pressed,(mx-left())/zoom())) worldRevision++;
         } else if (draggingSlider()) {
@@ -299,7 +304,7 @@ final class TrackerDialog {
             else ArrowPanel.volume=pressed==VOLUME;
             worldRevision++;
             HudSettings.save();
-        } else if ((outline() || arrows()) && hit(mx,my)==pressed) {
+        } else if ((outline() || arrows() || pearl()) && hit(mx,my)==pressed) {
             if (arrows() && pressed>=ArrowPanel.STYLE && pressed<ArrowPanel.STYLE+ArrowPanel.SHAPES.length) {
                 ArrowPanel.shape=ArrowPanel.SHAPES[pressed-ArrowPanel.STYLE];
                 worldRevision++;
@@ -313,7 +318,7 @@ final class TrackerDialog {
                 OutlinePanel.mode=OutlinePanel.MODES[pressed-OutlinePanel.STYLE];
                 worldRevision++;
                 HudSettings.save();
-            } else if (pressed==ACCENT && customColor()>=0) {
+            } else if (pressed==ACCENT && customColor()!=-1) {
                 customColor(-1);
                 worldRevision++;
                 HudSettings.save();
@@ -343,7 +348,7 @@ final class TrackerDialog {
             if (pressed==TrailPanel.COLOR || pressed==TrailPanel.COLOR+1) {
                 colorStop=pressed-TrailPanel.COLOR;
                 pickColor=true;
-            } else if (constellations()?Constellations.select(pressed):jumpPulse()?JumpPulse.select(pressed):auras()?AuraPanel.select(pressed):TrailPanel.select(pressed)) {
+            } else if (constellations()?Constellations.select(pressed):shatter()?Shatter.select(pressed):pearl()?PearlHelper.select(pressed):jumpPulse()?JumpPulse.select(pressed):auras()?AuraPanel.select(pressed):TrailPanel.select(pressed)) {
                 worldRevision++;
                 HudSettings.save();
             }
@@ -384,7 +389,7 @@ final class TrackerDialog {
         pressed=-1;
     }
     private void adjustTrail(int id,int direction) {
-        if (constellations()?Constellations.adjust(id,direction):jumpPulse()?JumpPulse.adjust(id,direction):auras()?AuraPanel.adjust(id,direction):TrailPanel.adjust(id,direction)) {
+        if (constellations()?Constellations.adjust(id,direction):shatter()?Shatter.adjust(id,direction):pearl()?PearlHelper.adjust(id,direction):jumpPulse()?JumpPulse.adjust(id,direction):auras()?AuraPanel.adjust(id,direction):TrailPanel.adjust(id,direction)) {
             worldRevision++;
             HudSettings.save();
         }

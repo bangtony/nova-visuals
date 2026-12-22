@@ -13,7 +13,9 @@ public final class SettingsFile {
     private record Version(Properties values,String title,String error) {}
     private static final ConcurrentHashMap<Path,Version> waiting=new ConcurrentHashMap<>();
 
-    static { Runtime.getRuntime().addShutdownHook(new Thread(SettingsFile::writeAll,"Nova settings exit")); }
+    private static final Thread exit=new Thread(SettingsFile::writeAll,"Nova settings exit");
+
+    static { Runtime.getRuntime().addShutdownHook(exit); }
 
     private SettingsFile() {}
 
@@ -39,4 +41,10 @@ public final class SettingsFile {
 
     /** Returns once everything saved so far is on disk. */
     public static void flush() { writeAll(); }
+
+    /** Before a newer version of the mod takes over. */
+    static void close() {
+        writeAll();
+        Runtime.getRuntime().removeShutdownHook(exit);
+    }
 }

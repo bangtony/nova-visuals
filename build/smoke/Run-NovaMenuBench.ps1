@@ -25,7 +25,7 @@ $lib = Join-Path $base 'libraries'
 $game = Join-Path $PSScriptRoot 'arena-fabric'
 $classes = Join-Path $PSScriptRoot 'menu-classes'
 $deps = Join-Path $PSScriptRoot 'enemy-compile'
-$mod = if($Jar){(Resolve-Path $Jar).Path}else{Join-Path (Split-Path $PSScriptRoot) 'nova-visuals-0.1.0.jar'}
+$mod = if($Jar){(Resolve-Path $Jar).Path}else{Join-Path (Split-Path $PSScriptRoot) "nova-visuals-$((Get-Content (Join-Path $PSScriptRoot '../../src/main/resources/fabric.mod.json') -Raw | ConvertFrom-Json).version).jar"}
 $jdk = (Get-Item "$env:USERPROFILE\.cache\codex-runtimes\language-servers\java-*\extension\jre\25*\bin" | Select-Object -First 1).FullName
 $java = (Get-Item "$base\runtimes\java-25\*\bin\java.exe" | Select-Object -First 1).FullName
 $version = Get-Content "$base\versions\26.3\26.3.json" -Raw | ConvertFrom-Json
@@ -274,6 +274,18 @@ public final class StandaloneSmoke {
                 case "stars" -> { page(0,COMBAT); then(.9,()->System.out.println("NOVA_SMOKE stars before "+((java.lang.reflect.Field)field("Constellations","enabled")).get(null)));
                     snap(.1,"card"); click(.1,toggle(1)); then(.6,()->System.out.println("NOVA_SMOKE stars after "+((java.lang.reflect.Field)field("Constellations","enabled")).get(null)));
                     click(.1,gear(1)); for(int i=0;i<4;i++) { int k=i; then(.05,()->inDialog(.19+.31*Math.min(k,2),.25)); snap(1.6,"panel-"+i); }
+                    then(.05,this::esc); then(.4,()->{}); }
+                case "shatter" -> { page(0,COMBAT); then(.9,()->System.out.println("NOVA_SMOKE shatter before "+((java.lang.reflect.Field)field("Shatter","enabled")).get(null)));
+                    snap(.1,"card"); click(.1,toggle(2)); then(.6,()->System.out.println("NOVA_SMOKE shatter after "+((java.lang.reflect.Field)field("Shatter","enabled")).get(null)));
+                    click(.1,gear(2)); for(int i=0;i<3;i++) { int k=i; then(.05,()->inDialog(.19+.31*k,.25)); snap(1.6,"panel-"+i); snap(1.2,"panel-"+i+"b"); snap(.5,"panel-"+i+"c"); }
+                    then(.05,this::esc); then(.4,()->{}); }
+                case "aura" -> { page(0,PLAYERS); then(.9,()->{}); click(.1,gear(1)); snap(1.8,"aura"); }
+                case "pearl" -> { page(0,COMBAT); then(.9,()->System.out.println("NOVA_SMOKE pearl before "+((java.lang.reflect.Field)field("PearlHelper","enabled")).get(null)));
+                    snap(.1,"card"); click(.1,toggle(3)); then(.6,()->System.out.println("NOVA_SMOKE pearl after "+((java.lang.reflect.Field)field("PearlHelper","enabled")).get(null)));
+                    click(.1,gear(3)); for(int i=0;i<3;i++) { int k=i; then(.05,()->inDialog(.19+.31*k,.25)); snap(1.6,"panel-"+i); snap(1.1,"panel-"+i+"b"); }
+                    then(.05,()->{ var d=get(menu,"tracker"); var c=Class.forName("nova.visuals.PearlHelper"); var y=c.getDeclaredField("COLORS"); y.setAccessible(true);
+                        inDialog(617./760,y.getInt(null)/num(call("TrackerDialog",d,"height"))); }); then(.012,this::down); then(.05,this::up);
+                    then(.3,()->System.out.println("NOVA_SMOKE pearl color "+((java.lang.reflect.Field)field("PearlHelper","custom")).get(null))); snap(1.6,"rgb"); snap(1.1,"rgbb");
                     then(.05,this::esc); then(.4,()->{}); }
                 case "theme" -> { page(0,VISUAL); then(.8,()->{}); double[] q={num(value("Menu","THEME_X")),num(value("Menu","THEME_Y"))};
                     for(int k=0;k<4;k++) { then(.2,()->at(1200,800)); click(.2,q); then(.75,()->{}); } }
@@ -571,6 +583,7 @@ try {
     ) | Set-Content "$game\options.txt" -Encoding ascii
     $started = [DateTime]::UtcNow
     $process = Start-Process -FilePath $java -ArgumentList '@launch.args' -WorkingDirectory $game -WindowStyle Hidden -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+    $null = $process.Handle # Without this the exit code stays empty.
     if (!$process.WaitForExit($TimeoutSeconds * 1000)) {
         $process.Kill()
         $process.WaitForExit()

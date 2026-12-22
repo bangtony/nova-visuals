@@ -1,0 +1,289 @@
+package nova.visuals;
+
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
+import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.pipeline.ShaderType;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
+import java.util.List;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import java.util.function.Supplier;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
+import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
+import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.state.gui.GuiItemRenderState;
+import net.minecraft.client.renderer.state.gui.GuiRenderState;
+import net.minecraft.client.renderer.state.level.BlockOutlineRenderState;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.client.renderer.state.level.PlayerRenderState;
+import net.minecraft.client.renderer.state.level.SkyRenderState;
+import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.player.Player;
+import nova.boot.Hooks;
+import org.joml.Matrix4f;
+import org.joml.Vector4fc;
+
+/** The mod behind the hooks. An update brings a new Core with its own classes, and this one gives everything back. */
+public final class Core implements Hooks {
+    /** Lives as long as this version. Created with the first frame of a world. */
+    private static final class World {
+        final PlayerTrails trails=new PlayerTrails();
+        final PlayerAuras auras=new PlayerAuras();
+        final JumpPulseRenderer pulses=new JumpPulseRenderer();
+        final AtmosphericFog fog=new AtmosphericFog();
+    }
+    private World world;
+    private final OutlineFade outline=new OutlineFade();
+    private final JumpWatch jumps=new JumpWatch();
+    private final GearItems gear=new GearItems();
+    private ChatLayouts layouts;
+
+    private World world() {
+        if (world==null) world=new World();
+        return world;
+    }
+
+    @Override public void start(Minecraft game) { MenuTextures.warmUp(game); }
+    @Override public void tick(Minecraft game) {
+        PracticeArena.tick(game);
+        PvpArena.tick(game);
+        Updater.tick(game);
+    }
+    @Override public void stop(Minecraft game) {
+        if (game.gui!=null && game.gui.screen() instanceof NovaScreen menu) menu.saveSession();
+        SettingsFile.flush();
+    }
+    @Override public boolean key(long window,int action,KeyEvent event) {
+        return UpdateCard.key(window,action,event) || MenuKey.handle(window,action,event)
+                || Hands.key(window,action,event) || Minimap.key(window,action,event);
+    }
+    @Override public boolean wantsGpuTime(Minecraft game) { return game.gui.screen() instanceof NovaScreen; }
+    @Override public void gpuTime(Minecraft game,long nanos) {
+        if (game.gui.screen() instanceof NovaScreen menu) menu.gpuSample(nanos);
+    }
+
+    @Override public List<RenderPipeline> pipelines(RenderPipeline.Snippet gui) {
+        TrackerPipelines.init(gui);
+        return List.of(NebulaSky.PIPELINE,NebulaSky.POLAR,NebulaSky.FIELD,NebulaSky.PIPELINE_BEHIND,NebulaSky.POLAR_BEHIND,
+                AmbientParticles.PIPELINE,AtmosphericFog.PIPELINE,PlayerTrails.PIPELINE,PlayerTrails.MODELS,
+                PlayerAuras.PIPELINE,PlayerAuras.LIGHTS,
+                ConstellationRenderer.PIPELINE,ConstellationRenderer.LIGHT_PIPELINE,
+                ShatterRenderer.CRACKS,ShatterRenderer.PIECES,ShatterRenderer.LIGHTS,
+                PearlRenderer.SHOWN,PearlRenderer.HIDDEN,PearlRenderer.LIGHTS,PearlMap.PIPELINE,
+                JumpPulseRenderer.PIPELINE,BlockOutline.FILL,BlockOutline.PREVIEW,
+                EffectPreviews.AVATAR,Hands.PIPELINE,HandLayer.RESOLVE,EffectPreviews.BACKLIGHT,
+                TrackerPipelines.capture,TrackerPipelines.blur,TrackerPipelines.glass,TrackerPipelines.arrows,
+                TrackerPipelines.menuGlass,Minimap.TERRAIN,Minimap.MARKER,TrackerPipelines.minimap,
+                TrackerPipelines.grid,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,
+                TrackerPipelines.face,TrackerPipelines.health,TrackerPipelines.gear);
+    }
+    @Override public String shader(Identifier id,ShaderType type) { return ShaderFiles.source(id,type); }
+
+    @Override public void extract(ClientLevel level,LevelRenderState state) {
+        NebulaSky.prepare(state);
+        FogTerrain.capture(level,state);
+    }
+    @Override public void projection(Matrix4f projection) {
+        ShatterRenderer.projection(projection);
+        PearlRenderer.projection(projection);
+    }
+    @Override public void frame(LevelRenderState state) {
+        var world=world();
+        EffectQuads.prepareWorld();
+        world.trails.prepare(state);
+        world.pulses.prepare(state);
+        world.auras.prepare(state);
+        ConstellationRenderer.prepare(state);
+        ShatterRenderer.prepare(state);
+        PearlRenderer.prepare(state);
+    }
+    @Override public boolean sky(RenderTarget target,GpuBufferSlice fog,SkyRenderState state) {
+        return NebulaSky.render(target,fog,state);
+    }
+    @Override public void skyClosed() { NebulaSky.release(); }
+    @Override public void behindTerrain(RenderPass pass) { NebulaSky.drawBehind(pass); }
+    @Override public void solid(LevelRenderState state,RenderPass pass) {
+        var world=world();
+        world.pulses.draw(state,pass);
+        AmbientParticles.draw(state,pass);
+        world.trails.draw(pass);
+    }
+    @Override public void translucent(LevelRenderState state,RenderPass pass) {
+        world().auras.draw(state,pass);
+        ConstellationRenderer.defer();
+        ShatterRenderer.defer();
+        PearlRenderer.defer();
+    }
+    @Override public boolean delaysClouds(LevelRenderState state,RenderTarget target) { return world().fog.active(state,target); }
+    @Override public void surfaces(LevelRenderState state,RenderTarget target) {
+        ConstellationRenderer.lightBlocks(state,target);
+        PlayerAuras.lightBlocks(state,target);
+        PearlRenderer.lightBlocks(state,target);
+        var fog=world().fog;
+        if (fog.active(state,target)) fog.draw(state,target);
+    }
+    @Override public void effects(LevelRenderState state,RenderTarget target) {
+        ShatterRenderer.drawDeferred(state,target);
+        ConstellationRenderer.drawDeferred(state,target);
+        PearlRenderer.drawDeferred(state,target);
+    }
+    @Override public void afterOit(LevelRenderState state,RenderTarget target) {
+        world().auras.drawAfterOit(state,target);
+        ShatterRenderer.drawAfterOit(state,target);
+        ConstellationRenderer.drawAfterOit(state,target);
+        PearlRenderer.drawAfterOit(state,target);
+    }
+    @Override public void frameEnd() {
+        world().trails.finish();
+        ConstellationRenderer.finishFrame();
+        ShatterRenderer.finishFrame();
+        PearlRenderer.finishFrame();
+    }
+    @Override public void worldClosed() {
+        if (world==null) return;
+        world.trails.close();
+        world.pulses.close();
+        world.auras.close();
+        world.fog.reset();
+        ConstellationRenderer.close();
+        ShatterRenderer.close();
+        PearlRenderer.close();
+    }
+
+    @Override public void terrain(int sectionX,int sectionZ) { TerrainChanges.changed(sectionX,sectionZ); }
+    @Override public void outlineFade(PoseStack poses,SubmitNodeCollector collector,LevelRenderState state) {
+        outline.fadeOut(poses,collector,state);
+    }
+    @Override public boolean outline(LevelRenderState level,PoseStack poses,SubmitNodeCollector collector,RenderType type,
+                                     BlockOutlineRenderState target,float width,boolean translucent) {
+        return outline.draw(level,poses,collector,type,target,width,translucent);
+    }
+    @Override public void added(Entity entity) { PearlRenderer.added(entity); }
+    @Override public void extracted(Entity entity,EntityRenderState state) { ShatterRenderer.extracted(entity,state); }
+    @Override public boolean hides(Entity entity) { return ShatterRenderer.hides(entity); }
+    @Override public void model(LivingEntityRenderState state,EntityModel<?> model,PoseStack poses) {
+        ShatterRenderer.capture(state,model,poses.last().pose());
+    }
+    @Override public void damage(ClientboundDamageEventPacket packet) {
+        EnemyTracker.damage(packet);
+        ConstellationRenderer.damage(packet);
+        ShatterRenderer.damage(packet);
+    }
+    @Override public boolean attack(Player attacker,Entity target) { return PracticeArena.hit(attacker,target); }
+    @Override public void jumped(LocalPlayer player) { jumps.jumped(player); }
+    @Override public void moved(LocalPlayer player) { jumps.moved(player); }
+
+    @Override public Matrix4f handPose(PoseStack stack,int light,float equip,float swing,HumanoidArm arm,PlayerRenderState player) {
+        return Hands.pose(stack,light,equip,swing,arm,player);
+    }
+    @Override public Matrix4f supportPose() { return Hands.supportPose(); }
+    @Override public RenderPass handLayer(CommandEncoder encoder,Supplier<String> name,GpuTextureView color,
+                                          Optional<Vector4fc> clear,GpuTextureView depth,OptionalDouble depthClear) {
+        return HandLayer.begin(encoder,name,color,clear,depth,depthClear);
+    }
+    @Override public void hand(RenderPass pass) { Hands.renderHand(pass); }
+    @Override public void handsDone() { HandLayer.resolve(); }
+
+    @Override public void hud(GuiGraphicsExtractor graphics,DeltaTracker delta) {
+        PlayerArrows.render(graphics,delta);
+        Minimap.render(graphics);
+        InventoryHud.render(graphics);
+        ArmorHud.render(graphics);
+        EnemyHud.render(graphics);
+        PotionHud.render(graphics);
+    }
+    @Override public void disconnected() {
+        Minimap.release();
+        PlayerArrows.reset();
+        EnemyHud.reset();
+        ArmorHud.reset();
+        InventoryHud.reset();
+        PotionHud.reset();
+    }
+    @Override public void guiStart() {
+        TrackerGlass.capture();
+        Minimap.renderPending();
+        EffectPreviews.renderPending();
+        Hands.renderPending();
+    }
+    @Override public void guiEnd() { gear.endFrame(); }
+    @Override public void guiReload() { gear.clear(); }
+    @Override public void guiClosed() {
+        gear.clear();
+        Minimap.release();
+        TrackerGlass.release();
+        EffectPreviews.release();
+        Hands.release();
+        UpdateCard.release();
+    }
+    @Override public boolean guiItem(GuiRenderState gui,FeatureRenderDispatcher features,GuiItemRenderState item) {
+        return gear.draw(gui,features,item);
+    }
+    private ChatLayouts layouts(Screen chat) {
+        if (layouts==null || layouts.chat!=chat) layouts=new ChatLayouts(chat);
+        return layouts;
+    }
+    @Override public void chat(Screen chat,GuiGraphicsExtractor graphics,int x,int y) { layouts(chat).draw(graphics,x,y); }
+    @Override public boolean chatClick(Screen chat,MouseButtonEvent event) { return layouts(chat).click(event); }
+    @Override public boolean chatDrag(Screen chat,MouseButtonEvent event) { return layouts(chat).drag(event); }
+    @Override public boolean chatRelease(Screen chat,MouseButtonEvent event) { return layouts(chat).release(event); }
+    @Override public boolean chatScroll(Screen chat,double x,double y,double amount) { return layouts(chat).scroll(x,y,amount); }
+    @Override public void chatClosed(Screen chat) {
+        if (layouts!=null) layouts.finish();
+        layouts=null;
+    }
+    @Override public void overlay(Minecraft game,GuiRenderState gui) { UpdateCard.render(game,gui); }
+    @Override public boolean mouse(long window,MouseButtonInfo button,int action) { return UpdateCard.mouse(window,button,action); }
+
+    @Override public void prepare() {
+        // Reads the settings. They are read again after the old version has saved them.
+        HudSettings.style();
+        Menu.SEMIBOLD.getSize();
+        if (HudSettings.armor()) ArmorHud.warmUp();
+        if (HudSettings.inventory()) InventoryHud.warmUp();
+        if (PotionHud.enabled) PotionArt.warmUp();
+        try { new World(); }
+        catch(RuntimeException ignored) {}
+    }
+    @Override public void arrive(String from,String to) {
+        UpdateCard.arrive(from,to);
+        MenuTextures.warmUp(Minecraft.getInstance());
+    }
+    @Override public boolean leave(Minecraft game) {
+        boolean menu=game.gui.screen() instanceof NovaScreen;
+        if (menu) ((NovaScreen)game.gui.screen()).leave();
+        chatClosed(null);
+        PvpArena.close();
+        disconnected();
+        worldClosed();
+        skyClosed();
+        guiClosed();
+        jumps.clear();
+        SettingsFile.close();
+        return menu;
+    }
+    @Override public void settle(Minecraft game,boolean menu) {
+        HudSettings.load();
+        UpdateCard.updated();
+        if (menu) game.gui.setScreen(new NovaScreen(game.gui.screen()));
+    }
+}

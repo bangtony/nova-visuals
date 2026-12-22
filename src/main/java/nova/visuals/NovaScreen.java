@@ -20,7 +20,7 @@ public final class NovaScreen extends Screen {
     private CloseFade closing;
     // The World switches share their animation state across menu sessions.
     private static final Toggle[] toggles = Menu.toggles();
-    private final Toggle[] combatToggles={new Toggle(HudSettings.enabled()),new Toggle(Constellations.enabled)};
+    private final Toggle[] combatToggles={new Toggle(HudSettings.enabled()),new Toggle(Constellations.enabled),new Toggle(Shatter.enabled),new Toggle(PearlHelper.enabled)};
     private final Toggle[] trailToggles={new Toggle(Trails.enabled),new Toggle(Auras.enabled),new Toggle(JumpPulse.enabled)};
     private final Toggle[] firstToggles={new Toggle(Hands.enabled),new Toggle(BlockOutline.enabled),new Toggle(ArrowPanel.enabled)};
     private final Toggle[] hudToggles={new Toggle(HudSettings.inventory()),new Toggle(HudSettings.armor()),new Toggle(PotionHud.enabled),new Toggle(Minimap.enabled)};
@@ -666,7 +666,7 @@ public final class NovaScreen extends Screen {
     }
 
     private void applyPickedColor() {
-        if (picker.panelColor() && (tracker.outline() || tracker.arrows())) {
+        if (picker.panelColor() && (tracker.outline() || tracker.arrows() || tracker.pearl())) {
             int value=picker.rgb==picker.original?picker.originalCustom:picker.rgb;
             if (tracker.customColor()!=value) {
                 tracker.customColor(value);
@@ -685,6 +685,11 @@ public final class NovaScreen extends Screen {
         } else if (picker.panelColor() && tracker.constellations()) {
             if (Constellations.color(picker.stop)!=picker.rgb) {
                 Constellations.color(picker.stop,picker.rgb);
+                tracker.worldRevision++;
+            }
+        } else if (picker.panelColor() && tracker.shatter()) {
+            if (Shatter.color(picker.stop)!=picker.rgb) {
+                Shatter.color(picker.stop,picker.rgb);
                 tracker.worldRevision++;
             }
         } else if (picker.panelColor() && tracker.auras()) {
@@ -828,6 +833,8 @@ public final class NovaScreen extends Screen {
                 else if (page==Menu.PLAYERS && index==2) JumpPulse.enabled=widget.isOn();
                 else if (page==Menu.PLAYERS) Trails.enabled=widget.isOn();
                 else if (page==Menu.COMBAT && index==1) Constellations.enabled=widget.isOn();
+                else if (page==Menu.COMBAT && index==2) Shatter.enabled=widget.isOn();
+                else if (page==Menu.COMBAT && index==3) PearlHelper.enabled=widget.isOn();
                 else if (action==Menu.POTIONS) PotionHud.enabled=widget.isOn();
                 else if (action==Menu.ARMOR) HudSettings.armor(widget.isOn());
                 else if (action==Menu.MINIMAP) Minimap.enabled=widget.isOn();
@@ -839,10 +846,10 @@ public final class NovaScreen extends Screen {
             } else if (page==Menu.FIRST_PERSON && (action==Menu.CUSTOMIZE || action==Menu.ARMOR_GEAR)) {
                 tracker.show(action==Menu.CUSTOMIZE?TrackerDialog.Widget.HANDS:TrackerDialog.Widget.OUTLINE);
             } else if (action==Menu.MINIMAP_GEAR) {
-                tracker.show(TrackerDialog.Widget.MINIMAP);
+                tracker.show(page==Menu.COMBAT?TrackerDialog.Widget.PEARL:TrackerDialog.Widget.MINIMAP);
             } else if (action==Menu.POTION_GEAR) {
                 tracker.show(page==Menu.FIRST_PERSON?TrackerDialog.Widget.ARROWS:
-                        page==Menu.PLAYERS?TrackerDialog.Widget.JUMP_PULSE:TrackerDialog.Widget.POTIONS);
+                        page==Menu.PLAYERS?TrackerDialog.Widget.JUMP_PULSE:page==Menu.COMBAT?TrackerDialog.Widget.SHATTER:TrackerDialog.Widget.POTIONS);
             } else if (page==Menu.COMBAT && action==Menu.ARMOR_GEAR) {
                 tracker.show(TrackerDialog.Widget.CONSTELLATIONS);
             } else if (action==Menu.GEAR || action==Menu.ARMOR_GEAR) {
@@ -1037,6 +1044,9 @@ public final class NovaScreen extends Screen {
         if (openedAt!=0) closing=CloseFade.capture(minecraft);
         if (closing==null) minecraft.gui.setScreen(parent);
     }
+
+    /** Closes the menu at once, because another version of the mod takes over. */
+    void leave() { minecraft.gui.setScreen(parent); }
 
     @Override public void tick() {
         super.tick();

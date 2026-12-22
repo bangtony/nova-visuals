@@ -65,6 +65,8 @@ public final class MenuTextures implements AutoCloseable {
             Menu.paintThemeButton(size.image(80,80),style.light()?1:0);
             prepared=new SoftReference<>(new Opening(size,style.light(),PixelPatch.argb(shell),PixelPatch.argb(world),labels));
             MapLabels.warmUp();
+            ShatterRenderer.warmUp();
+            PearlRenderer.warmUp();
         });
     }
 

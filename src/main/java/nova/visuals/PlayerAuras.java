@@ -4,7 +4,10 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.*;
+import com.mojang.renderpearl.api.textures.FilterMode;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -28,6 +31,27 @@ public final class PlayerAuras {
             .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
             .withCull(false).build();
 
+    /** The light on the blocks around the player, added to the finished surfaces. */
+    public static final RenderPipeline LIGHTS=RenderPipeline.builder()
+            .withLocation(Identifier.fromNamespaceAndPath("nova_visuals","pipeline/aura_light"))
+            .withVertexShader(Identifier.fromNamespaceAndPath("nova_visuals","core/aura_light"))
+            .withFragmentShader(Identifier.fromNamespaceAndPath("nova_visuals","core/aura_light"))
+            .withBindGroupLayout(BindGroupLayout.builder()
+                    .withUniform("Projection",UniformType.UNIFORM_BUFFER)
+                    .withUniform("DynamicTransforms",UniformType.UNIFORM_BUFFER)
+                    .withUniform("Scene",UniformType.COMBINED_IMAGE_SAMPLER)
+                    .withUniform("WorldDepth",UniformType.COMBINED_IMAGE_SAMPLER).build())
+            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+            .withColorTargetState(new ColorTargetState(BlendFunction.ADDITIVE)).build();
+
+    // The aura of this frame, while it is on the screen.
+    private static PlayerAuras seen;
+    private final Matrix4f lightView=new Matrix4f();
+    private final BlockPos.MutableBlockPos spot=new BlockPos.MutableBlockPos();
+    private float ambient=-1;
+    private long lastFrame;
+    private boolean shown,copied;
+
     private final Matrix4f params=new Matrix4f();
     private final Vector4f core=new Vector4f();
     private final Vector3f origin=new Vector3f();
@@ -45,8 +69,64 @@ public final class PlayerAuras {
         return true;
     }
 
+    /** Moves the aura on, so that the light and the aura itself show the same moment. */
+    public void prepare(LevelRenderState state) {
+        shown=visible(state);
+        seen=shown?this:null;
+        if (!shown) {
+            ambient=-1;
+            if (copied && !Auras.enabled) close();
+            return;
+        }
+        double now=state.gameTime+(double)state.worldPartialTicks;
+        if (Double.isFinite(previous)) phase+=Math.clamp(now-previous,0.,4.)*.0005*SPEED.value;
+        previous=now;
+        var level=Minecraft.getInstance().level;
+        if (LIGHT.value==0 || level==null) return;
+        long time=System.nanoTime();
+        float dt=(float)Math.clamp((time-lastFrame)*1e-9,0.,.1);
+        lastFrame=time;
+        var player=state.playerRenderState.avatarRenderState;
+        float bright=ConstellationRenderer.brightness(level,spot.set(player.x,player.y+.5,player.z),state);
+        ambient=ambient<0?bright:ambient+(bright-ambient)*(1-(float)Math.exp(-dt*4));
+    }
+
+    /** Runs after the surfaces are drawn and before the clouds. */
+    public static void lightBlocks(LevelRenderState state,RenderTarget target) {
+        if (seen!=null && LIGHT.value>0 && seen.ambient>=0 && target.getDepthTextureView()!=null) seen.light(state,target);
+    }
+    private void light(LevelRenderState state,RenderTarget target) {
+        var device=RenderSystem.getDevice();
+        ConstellationLight.capture(target);
+        copied=true;
+        var eye=state.cameraRenderState.pos;
+        var player=state.playerRenderState.avatarRenderState;
+        int style=Auras.style;
+        lightView.set(state.cameraRenderState.viewRotationMatrix)
+                .m03(.12f+.88f*ambient).m13(device.getDeviceInfo().isZZeroToOne()?1:2);
+        origin.set((float)(player.x-eye.x),(float)(player.y-eye.y),(float)(player.z-eye.z));
+        settings(style,(float)phase);
+        params.m11(1.7f*LIGHT.value*.01f*OPACITY.value*.01f*(1-.8f*ambient));
+        try (var pass=device.createCommandEncoder().createRenderPass(()->"Nova aura light",
+                target.getColorTextureView(),Optional.empty())) {
+            RenderSystem.bindDefaultUniforms(pass);
+            var sampler=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+            pass.setPipeline(RenderSystem.getCompiledPipeline(LIGHTS));
+            pass.setUniform("Scene",ConstellationLight.scene(),sampler);
+            pass.setUniform("WorldDepth",target.getDepthTextureView(),sampler);
+            pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(lightView,core,origin,params));
+            pass.draw(3,1,0,0);
+        }
+    }
+    public void close() {
+        seen=null;
+        shown=false;
+        if (copied) ConstellationLight.close();
+        copied=false;
+    }
+
     public void drawAfterOit(LevelRenderState state,RenderTarget target) {
-        if (!visible(state)) return;
+        if (!shown) return;
         try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                 ()->"Nova auras",target.getColorTextureView(),Optional.empty(),
                 target.getDepthTextureView(),OptionalDouble.empty())) {
@@ -56,15 +136,12 @@ public final class PlayerAuras {
     }
 
     public void draw(LevelRenderState state,RenderPass pass) {
-        if (visible(state)) render(state,pass);
+        if (shown) render(state,pass);
     }
 
     private void render(LevelRenderState state,RenderPass pass) {
         var camera=state.cameraRenderState;
         var player=state.playerRenderState.avatarRenderState;
-        double now=state.gameTime+(double)state.worldPartialTicks;
-        if (Double.isFinite(previous)) phase+=Math.clamp(now-previous,0.,4.)*.0005*SPEED.value;
-        previous=now;
         var eye=camera.pos;
         origin.set((float)(player.x-eye.x),(float)(player.y-eye.y),(float)(player.z-eye.z));
         drawStyle(pass,Auras.style,(float)phase,RenderSystem.getModelViewMatrixCopy(),origin);
@@ -82,12 +159,16 @@ public final class PlayerAuras {
         return 0f;
     }
 
-    void drawStyle(RenderPass pass,int style,float time,Matrix4f view,Vector3f offset) {
+    private void settings(int style,float time) {
         int a=Auras.swatch(style,0),b=Auras.swatch(style,1);
         float scale=scale(style);
         core.set((a>>16&255)/255f,(a>>8&255)/255f,(a&255)/255f,time);
         params.m00((b>>16&255)/255f).m01((b>>8&255)/255f).m02((b&255)/255f).m03(style)
               .m10(scale).m11(OPACITY.value*.01f).m12(GLOW.value*.01f).m13(lift(style,scale));
+    }
+
+    void drawStyle(RenderPass pass,int style,float time,Matrix4f view,Vector3f offset) {
+        settings(style,time);
         int quads=switch(style) {
             case 0 -> 3*192*2+3+68;
             case 1 -> 1+40+25+144; // hearth, volume slices, flame fronts, embers

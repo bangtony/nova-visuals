@@ -3,11 +3,7 @@ package nova.visuals.mixin;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.Hud;
-import nova.visuals.EnemyHud;
-import nova.visuals.PlayerArrows;
-import nova.visuals.PotionHud;
-import nova.visuals.ArmorHud;
-import nova.visuals.InventoryHud;
+import nova.boot.Boot;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -19,14 +15,9 @@ abstract class EnemyHudMixin {
             target="Lnet/minecraft/client/gui/Hud;extractBossOverlay(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V",
             shift=At.Shift.AFTER))
     private void novaVisuals$enemy(GuiGraphicsExtractor graphics,DeltaTracker delta,CallbackInfo ci) {
-        PlayerArrows.render(graphics,delta);
-        nova.visuals.Minimap.render(graphics);
-        InventoryHud.render(graphics);
-        ArmorHud.render(graphics);
-        EnemyHud.render(graphics);
-        PotionHud.render(graphics);
+        Boot.mod.hud(graphics,delta);
     }
 
     @Inject(method="onDisconnected",at=@At("HEAD"))
-    private void novaVisuals$reset(CallbackInfo ci) { nova.visuals.Minimap.release(); PlayerArrows.reset(); EnemyHud.reset(); ArmorHud.reset(); InventoryHud.reset(); PotionHud.reset(); }
+    private void novaVisuals$reset(CallbackInfo ci) { Boot.mod.disconnected(); }
 }

@@ -99,6 +99,8 @@ public final class InventoryHud {
     }
 
     private static final HudItems items=new HudItems(36);
+    /** Background thread. */
+    static void warmUp() { Labels.Painted.RGBA.clone(); }
     public static void reset() {
         items.clear();
         if (labels!=null) Minecraft.getInstance().getTextureManager().release(ID);
@@ -108,9 +110,16 @@ public final class InventoryHud {
     // Oversampled stack counts with transparent gutters between neighboring glyphs.
     private static final class Labels extends DynamicTexture {
         static final int CELL=36,ROW=24,WIDTH=CELL*10,HEIGHT=ROW*10;
+        /** Painted once. */
+        private static final class Painted { static final int[] RGBA=paint(); }
         Labels() {
             super("Nova inventory labels",WIDTH*2,HEIGHT*2,false);
             sampler=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+            getPixels().getPixelBytes().order(ByteOrder.BIG_ENDIAN).asIntBuffer().put(Painted.RGBA);
+            Minecraft.getInstance().getTextureManager().register(ID,this);
+            upload();
+        }
+        private static int[] paint() {
             var image=new BufferedImage(WIDTH*2,HEIGHT*2,BufferedImage.TYPE_INT_ARGB_PRE);
             var g=image.createGraphics();
             try {
@@ -133,9 +142,7 @@ public final class InventoryHud {
             } finally { g.dispose(); }
             int[] pixels=((DataBufferInt)image.getRaster().getDataBuffer()).getData();
             for (int i=0;i<pixels.length;i++) pixels[i]=Integer.rotateLeft(pixels[i],8);
-            getPixels().getPixelBytes().order(ByteOrder.BIG_ENDIAN).asIntBuffer().put(pixels);
-            Minecraft.getInstance().getTextureManager().register(ID,this);
-            upload();
+            return pixels;
         }
         void count(GuiGraphicsExtractor g,int x,int y,int n,int height) {
             if (n>=100) {

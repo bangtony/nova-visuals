@@ -21,7 +21,7 @@ import org.joml.Matrix4f;
 final class MapTerrain implements AutoCloseable {
     private static final int MAX_RADIUS=10;
     private int radius;
-    private float zoom;
+    private float zoom,closer=1;
     private float tilt,tiltSin,heightLimit,halfSpan,pixels;
     float tiltCos;
     private final Matrix4f view=new Matrix4f();
@@ -102,7 +102,11 @@ final class MapTerrain implements AutoCloseable {
         return x*x+z*z<r*r;
     }
 
-    float update(ClientLevel world,Vec3 player,float yaw) {
+    /** @param player the middle of the map, usually the player
+     * @param height where the player really is, for caves under a ceiling
+     * @param closer extra zoom that does not change which chunks are kept */
+    float update(ClientLevel world,Vec3 player,double height,float closer,float yaw) {
+        this.closer=closer;
         int cx=(int)Math.floor(player.x/16),cz=(int)Math.floor(player.z/16);
         var set=Minecraft.getInstance().getModelManager().getBlockStateModelSet();
         if(level!=world || models!=set) {
@@ -125,7 +129,7 @@ final class MapTerrain implements AutoCloseable {
 
         // Use the surface as the pivot in flight. Smooth over treetops so
         // crossing a block boundary cannot jump the entire projection.
-        ceiling=world.dimensionType().hasCeiling()?((int)Math.floor(player.y/4))*4+7:Integer.MAX_VALUE;
+        ceiling=world.dimensionType().hasCeiling()?((int)Math.floor(height/4))*4+7:Integer.MAX_VALUE;
         int ground=top(world,chunk(world,cx,cz),(int)Math.floor(player.x),(int)Math.floor(player.z),ceiling,pos);
         double pivot=ground<world.getMinY() || Math.abs(ground+1-player.y)<4 ? player.y : ground+1;
         eye=new Vec3(player.x,snap?pivot:eye.y+(pivot-eye.y)*(1-Math.exp(-dt*6)),player.z);
@@ -245,7 +249,7 @@ final class MapTerrain implements AutoCloseable {
         }
         zoom=snap?target:zoom+(target-zoom)*(float)(1-Math.exp(-dt*17));
         if(Math.abs(target-zoom)<.02f) zoom=target;
-        halfSpan=base*100f/zoom;
+        halfSpan=base*100f/(zoom*closer);
         pixels=(Minimap.W*.5f-Minimap.INSET)/halfSpan;
     }
 
@@ -262,6 +266,9 @@ final class MapTerrain implements AutoCloseable {
         double y=p.y-eye.y,h=heightLimit*y/Math.sqrt(heightLimit*heightLimit+y*y);
         return (float)((-(p.x-eye.x)*sin+(p.z-eye.z)*cos)*tiltCos-h*tiltSin)*pixels;
     }
+    /** The same place from -1 to 1 across the map, upwards. */
+    float mapX(Vec3 p) { return screenX(p)/(Minimap.W*.5f-Minimap.INSET); }
+    float mapY(Vec3 p) { return -screenY(p)/(Minimap.W*.5f-Minimap.INSET); }
     boolean nearSurface(Vec3 p) {
         int x=(int)Math.floor(p.x),z=(int)Math.floor(p.z);
         int y=top(level,chunk(level,x>>4,z>>4),x,z,ceiling,pos);
