@@ -23,15 +23,18 @@ public final class NovaScreen extends Screen {
     private final Toggle[] combatToggles={new Toggle(HudSettings.enabled()),new Toggle(Constellations.enabled),new Toggle(Shatter.enabled),new Toggle(PearlHelper.enabled)};
     private final Toggle[] playerToggles={new Toggle(NameTagHud.enabled)};
     private final Toggle[] firstToggles={new Toggle(BlockOutline.enabled),new Toggle(ArrowPanel.enabled),new Toggle(CrosshairHud.enabled)};
-    private final Toggle[] hudToggles={new Toggle(HudSettings.inventory()),new Toggle(HudSettings.armor()),new Toggle(PotionHud.enabled),new Toggle(Minimap.enabled),new Toggle(WatermarkHud.enabled),new Toggle(SmoothUi.enabled),new Toggle(NotificationsHud.enabled)};
+    private final Toggle[] hudToggles={new Toggle(HudSettings.inventory()),new Toggle(HudSettings.armor()),new Toggle(PotionHud.enabled),new Toggle(Minimap.enabled),new Toggle(WatermarkHud.enabled),new Toggle(SmoothUi.enabled),new Toggle(NotificationsHud.enabled),new Toggle(MediaHud.enabled)};
     private final TrackerDialog tracker=new TrackerDialog();
     /** In the order of Studio.NAMES. */
     private final Toggle[] studioToggles={new Toggle(Trails.enabled),new Toggle(Auras.enabled),new Toggle(JumpPulse.enabled),new Toggle(Wings.enabled),new Toggle(Hands.enabled)};
     private Studio studio;
+    private HomePage home;
     /** The settings that open in the studio as soon as the previous ones have closed. */
     private TrackerDialog.Widget following;
-    /** The search result that grows into the Studio: its card on the page and in the picture of the list. */
-    private record Entrance(double top,int width,double height,int source) {}
+    /** What grows into the Studio: its frame, and where it is in the picture of the search results. The card of Home is not there. */
+    private record Entrance(double left,double top,int width,double height,double radius,int source) {
+        boolean home() { return source<0; }
+    }
     private Entrance entrance;
     private static final double GROWTH=350,CONTROLS_AT=240;
 
@@ -55,6 +58,10 @@ public final class NovaScreen extends Screen {
     private final ColorPicker picker=new ColorPicker();
     private final ShortcutDialog keyboard=new ShortcutDialog();
     private final MenuSearch search=new MenuSearch();
+    private final IconStage icons=new IconStage();
+    private final org.joml.Vector2f cursor=new org.joml.Vector2f();
+    private final Matrix3x2f back=new Matrix3x2f();
+    private float mouseX,mouseY;
     private MenuSearch.Hit highlighted;
     private long highlightStart;
     private boolean openingSlash;
@@ -97,6 +104,7 @@ public final class NovaScreen extends Screen {
         if (textures!=null && textures.matches(size)) return;
         releaseTexture();
         textures=new MenuTextures(minecraft.getTextureManager(),size);
+        HomeSmoke.warmUp();
     }
 
     private void layoutMenu() {
@@ -220,14 +228,22 @@ public final class NovaScreen extends Screen {
             }
             if (painted && textures.trackerCurrent()) tracker.waiting=false;
         }
+        icons.frame(now,style);
+        mouseX=mx;
+        mouseY=my;
+        boolean free=!covered && !keyboard.visible() && !picker.open && transition==null;
+        motion.aim(free && !scale.moving() && !scale.dragging() && Menu.overBack(page,(mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h),now);
         var pose=graphics.pose();
         pose.pushMatrix();
         try {
             pose.translate((float)x,(float)y).scale((float)w/Menu.WIDTH,(float)h/Menu.HEIGHT);
             double pageMs=openedAt==0?0:(now-openedAt)*1e-6;
+            if (page==Menu.HOME) advanceHome(now,free,pageMs);
             if (transition==null) {
                 if (!tracker.previewing()) {
+                    aim(pose,free);
                     drawPage(graphics,selected,pageMs);
+                    if (page==Menu.HOME) drawHome(graphics,selected,style,pageMs,0,1);
                     if (highlighted!=null && !tracker.visible()) drawResultHighlight(graphics,now);
                     if (search.visible()) drawSearch(graphics,now);
                     if (scale.opacity()>0) {
@@ -248,6 +264,8 @@ public final class NovaScreen extends Screen {
                         pose.pushMatrix();
                         pose.translate((float)picker.left(),(float)picker.top()).scale((float)picker.scale(),(float)picker.scale());
                         WindowFrame.draw(textures.picker(),pose,2,ColorPicker.W,ColorPicker.H,ColorPicker.W,ColorPicker.H,32,alpha);
+                        aim(pose,picker.open);
+                        drawIcons(pose,icons.picker,textures.pickerIcons(),ColorPicker.W,ColorPicker.H,alpha);
                         pose.popMatrix();
                     }
                 }
@@ -255,18 +273,26 @@ public final class NovaScreen extends Screen {
                 if (board || !keyboard.visible() && page==Menu.SETTINGS && selected.detached()) drawKeyboard(graphics,selected);
             } else {
                 hint.clear();
+                aim(pose,false);
                 drawPage(graphics,textures.palette(transition.startedLight),pageMs);
+                if (page==Menu.HOME) drawHome(graphics,textures.palette(transition.startedLight),style.withLight(transition.startedLight),pageMs,0,1);
                 var target=textures.palette(!transition.startedLight);
                 var bounds=new ScreenRectangle((int)x,(int)y,(int)Math.ceil(x+w)-(int)x,(int)Math.ceil(y+h)-(int)y);
                 var transform=new Matrix3x2f(pose);
                 double radius=transition.radius();
+                icons.circle(radius);
                 motion.paint((surface,srcY,height,left,top,zoom,opacity) -> {
+                    icons.add(surface,target,srcY,height,left,top,zoom,opacity);
                     var setup=target.get(surface).setup();
                     if (surface==PageMotion.Surface.SHELL) setup=TrackerGlass.menuSetup(setup);
                     var slice=new RevealSlice(setup,bounds,transform,surface,
                             srcY,height,(float)left,(float)top,(float)zoom,radius,((int)Math.round(255*opacity)<<24)|0xffffff);
                     minecraft.gameRenderer.gameRenderState().guiRenderState.addGuiElement(slice);
+                    if (surface==PageMotion.Surface.SHELL) TitleMark.draw(transform,textures.title(),
+                            style.withLight(!transition.startedLight),opacity,Menu.THEME_X-radius);
                 },page,pageMs,direction,opening,navigation,stats);
+                icons.submit(pose,Menu.WIDTH,Menu.HEIGHT);
+                if (page==Menu.HOME) drawHome(graphics,target,style.withLight(!transition.startedLight),pageMs,Math.max(1e-3,radius),1);
                 drawIcon(graphics,0xffffffff);
                 if (page==Menu.STUDIO) {
                     drawStudio(graphics,pageMs);
@@ -276,6 +302,21 @@ public final class NovaScreen extends Screen {
         } finally {
             pose.popMatrix();
         }
+    }
+
+    /** The next icons are drawn with this pose. Only what is open answers to the cursor. */
+    private void aim(Matrix3x2f pose,boolean open) {
+        if (!open) {
+            icons.still();
+            return;
+        }
+        pose.invert(back).transformPosition(cursor.set(mouseX,mouseY));
+        icons.cursor(cursor.x,cursor.y);
+    }
+    /** All icons of a window, above its picture. */
+    private void drawIcons(Matrix3x2f pose,IconStage.Clock clock,IconLayer.Icon[] all,int width,int height,int alpha) {
+        icons.add(clock,all,0,0,width,height,0,0,1,alpha/255.);
+        icons.submit(pose,width,height);
     }
 
     private void drawHint(GuiGraphicsExtractor g,long now) {
@@ -302,6 +343,8 @@ public final class NovaScreen extends Screen {
         pose.pushMatrix();
         pose.translate((float)hint.left(),(float)hint.top(height));
         WindowFrame.draw(texture,pose,2,width,height,width,FeatureHint.MAX_HEIGHT,22,alpha);
+        aim(pose,true);
+        drawIcons(pose,icons.hint,textures.hintIcons(),width,height,alpha);
         pose.popMatrix();
     }
 
@@ -332,26 +375,111 @@ public final class NovaScreen extends Screen {
         if (height==tracker.height() || Double.isNaN(trackerTop)) trackerTop=tracker.top();
         pose.translate((float)tracker.left(),(float)trackerTop).scale((float)tracker.zoom());
         WindowFrame.draw(textures.tracker(),pose,0,width,height,tracker.textureWidth(),tracker.textureHeight(),30,(int)Math.round(255*t));
+        aim(pose,!picker.open && tracker.isOpen());
+        drawIcons(pose,icons.window,textures.trackerIcons(),width,height,(int)Math.round(255*t));
         if (tracker.columnX()>0) Minimap.preview(g,(float)t);
         if (tracker.potions()) tracker.preview.draw(g,style,(int)Math.round(255*t));
         if (tracker.arrows()) PlayerArrows.previews(g,(int)Math.round(255*t),style.accent());
         if (tracker.hands()) KnifeGallery.submit(g,(int)Math.round(255*t),textures.trackerTab(),textures.trackerFold());
         if (tracker.watermark()) WatermarkHud.preview(g,t);
+        if (tracker.media()) MediaHud.preview(g,t);
         if (tracker.notifications()) NotificationsHud.preview(g,t);
         if (tracker.smoothUi()) SmoothUi.preview(g,t);
-        if (tracker.crosshair()) CrosshairHud.preview(g,t);
+        if (tracker.crosshair()) CrosshairHud.preview(g,t,tracker.zoom());
+        if (tracker.widgets()) {
+            pose.pushMatrix();
+            pose.translate(WidgetsPanel.LEFT,WidgetsPanel.TOP).scale(WidgetsPanel.ZOOM,WidgetsPanel.ZOOM);
+            drawWidgets(g,t,style.light());
+            pose.popMatrix();
+        } else merged=-1;
         if (tracker.timeWeather()) SkyTile.draw(g,tracker.hover,t,style);
         if (tracker.nametag()) {
             EffectPreviews.person(g,380,Menu.STAGE_Y+NameTagHud.STAGE_H,(int)Math.round(255*t));
             NameTagHud.preview(g,t);
         }
         if (tracker.outline()) OutlinePanel.previews(g,(int)Math.round(255*t),BlockOutline.custom<0?style.accent():BlockOutline.custom);
-        if (tracker.wings()) {
-            if (textures.trackerFold()==0) EffectPreviews.wings(g,32,Menu.STAGE_Y,(int)Math.round(255*t));
-        }
+        if (tracker.wings()) EffectPreviews.wings(g,tracker.hover-TrailPanel.STYLE,(int)Math.round(255*t),style.light());
         else if (tracker.playerEffect() && !tracker.studio()) EffectPreviews.submit(g,tracker,textures.trackerTab(),(int)Math.round(255*t),style.light());
         if (highlighted!=null && t==1) drawResultHighlight(g,now);
         pose.popMatrix();
+        if (tracker.pad.visible()) drawPad(g,t);
+    }
+    /** The window for drawing a crosshair, beside its settings. */
+    private void drawPad(GuiGraphicsExtractor g,double opacity) {
+        if (!textures.pad(tracker.pad,style)) return;
+        tracker.waitingPad=false;
+        opacity*=tracker.pad.amount();
+        int alpha=(int)Math.round(255*opacity);
+        if (alpha==0) return;
+        var pose=g.pose();
+        pose.pushMatrix();
+        pose.translate((float)tracker.padLeft(),(float)tracker.padTop()).scale((float)tracker.padZoom());
+        g.nextStratum();
+        WindowFrame.draw(textures.pad(),pose,0,CrosshairPad.W,CrosshairPad.H,CrosshairPad.W,CrosshairPad.H,30,alpha);
+        aim(pose,!picker.open && tracker.pad.isOpen());
+        drawIcons(pose,icons.pad,textures.padIcons(),CrosshairPad.W,CrosshairPad.H,alpha);
+        tracker.pad.draw(g,opacity);
+        pose.popMatrix();
+    }
+
+    // ---- Home ----
+    private HomePage home() {
+        if (home!=null) return home;
+        var pages=new Toggle[HomePage.PAGES.length][];
+        for (int i=0;i<pages.length;i++) pages[i]=switches(HomePage.PAGES[i]);
+        var tiles=new Toggle[HomePage.FAVORITES.length];
+        for (int i=0;i<tiles.length;i++) tiles[i]=switches(HomePage.FAVORITES[i][0])[HomePage.FAVORITES[i][1]];
+        return home=new HomePage(tiles,pages);
+    }
+    private Toggle[] switches(int page) {
+        return switch(page) {
+            case Menu.FIRST_PERSON -> firstToggles;
+            case Menu.PLAYERS -> playerToggles;
+            case Menu.HUD -> hudToggles;
+            case Menu.COMBAT -> combatToggles;
+            case Menu.STUDIO -> studioToggles;
+            default -> toggles;
+        };
+    }
+    private void advanceHome(long now,boolean free,double ms) {
+        double px=free?(mouseX-x)*Menu.WIDTH/w:HomePage.AWAY,py=free?(mouseY-y)*Menu.HEIGHT/h:HomePage.AWAY;
+        home().advance(now,px,py,pressed,HomePage.World.now(minecraft),stats,PageMotion.clock(ms,opening));
+    }
+    /** The cards of one theme, all of them or only inside the circle around the button of the theme. */
+    private void drawHome(GuiGraphicsExtractor g,MenuTextures.Palette palette,Appearance look,double ms,double circle,double opacity) {
+        ms=PageMotion.clock(ms,opening);
+        if (ms<=0 || opacity<=0 || home==null) return;
+        var pose=g.pose();
+        var shell=motion.shell();
+        pose.pushMatrix();
+        pose.translate(shell.x(),shell.y()).scale(shell.zoom(),shell.zoom());
+        var words=palette.page(Menu.HOME);
+        // On the way into the Studio the last picture of the player is enough.
+        var pictures=page==Menu.HOME?HomeStage.submit(home.figure,words,style,pose.m00()*minecraft.getWindow().getGuiScale()):HomeStage.setup(words);
+        minecraft.gameRenderer.gameRenderState().guiRenderState.addGuiElement(home.draw(pose,pictures,look,ms,circle,opacity));
+        aim(pose,page==Menu.HOME && transition==null);
+        if (circle>0) icons.circle(circle);
+        home.icons(icons,look,ms,opacity);
+        icons.submit(pose,Menu.WIDTH,Menu.HEIGHT);
+        pose.popMatrix();
+    }
+    /** A finished click on Home. */
+    private void homeAction(int action) {
+        if (action>=HomePage.CARD) {
+            if (action==HomePage.CARD+HomePage.PLAYER) {
+                var card=HomePage.CARDS[HomePage.PLAYER];
+                select(Menu.STUDIO);
+                entrance=new Entrance(card.x(),card.y(),card.w(),card.h(),HomePage.RADIUS,-1);
+            } else {
+                select(Menu.VISUALS);
+                highlighted=new MenuSearch.Hit(Menu.VISUALS,Menu.TIME_ROW,"","");
+                highlightStart=0;
+            }
+        } else if (action>=HomePage.ROW) select(HomePage.PAGES[action-HomePage.ROW]);
+        else if (action>=HomePage.DISCS) {
+            switchCosmetic(action-HomePage.DISCS);
+            home().switched(action-HomePage.DISCS,studioToggles[action-HomePage.DISCS].isOn());
+        } else switchFeature(HomePage.FAVORITES[action-HomePage.TILE][0],HomePage.FAVORITES[action-HomePage.TILE][1]);
     }
 
     private void advanceStudio(long now,double px,double py,boolean covered) {
@@ -406,6 +534,8 @@ public final class NovaScreen extends Screen {
         var controls=textures.studio(new Menu.StudioLook(studio.hover,studio.open(),
                 following==TrackerDialog.Widget.STUDIO || following==null && tracker.isOpen() && tracker.studio(),Studio.pose,Studio.spin,style),studioToggles);
         if (controls==null) return;
+        boolean free=!picker.open && !keyboard.visible() && transition==null
+                && !tracker.contains((mouseX-x)*Menu.WIDTH/w,(mouseY-y)*Menu.HEIGHT/h);
         g.nextStratum();
         var pose=g.pose();
         pose.pushMatrix();
@@ -414,21 +544,24 @@ public final class NovaScreen extends Screen {
         pose.translate((float)studio.dockX(),(float)(studio.dockY()+16*(1-opacity))).scale((float)studio.dockSize());
         g.blit(RenderPipelines.GUI_TEXTURED,controls,0,0,0f,0f,Studio.DOCK_W,Studio.DOCK_H,Studio.DOCK_W,Studio.DOCK_H,
                 Studio.DOCK_W,Studio.DOCK_H,alpha<<24|0xffffff);
+        aim(pose,free);
+        drawIcons(pose,icons.dock,textures.studioIcons(),Studio.DOCK_W,Studio.DOCK_H,alpha);
         pose.popMatrix();
     }
 
     /** The card of the result becomes the stage: it grows into its place, and the scene comes through its picture. */
     private void drawEntrance(GuiGraphicsExtractor g,double ms,double p) {
-        double x=MenuSearch.LEFT+MenuSearch.ROW_X,y=entrance.top,width=entrance.width,height=entrance.height;
+        double x=entrance.left,y=entrance.top,width=entrance.width,height=entrance.height;
         x+=(Studio.X-x)*p;
         y+=(Studio.Y-y)*p;
         width+=(Studio.W-width)*p;
         height+=(Studio.H-height)*p;
         int scene=(int)Math.round(255*Math.clamp(ms/110,0.0,1.0)),card=(int)Math.round(255*Math.clamp(1-(ms-10)/100,0.0,1.0));
+        if (entrance.home()) drawHome(g,textures.palette(style.light()),style,Double.MAX_VALUE,0,1-Math.clamp(ms/170,0.0,1.0));
         g.nextStratum();
         if (scene>0) StudioRenderer.submit(g,studio,scene,motion.shell(),x,y,width,height,
-                MenuSearch.STAGE_RADIUS+(Studio.RADIUS-MenuSearch.STAGE_RADIUS)*p,Studio.OVER*p);
-        var results=card==0?null:textures.results(search,style);
+                entrance.radius+(Studio.RADIUS-entrance.radius)*p,Studio.OVER*p);
+        var results=card==0 || entrance.home()?null:textures.results(search,style);
         if (results==null) return;
         g.nextStratum();
         var pose=g.pose();
@@ -437,6 +570,9 @@ public final class NovaScreen extends Screen {
         int h=(int)entrance.height;
         g.blit(RenderPipelines.GUI_TEXTURED,results,0,0,MenuSearch.ROW_X,entrance.source,
                 entrance.width,h,entrance.width,h,MenuSearch.WIDTH,MenuSearch.PICTURE,card<<24|0xffffff);
+        aim(pose,false);
+        icons.add(icons.results,textures.resultIcons(),MenuSearch.ROW_X,entrance.source,entrance.width,h,0,0,1,card/255.);
+        icons.submit(pose,entrance.width,h);
         pose.popMatrix();
     }
 
@@ -489,6 +625,7 @@ public final class NovaScreen extends Screen {
     private static void releasePreviews() {
         NotificationsHud.releasePreview();
         NameTagHud.releasePreview();
+        MediaHud.releasePreview();
         if (!WatermarkHud.enabled) WatermarkHud.resetRender();
     }
 
@@ -499,12 +636,17 @@ public final class NovaScreen extends Screen {
         g.nextStratum();
         dimWindow(g,palette,(style.light()?128:178)*amount);
         g.nextStratum();
-        if (amount<1) KeyboardMorph.draw(g,keyboard,board,textures.keyboardMorph());
         var pose=g.pose();
+        aim(pose,false);
+        if (amount<1) KeyboardMorph.draw(g,keyboard,board,textures.keyboardMorph(),icons,textures.keyboardIcons());
         pose.pushMatrix();
         pose.translate((float)keyboard.left(),(float)keyboard.top()).scale((float)keyboard.scale(),(float)keyboard.scale());
         int width=ShortcutDialog.W,height=ShortcutDialog.H;
-        if (amount==1) WindowFrame.draw(textures.keyboardSetup(),pose,2,width,height,width,height,46,255);
+        if (amount==1) {
+            WindowFrame.draw(textures.keyboardSetup(),pose,2,width,height,width,height,46,255);
+            aim(pose,true);
+            drawIcons(pose,icons.board,textures.keyboardIcons(),width,height,255);
+        }
         for (var cap:keyboard.keys()) drawKeyHover(g,cap,amount);
         for (var cap:ShortcutDialog.ACTIONS) drawKeyHover(g,cap,amount);
         pose.popMatrix();
@@ -613,6 +755,11 @@ public final class NovaScreen extends Screen {
         if (field!=null && blink>0 && blink<255 && textures.blinkingInput()!=null)
             g.blit(RenderPipelines.GUI_TEXTURED,textures.blinkingInput(),37,140,
                     0f,0f,456,56,456,56,456,56,(blink<<24)|0xffffff);
+        aim(g.pose(),!keyboard.visible() && !picker.open && !tracker.visible());
+        if (field!=null) {
+            icons.add(icons.field,textures.inputIcons(),0,0,456,56,37,140,1,1);
+            icons.submit(g.pose(),37,140,456,56);
+        }
         double fade=search.listAmount();
         if (fade<=0) return;
         int background=(int)Math.round(255*Math.min(1,fade*1.8));
@@ -634,12 +781,15 @@ public final class NovaScreen extends Screen {
             if (opacity==0 || height<=0) continue;
             var pose=g.pose();
             pose.pushMatrix();
-            pose.translate((float)(10+18*(1-p)),(float)(MenuSearch.TOP+(i<0?0:header+at)+above+10*(1-p)));
+            double left=10+18*(1-p),top=MenuSearch.TOP+(i<0?0:header+at)+above+10*(1-p);
+            icons.add(icons.results,textures.resultIcons(),0,source,width,height,left,top,1,opacity/255.);
+            pose.translate((float)left,(float)top);
             g.blit(RenderPipelines.GUI_TEXTURED,results,0,0,0f,(float)source,
                     width,height,width,height,width,MenuSearch.PICTURE,(opacity<<24)|0xffffff);
             if (i>=0 && i<search.results.size() && search.results.get(i).studio()) drawStars(g,i,above,above+height,opacity,now);
             pose.popMatrix();
         }
+        icons.submit(g.pose(),10,MenuSearch.TOP,width+20,MenuSearch.HEIGHT);
         if (search.range()>0) drawScrollbar(g,ground,shown,alpha);
     }
 
@@ -699,8 +849,12 @@ public final class NovaScreen extends Screen {
     }
 
     private void drawIcon(GuiGraphicsExtractor graphics,int color) {
+        var pose=graphics.pose();
+        pose.pushMatrix();
+        pose.rotateAbout((float)icons.theme(transition!=null?transition.icon():style.light()?1:0),Menu.THEME_X,Menu.THEME_Y);
         graphics.blit(RenderPipelines.GUI_TEXTURED,textures.icon.id,Menu.THEME_X-40,Menu.THEME_Y-40,
                 0f,0f,80,80,80,80,80,80,color);
+        pose.popMatrix();
     }
 
     private void drawPage(GuiGraphicsExtractor graphics,MenuTextures.Palette palette,double ms) {
@@ -710,32 +864,91 @@ public final class NovaScreen extends Screen {
             motion.settled(page);
             var backdrop=TrackerGlass.menu(pose,palette.background.slot.setup());
             if (settled==null || !settled.matches(page,palette,pose,backdrop))
-                settled=new SettledPage(page,palette,pose,navigation,textures.icon.setup(),backdrop);
+                settled=new SettledPage(page,palette,pose,navigation,backdrop);
             var gui=minecraft.gameRenderer.gameRenderState().guiRenderState;
             gui.addGuiElement(settled.shell);
             drawHover(graphics,255);
             settled.draw(gui,stats);
+            if (Menu.hasBack(page)) motion.back((surface,srcY,height,left,top,zoom,opacity) ->
+                    drawSlice(graphics,palette,surface,srcY,height,left,top,zoom,opacity),0,1);
+            TitleMark.draw(pose,textures.title(),style,1,0);
+            drawIcon(graphics,-1);
+            settled.icons(icons);
+            icons.submit(pose,Menu.WIDTH,Menu.HEIGHT);
             return;
         }
         motion.paint((surface,srcY,height,left,top,zoom,opacity) -> {
+            if (surface!=PageMotion.Surface.SHELL) {
+                drawSlice(graphics,palette,surface,srcY,height,left,top,zoom,opacity);
+                return;
+            }
             int alpha=(int)Math.round(opacity*255);
             if (alpha==0) return;
             int color=(alpha<<24)|0xffffff;
+            icons.add(surface,palette,srcY,height,left,top,zoom,opacity);
             pose.pushMatrix();
             pose.translate((float)left,(float)top).scale((float)zoom,(float)zoom);
-            if (surface==PageMotion.Surface.SHELL) {
+            {
                 var setup=TrackerGlass.menu(pose,palette.background.slot.setup());
                 minecraft.gameRenderer.gameRenderState().guiRenderState.addGuiElement(new BlitRenderState(
                         TrackerGlass.menuPipeline(setup),setup,new Matrix3x2f(pose),
                         0,0,Menu.WIDTH,Menu.HEIGHT,0,1,0,1,TrackerGlass.menuColor(setup,color),null));
+                TitleMark.draw(pose,textures.title(),transition==null?style:style.withLight(transition.startedLight),opacity,0);
                 if (transition==null) drawIcon(graphics,color);
                 drawHover(graphics,alpha);
-            } else {
-                graphics.blit(RenderPipelines.GUI_TEXTURED,palette.get(surface).id,0,0,0f,(float)srcY,
-                        surface.width,height,surface.width,height,surface.width,surface.height,color);
             }
             pose.popMatrix();
         },page,ms,direction,opening,navigation,stats);
+        icons.submit(pose,Menu.WIDTH,Menu.HEIGHT);
+    }
+    // Three small widgets in the window for all widgets.
+    private double merged=-1;
+    private long mergedAt;
+    private IconLayer.Icon[][] examples;
+    private boolean examplesLight;
+    private final IconStage.Clock[] exampleClocks={new IconStage.Clock(.3),new IconStage.Clock(.45),new IconStage.Clock(.6)};
+    private static IconLayer.Icon example(MenuIcon icon,float x,float y,float size,int ink) {
+        return new IconLayer.Icon(icon,x,y,size/24,size/24,ink,1,null,x-size,y-size,x+size,y+size);
+    }
+
+    /** They flow together or part when their setting changes. */
+    private void advanceWidgets() {
+        long now=System.nanoTime();
+        double dt=Math.clamp((now-mergedAt)*1e-9,0,.05);
+        mergedAt=now;
+        int target=HudSettings.merge()?1:0;
+        merged=merged<0?target:merged<target?Math.min(target,merged+dt/.55):Math.max(target,merged-dt/.5);
+    }
+    private void drawWidgets(GuiGraphicsExtractor g,double opacity,boolean light) {
+        advanceWidgets();
+        if (examples==null || examplesLight!=light) {
+            examplesLight=light;
+            int ink=light?0x555764:0xd2d2d8;
+            examples=new IconLayer.Icon[][]{{example(MenuIcon.MINIMAP,62,62,62,ink)},
+                    {example(MenuIcon.MUSIC,42,36,36,ink),example(MenuIcon.HEART,112,36,31,ink),example(MenuIcon.CLOCK,182,36,31,ink),example(MenuIcon.BARS,254,36,35,ink)},
+                    {example(MenuIcon.ARMOR,38,26,29,ink),example(MenuIcon.SWORDS,88,26,29,ink),example(MenuIcon.POTION,138,26,29,ink)}};
+        }
+        g.nextStratum();
+        HudMerge.demo(g.pose(),merged,opacity,light);
+        g.nextStratum();
+        double close=HudLinks.closes(merged);
+        for (int i=0;i<examples.length;i++) icons.add(exampleClocks[i],examples[i],0,0,(int)HudMerge.demoW(i),(int)HudMerge.demoH(i),
+                HudMerge.demoX(i,close),HudMerge.demoY(i,close),1,opacity);
+        icons.submit(g.pose(),HudMerge.DEMO_W,HudMerge.DEMO_H);
+    }
+
+    /** A part of a surface with its icons, which come with the next submit. */
+    private void drawSlice(GuiGraphicsExtractor graphics,MenuTextures.Palette palette,PageMotion.Surface surface,int srcY,int height,
+                           double left,double top,double zoom,double opacity) {
+        int alpha=(int)Math.round(opacity*255);
+        if (alpha==0) return;
+        icons.add(surface,palette,srcY,height,left,top,zoom,opacity);
+        var pose=graphics.pose();
+        pose.pushMatrix();
+        pose.translate((float)left,(float)top).scale((float)zoom,(float)zoom);
+        graphics.blit(RenderPipelines.GUI_TEXTURED,palette.get(surface).id,0,0,0f,(float)srcY,
+                surface.width,height,surface.width,height,surface.width,surface.height,alpha<<24|0xffffff);
+        pose.popMatrix();
     }
 
     private void drawHover(GuiGraphicsExtractor graphics,int alpha) {
@@ -762,7 +975,7 @@ public final class NovaScreen extends Screen {
                 return true;
             }
         }
-        if (tracker.visible() && (tracker.minimap() || tracker.aurora() || tracker.playerEffect() || tracker.fog() || tracker.outline() || tracker.arrows() || tracker.uiSounds() || tracker.nametag())) {
+        if (tracker.visible() && (tracker.minimap() || tracker.aurora() || tracker.playerEffect() || tracker.fog() || tracker.outline() || tracker.arrows() || tracker.uiSounds() || tracker.widgets() || tracker.nametag())) {
             if (!picker.open && vertical!=0) tracker.fineStep(vertical>0?1:-1);
             return true;
         }
@@ -775,6 +988,7 @@ public final class NovaScreen extends Screen {
 
     @Override public boolean mouseClicked(MouseButtonEvent event,boolean doubleClick) {
         if (closing!=null) return true;
+        if (event.button()==InputConstants.MOUSE_BUTTON_RIGHT && !picker.open && tracker.isOpen() && tracker.erase((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h)) return true;
         if (event.button()!=InputConstants.MOUSE_BUTTON_LEFT) return false;
         highlighted=null;
         double px=(event.x()-x)*Menu.WIDTH/w, py=(event.y()-y)*Menu.HEIGHT/h;
@@ -821,7 +1035,11 @@ public final class NovaScreen extends Screen {
         }
         if (picker.open) finishPicker();
         if (settingsClick(event.x(),event.y())) return true;
-        pressed = row(event.x(),event.y());
+        if (Menu.overBack(page,px,py)) {
+            back();
+            return true;
+        }
+        pressed = page==Menu.HOME?HomePage.hit(px,py):row(event.x(),event.y());
         if (pressed>=0) {
             transition=null;
             return true;
@@ -907,6 +1125,19 @@ public final class NovaScreen extends Screen {
         } else if (control==Menu.PALETTE) {
             transition = null;
             picker.show(style.accent());
+            return true;
+        } else if (control==Menu.TITLE_VIOLET || control==Menu.TITLE_ACCENT) {
+            transition = null;
+            boolean accent=control==Menu.TITLE_ACCENT;
+            if (HudSettings.titleAccent()!=accent) {
+                TitleMark.accent(accent);
+                HudSettings.save();
+                UiSounds.play(UiSounds.Kind.TAB);
+            }
+            return true;
+        } else if (control==Menu.WIDGETS) {
+            transition = null;
+            tracker.show(TrackerDialog.Widget.WIDGETS);
             return true;
         } else if (control==Menu.UI_SOUNDS) {
             transition = null;
@@ -1045,7 +1276,7 @@ public final class NovaScreen extends Screen {
             applyPickedColor();
             return true;
         }
-        if (event.button()!=InputConstants.MOUSE_BUTTON_LEFT) return false;
+        if (event.button()!=InputConstants.MOUSE_BUTTON_LEFT && !tracker.erasing()) return false;
         if (studio!=null && studio.dragging()) {
             studio.drag((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
             return true;
@@ -1074,7 +1305,7 @@ public final class NovaScreen extends Screen {
                 keyboard.release((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
             return true;
         }
-        if (event.button()!=InputConstants.MOUSE_BUTTON_LEFT) return false;
+        if (event.button()!=InputConstants.MOUSE_BUTTON_LEFT && !tracker.erasing()) return false;
         if (picker.drag>=0) {
             if (picker.drag==ColorPicker.MOVE)
                 picker.dragTo((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
@@ -1118,50 +1349,68 @@ public final class NovaScreen extends Screen {
             pressed=-1;
             return true;
         }
+        if (page==Menu.HOME) {
+            int action=pressed;
+            pressed=-1;
+            if (action==HomePage.hit((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h)) homeAction(action);
+            return true;
+        }
         if (Menu.widgetPage(page)) {
             int action=pressed;
             pressed=-1;
             if (action!=controlAt((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h)) return true;
             int index=Menu.switchIndex(action);
-            if (index>=0) {
-                Toggle widget=page==Menu.FIRST_PERSON?firstToggles[index]:page==Menu.PLAYERS?playerToggles[index]:page==Menu.HUD?hudToggles[index]:combatToggles[index];
-                widget.flip();
-                boolean on=widget.isOn();
-                String toastName=null;
-                if (page==Menu.FIRST_PERSON && index==1) { ArrowPanel.enabled=on; toastName="Player Arrows"; }
-                else if (page==Menu.FIRST_PERSON && index==2) { CrosshairHud.enabled=on; toastName="Crosshair"; }
-                else if (page==Menu.FIRST_PERSON) { BlockOutline.enabled=on; toastName="Block Outline"; }
-                else if (page==Menu.PLAYERS) { NameTagHud.enabled=on; toastName="NameTag"; }
-                else if (page==Menu.COMBAT && index==1) { Constellations.enabled=on; toastName="Constellations"; }
-                else if (page==Menu.COMBAT && index==2) { Shatter.enabled=on; toastName="Shatter"; }
-                else if (page==Menu.COMBAT && index==3) { PearlHelper.enabled=on; toastName="Pearl Helper"; }
-                else if (action==Menu.POTIONS) { PotionHud.enabled=on; toastName="Potions"; }
-                else if (action==Menu.ARMOR) { HudSettings.armor(on); toastName="Armor info"; }
-                else if (action==Menu.MINIMAP) { Minimap.enabled=on; toastName="Minimap"; }
-                else if (action==Menu.WATERMARK) { WatermarkHud.enabled=on; toastName="Watermark"; }
-                else if (action==Menu.SMOOTH_UI) { SmoothUi.enabled=on; toastName="Smooth UI"; }
-                else if (action==Menu.NOTIFICATIONS) { NotificationsHud.enabled=on; toastName="Notifications"; }
-                else if (page==Menu.HUD) { HudSettings.inventory(on); toastName="Inventory"; }
-                else { HudSettings.enabled(on); toastName="Enemy tracker"; }
-                if (toastName!=null) NotificationsHud.module(toastName,on);
-                UiSounds.play(on?UiSounds.Kind.TOGGLE_ON:UiSounds.Kind.TOGGLE_OFF);
-                HudSettings.save();
-            } else {
+            if (index>=0) switchFeature(page,index);
+            else {
                 index=Menu.gearIndex(action);
                 if (index>=0) tracker.show(settings(page)[index]);
             }
             return true;
         }
-        if (pressed==row(event.x(),event.y())) {
-            toggles[pressed].flip();
-            boolean on=toggles[pressed].isOn();
-            Menu.saveWorldSwitch(pressed,on);
-            String[] worldNames={"Particles","Nebula sky","Fog","Time & Weather"};
-            if (pressed>=0 && pressed<worldNames.length) NotificationsHud.module(worldNames[pressed],on);
-            UiSounds.play(on?UiSounds.Kind.TOGGLE_ON:UiSounds.Kind.TOGGLE_OFF);
-        }
+        if (pressed==row(event.x(),event.y())) switchFeature(page,pressed);
         pressed = -1;
         return true;
+    }
+
+    /** Turns the feature of a card on or off. */
+    private void switchFeature(int page,int index) {
+        var toggle=switches(page)[index];
+        toggle.flip();
+        boolean on=toggle.isOn();
+        switch(page) {
+            case Menu.FIRST_PERSON -> {
+                switch(index) {
+                    case 1 -> ArrowPanel.enabled=on;
+                    case 2 -> CrosshairHud.enabled=on;
+                    default -> BlockOutline.enabled=on;
+                }
+            }
+            case Menu.PLAYERS -> NameTagHud.enabled=on;
+            case Menu.COMBAT -> {
+                switch(index) {
+                    case 1 -> Constellations.enabled=on;
+                    case 2 -> Shatter.enabled=on;
+                    case 3 -> PearlHelper.enabled=on;
+                    default -> HudSettings.enabled(on);
+                }
+            }
+            case Menu.HUD -> {
+                switch(index) {
+                    case 1 -> HudSettings.armor(on);
+                    case 2 -> PotionHud.enabled=on;
+                    case 3 -> Minimap.enabled=on;
+                    case 4 -> WatermarkHud.enabled=on;
+                    case 5 -> SmoothUi.enabled=on;
+                    case 6 -> NotificationsHud.enabled=on;
+                    case 7 -> MediaHud.enabled=on;
+                    default -> HudSettings.inventory(on);
+                }
+            }
+            default -> Menu.worldSwitch(index,on);
+        }
+        NotificationsHud.module(Menu.featureName(page,index),on);
+        UiSounds.play(on?UiSounds.Kind.TOGGLE_ON:UiSounds.Kind.TOGGLE_OFF);
+        HudSettings.save();
     }
 
     /** The windows behind the gears of a page, in the order of its cards. */
@@ -1171,7 +1420,7 @@ public final class NovaScreen extends Screen {
             case Menu.FIRST_PERSON -> new TrackerDialog.Widget[]{TrackerDialog.Widget.OUTLINE,TrackerDialog.Widget.ARROWS,TrackerDialog.Widget.CROSSHAIR};
             case Menu.COMBAT -> new TrackerDialog.Widget[]{TrackerDialog.Widget.ENEMY,TrackerDialog.Widget.CONSTELLATIONS,TrackerDialog.Widget.SHATTER,TrackerDialog.Widget.PEARL};
             default -> new TrackerDialog.Widget[]{TrackerDialog.Widget.INVENTORY,TrackerDialog.Widget.ARMOR,TrackerDialog.Widget.POTIONS,TrackerDialog.Widget.MINIMAP,
-                    TrackerDialog.Widget.WATERMARK,TrackerDialog.Widget.SMOOTH_UI,TrackerDialog.Widget.NOTIFICATIONS};
+                    TrackerDialog.Widget.WATERMARK,TrackerDialog.Widget.SMOOTH_UI,TrackerDialog.Widget.NOTIFICATIONS,TrackerDialog.Widget.MEDIA};
         };
     }
 
@@ -1195,6 +1444,8 @@ public final class NovaScreen extends Screen {
         transition = null;
         pressed = -1;
         page = next;
+        // Its cards come in anew every time.
+        if (page==Menu.HOME) home=null;
         navigation.select(page);
         hint.clear();
         lastFrame = 0;
@@ -1205,6 +1456,20 @@ public final class NovaScreen extends Screen {
         for(var toggle:studioToggles) toggle.settle();
         for (Toggle widget:hudToggles) widget.settle();
         for (Toggle toggle : toggles) toggle.settle();
+    }
+
+    /** The way back in the title. Visuals begins with World, so there the page only comes in anew. */
+    private void back() {
+        if (page!=Menu.VISUALS) {
+            select(Menu.VISUALS);
+            return;
+        }
+        UiSounds.play(UiSounds.Kind.TAB);
+        motion.retarget(page,page);
+        direction=-1;
+        opening=false;
+        openedAt=0;
+        hint.clear();
     }
 
     private void focusSearch(long now) {
@@ -1252,7 +1517,8 @@ public final class NovaScreen extends Screen {
         blurSearch();
         boolean grows=result.studio() && page!=Menu.STUDIO;
         select(result.page());
-        if (grows) entrance=new Entrance(MenuSearch.TOP+search.rowTop(row)-search.scroll()+MenuSearch.STAGE_INSET,search.rowWidth(),search.stageHeight(),search.rowTop(row)+MenuSearch.STAGE_INSET);
+        if (grows) entrance=new Entrance(MenuSearch.LEFT+MenuSearch.ROW_X,MenuSearch.TOP+search.rowTop(row)-search.scroll()+MenuSearch.STAGE_INSET,
+                search.rowWidth(),search.stageHeight(),MenuSearch.STAGE_RADIUS,search.rowTop(row)+MenuSearch.STAGE_INSET);
         hint.clear();
         if (result.page()==Menu.COMBAT && result.index()>=Menu.rowCount(Menu.COMBAT)) tracker.show(TrackerDialog.Widget.ENEMY);
         if (result.page()==Menu.STUDIO && result.index()>0) {
@@ -1291,6 +1557,14 @@ public final class NovaScreen extends Screen {
             if (tracker.minimap() && Minimap.zoomKey(key)) {
                 tracker.worldRevision++;
                 return true;
+            }
+            if (tracker.pad.isOpen()) {
+                if (key.key()==InputConstants.KEY_ESCAPE) { tracker.pad.close(); return true; }
+                if (key.hasControlDownWithQuirk() && (key.key()==InputConstants.KEY_Z || key.key()==InputConstants.KEY_Y)) {
+                    if (key.key()==InputConstants.KEY_Y || key.hasShiftDown()) tracker.pad.redo();
+                    else tracker.pad.undo();
+                    return true;
+                }
             }
             switch (key.key()) {
                 case InputConstants.KEY_ESCAPE -> tracker.hide();

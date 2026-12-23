@@ -11,12 +11,16 @@ import net.minecraft.network.chat.Component;
 final class EnemyEditor extends Screen {
     private final Screen parent;
     private final TrackerLayout layout;
+    private final HudPiece piece;
 
     EnemyEditor(Screen parent,TrackerDialog.Widget widget) {
         super(Component.literal(TrackerLayout.title(widget)));
         layout=new TrackerLayout(false,widget);
+        piece=HudPiece.of(widget);
         this.parent=parent;
     }
+
+    HudPiece piece() { return piece; }
 
     @Override public void extractBackground(GuiGraphicsExtractor g,int mx,int my,float delta) {
         if (minecraft.level==null) extractPanorama(g,delta);
@@ -25,11 +29,13 @@ final class EnemyEditor extends Screen {
     @Override public void extractRenderState(GuiGraphicsExtractor g,int mx,int my,float delta) {
         super.extractRenderState(g,mx,my,delta);
         g.fill(0,0,width,height,0x64000000);
+        HudGuides.update(width,height);
         layout.draw(g,mx,my);
+        HudGuides.draw(g,mx,my,piece);
     }
     @Override public boolean mouseClicked(MouseButtonEvent e,boolean twice) {
         if (e.button()!=InputConstants.MOUSE_BUTTON_LEFT) return false;
-        if (!layout.click(e) && layout.footer(e.x(),e.y())) {
+        if (!HudGuides.click(e.x(),e.y()) && !layout.click(e) && layout.footer(e.x(),e.y())) {
             if (layout.resetButton(e.x())) layout.reset();
             else onClose();
         }
@@ -52,7 +58,11 @@ final class EnemyEditor extends Screen {
         }
         return super.keyPressed(key);
     }
-    @Override public void removed() { layout.finish(); }
+    @Override public void removed() {
+        layout.finish();
+        HudGuides.release();
+        NotificationsHud.releasePreview();
+    }
     @Override public void onClose() { minecraft.gui.setScreen(parent); }
     @Override public boolean isPauseScreen() { return false; }
 }

@@ -1,10 +1,12 @@
 package nova.visuals;
 
 import java.awt.*;
+import java.awt.font.TextAttribute;
 import java.awt.geom.*;
 import java.awt.image.BufferedImage;
 import java.awt.image.DataBufferInt;
 import java.io.IOException;
+import java.util.Map;
 import java.util.function.Consumer;
 import javax.imageio.ImageIO;
 
@@ -54,6 +56,10 @@ final class Menu {
             "Adjust the background blur for all HUD widgets. Set it to 0% for clear, tinted glass.");
     private static final Row SOUNDS_ROW=new Row(MenuIcon.SPEAKER,"UI sounds",
             "Choose a UI sound pack (Pop + Click, Crisp Pop, Velvet Click, Kenney Crisp, Soft Glass, Original) and volume.");
+    private static final Row TITLE_ROW=new Row(MenuIcon.LOGO,"Title color",
+            "Show the logo, the name and the version in violet or in the accent color.");
+    private static final Row WIDGETS_ROW=new Row(MenuIcon.HUD,"Widgets",
+            "Set how clear the outline of the widgets is, and whether attached ones flow into one piece of glass. Hold Shift while you move a widget to attach it.");
     private static final Row SHORTCUT_ROW=new Row(MenuIcon.KEY,"Menu shortcut",
             "Choose a key or a combination of keys to open and close Nova Visuals.");
     private static final Row[] HUD_ROWS={
@@ -70,7 +76,9 @@ final class Menu {
         new Row(MenuIcon.SMOOTH,"Smooth UI",
                 "Smoothly glide the hotbar slot selection and slide in incoming chat messages."),
         new Row(MenuIcon.BELL,"Notifications",
-                "Show animated toast notifications when toggling modules or when armor durability drops low.")
+                "Show animated toast notifications when toggling modules or when armor durability drops low."),
+        new Row(MenuIcon.MUSIC,"Media Player",
+                "Show the music that plays in Spotify, YouTube Music or a browser. Open the chat to pause, skip or seek.")
     };
     /** Everything the character wears is in the Studio, see Studio.NAMES. */
     private static final Row[] PLAYER_ROWS={
@@ -83,7 +91,7 @@ final class Menu {
         new Row(MenuIcon.ARROWS,"Player Arrows",
                 "Follow nearby players around your crosshair. An arrow below the crosshair points behind you."),
         new Row(MenuIcon.CROSSHAIR,"Crosshair",
-                "Replace the vanilla crosshair with a dynamic customizable sight that expands on swing or sprint and highlights targets.")
+                "Replace the vanilla crosshair with a dynamic one or draw your own. It inverts the colors behind it, expands on swing or sprint and highlights targets.")
     };
     private static final Row[] COMBAT_ROWS={
         new Row(MenuIcon.TARGET,"Enemy tracker",
@@ -101,7 +109,7 @@ final class Menu {
         new Row(MenuIcon.MOVE,"Widget position",
                 "Open the layout editor to move the enemy tracker on your screen.")
     };
-    private static final Row[] APPEARANCE_ROWS={SCALE_ROW,ACCENT_ROW,BLUR_ROW,OPACITY_ROW,SOUNDS_ROW};
+    private static final Row[] APPEARANCE_ROWS={SCALE_ROW,ACCENT_ROW,BLUR_ROW,OPACITY_ROW,SOUNDS_ROW,TITLE_ROW,WIDGETS_ROW};
 
     private final int text, secondary, muted, card, line;
     private final Appearance style;
@@ -185,6 +193,8 @@ final class Menu {
         };
     }
     static int rowCount(int page) { return features(page).length; }
+    static MenuIcon featureIcon(int page,int row) { return features(page)[row].icon; }
+    static String featureName(int page,int row) { return features(page)[row].title; }
     /** The icon of a feature by the name on its card. */
     static MenuIcon iconOf(String title) {
         for (int i=0;i<Studio.NAMES.length;i++) if (Studio.NAMES[i].equalsIgnoreCase(title)) return Studio.ICONS[i];
@@ -211,13 +221,11 @@ final class Menu {
         return new Toggle[]{new Toggle(HudSettings.active(WorldEffect.PARTICLES)),new Toggle(HudSettings.active(WorldEffect.SKY)),new Toggle(HudSettings.fog()),new Toggle(TimeWeather.enabled)};
     }
 
-    static void saveWorldSwitch(int row,boolean on) {
+    static void worldSwitch(int row,boolean on) {
         if (row==NEBULA_ROW) WorldEffect.SKY.enabled=on;
         else if (row==PARTICLE_ROW) WorldEffect.PARTICLES.enabled=on;
         else if (row==FOG_ROW) FogPanel.enabled=on;
         else if (row==TIME_ROW) TimeWeather.enabled=on;
-        else return;
-        HudSettings.save();
     }
 
     static int worldRow(double x,double y) {
@@ -293,6 +301,12 @@ final class Menu {
     static Rectangle linkBounds(int link) { return new Rectangle(LINKS[link]); }
 
     private static int selection(boolean light) { return light?0xd4d8ed:0x202020; }
+    private static int selectedInk(boolean light) { return light?0x292c45:0xffffff; }
+    /** Where the moving selection gives the icons another color. */
+    static IconLayer.Selection selection(Appearance style,double sub,RectangularShape child,RectangularShape outline) {
+        return new IconLayer.Selection(sub,(float)child.getMinY(),(float)child.getMaxY(),(float)outline.getMinY(),(float)outline.getMaxY(),
+                selectedInk(style.light()));
+    }
 
     // Both layers use identical glyph positions. The moving shape reveals only the
     // pixels under it, including parts of letters on the rows it passes through.
@@ -300,6 +314,8 @@ final class Menu {
         private final BufferedImage base;
         private final TexturePaint selected;
         private final AffineTransform pixels;
+        /** The icons of the links. They are not on the picture. */
+        IconLayer.Icon[] icons;
 
         NavigationArt(BufferedImage target,Appearance style) {
             int w=target.getWidth(), h=target.getHeight();
@@ -308,16 +324,18 @@ final class Menu {
             selected=new TexturePaint(labels(w,h,style,true),new Rectangle(0,0,w,h));
         }
 
-        private static BufferedImage labels(int w,int h,Appearance style,boolean active) {
+        private BufferedImage labels(int w,int h,Appearance style,boolean active) {
             var image=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);
-            render(image,Navigation.MASK_W,Navigation.MASK_H,style,m -> {
+            var places=new IconLayer.Places(image);
+            places.run(()->render(image,Navigation.MASK_W,Navigation.MASK_H,style,m -> {
                 if (active) {
                     m.g.setColor(new Color(selection(style.light())));
                     m.g.fillRect(0,0,Navigation.MASK_W,Navigation.MASK_H);
                 }
                 m.g.translate(Navigation.PAD-LINKS[HOME].x,Navigation.PAD-LINKS[HOME].y);
                 for (int i=0;i<LINKS.length;i++) m.linkLabel(i,active);
-            });
+            }));
+            if (!active) icons=places.icons();
             return image;
         }
 
@@ -362,17 +380,70 @@ final class Menu {
             menu.g.translate(-LAYER_X,0);
             menu.content(page,hover,ROW_OFFSET);
         });
-        if (style.light()) {
-            // SrcAtop leaves transparent black just outside the outline. Pad RGB
-            // after painting so linear filtering can't pull black into the edge.
-            int top=140*buffer.getHeight()/LAYER_H;
-            int bottom=(MAX_BOTTOM+15)*buffer.getHeight()/LAYER_H;
-            PaintTape.pixels(() -> {
-                int[] pixels=((DataBufferInt)buffer.getRaster().getDataBuffer()).getData();
-                for (int i=top*buffer.getWidth(),end=bottom*buffer.getWidth();i<end;i++) {
-                    if (pixels[i]==0) pixels[i]=LIGHT_CARD_EDGE;
-                }
-            });
+    }
+    /** The title of Home, the words at their places on the cards, and below them the digits. home.fsh draws the rest. */
+    static void paintHome(BufferedImage buffer,HomePage.Words words,Appearance style) {
+        render(buffer,LAYER_W,LAYER_H,style,menu -> {
+            menu.g.translate(-LAYER_X,0);
+            menu.header(HOME);
+            menu.home(words);
+            menu.g.translate(LAYER_X,0);
+            menu.homeDigits();
+        });
+    }
+    private void home(HomePage.Words words) {
+        var p=HomePage.CARDS[HomePage.HERO];
+        // This card is a photo of space in both themes, so its words are always light.
+        final int white=0xf6f3fa,gray=0xb7b0bd;
+        label(words.greeting(),p.x()+40,p.y()+66,28,MEDIUM,gray);
+        // A long name gets smaller instead of reaching the black hole.
+        Font face=SEMIBOLD.canDisplayUpTo(words.name())<0?SEMIBOLD:new Font("Dialog",Font.BOLD,62);
+        double wide=face.deriveFont(62f).getStringBounds(words.name(),g.getFontRenderContext()).getWidth();
+        label(words.name(),p.x()+38,p.y()+128,(int)Math.min(62,62*455/Math.max(1,wide)),face,white);
+        label("features on",p.x()+40,p.y()+385,22,MEDIUM,gray);
+        label("this session",p.x()+212,p.y()+385,22,MEDIUM,gray);
+        label(words.version(),p.x()+HomePage.VERSION_X,p.y()+340,43,SEMIBOLD,white);
+        label("version",p.x()+HomePage.VERSION_X,p.y()+385,22,MEDIUM,gray);
+
+        heading(HomePage.PLAYER,"Studio");
+        heading(HomePage.QUICK,"Quick switches");
+        heading(HomePage.PARTS,"Features");
+        p=HomePage.CARDS[HomePage.SPEED];
+        ending("GPU ms",p.x()+p.w()-28,p.y()+79,20,secondary);
+        ending("average",p.x()+p.w()-124,p.y()+79,20,secondary);
+        for (int i=0;i<HomePage.FAVORITES.length;i++) {
+            var t=HomePage.tile(i);
+            label(featureName(HomePage.FAVORITES[i][0],HomePage.FAVORITES[i][1]),t.x()+24,t.y()+118,25,MEDIUM,text);
+        }
+        for (int i=0;i<HomePage.PAGES.length;i++) {
+            var r=HomePage.row(i);
+            label(NAMES[pageLink(HomePage.PAGES[i])],r.x()+60,r.y()+r.h()/2,27,MEDIUM,text);
+        }
+    }
+    private void heading(int card,String title) {
+        var p=HomePage.CARDS[card];
+        label(title,p.x()+73,p.y()+45,31,SEMIBOLD,text);
+    }
+    private void ending(String s,int right,int cy,int size,int rgb) {
+        label(s,right-(int)Math.round(MEDIUM.deriveFont((float)size).getStringBounds(s,g.getFontRenderContext()).getWidth()),cy,size,MEDIUM,rgb);
+    }
+    private void homeDigits() {
+        var widths=new float[HomePage.GLYPHS.length()];
+        for (int i=0;i<widths.length;i++)
+            widths[i]=(float)SEMIBOLD.deriveFont(100f).getStringBounds(HomePage.GLYPHS,i,i+1,g.getFontRenderContext()).getWidth()/100;
+        HomePage.widths=widths;
+        for (var set:HomePage.ALL_DIGITS) for (int i=0;i<HomePage.GLYPHS.length();i++) {
+            // On whole numbers a digit would stand a little beside the middle of its cell.
+            var glyph=SEMIBOLD.deriveFont((float)set.size()).createGlyphVector(g.getFontRenderContext(),HomePage.GLYPHS.substring(i,i+1));
+            var metrics=SEMIBOLD.deriveFont((float)set.size()).getLineMetrics("0",g.getFontRenderContext());
+            g.setColor(new Color(set.white()?0xffffff:set.quiet()?secondary:text));
+            g.drawGlyphVector(glyph,(float)(set.x()+(i+.5)*set.cell()-glyph.getLogicalBounds().getWidth()*.5),
+                    set.y()+set.h()*.5f+(metrics.getAscent()-metrics.getDescent())*.5f);
+        }
+        for (int i=0;i<HomePage.WORDS.length;i++) {
+            int x=HomePage.wordX(i),cy=HomePage.WORD_Y+HomePage.WORD_H/2,ink=HomePage.whiteWord(i)?0xffffff:secondary;
+            if (HomePage.rightWord(i)) ending(HomePage.WORDS[i],x+HomePage.WORD_W,cy,27,ink);
+            else label(HomePage.WORDS[i],x,cy,25,MEDIUM,ink);
         }
     }
 
@@ -382,6 +453,7 @@ final class Menu {
 
     private static void render(BufferedImage buffer,int w,int h,Appearance style,BufferedImage base,Consumer<Menu> draw) {
         Graphics2D g = PaintTape.open(buffer);
+        var places=IconLayer.begin(buffer,w,h);
         try {
             if (base==null) {
                 g.setComposite(AlphaComposite.Clear);
@@ -397,8 +469,29 @@ final class Menu {
             g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,RenderingHints.VALUE_FRACTIONALMETRICS_ON);
             g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
             draw.accept(new Menu(g,style));
+            if (style.light()) PaintTape.pixels(()->bleed(buffer));
         } finally {
+            IconLayer.end(places);
             g.dispose();
+        }
+    }
+    /**
+     * An empty pixel is black. A picture that does not lie exactly on the pixels of the screen mixes it into the edge of a
+     * card, and a light card gets a dark line there. So the empty pixels around a shape take its color and stay invisible.
+     */
+    private static void bleed(BufferedImage image) {
+        int[] at=((DataBufferInt)image.getRaster().getDataBuffer()).getData();
+        int w=image.getWidth(),end=at.length-w-1;
+        for (int i=w+1;i<end;i++) {
+            if (at[i]>>>24!=0) continue;
+            int sides=at[i-1]|at[i+1]|at[i-w]|at[i+w],corners=at[i-w-1]|at[i-w+1]|at[i+w-1]|at[i+w+1];
+            if ((sides|corners)>>>24==0) continue;
+            int from=i;
+            for (int k=0;k<8 && from==i;k++) {
+                int j=i+switch(k) { case 0 -> -1; case 1 -> 1; case 2 -> -w; case 3 -> w; case 4 -> -w-1; case 5 -> 1-w; case 6 -> w-1; default -> w+1; };
+                if (at[j]>>>24!=0) from=j;
+            }
+            at[i]=at[from]&0xffffff;
         }
     }
 
@@ -444,6 +537,7 @@ final class Menu {
             for (int i=0;i<items.length;i++) {
                 int x=cellX(i), y=cellY(i);
                 box(x+CARD_INSET_X,y+CARD_INSET_Y,CARD_W,CARD_H,CARD_RADIUS,light?0xf0f2f8:0x151515);
+                zone(x+CARD_INSET_X,y+CARD_INSET_Y,CARD_W,CARD_H);
                 items[i].icon.draw(g,x+54,y+SWITCH_Y,36,light?secondary:0xc9c9c9);
                 label(items[i].title,x+88,y+SWITCH_Y,31,SEMIBOLD,text);
                 if (offset==0 && page!=SETTINGS) gear(page,i,hover,actionX(i),y+ACTION_Y);
@@ -460,14 +554,40 @@ final class Menu {
                 sliderBackground(-1);
                 slider(-1,HudSettings.menuOpacity(),0,100);
                 g.translate(CELL_W,0);
-                soundsButton(hover==UI_SOUNDS);
+                settingsButton(MenuIcon.SPEAKER,hover==UI_SOUNDS);
+                g.translate(CELL_W,0);
+                titleButtons(hover,HudSettings.titleAccent());
+                g.translate(-2*CELL_W,CELL_H);
+                settingsButton(MenuIcon.HUD,hover==WIDGETS);
             }
         } else if (page!=STUDIO) emptyPage(page);
     }
 
+    private static final String NAME="Nova Visuals";
+    /** In white: the logo, the name, and the digits on the line of the name, right after it. Returns the end of the name. */
+    static int paintTitle(BufferedImage image,String version) {
+        var end=new int[1];
+        render(image,TitleMark.W,TitleMark.H,Appearance.DEFAULT,m -> {
+            var g=m.g;
+            g.translate(-TitleMark.X,-TitleMark.Y);
+            NovaMark.fill(g,74,62,88,Color.WHITE);
+            m.label(NAME,138,62,39,BOLD,0xffffff);
+            var context=g.getFontRenderContext();
+            Font name=BOLD.deriveFont(39f),digits=SEMIBOLD.deriveFont(Map.of(TextAttribute.SIZE,25f,TextAttribute.TRACKING,.035f));
+            float right=138+(float)name.getStringBounds(NAME,context).getWidth(),left=right+11,room=TitleMark.X+TitleMark.W-38-left;
+            float width=(float)digits.getStringBounds(version,context).getWidth();
+            if (width>room) digits=digits.deriveFont(25f*room/width);
+            var metrics=name.getLineMetrics(NAME,context);
+            g.setFont(digits);
+            g.setColor(Color.WHITE);
+            g.drawString(version,left,62+(metrics.getAscent()-metrics.getDescent())/2);
+            end[0]=Math.round(right+3);
+        });
+        return end[0];
+    }
+
     private void sidebar(int page, int hover) {
-        NovaMark.draw(g,74,62,88,light);
-        label("Nova Visuals",138,62,39,BOLD,text);
+        // TitleMark draws the logo, the name and the version.
         box(25,130,480,75,20,light?0xe4e7ef:0x1b1b1b);
         if (light) {
             stroke(1.6f,0xc7ccda);
@@ -494,9 +614,8 @@ final class Menu {
     static String combatName(int i) { return i<COMBAT_ROWS.length?COMBAT_ROWS[i].title:WIDGET_OPTIONS[i-COMBAT_ROWS.length].title; }
 
     private void searchHint() {
-        stroke(2.8f,light?0x575968:0xbcbcbc);
-        g.drawOval(54,157,20,20);
-        g.drawLine(71,174,76,179);
+        zone(25,130,480,75);
+        MenuIcon.SEARCH.draw(g,65.,168.,36.324,light?0x575968:0xbcbcbc);
         label("Search",93,168,29,REGULAR,muted);
         box(440,146,43,43,13,light?0xfafafa:0x252525);
         stroke(1.2f,light?0xd2d2dc:0x414141);
@@ -517,8 +636,8 @@ final class Menu {
             }
             g.setComposite(AlphaComposite.SrcOver.derive((float)p));
             if (!search.query.isEmpty()) {
-                m.stroke(3,m.secondary);
-                g.drawLine(453,159,469,175); g.drawLine(453,175,469,159);
+                m.zone(440,146,43,43);
+                MenuIcon.CROSS.draw(g,461,167,33,m.secondary);
             }
             g.clipRect(45,140,391,55);
             Font face=REGULAR.canDisplayUpTo(search.query)<0?REGULAR:new Font("Dialog",Font.PLAIN,29);
@@ -669,6 +788,7 @@ final class Menu {
                 if (active) m.box(MenuSearch.ROW_X,y-h/2+3,search.rowWidth(),h-6,20,selection(m.light));
                 int ink=active?(m.light?0x292c45:0xffffff):m.secondary;
                 int link=pageLink(hit.page());
+                m.zone(MenuSearch.ROW_X,y-h/2+3,search.rowWidth(),h-6);
                 m.navIcon(link,60,y,37,active?ink:m.muted);
                 m.label(hit.name(),97,y-16,29,MEDIUM,ink);
                 m.label(subLink(link)?"Visuals  /  "+NAMES[link]:NAMES[link],97,y+20,22,REGULAR,m.muted);
@@ -761,8 +881,10 @@ final class Menu {
         mirrored.translate(0,2*feet);
         mirrored.scale(1,-1);
         mirrored.setComposite(AlphaComposite.SrcOver.derive(light?.24f:.20f));
+        IconLayer.zone(g,x,y,w,h);
         hit.icon().draw(mirrored,cx,Math.round(feet-size*.5f),size,accent);
         mirrored.dispose();
+        zone(x,y,w,h);
         hit.icon().draw(g,cx,Math.round(feet-size*.5f),size,accent);
         g.setClip(before);
         if (active) {
@@ -777,6 +899,7 @@ final class Menu {
         label(hit.name(),119,cy-16,29,SEMIBOLD,text);
         if (hit.index()==0) label("Your character",119,cy+20,22,REGULAR,quiet);
         else {
+            zone(x,y,w,h);
             MenuIcon.STUDIO.draw(g,128,cy+20,22,accent);
             label("Studio",146,cy+20,22,MEDIUM,quiet);
         }
@@ -792,18 +915,47 @@ final class Menu {
         Rectangle r = LINKS[i];
         boolean sub=subLink(i);
         int y = r.y+r.height/2;
-        int selectedInk=light?0x292c45:0xffffff;
+        int selectedInk=selectedInk(light);
+        zone(r.x,r.y,r.width,r.height);
         navIcon(i,sub?122:70,y,sub?35:40,active ? selectedInk : muted);
         label(NAMES[i],sub?157:108,y,sub?30:32,MEDIUM,active ? selectedInk : secondary);
     }
 
+    // The title of a page. A tab inside Visuals has the way back in front of it, a button with a picture of its own:
+    // the name, the name under the cursor and the icon, each in its own row.
+    private static final int TITLE_X=590,TITLE_Y=64,TITLE_ICON=35,TITLE_NAME=TITLE_ICON+10;
+    private static final int BACK_LENGTH=TITLE_NAME+(int)Math.ceil(MEDIUM.deriveFont(32f)
+            .getStringBounds(NAMES[VISUALS],new java.awt.font.FontRenderContext(null,true,true)).getWidth());
+    static final double BACK_GROWTH=1.09;
+    static final int BACK_X=TITLE_X+BACK_LENGTH/2,BACK_Y=TITLE_Y,BACK_ROW=72;
+    static final int BACK_W=(int)(BACK_LENGTH*BACK_GROWTH)/2*2+16,BACK_H=3*BACK_ROW;
+    static boolean hasBack(int page) { return subLink(pageLink(page)); }
+    static boolean overBack(int page,double x,double y) {
+        return hasBack(page) && Math.abs(x-BACK_X)<=BACK_LENGTH*.5+9 && Math.abs(y-BACK_Y)<=30;
+    }
+
     private void header(int page) {
-        int link=pageLink(page);
-        if (subLink(link)) {
-            label("Visuals",590,64,32,MEDIUM,muted);
-            label("/",728,64,32,REGULAR,muted);
-            label(NAMES[link],765,64,32,SEMIBOLD,text);
-        } else label(NAMES[page],590,64,32,SEMIBOLD,text);
+        int link=pageLink(page),x=TITLE_X;
+        if (hasBack(page)) {
+            label("/",x+BACK_LENGTH+21,TITLE_Y,32,REGULAR,muted);
+            x+=BACK_LENGTH+57;
+        }
+        zone(x,TITLE_Y-30,TITLE_NAME+g.getFontMetrics(SEMIBOLD.deriveFont(32f)).stringWidth(NAMES[link]),60);
+        navIcon(link,x+TITLE_ICON/2,TITLE_Y,TITLE_ICON,text);
+        label(NAMES[link],x+TITLE_NAME,TITLE_Y,32,SEMIBOLD,text);
+    }
+    static void paintBack(BufferedImage image,Appearance style) {
+        render(image,BACK_W,BACK_H,style,m -> {
+            var g=m.g;
+            int left=(BACK_W-BACK_LENGTH)/2,cy=BACK_ROW/2;
+            m.label(NAMES[VISUALS],left+TITLE_NAME,cy,32,MEDIUM,m.muted);
+            m.zone(0,2*BACK_ROW,BACK_W,BACK_ROW);
+            m.navIcon(VISUALS,left+TITLE_ICON/2,2*BACK_ROW+cy,TITLE_ICON,m.muted);
+            // At its full size already, so that it stays sharp there.
+            g.translate(BACK_W*.5,BACK_ROW+cy);
+            g.scale(BACK_GROWTH,BACK_GROWTH);
+            m.label(NAMES[VISUALS],TITLE_NAME-BACK_LENGTH/2,0,32,MEDIUM,m.text);
+        });
     }
 
     private int step;
@@ -837,6 +989,7 @@ final class Menu {
         p.quadTo(590,bottom,590,bottom-25);
         p.closePath();
         drawCard(p);
+        zone(590,170,end-590,75);
         icon.draw(g,640,206,41,text);
         label(title,titleX,206,38,SEMIBOLD,text);
     }
@@ -861,7 +1014,7 @@ final class Menu {
     static final int THEME_X=2068, THEME_Y=65, SLIDER_X=GRID_X+108, SLIDER_Y=ROW_TOP+ACTION_Y, SLIDER_W=174;
     static final int THEME_BUTTON=10, SIZE_CONTROL=11, PALETTE=12, PALETTE_OPEN=13;
     static final int SMALLER=14, LARGER=15;
-    static final int SHORTCUT=16, SHORTCUT_TOP=ROW_TOP+2*CELL_H+35, SHORTCUT_Y=SHORTCUT_TOP+90, SHORTCUT_H=296;
+    static final int SHORTCUT=16, SHORTCUT_TOP=ROW_TOP+3*CELL_H+35, SHORTCUT_Y=SHORTCUT_TOP+90, SHORTCUT_H=296;
     static final int OPACITY=32, OPACITY_LESS=33, OPACITY_MORE=34;
     static final int BLUR=20, BLUR_LESS=21, BLUR_MORE=22;
     static final int TRACKER=17, EDIT_LAYOUT=18, GEAR=19;
@@ -869,9 +1022,9 @@ final class Menu {
     static final int ARMOR=23, ARMOR_GEAR=24, POTIONS=25, POTION_GEAR=26;
     static final int MINIMAP=35, MINIMAP_GEAR=36, WATERMARK=37, WATERMARK_GEAR=38;
     static final int SMOOTH_UI=39, SMOOTH_UI_GEAR=40, NOTIFICATIONS=41, NOTIFICATIONS_GEAR=42;
-    static final int UI_SOUNDS=43;
-    private static final int[] SWITCH_IDS={TRACKER,ARMOR,POTIONS,MINIMAP,WATERMARK,SMOOTH_UI,NOTIFICATIONS};
-    private static final int[] GEAR_IDS={GEAR,ARMOR_GEAR,POTION_GEAR,MINIMAP_GEAR,WATERMARK_GEAR,SMOOTH_UI_GEAR,NOTIFICATIONS_GEAR};
+    static final int UI_SOUNDS=43, TITLE_VIOLET=44, TITLE_ACCENT=45, MEDIA=46, MEDIA_GEAR=47, WIDGETS=48;
+    private static final int[] SWITCH_IDS={TRACKER,ARMOR,POTIONS,MINIMAP,WATERMARK,SMOOTH_UI,NOTIFICATIONS,MEDIA};
+    private static final int[] GEAR_IDS={GEAR,ARMOR_GEAR,POTION_GEAR,MINIMAP_GEAR,WATERMARK_GEAR,SMOOTH_UI_GEAR,NOTIFICATIONS_GEAR,MEDIA_GEAR};
     static int switchIndex(int control) { return index(SWITCH_IDS,control); }
     static int gearIndex(int control) { return index(GEAR_IDS,control); }
     private static int index(int[] ids,int control) {
@@ -880,7 +1033,7 @@ final class Menu {
     }
     static final int SHORTCUT_OFFSET=ROW_TOP-(SHORTCUT_Y-SHORTCUT_TOP);
     private static final int MINUS_X=SLIDER_X-42, PLUS_X=SLIDER_X+SLIDER_W+42;
-    static final int CONTROLS_W=GEARS_W, CONTROLS_H=176, GLASS_H=CONTROLS_H/2*3;
+    static final int CONTROLS_W=GEARS_W, CONTROLS_H=176, GLASS_H=CONTROLS_H/2*5;
 
     static int controlAt(int page,double x,double y) {
         if (Math.abs(x-THEME_X)<=44 && Math.abs(y-THEME_Y)<=44) return THEME_BUTTON;
@@ -892,6 +1045,8 @@ final class Menu {
         if (widgetPage(page)) return gearId(page,i);
         if (i==1) return PALETTE;
         if (i==4) return UI_SOUNDS;
+        if (i==5) return x<actionX(i)+GEARS_W/2?TITLE_VIOLET:TITLE_ACCENT;
+        if (i==6) return WIDGETS;
         x-=cellX(i)-GRID_X;
         if (Math.abs(x-MINUS_X)<=30) return i==2?BLUR_LESS:i==3?OPACITY_LESS:SMALLER;
         if (Math.abs(x-PLUS_X)<=30) return i==2?BLUR_MORE:i==3?OPACITY_MORE:LARGER;
@@ -911,17 +1066,10 @@ final class Menu {
             m.feature(SHORTCUT_ROW,340);
             ShortcutArt.binding(m.g,style,keys,hot,bounds,detached);
         });
-        padCard(image,style);
     }
 
-    private static void padCard(BufferedImage image,Appearance style) {
-        if (style.light()) PaintTape.pixels(() -> {
-            int[] pixels=((DataBufferInt)image.getRaster().getDataBuffer()).getData();
-            for(int i=0;i<pixels.length;i++) if(pixels[i]==0) pixels[i]=LIGHT_CARD_EDGE;
-        });
-    }
-
-    static void paintGlassControls(BufferedImage image,Appearance style,int hover,int value,int opacityHover,int opacity,boolean soundsHover) {
+    static void paintGlassControls(BufferedImage image,Appearance style,int hover,int value,int opacityHover,int opacity,boolean soundsHover,
+                                   int titleHover,boolean titleAccent,boolean widgetsHover) {
         render(image,CONTROLS_W,GLASS_H,style,m -> {
             m.g.translate(-actionX(0),-SLIDER_Y+CONTROLS_H/4);
             m.sliderBackground(hover);
@@ -930,16 +1078,33 @@ final class Menu {
             m.sliderBackground(opacityHover);
             m.slider(opacityHover,opacity,0,100);
             m.g.translate(0,CONTROLS_H/2);
-            m.soundsButton(soundsHover);
+            m.settingsButton(MenuIcon.SPEAKER,soundsHover);
+            m.g.translate(0,CONTROLS_H/2);
+            m.titleButtons(titleHover,titleAccent);
+            m.g.translate(0,CONTROLS_H/2);
+            m.settingsButton(MenuIcon.HUD,widgetsHover);
         });
-        padCard(image,style);
     }
 
-    private void soundsButton(boolean hot) {
+    private void settingsButton(MenuIcon icon,boolean hot) {
         int x=actionX(0),center=x+GEARS_W/2;
         box(x,SLIDER_Y-ACTION_H/2,GEARS_W,ACTION_H,18,gridControlColor(hot));
-        MenuIcon.SPEAKER.draw(g,center-73,SLIDER_Y,35,gearColor(hot));
+        zone(x,SLIDER_Y-ACTION_H/2,GEARS_W,ACTION_H);
+        icon.draw(g,center-73,SLIDER_Y,35,gearColor(hot));
         centeredControl("Settings",center+20,SLIDER_Y,27,hot?text:secondary);
+    }
+
+    private void titleButtons(int hover,boolean accent) {
+        int left=actionX(0),half=GEARS_W/2;
+        box(left,SLIDER_Y-ACTION_H/2,GEARS_W,ACTION_H,18,gridControlColor(false));
+        for (int i=0;i<2;i++) {
+            boolean on=accent==(i==1),hot=hover==TITLE_VIOLET+i;
+            if (on || hot) {
+                g.setColor(on?new Color(0x40000000|style.visibleAccent(),true):new Color(gridControlColor(true)));
+                g.fillRoundRect(left+i*half+6,SLIDER_Y-ACTION_H/2+6,half-12,ACTION_H-12,26,26);
+            }
+            centeredControl(i==0?"Violet":"Accent",left+i*half+half/2,SLIDER_Y,26,on || hot?text:secondary);
+        }
     }
 
     static int percentAt(double x,int cell) {
@@ -951,6 +1116,7 @@ final class Menu {
     }
 
     private void feature(Row row,int y) {
+        zone(610,y-50,420,100);
         row.icon.draw(g,647,y,37,light?secondary:0xc9c9cc);
         label(row.title,683,y,32,SEMIBOLD,text);
     }
@@ -1011,6 +1177,7 @@ final class Menu {
         boolean hot=hover==gearId(page,i);
         box(x,y-ACTION_H/2,GEARS_W,ACTION_H,18,gridControlColor(hot));
         int center=x+GEARS_W/2;
+        zone(x,y-ACTION_H/2,GEARS_W,ACTION_H);
         navIcon(SETTINGS,center-73,y,35,gearColor(hot));
         centeredControl("Settings",center+25,y,27,hot?text:secondary);
     }
@@ -1047,7 +1214,9 @@ final class Menu {
         g.setColor(new Color(light?0xfafafd:0x141416));
         g.fillRect(0,0,w+6,h+6);
         int header=TrackerDialog.HEADER,cy=header/2,cx=dialog.closeX();
+        zone(16,0,w/2-100,header);
         if (dialog.uiSounds()) MenuIcon.SPEAKER.draw(g,50,cy,39,gearColor(false));
+        else if (dialog.widgets()) MenuIcon.HUD.draw(g,50,cy,39,gearColor(false));
         else if (dialog.wings()) MenuIcon.WINGS.draw(g,50,cy,39,gearColor(false));
         else if (dialog.studio()) MenuIcon.STUDIO.draw(g,50,cy,39,gearColor(false));
         else if (dialog.nametag()) MenuIcon.NAMETAG.draw(g,50,cy,39,gearColor(false));
@@ -1056,6 +1225,7 @@ final class Menu {
         else if (dialog.crosshair()) MenuIcon.CROSSHAIR.draw(g,50,cy,39,gearColor(false));
         else if (dialog.timeWeather()) MenuIcon.WEATHER.draw(g,50,cy,39,gearColor(false));
         else if (dialog.watermark()) MenuIcon.WATERMARK.draw(g,50,cy,39,gearColor(false));
+        else if (dialog.media()) MenuIcon.MUSIC.draw(g,50,cy,39,gearColor(false));
         else if (dialog.minimap()) MenuIcon.MINIMAP.draw(g,50,cy,39,gearColor(false));
         else if (dialog.arrows()) MenuIcon.ARROWS.draw(g,50,cy,39,gearColor(false));
         else if (dialog.outline()) MenuIcon.BLOCK.draw(g,50,cy,39,gearColor(false));
@@ -1065,7 +1235,7 @@ final class Menu {
         else if (dialog.pearl()) MenuIcon.PEARL.draw(g,50,cy,39,gearColor(false));
         else if (dialog.hands()) MenuIcon.HANDS.draw(g,50,cy,39,gearColor(false));
         else navIcon(SETTINGS,50,cy,38,gearColor(false));
-        label(dialog.uiSounds()?"UI sounds":dialog.wings()?"Wings":dialog.studio()?"Studio":dialog.nametag()?"NameTag":dialog.notifications()?"Notifications":dialog.smoothUi()?"Smooth UI":dialog.crosshair()?"Crosshair":dialog.timeWeather()?"Time & Weather":dialog.watermark()?"Watermark":dialog.arrows()?"Player Arrows":dialog.outline()?"Block Outline":dialog.hands()?"Hands":dialog.fog()?"Fog":dialog.jumpPulse()?"Jump Pulse":dialog.constellations()?"Constellations":dialog.shatter()?"Shatter":dialog.pearl()?"Pearl Helper":dialog.auras()?"Auras":dialog.trails()?"Trails":dialog.effect()!=null?dialog.effect().title:widget==TrackerDialog.Widget.ENEMY?combatName(0):hudName(widget==TrackerDialog.Widget.MINIMAP?3:dialog.potions()?2:single?1:0),85,cy,33,SEMIBOLD,text);
+        label(dialog.widgets()?"Widgets":dialog.uiSounds()?"UI sounds":dialog.wings()?"Wings":dialog.studio()?"Studio":dialog.nametag()?"NameTag":dialog.notifications()?"Notifications":dialog.smoothUi()?"Smooth UI":dialog.crosshair()?"Crosshair":dialog.timeWeather()?"Time & Weather":dialog.watermark()?"Watermark":dialog.media()?"Media Player":dialog.arrows()?"Player Arrows":dialog.outline()?"Block Outline":dialog.hands()?"Hands":dialog.fog()?"Fog":dialog.jumpPulse()?"Jump Pulse":dialog.constellations()?"Constellations":dialog.shatter()?"Shatter":dialog.pearl()?"Pearl Helper":dialog.auras()?"Auras":dialog.trails()?"Trails":dialog.effect()!=null?dialog.effect().title:widget==TrackerDialog.Widget.ENEMY?combatName(0):hudName(widget==TrackerDialog.Widget.MINIMAP?3:dialog.potions()?2:single?1:0),85,cy,33,SEMIBOLD,text);
         // The longest title reaches the middle.
         int grip=dialog.timeWeather()?w/2+58:w/2;
         for(int i=-2;i<=2;i++) {
@@ -1079,6 +1249,7 @@ final class Menu {
                 g.setColor(shown?new Color(0x40000000|style.visibleAccent(),true):new Color(light?0xe7e9f2:0x29292b));
                 g.fillRoundRect(eye-30,cy-26,60,52,28,28);
             }
+            zone(eye-30,cy-26,60,52);
             navIcon(VISUALS,eye,cy,40,!dialog.canPreview()?muted:shown?(light?text:gearColor(false)):over?text:secondary);
             if (!dialog.canPreview()) {
                 stroke(3f,muted);
@@ -1087,19 +1258,20 @@ final class Menu {
         }
         boolean hot=hover==TrackerDialog.CLOSE;
         if (hot) box(cx-26,cy-26,52,52,15,light?0xe7e9f2:0x29292b);
-        stroke(3.2f,hot?text:secondary);
-        g.drawLine(cx-11,cy-11,cx+11,cy+11);
-        g.drawLine(cx-11,cy+11,cx+11,cy-11);
+        zone(cx-26,cy-26,52,52);
+        MenuIcon.CROSS.draw(g,cx,cy,41.5,hot?text:secondary);
         stroke(1.6f,light?0xdde0eb:0x2a2a2e);
         g.drawLine(1,header,w-1,header);
         if (dialog.arrows() || dialog.minimap()) dimensionButtons(dialog);
         if (dialog.uiSounds()) { uiSoundsControls(dialog); return; }
+        if (dialog.widgets()) { widgetsControls(dialog); return; }
         if (dialog.nametag()) { nameTagControls(dialog); return; }
         if (dialog.notifications()) { notificationsControls(dialog); return; }
         if (dialog.smoothUi()) { smoothUiControls(dialog); return; }
         if (dialog.crosshair()) { crosshairControls(dialog); return; }
         if (dialog.timeWeather()) { timeWeatherControls(dialog); return; }
         if (dialog.watermark()) watermarkControls(dialog);
+        if (dialog.media()) mediaControls(dialog);
         if (dialog.arrows()) { arrowControls(dialog); return; }
         if (dialog.outline()) { outlineControls(dialog); return; }
         if (dialog.hands()) { knifeControls(dialog); return; }
@@ -1124,6 +1296,7 @@ final class Menu {
         if (!single) g.drawLine(32,(sy+ey)/2,w-32,(sy+ey)/2);
         for (int i=1;i<=(single?1:2);i++) {
             int y=i==1?sy:ey;
+            rowZone(y);
             WIDGET_OPTIONS[i-1].icon.draw(g,dialog.potions()?36:49,y,dialog.potions()?30:33,secondary);
             label(WIDGET_OPTIONS[i-1].title,dialog.potions()?65:82,y,dialog.potions()?25:29,SEMIBOLD,text);
         }
@@ -1133,12 +1306,19 @@ final class Menu {
         int left=TrackerDialog.EDIT_X;
         hot=hover==EDIT_LAYOUT;
         box(left,ey-35,TrackerDialog.EDIT_W,70,20,light?(hot?0xe1e5f2:0xeceff7):(hot?0x303034:0x242427));
+        zone(left,ey-35,TrackerDialog.EDIT_W,70);
         MenuIcon.HUD.draw(g,left+41,ey,33,style.visibleAccent());
         label("Edit layout",left+73,ey,26,SEMIBOLD,text);
     }
 
+    /** The next icon moves faster and takes the accent color while the cursor is in this rectangle. */
+    private void zone(double x,double y,double w,double h) { IconLayer.zone(g,x,y,w,h); }
+    /** For an icon with the name of a row beside it. */
+    private void rowZone(int cy) { zone(20,cy-32,300,64); }
+
     private void mapControls(TrackerDialog dialog) {
         int y=TrackerDialog.ZOOM_Y;
+        rowZone(y);
         MenuIcon.MAP_ZOOM.draw(g,49,y,33,secondary);
         label("Map zoom",82,y,29,SEMIBOLD,text);
         int hover=switch(dialog.hover) {
@@ -1151,6 +1331,7 @@ final class Menu {
         y=TrackerDialog.TILT_Y;
         var old=g.getComposite();
         if (!Minimap.volume) g.setComposite(AlphaComposite.SrcOver.derive(.45f));
+        rowZone(y);
         MenuIcon.SLIDERS.draw(g,49,y,33,secondary);
         label("Map tilt",82,y,29,SEMIBOLD,text);
         hover=switch(dialog.hover) {
@@ -1162,6 +1343,7 @@ final class Menu {
         slider(dialog,hover,Minimap.volume?Minimap.tilt:0,y,Minimap.MIN_TILT,Minimap.MAX_TILT,"°");
         g.setComposite(old);
         y=TrackerDialog.ROTATION_Y;
+        rowZone(y);
         MenuIcon.MAP_ROTATE.draw(g,49,y,33,secondary);
         label("Smooth rotation",82,y,29,SEMIBOLD,text);
         dialog.rotation.draw(g,687,y,1,style);
@@ -1211,29 +1393,51 @@ final class Menu {
         int half=dialog.width()/2,width=three?PearlHelper.COLOR_W:half-40,custom=dialog.customColor();
         for (int i=0;i<(three?3:2);i++) {
             int x=three?PearlHelper.colorX(i):i==0?32:half+8;
-            boolean selected=i==(three && custom==PearlHelper.RAINBOW?2:custom<0?0:1);
-            boolean hot=dialog.hover==(i==0?TrackerDialog.ACCENT:i==1?TrackerDialog.COLOR:PearlHelper.RGB);
-            box(x,cy-32,width,64,19,light?(hot?0xdfe1ee:0xeaeaf1):(hot?0x313135:0x242427));
-            if (selected) {
-                g.setColor(new Color(0x26000000|style.accent(),true));
-                g.fillRoundRect(x,cy-32,width,64,38,38);
-                stroke(2,style.visibleAccent());
-                g.drawRoundRect(x+1,cy-31,width-2,62,36,36);
-            }
-            if (i==2) for (int k=0;k<36;k++) {
-                g.setColor(Color.getHSBColor(k/36f,.85f,1));
-                g.fillArc(x+22,cy-16,32,32,k*10,11);
-            } else {
-                g.setColor(new Color(i==0 && dialog.crosshair()?0xffffff:i==0 || custom<0?style.accent():custom));
-                g.fillOval(x+22,cy-16,32,32);
-            }
-            stroke(1.6f,light?0xb4b6bf:0x515158);
-            g.drawOval(x+22,cy-16,32,32);
-            label(i==0?dialog.crosshair()?"White":"Accent":i==1?"Custom":"RGB",x+(three?63:75),cy,27,SEMIBOLD,selected||hot?text:secondary);
-            if (i==1) MenuIcon.DROPPER.draw(g,x+width-(three?23:39),cy,three?24:30,secondary);
+            colorButton(x,cy,width,i==0?dialog.crosshair()?"White":"Accent":i==1?"Custom":"RGB",
+                    i==(three && custom==PearlHelper.RAINBOW?2:custom<0?0:1),
+                    dialog.hover==(i==0?TrackerDialog.ACCENT:i==1?TrackerDialog.COLOR:PearlHelper.RGB),
+                    i==2?WHEEL:i==0 && dialog.crosshair()?0xffffff:(i==0 || custom<0?style.accent():custom)&0xffffff);
         }
         stroke(1.6f,light?0xdde0eb:0x2a2a2e);
         g.drawLine(32,cy+49,728,cy+49);
+    }
+    /** A sample of all colors. */
+    static final int WHEEL=-1;
+    private static final int CHOICE_GAP=12;
+    private static int choiceW(int count) { return (696-(count-1)*CHOICE_GAP)/count; }
+    static int choiceAt(double x,int count) {
+        int w=choiceW(count),i=(int)((x-32)/(w+CHOICE_GAP));
+        return x<32 || i>=count || x-32-i*(w+CHOICE_GAP)>w?-1:i;
+    }
+    /** The ways to color something. Two colors of a sample run into each other. */
+    private void colorChoices(int cy,String[] names,int active,int over,int[]... samples) {
+        int w=choiceW(names.length);
+        for (int i=0;i<names.length;i++) colorButton(32+i*(w+CHOICE_GAP),cy,w,names[i],i==active,i==over,samples[i]);
+    }
+    private void colorButton(int x,int cy,int width,String name,boolean selected,boolean hot,int... sample) {
+        // Four of them in a row are narrow.
+        boolean narrow=width<200,brush=name.equals("Custom");
+        int d=narrow?24:32,left=x+(narrow?12:22);
+        box(x,cy-32,width,64,19,light?(hot?0xdfe1ee:0xeaeaf1):(hot?0x313135:0x242427));
+        if (selected) {
+            g.setColor(new Color(0x26000000|style.accent(),true));
+            g.fillRoundRect(x,cy-32,width,64,38,38);
+            stroke(2,style.visibleAccent());
+            g.drawRoundRect(x+1,cy-31,width-2,62,36,36);
+        }
+        if (sample[0]==WHEEL) for (int k=0;k<36;k++) {
+            g.setColor(Color.getHSBColor(k/36f,.85f,1));
+            g.fillArc(left,cy-d/2,d,d,k*10,11);
+        } else {
+            g.setPaint(sample.length==1?new Color(sample[0]):new GradientPaint(left+d*.2f,cy-d*.2f,new Color(sample[0]),left+d*.8f,cy+d*.2f,new Color(sample[1])));
+            g.fillOval(left,cy-d/2,d,d);
+        }
+        stroke(1.6f,light?0xb4b6bf:0x515158);
+        g.drawOval(left,cy-d/2,d,d);
+        label(name,left+d+(narrow?7:width<230?9:21),cy,narrow?21:27,SEMIBOLD,selected||hot?text:secondary);
+        if (!brush) return;
+        zone(x,cy-32,width,64);
+        MenuIcon.DROPPER.draw(g,x+width-(narrow?17:width<230?23:39),cy,narrow?19:width<230?24:30,secondary);
     }
 
     private void outlineControls(TrackerDialog dialog) {
@@ -1277,9 +1481,11 @@ final class Menu {
         int tile=light?0xeaeaf1:0x242427,hot=light?0xdfe1ee:0x313135;
         g.drawLine(32,198,728,198);
         g.drawLine(32,294,728,294);
+        rowZone(TrackerDialog.SIZE_Y);
         MenuIcon.CLOCK.draw(g,49,TrackerDialog.SIZE_Y,33,secondary);
         label(dialog.aurora()?"Star speed":"Speed",82,TrackerDialog.SIZE_Y,29,SEMIBOLD,text);
         widgetSize(dialog,hover,fx.speed);
+        rowZone(cy);
         (sky?MenuIcon.NEBULA:MenuIcon.SPARKLES).draw(g,49,cy,33,secondary);
         label(sky?"Stars":"Particle color",82,cy,29,SEMIBOLD,text);
         if (sky) dialog.stars.draw(g,367,cy,1,style);
@@ -1289,7 +1495,9 @@ final class Menu {
         stroke(1.6f,light?0xb4b6bf:0x515158);
         g.drawOval(523,cy-17,34,34);
         label("Color",573,cy,26,SEMIBOLD,text);
+        zone(505,cy-32,223,64);
         MenuIcon.DROPPER.draw(g,692,cy,29,secondary);
+        zone(20,my-32,205,64);
         MenuIcon.SLIDERS.draw(g,49,my,33,secondary);
         label("Motion",82,my,29,SEMIBOLD,text);
         box(236,my-34,492,68,20,tile);
@@ -1308,6 +1516,7 @@ final class Menu {
             int speedY=TrackerDialog.AURORA_Y;
             stroke(1.6f,light?0xdde0eb:0x2a2a2e);
             g.drawLine(32,397,728,397);
+            rowZone(speedY);
             MenuIcon.CLOCK.draw(g,49,speedY,33,secondary);
             label("Aurora speed",82,speedY,28,SEMIBOLD,text);
             int speedHover=switch (hover) {
@@ -1354,7 +1563,7 @@ final class Menu {
 
     // Parts of the settings windows. The stage with the live preview comes first, then the options, then the sliders.
     static final int STAGE_Y=112, OPTION_H=84, OPTION_GAP=12;
-    private static int optionW(int count) { return (696-(count-1)*OPTION_GAP)/count; }
+    static int optionW(int count) { return (696-(count-1)*OPTION_GAP)/count; }
     /** The middle of an option in a row of this many. */
     static int optionX(int i,int count) { return 32+optionW(count)/2+i*(optionW(count)+OPTION_GAP); }
     static int optionAt(double x,double y,int cy,int count) {
@@ -1383,10 +1592,19 @@ final class Menu {
         int r=rgb>>16&255,g=rgb>>8&255,b=rgb&255,top=Math.max(r,Math.max(g,b));
         return (top-Math.min(r,Math.min(g,b)))*10<=top;
     }
-    private static final int[] RAINBOW={0xff6f97,0x50edaf,0x9979ff};
+    /** All colors at once, see rainbow(). */
+    static final int[] RAINBOW={WHEEL};
     private static final float[] FALL={0,.12f,.25f,.38f,.5f,.62f,.75f,.88f,1};
     /** Light that rises from the lower edge and is gone before it reaches the top. Several colors stand next to each other. */
     private void shine(int x,int y,int w,int h,int radius,float strength,int... colors) {
+        if (colors.length>0 && colors[0]==WHEEL) {
+            var old=g.getRenderingHint(RenderingHints.KEY_INTERPOLATION);
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+            g.setPaint(new TexturePaint(rainbow(strength),new Rectangle(x,y,w,h)));
+            g.fillRoundRect(x,y,w,h,2*radius,2*radius);
+            if (old!=null) g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,old);
+            return;
+        }
         // White would only look like dust next to a real color.
         if (colors.length==2) {
             if (colors[0]==colors[1] || pale(colors[1])) colors=new int[]{colors[0]};
@@ -1410,6 +1628,20 @@ final class Menu {
             g.fillRoundRect(x,y,w,h,2*radius,2*radius);
         }
     }
+    /** The whole spectrum as one light without steps. It rises from the lower edge and leans a little to the side. */
+    private BufferedImage rainbow(float strength) {
+        int w=112,h=56;
+        var image=new BufferedImage(w,h,BufferedImage.TYPE_INT_ARGB);
+        for (int y=0;y<h;y++) for (int x=0;x<w;x++) {
+            // The edges of a tile repeat, so they have to be empty at the top and full at the bottom.
+            double across=(x+.5)/w,up=1-(y+.5)/h,wave=.05*Math.sin(across*7.5+1)+.03*Math.sin(across*17);
+            double rest=Math.clamp(1-Math.pow(Math.max(0,up/(.98+2*wave)),1.5),0.,1.);
+            double hue=.965+.86*across+.10*up;
+            int rgb=Color.HSBtoRGB((float)(hue%1),light?.62f:.78f,1)&0xffffff;
+            image.setRGB(x,y,(int)Math.round(255*Math.min(1,(light?.62:.50)*strength*rest*rest))<<24|rgb);
+        }
+        return image;
+    }
     private void outline(int x,int y,int w,int h,int radius) {
         g.setColor(new Color(0x1e000000|style.accent()&0xffffff,true));
         g.fillRoundRect(x,y,w,h,radius*2,radius*2);
@@ -1421,8 +1653,17 @@ final class Menu {
         int w=optionW(count),cx=optionX(i,count);
         box(cx-w/2,cy-OPTION_H/2,w,OPTION_H,19,over?hotTile():tile());
         if (on) outline(cx-w/2,cy-OPTION_H/2,w,OPTION_H,19);
+        zone(cx-w/2,cy-OPTION_H/2,w,OPTION_H);
         icon.draw(g,cx,cy-14,29,on?gearColor(over):secondary);
         centeredControl(title,cx,cy+23,21,on?text:secondary);
+    }
+    /** The same tile, but it opens something. */
+    private void optionButton(int i,int count,int cy,MenuIcon icon,String title,boolean over) {
+        int w=optionW(count),cx=optionX(i,count);
+        box(cx-w/2,cy-OPTION_H/2,w,OPTION_H,19,over?hotTile():tile());
+        zone(cx-w/2,cy-OPTION_H/2,w,OPTION_H);
+        icon.draw(g,cx,cy-14,29,gearColor(over));
+        centeredControl(title,cx,cy+23,21,text);
     }
     /** One of several, on a common track. */
     private void segments(int left,int cy,int width,String[] names,MenuIcon[] icons,int size,int active,int over) {
@@ -1440,6 +1681,7 @@ final class Menu {
             int shift=icons==null?0:18;
             if (icons!=null) {
                 int text=g.getFontMetrics(SEMIBOLD.deriveFont((float)size)).stringWidth(names[i]);
+                zone(from+5,cy-29,to-from-10,58);
                 icons[i].draw(g,(from+to)/2-text/2-1,cy,26,i==active?gearColor(false):secondary);
             }
             centeredControl(names[i],(from+to)/2+shift,cy,size,i==active?this.text:secondary);
@@ -1457,6 +1699,7 @@ final class Menu {
                 boolean on=i==0 && look.spin || Studio.SPIN+i==Studio.SETUP && look.setup,hot=over==Studio.SPIN+i;
                 m.box(x,0,Studio.BUTTON,Studio.BUTTON,20,hot?m.hotTile():m.tile());
                 if (on) m.outline(x,0,Studio.BUTTON,Studio.BUTTON,20);
+                m.zone(x,0,Studio.BUTTON,Studio.BUTTON);
                 icons[i].draw(m.g,x+Studio.BUTTON/2,34,30,on?m.gearColor(hot):hot?m.text:m.secondary);
             }
             for (int i=0;i<Studio.TILES;i++) {
@@ -1464,6 +1707,7 @@ final class Menu {
                 boolean on=switches[i].isOn(),hot=over==Studio.TILE+i;
                 m.box(x,y,Studio.TILE_W,Studio.TILE_H,20,hot?m.hotTile():m.tile());
                 if (look.open==i) m.outline(x,y,Studio.TILE_W,Studio.TILE_H,20);
+                m.zone(x,y,Studio.TILE_W,Studio.TILE_H);
                 Studio.ICONS[i].draw(m.g,cx,y+31,31,on?m.gearColor(hot):m.secondary);
                 m.centeredControl(Studio.NAMES[i],cx,y+68,19,on || look.open==i?m.text:m.secondary);
                 switches[i].draw(m.g,cx,y+Studio.TILE_H-28,.66,look.style);
@@ -1472,10 +1716,12 @@ final class Menu {
     }
     /** A line with an icon and a button on the right, like the way to the layout editor. */
     private void action(int cy,MenuIcon icon,String title,MenuIcon buttonIcon,String button,boolean over) {
+        rowZone(cy);
         icon.draw(g,49,cy,33,secondary);
         label(title,82,cy,29,SEMIBOLD,text);
         int left=TrackerDialog.EDIT_X;
         box(left,cy-35,TrackerDialog.EDIT_W,70,20,light?(over?0xe1e5f2:0xeceff7):(over?0x303034:0x242427));
+        zone(left,cy-35,TrackerDialog.EDIT_W,70);
         buttonIcon.draw(g,left+41,cy,33,style.visibleAccent());
         label(button,left+73,cy,26,SEMIBOLD,text);
     }
@@ -1483,6 +1729,7 @@ final class Menu {
     private void effectReset(int hover,int hot,int tile) {
         int ink=hover==TrailPanel.RESET?text:secondary;
         box(TrailPanel.RESET_X-60,21,120,50,16,hover==TrailPanel.RESET?hot:tile);
+        zone(TrailPanel.RESET_X-60,21,120,50);
         MenuIcon.RESET.draw(g,TrailPanel.RESET_X-35,46,27,ink);
         centeredControl("Reset",TrailPanel.RESET_X+14,46,22,ink);
     }
@@ -1490,6 +1737,7 @@ final class Menu {
     private void uiSoundsControls(TrackerDialog dialog) {
         int hover=dialog.hover;
         effectReset(hover,hotTile(),tile());
+        rowZone(UiSounds.ENABLE_Y);
         MenuIcon.SPEAKER.draw(g,49,UiSounds.ENABLE_Y,33,UiSounds.enabled?gearColor(false):secondary);
         label("Sound effects",82,UiSounds.ENABLE_Y,29,SEMIBOLD,text);
         dialog.sounds.draw(g,680,UiSounds.ENABLE_Y,1,style);
@@ -1514,6 +1762,18 @@ final class Menu {
         for (int i=0;i<UiSounds.KINDS.length;i++)
             option(i,UiSounds.KINDS.length,UiSounds.PREVIEW_Y,UiSounds.PREVIEW_ICONS[i],UiSounds.PREVIEW_LABELS[i],
                     false,hover==UiSounds.PREVIEW+i);
+    }
+
+    private void widgetsControls(TrackerDialog dialog) {
+        int hover=dialog.hover;
+        effectReset(hover,hotTile(),tile());
+        stage(STAGE_Y,WidgetsPanel.STAGE_H);
+        parameterSlider("Outline opacity",HudSettings.outline()+"%",HudSettings.outline(),0,100,
+                WidgetsPanel.SLIDER_Y,hover-WidgetsPanel.TRACK,hotTile(),style.visibleAccent());
+        separator(WidgetsPanel.SLIDER_Y+44);
+        label("When attached",37,WidgetsPanel.JOIN_Y,25,MEDIUM,text);
+        segments(WidgetsPanel.JOIN_X,WidgetsPanel.JOIN_Y,728-WidgetsPanel.JOIN_X,WidgetsPanel.JOINS,WidgetsPanel.JOIN_ICONS,24,
+                HudSettings.merge()?0:1,hover-WidgetsPanel.JOIN);
     }
 
     private void nameTagControls(TrackerDialog dialog) {
@@ -1557,22 +1817,103 @@ final class Menu {
         int hover=dialog.hover;
         effectReset(hover,hotTile(),tile());
         for (int i=0;i<CrosshairHud.STYLES.length;i++) {
-            int x=CrosshairHud.styleX(i)-112,y=CrosshairHud.STYLE_Y,h=CrosshairHud.STYLE_H;
+            int w=optionW(CrosshairHud.STYLES.length),x=CrosshairHud.styleX(i)-w/2,y=CrosshairHud.STYLE_Y,h=CrosshairHud.STYLE_H;
             boolean active=i==CrosshairHud.style,over=hover==CrosshairHud.STYLE+i;
-            box(x,y,224,h,19,over?hotTile():tile());
-            if (active) outline(x,y,224,h,19);
-            box(x+8,y+8,208,CrosshairHud.ART_H,14,floor());
-            centeredControl(CrosshairHud.STYLES[i],x+112,y+h-22,24,active||over?text:secondary);
+            box(x,y,w,h,19,over?hotTile():tile());
+            if (active) outline(x,y,w,h,19);
+            // Night on one side and day on the other: the crosshair inverts both.
+            box(x+8,y+8,w-16,CrosshairHud.ART_H,14,0x1b1b20);
+            var day=new Area(new RoundRectangle2D.Double(x+8,y+8,w-16,CrosshairHud.ART_H,28,28));
+            day.intersect(new Area(new Polygon(new int[]{x+w,x+w,x},new int[]{y,y+16+CrosshairHud.ART_H,y+16+CrosshairHud.ART_H},3)));
+            g.setColor(new Color(0xd3d6e2));
+            g.fill(day);
+            centeredControl(CrosshairHud.STYLES[i],x+w/2,y+h-22,24,active||over?text:secondary);
         }
-        for (int i=0;i<CrosshairHud.CHIPS.length;i++)
-            option(i,CrosshairHud.CHIPS.length,CrosshairHud.TILE_Y,CrosshairHud.ICONS[i],CrosshairHud.CHIPS[i],
-                    CrosshairHud.chips[i],hover==CrosshairHud.CHIP+i);
-        colorControls(dialog,CrosshairHud.COLOR_Y);
-        for (int i=0;i<CrosshairHud.LABELS.length;i++) {
+        for (int i=0;i<CrosshairHud.CHIPS.length;i++) {
+            boolean over=hover==CrosshairHud.CHIP+i;
+            if (i==0 && CrosshairHud.drawn()) optionButton(i,CrosshairHud.CHIPS.length,CrosshairHud.TILE_Y,MenuIcon.BRUSH,"Draw",over);
+            else option(i,CrosshairHud.CHIPS.length,CrosshairHud.TILE_Y,CrosshairHud.ICONS[i],CrosshairHud.CHIPS[i],CrosshairHud.chips[i],over);
+        }
+        if (!CrosshairHud.drawn()) colorControls(dialog,CrosshairHud.COLOR_Y);
+        for (int i:CrosshairHud.rows()) {
             int v=CrosshairHud.values[i];
             parameterSlider(CrosshairHud.LABELS[i],v+CrosshairHud.UNITS[i],v,
                     CrosshairHud.MIN[i],CrosshairHud.MAX[i],CrosshairHud.rowY(i),
                     hover-CrosshairHud.TRACK-i,hotTile(),style.visibleAccent());
+        }
+    }
+
+    static void paintPad(BufferedImage image,CrosshairPad pad,Appearance style) {
+        render(image,CrosshairPad.W,CrosshairPad.H,style,m->m.pad(pad));
+    }
+    /** The window for drawing a crosshair. Its pixels are live, see CrosshairPad. */
+    private void pad(CrosshairPad p) {
+        int w=CrosshairPad.W,h=CrosshairPad.H,header=CrosshairPad.HEADER,cy=header/2,cx=w-49,hover=p.hover;
+        g.setColor(new Color(light?0xfafafd:0x141416));
+        g.fillRect(0,0,w+6,h+6);
+        zone(16,0,w/2-60,header);
+        MenuIcon.BRUSH.draw(g,46,cy,36,gearColor(false));
+        label("Draw",80,cy,33,SEMIBOLD,text);
+        for (int i=-2;i<=2;i++) for (int j=0;j<2;j++) box(w/2-20+11*i-3,cy-8+11*j,6,6,3,light?0xb5bacb:0x555558);
+        boolean hot=hover==CrosshairPad.CLEAR;
+        box(CrosshairPad.CLEAR_X-58,cy-25,116,50,16,hot?hotTile():tile());
+        zone(CrosshairPad.CLEAR_X-58,cy-25,116,50);
+        MenuIcon.RESET.draw(g,CrosshairPad.CLEAR_X-34,cy,27,hot?text:secondary);
+        centeredControl("Clear",CrosshairPad.CLEAR_X+14,cy,22,hot?text:secondary);
+        hot=hover==CrosshairPad.CLOSE;
+        if (hot) box(cx-26,cy-26,52,52,15,light?0xe7e9f2:0x29292b);
+        zone(cx-26,cy-26,52,52);
+        MenuIcon.CROSS.draw(g,cx,cy,41.5,hot?text:secondary);
+        stroke(1.6f,light?0xdde0eb:0x2a2a2e);
+        g.drawLine(1,header,w-1,header);
+
+        for (int i=0;i<CrosshairPad.ICONS.length;i++) {
+            int x=CrosshairPad.TOOL_X,y=CrosshairPad.toolY(i),size=CrosshairPad.TOOL;
+            boolean active=i==CrosshairPad.MIRROR?p.mirror:i==p.tool,over=hover==CrosshairPad.TOOLS+i;
+            boolean able=i==CrosshairPad.UNDO?p.canUndo():i!=CrosshairPad.REDO || p.canRedo();
+            box(x,y,size,size,17,over && able?hotTile():tile());
+            if (active) outline(x,y,size,size,17);
+            if (able) zone(x,y,size,size);
+            CrosshairPad.ICONS[i].draw(g,x+size/2,y+size/2,31,!able?muted:active?gearColor(over):over?text:secondary);
+        }
+        // The paper is dark in both themes, so that white can be seen on it.
+        int left=CrosshairPad.GRID_X,top=CrosshairPad.GRID_Y,n=CrosshairPad.N,cell=CrosshairPad.CELL,grid=CrosshairPad.GRID;
+        box(left-6,top-6,grid+12,grid+12,14,0x1a1a1f);
+        for (int y=0;y<n;y++) for (int x=0;x<n;x++) {
+            boolean axis=x==n/2 || y==n/2;
+            g.setColor(new Color((x+y)%2==0?axis?0x36363f:0x26262c:axis?0x2f2f37:0x202025));
+            g.fillRect(left+x*cell,top+y*cell,cell,cell);
+        }
+
+        int edge=light?0xb4bdd0:0x37373e,sx=CrosshairPad.SV_X,sy=CrosshairPad.SV_Y,sw=CrosshairPad.SV_W,sh=CrosshairPad.SV_H,hy=CrosshairPad.HUE_Y;
+        Shape area=new RoundRectangle2D.Double(sx,sy,sw,sh,34,34);
+        g.setPaint(new GradientPaint(sx,0,Color.WHITE,sx+sw,0,Color.getHSBColor((float)p.hue,1,1)));
+        g.fill(area);
+        g.setPaint(new GradientPaint(0,sy,new Color(0,true),0,sy+sh,Color.BLACK));
+        g.fill(area);
+        stroke(1.5f,edge);
+        g.draw(area);
+        float[] stops={0,1f/6,2f/6,.5f,4f/6,5f/6,1};
+        Color[] spectrum=new Color[7];
+        for (int i=0;i<7;i++) spectrum[i]=Color.getHSBColor(stops[i],1,1);
+        g.setPaint(new LinearGradientPaint(sx,hy,sx+sw,hy,stops,spectrum));
+        g.fillRoundRect(sx,hy-14,sw,28,28,28);
+        marker(sx+sw*p.sat,sy+sh*(1-p.value),new Color(p.rgb()));
+        marker(sx+sw*p.hue,hy,Color.getHSBColor((float)p.hue,1,1));
+
+        int bx=CrosshairPad.SIDE_X,bw=CrosshairPad.SIDE_W,bh=CrosshairPad.SAMPLE_H;
+        box(bx,sy,bw,bh,16,tile());
+        box(bx+8,sy+8,bh-16,bh-16,11,p.rgb());
+        stroke(1.5f,edge);
+        g.drawRoundRect(bx+8,sy+8,bh-16,bh-16,22,22);
+        label("#%06X".formatted(p.rgb()),bx+bh+6,sy+bh/2,24,MEDIUM,text);
+        for (int i=0;i<CrosshairPad.SWATCHES_COUNT;i++) {
+            int x=CrosshairPad.swatchX(i),y=CrosshairPad.swatchY(i),size=CrosshairPad.SWATCH,rgb=CrosshairPad.swatch(i);
+            boolean active=rgb==p.rgb(),over=hover==CrosshairPad.SWATCHES+i;
+            box(x,y,size,size,14,rgb);
+            int out=active || over?3:0;
+            stroke(out>0?3f:1.5f,active?text:over?secondary:edge);
+            g.drawRoundRect(x-out,y-out,size+2*out,size+2*out,28+2*out,28+2*out);
         }
     }
 
@@ -1583,6 +1924,7 @@ final class Menu {
             int x=SmoothUi.tileX(i),y=SmoothUi.TILE_Y,w=SmoothUi.TILE_W,h=SmoothUi.TILE_H,cy=y+SmoothUi.ART_H+(h-SmoothUi.ART_H)/2;
             box(x,y,w,h,20,hover==SmoothUi.CHIP+i?hotTile():tile());
             box(x+8,y+8,w-16,SmoothUi.ART_H-4,15,floor());
+            zone(x,y,w,h);
             (i==0?MenuIcon.HOTBAR:MenuIcon.CHAT).draw(g,x+34,cy+2,31,SmoothUi.on(i)?gearColor(false):secondary);
             label(i==0?"Hotbar":"Chat",x+62,cy+2,26,SEMIBOLD,text);
             dialog.smooth[i].draw(g,x+w-54,cy+2,.9,style);
@@ -1603,9 +1945,11 @@ final class Menu {
             MenuIcon.BELL.draw(g,380,STAGE_Y+82,46,floorText(false));
             centeredControl("Switch on modules or low armor",380,STAGE_Y+134,24,floorText(false));
         }
-        for (int i=0;i<NotificationsHud.CHIPS.length;i++)
-            option(i,NotificationsHud.CHIPS.length,NotificationsHud.TILE_Y,NotificationsHud.ICONS[i],NotificationsHud.CHIPS[i],
-                    NotificationsHud.chips[i],hover==NotificationsHud.CHIP+i);
+        for (int i=0;i<NotificationsHud.CHIPS.length;i++) {
+            boolean over=hover==NotificationsHud.CHIP+i;
+            if (i==NotificationsHud.POSITION) optionButton(i,NotificationsHud.CHIPS.length,NotificationsHud.TILE_Y,NotificationsHud.ICONS[i],NotificationsHud.CHIPS[i],over);
+            else option(i,NotificationsHud.CHIPS.length,NotificationsHud.TILE_Y,NotificationsHud.ICONS[i],NotificationsHud.CHIPS[i],NotificationsHud.chips[i],over);
+        }
         for (int i=0;i<NotificationsHud.LABELS.length;i++) {
             int v=NotificationsHud.values[i];
             parameterSlider(NotificationsHud.LABELS[i],v+NotificationsHud.UNITS[i],v,
@@ -1625,6 +1969,15 @@ final class Menu {
             option(i%4,4,WatermarkHud.tileY(i),WatermarkHud.ICONS[i],WatermarkHud.CHIPS[i],
                     WatermarkHud.chips[i],hover==WatermarkHud.CHIP+i);
         separator(WatermarkHud.SIZE_Y-51);
+    }
+
+    private void mediaControls(TrackerDialog dialog) {
+        int hover=dialog.hover;
+        effectReset(hover,hotTile(),tile());
+        stage(STAGE_Y,MediaHud.STAGE_H);
+        for (int i=0;i<MediaHud.CHIPS.length;i++)
+            option(i,MediaHud.CHIPS.length,MediaHud.TILE_Y,MediaHud.ICONS[i],MediaHud.CHIPS[i],MediaHud.chips[i],hover==MediaHud.CHIP+i);
+        separator(MediaHud.SIZE_Y-51);
     }
 
     private void knifeControls(TrackerDialog dialog) {
@@ -1676,6 +2029,7 @@ final class Menu {
         int tile=light?0xeceef6:0x222226, hot=light?0xdfe3f0:0x303036;
         boolean reset=hover==TrailPanel.RESET;
         box(465,21,120,50,16,reset?hot:tile);
+        zone(465,21,120,50);
         MenuIcon.RESET.draw(g,490,46,27,reset?text:secondary);
         centeredControl("Reset",539,46,22,reset?text:secondary);
         for (int section=0;section<2;section++) {
@@ -1718,11 +2072,8 @@ final class Menu {
             box(x+45,cy-16,84,32,16,i==0?first:second);
         }
         if (hover==TrailPanel.SWAP) box(349,cy-30,62,60,18,hotTile());
-        stroke(3.3f,hover==TrailPanel.SWAP?text:secondary);
-        for (int s:new int[]{1,-1}) {
-            g.drawLine(380-16*s,cy-7*s,380+16*s,cy-7*s);
-            g.drawLine(380+16*s,cy-7*s,380+8*s,cy-15*s);
-        }
+        zone(349,cy-30,62,60);
+        MenuIcon.SWAP.draw(g,380,cy,42.8,hover==TrailPanel.SWAP?text:secondary);
     }
 
     private void effectControls(int hover,boolean pulse,boolean stars,boolean glass) {
@@ -1788,30 +2139,7 @@ final class Menu {
         }
     }
 
-    private void targetIcon(int type,int x,int y,int color) {
-        g.setColor(new Color(color));
-        stroke(2,color);
-        var path=new java.awt.geom.Path2D.Double();
-        if(type==0) {
-            g.drawOval(x-12,y-12,24,24);
-            g.drawOval(x-6,y-6,12,12);
-        } else if(type==1) for(int arm=0;arm<3;arm++) {
-            path.moveTo(x,y);
-            for(int k=1;k<=12;k++) {
-                double a=arm*Math.PI*2/3+k*.17;
-                path.lineTo(x+k*1.05*Math.cos(a),y+k*1.05*Math.sin(a));
-            }
-        } else for(int flip=-1;flip<2;flip+=2) {
-            for(int k=0;k<3;k++) {
-                double a=k*Math.PI*2/3-flip*Math.PI/2;
-                if(k==0) path.moveTo(x+13*Math.cos(a),y+13*Math.sin(a));
-                else path.lineTo(x+13*Math.cos(a),y+13*Math.sin(a));
-            }
-            path.closePath();
-        }
-        if(type>0) g.draw(path);
-    }
-
+    private static final MenuIcon[] TARGET_ICONS={MenuIcon.RINGS,MenuIcon.SPIRAL,MenuIcon.HEXAGRAM};
     private void pearlControls(TrackerDialog dialog) {
         int hover=dialog.hover,tile=light?0xeceef6:0x222226,hot=light?0xdfe3f0:0x303036,accent=style.visibleAccent();
         effectReset(hover,hot,tile);
@@ -1845,7 +2173,8 @@ final class Menu {
                 g.setColor(active?new Color(0x40000000|accent,true):new Color(hot));
                 g.fillRoundRect(x-69,cy-25,138,50,28,28);
             }
-            targetIcon(i,x-46,cy,active?accent:secondary);
+            zone(x-69,cy-25,138,50);
+            TARGET_ICONS[i].draw(g,x-46,cy,26,active?accent:secondary);
             label(PearlHelper.TARGETS[i],x-26,cy,23,MEDIUM,active?text:secondary);
         }
         for(int i=0;i<PearlHelper.PARAMS.length;i++) {
@@ -1854,13 +2183,15 @@ final class Menu {
         }
     }
 
-    private static final MenuIcon[] WING_ICONS={MenuIcon.WINGS,MenuIcon.DEMON_WINGS};
     private void wingControls(int hover) {
         int accent=style.visibleAccent();
         effectReset(hover,hotTile(),tile());
-        stage(STAGE_Y,Wings.STAGE_H);
-        segments(32,Wings.STYLE_Y,696,Wings.STYLES,WING_ICONS,25,Wings.style,hover-TrailPanel.STYLE);
-        segments(32,Wings.MODE_Y,696,Wings.modes(),null,25,Wings.mode,hover-TrailPanel.MODE);
+        for (int i=0;i<Wings.STYLES.length;i++)
+            galleryTile(Wings.tileX(i),Wings.TILE_Y,Wings.TILE_W,Wings.TILE_H,Wings.LABEL_Y,25,Wings.STYLES[i],i==Wings.style,hover==TrailPanel.STYLE+i,Wings.glow(i));
+        var ready=Wings.PALETTES[Wings.palette];
+        colorChoices(Wings.MODE_Y,Wings.modes(),Wings.mode,hover-TrailPanel.MODE,
+                Wings.style==Wings.DEMONIC?new int[]{ready[1],ready[2]}:new int[]{0xffffff},new int[]{style.accent()&0xffffff},
+                new int[]{Wings.color(0),Wings.color(1)},new int[]{WHEEL});
         int cy=Wings.COLORS;
         if (Wings.mode==Wings.CUSTOM) colorStops(cy,hover,Wings.stops(),Wings.color(0),Wings.color(1));
         else if (Wings.style==Wings.DEMONIC && Wings.mode==Wings.WHITE) {
@@ -1871,7 +2202,7 @@ final class Menu {
             }
         } else {
             if (Wings.mode==Wings.RGB) g.setPaint(TrailPanel.spectrum(37,723));
-            else g.setColor(new Color(Wings.swatch(0)));
+            else g.setColor(new Color(Wings.feather(0)));
             g.fillRoundRect(37,cy-9,686,18,18,18);
             if (Wings.mode==Wings.WHITE && light) {
                 stroke(1.6f,0xbfc4d2);
@@ -1897,7 +2228,8 @@ final class Menu {
     private void studioControls(int hover) {
         int accent=style.visibleAccent(),cy=StudioPanel.COLORS;
         effectReset(hover,hotTile(),tile());
-        segments(32,StudioPanel.MODE_Y,696,StudioPanel.MODES,null,25,StudioPanel.mode,hover-TrailPanel.MODE);
+        colorChoices(StudioPanel.MODE_Y,StudioPanel.MODES,StudioPanel.mode,hover-TrailPanel.MODE,new int[]{accent&0xffffff},
+                StudioPanel.PALETTES[StudioPanel.palette],new int[]{StudioPanel.color(0),StudioPanel.color(1)},new int[]{WHEEL});
         if (StudioPanel.mode==StudioPanel.CUSTOM) colorStops(cy,hover,StudioPanel.STOPS,StudioPanel.color(0),StudioPanel.color(1));
         else if (StudioPanel.mode==StudioPanel.PALETTE) {
             for (int i=0;i<StudioPanel.PALETTES.length;i++) {
@@ -1925,17 +2257,8 @@ final class Menu {
             boolean active=Trails.style==i;
             galleryTile(x,y,TrailPanel.TILE_W,TrailPanel.TILE_H,y+29,23,Trails.STYLES[i],active,hover==TrailPanel.STYLE+i,glow);
         }
-        int my=TrailPanel.MODE_Y;
-        box(32,my-34,696,68,20,tile);
-        for (int i=0;i<Trails.MODES.length;i++) {
-            int x=TrailPanel.modeX(i);
-            boolean active=Trails.mode()==i;
-            if (active || hover==TrailPanel.MODE+i) {
-                g.setColor(active?new Color(0x40000000|accent,true):new Color(hot));
-                g.fillRoundRect(x-110,my-28,220,56,32,32);
-            }
-            centeredControl(Trails.MODES[i],x,my,25,active?text:secondary);
-        }
+        colorChoices(TrailPanel.MODE_Y,Trails.MODES,Trails.mode(),hover-TrailPanel.MODE,
+                new int[]{Trails.startColor},new int[]{Trails.end(),Trails.startColor},new int[]{WHEEL});
         int cy=TrailPanel.COLOR_Y;
         if (Trails.rainbow) {
             g.setPaint(TrailPanel.gradient(37,723));
@@ -2034,11 +2357,13 @@ final class Menu {
         }
 
         int resetY=AuroraPanel.RESET_Y, resetX=AuroraPanel.RESET_X;
+        zone(20,resetY-26,200,52);
         MenuIcon.BRUSH.draw(g,52,resetY,30,secondary);
         label("Colors",83,resetY,27,SEMIBOLD,text);
         boolean over=hover==AuroraPanel.RESET;
         box(resetX-68,resetY-25,136,50,15,over?hot:tile);
         int tone=over?text:secondary;
+        zone(resetX-68,resetY-25,136,50);
         MenuIcon.RESET.draw(g,resetX-37,resetY,28,tone);
         label("Reset",resetX-17,resetY,22,SEMIBOLD,tone);
         for (int i=0;i<AuroraPanel.STOPS.length;i++) {
@@ -2202,13 +2527,9 @@ final class Menu {
         for(int i=-2;i<=2;i++) for(int j=-1;j<=1;j+=2)
             box(w/2+11*i-3,38+6*j,6,6,3,p.hover==ColorPicker.MOVE?secondary:light?0xb5bacb:0x555558);
         int reset=p.hover==ColorPicker.RESET?text:secondary;
-        MenuIcon.RESET.draw(g,428,41,34,reset);
         label("Reset",452,41,26,MEDIUM,reset);
         stroke(1.5f,edge);
         g.drawLine(548,26,548,56);
-        stroke(3.6f,p.hover==ColorPicker.CLOSE?text:secondary);
-        g.drawLine(571,30,593,52);
-        g.drawLine(571,52,593,30);
 
         Shape area=new RoundRectangle2D.Double(pad,svY,span,svH,38,38);
         g.setPaint(new GradientPaint(pad,0,Color.WHITE,pad+span,0,Color.getHSBColor((float)p.hue,1,1)));
@@ -2230,6 +2551,12 @@ final class Menu {
         int edge=light?0xb4bdd0:0x37373e;
         marker(pad+span*p.sat,svY+svH*(1-p.value),new Color(p.rgb));
         marker(pad+span*p.hue,hy,Color.getHSBColor((float)p.hue,1,1));
+
+        // The icons of the header stand here, on the picture that is shown. The background is only a part of it.
+        zone(410,16,132,50);
+        MenuIcon.RESET.draw(g,428,41,34,p.hover==ColorPicker.RESET?text:secondary);
+        zone(556,15,52,52);
+        MenuIcon.CROSS.draw(g,582,41,43,p.hover==ColorPicker.CLOSE?text:secondary);
 
         int height=ColorPicker.INPUT_H;
         for (int i=0;i<4;i++) {
@@ -2257,9 +2584,8 @@ final class Menu {
             }
         }
         int y=ColorPicker.HEX_Y,mid=y+height/2,cx=ColorPicker.COPY_X;
-        stroke(2.6f,p.hover==ColorPicker.COPY?text:secondary);
-        g.drawRoundRect(cx-7,mid-7,20,23,5,5);
-        g.drawPolyline(new int[]{cx-13,cx-13,cx+5,cx+5},new int[]{mid+7,mid-14,mid-14,mid-11},4);
+        zone(cx-26,y,52,height);
+        MenuIcon.COPY.draw(g,cx,mid+1,33.73,p.hover==ColorPicker.COPY?text:secondary);
         int sample=ColorPicker.SAMPLE_X,sw=ColorPicker.SAMPLE_W;
         box(sample,y,sw,height,16,p.original);
         Shape clip=g.getClip();
@@ -2312,76 +2638,12 @@ final class Menu {
             case FIRST_PERSON -> MenuIcon.TARGET;
             case COMBAT -> MenuIcon.SWORDS;
             case STUDIO -> MenuIcon.STUDIO;
+            case HOME -> MenuIcon.HOME;
+            case VISUALS -> MenuIcon.EYE;
+            case SETTINGS -> MenuIcon.GEAR;
+            case WORLD -> MenuIcon.WORLD;
             default -> null;
         };
-        if (icon!=null) {
-            icon.draw(g,cx,cy,size,rgb);
-            return;
-        }
-        Graphics2D v = (Graphics2D)g.create();
-        try {
-            v.translate(cx,cy);
-            v.scale(size/24.0,size/24.0);
-            v.translate(-12,-12);
-            v.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_PURE);
-            v.setColor(new Color(rgb));
-            v.setStroke(new BasicStroke(1.85f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-            Path2D path = new Path2D.Double();
-            switch (id) {
-                case HOME -> {
-                    path.moveTo(3,10.6);
-                    path.quadTo(3,9.3,4,8.5);
-                    path.lineTo(10.6,3);
-                    path.quadTo(12,1.8,13.4,3);
-                    path.lineTo(20,8.5);
-                    path.quadTo(21,9.3,21,10.6);
-                    path.lineTo(21,19);
-                    path.quadTo(21,21.5,18.5,21.5);
-                    path.lineTo(15,21.5);
-                    path.lineTo(15,15);
-                    path.quadTo(15,14,14,14);
-                    path.lineTo(10,14);
-                    path.quadTo(9,14,9,15);
-                    path.lineTo(9,21.5);
-                    path.lineTo(5.5,21.5);
-                    path.quadTo(3,21.5,3,19);
-                    path.closePath();
-                }
-                case VISUALS -> {
-                    path.moveTo(1.5,12);
-                    path.curveTo(6,2.4,18,2.4,22.5,12);
-                    path.curveTo(18,21.6,6,21.6,1.5,12);
-                    path.closePath();
-                    v.draw(new Ellipse2D.Double(8.6,8.6,6.8,6.8));
-                }
-                case SETTINGS -> {
-                    v.draw(new Ellipse2D.Double(8.6,8.6,6.8,6.8));
-                    for (int i=0;i<8;i++) {
-                        for (int k=0;k<4;k++) {
-                            double a = Math.PI*(i*4+k-0.5)/16;
-                            double radius = k<2 ? 10.5 : 8.25;
-                            double x=12+radius*Math.cos(a), y=12+radius*Math.sin(a);
-                            if (i==0 && k==0) path.moveTo(x,y);
-                            else path.lineTo(x,y);
-                        }
-                    }
-                    path.closePath();
-                }
-                case WORLD -> {
-                    v.draw(new Ellipse2D.Double(2,2,20,20));
-                    v.draw(new Ellipse2D.Double(7.5,2,9,20));
-                    path.moveTo(2,12);
-                    path.lineTo(22,12);
-                }
-            }
-            v.draw(path);
-        } finally {
-            v.dispose();
-        }
+        if (icon!=null) icon.draw(g,cx,cy,size,rgb);
     }
 }
-
-
-
-
-

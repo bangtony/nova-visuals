@@ -71,6 +71,10 @@ public final class EnemyHud {
         draw(g,player,EnemyTracker.opacity(),EnemyTracker.targetAmount(),now);
     }
 
+    // How high the tab stood when it was drawn last.
+    private static float tab=TAG;
+    static float tab() { return tab; }
+
     static void prepareWidgetEditor(boolean chat,String title) {
         // In chat the tracker may already have prepared these shared handles and digits.
         if (chat && art!=null) return;
@@ -112,6 +116,7 @@ public final class EnemyHud {
         pose.translate(centerX(width,height),centerY(width,height)+(float)(12*s*(1-visibility)))
                 .scale(zoom,zoom).translate(-WIDTH*.5f,-HEIGHT*.5f);
         int tint=tint(visibility);
+        tab=(float)(TAG*lock);
         TrackerGlass.draw(pose,lock,visibility);
         g.nextStratum();
         if (lock>0) {

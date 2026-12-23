@@ -20,6 +20,28 @@ public final class TrackerGlass {
     private static Layer horizontal,vertical;
     private static GpuBuffer kernelX,kernelY;
     private static int strength=-1;
+    // One pixel that carries the outline to the shader, and the blurred scene together with it.
+    private static GpuTexture edge;
+    private static GpuTextureView edgeView;
+    private static float outline=-1;
+    private static TextureSetup glass;
+
+    private static void outline() {
+        float now=HudSettings.rim();
+        if (edge==null) {
+            edge=RenderSystem.getDevice().createTexture("Nova widget outline",GpuTexture.USAGE_COPY_DST|GpuTexture.USAGE_TEXTURE_BINDING,
+                    GpuFormat.RGBA32_FLOAT,1,1,1,1);
+            edgeView=RenderSystem.getDevice().createTextureView(edge);
+            outline=-1;
+        }
+        if (glass==null) glass=TextureSetup.doubleTexture(vertical.view,vertical.setup.sampler0(),edgeView,
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+        if (outline==now) return;
+        outline=now;
+        try (var stack=MemoryStack.stackPush()) {
+            RenderSystem.getDevice().createCommandEncoder().writeToTexture(edge,stack.calloc(16).putFloat(0,now),0,0,0,0,1,1);
+        }
+    }
     // Track each card separately so widgets far apart don't blur the area between them.
     private record Region(int left,int bottom,int right,int top) {}
     private static final java.util.ArrayList<Region> regions=new java.util.ArrayList<>(2);
@@ -72,26 +94,53 @@ public final class TrackerGlass {
         }
     }
 
+    /** The scene behind a group of widgets that flow together, and the picture with their shapes. */
+    static TextureSetup merged(GpuTextureView shapes) {
+        return TextureSetup.doubleTexture(vertical.view,vertical.setup.sampler0(),shapes,RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+    }
+
     static void draw(Matrix3x2f pose,double lock,double visibility) {
+        var merged=HudMerge.take(HudPiece.ENEMY,pose,EnemyHud.WIDTH,EnemyHud.HEIGHT,19,visibility);
+        if (merged!=null) {
+            merged.tab=(float)(EnemyHud.TAG*lock)*pose.m00();
+            return;
+        }
         draw(pose,lock,visibility,0,-3,-37,363,115);
     }
 
     static void minimap(Matrix3x2f pose,float alpha) {
+        var merged=HudMerge.take(HudPiece.MAP,pose,Minimap.W,Minimap.W,15,alpha);
+        if (merged!=null) {
+            merged.tail=(Minimap.H-Minimap.W)*pose.m00();
+            return;
+        }
         // Blur only the square frame. The coordinates sit below the glass.
         draw(pose,0,alpha,12|16,-3,-3,Minimap.W+3,Minimap.W+3);
     }
 
     static void inventory(Matrix3x2f pose) {
-        draw(whole(pose,InventoryHud.W,InventoryHud.H),0,1,12,-3,-3,InventoryHud.W+3,InventoryHud.H+3);
+        var place=whole(pose,InventoryHud.W,InventoryHud.H);
+        if (HudMerge.take(HudPiece.INVENTORY,place,InventoryHud.W,InventoryHud.H,14,1)==null) draw(place,0,1,12,-3,-3,InventoryHud.W+3,InventoryHud.H+3);
+    }
+
+    /** A stack that flows together with other widgets. */
+    private static boolean stack(HudPiece piece,Matrix3x2f pose,boolean top,double docked,int count) {
+        var merged=HudMerge.take(piece,pose,ArmorHud.W,ArmorHud.height(count),16,1);
+        if (merged==null) return false;
+        merged.top=top;
+        merged.dock=docked;
+        return true;
     }
 
     static void armor(Matrix3x2f pose,boolean top,double docked,int count) {
+        if (stack(HudPiece.ARMOR,pose,top,docked,count)) return;
         // Bits 4 and 5 carry the number of extra rows in the glass silhouette.
         int shape=(top?8:4)|((count-1)<<4);
         draw(pose,docked,1,shape,-20,-3,ArmorHud.W+20,ArmorHud.height(count)+3);
     }
 
-    static void potions(Matrix3x2f pose,boolean top,double docked,int count) {
+    static void potions(HudPiece piece,Matrix3x2f pose,boolean top,double docked,int count) {
+        if (stack(piece,pose,top,docked,count)) return;
         // Bit 6 selects the variable-length stack. Blue carries its row count
         // and whether the background has been blurred.
         draw(pose,docked,1,64|(top?8:4),-20,-3,ArmorHud.W+20,ArmorHud.height(count)+3);
@@ -110,7 +159,16 @@ public final class TrackerGlass {
         int w=card.fit(width);
         // A tag follows a moving player and a card on its way moves smoothly. What stands still has a sharp, even outline.
         var place=card==Card.TAG || visibility<1?pose:whole(pose,w,card.height);
+        if (card==Card.BAR && HudMerge.take(HudPiece.WATERMARK,place,w,card.height,15,visibility)!=null) return;
         draw(place,w/(255.0*card.step),visibility,64|card.ordinal()<<4,-3,-3,w+3,card.height+3);
+    }
+
+    /** The card of the music, which changes its size. Blue carries the height above 40 and whether the scene is blurred. */
+    static void media(Matrix3x2f pose,int width,int height,boolean still,double visibility) {
+        int w=Math.clamp((width+1)/2*2,44,510),h=Math.clamp(height,40,167);
+        var place=still?whole(pose,w,h):pose;
+        if (HudMerge.take(HudPiece.MEDIA,place,w,h,(float)(15+6*Math.clamp((h-44)/72.,0,1)),visibility)!=null) return;
+        draw(place,w/510.,visibility,64|3<<4,-3,-3,w+3,h+3,h-40+(HudSettings.blur()>0?128:0));
     }
 
     /** Puts all four sides on whole pixels. Between two pixels one side would look thicker than the other. */
@@ -143,7 +201,7 @@ public final class TrackerGlass {
         return setup.texure1()==null ? RenderPipelines.GUI_TEXTURED : TrackerPipelines.menuGlass;
     }
 
-    private static int prepare(Matrix3x2f pose,int x0,int y0,int x1,int y1) {
+    static int prepare(Matrix3x2f pose,int x0,int y0,int x1,int y1) {
         var mc=Minecraft.getInstance();
         var renderer=mc.gameRenderer;
         var source=renderer.mainRenderTarget().getColorTexture();
@@ -174,15 +232,19 @@ public final class TrackerGlass {
     }
 
     private static void draw(Matrix3x2f pose,double lock,double visibility,int shape,int x0,int y0,int x1,int y1) {
+        draw(pose,lock,visibility,shape,x0,y0,x1,y1,-1);
+    }
+    private static void draw(Matrix3x2f pose,double lock,double visibility,int shape,int x0,int y0,int x1,int y1,int extra) {
         int padding=prepare(pose,x0,y0,x1,y1);
         if (padding<0) return;
+        outline();
         int amount=strength;
         var renderer=Minecraft.getInstance().gameRenderer;
-        int blue=(shape&64)==0 || (shape&12)==0?amount:Math.min(127,(y1-3-2*ArmorHud.PADDING)/ArmorHud.ROW_HEIGHT)*2+(amount>0?1:0);
+        int blue=extra>=0?extra:(shape&64)==0 || (shape&12)==0?amount:Math.min(127,(y1-3-2*ArmorHud.PADDING)/ArmorHud.ROW_HEIGHT)*2+(amount>0?1:0);
         int tint=((int)Math.round(visibility*255)<<24) | ((int)Math.round(lock*255)<<16)
                 | ((shape+padding+(HudSettings.style().light()?128:0))<<8) | blue;
         renderer.gameRenderState().guiRenderState.addGuiElement(new BlitRenderState(
-                TrackerPipelines.glass,vertical.setup,new Matrix3x2f(pose),x0,y0,x1,y1,x0,x1,y0,y1,tint,null));
+                TrackerPipelines.glass,glass,new Matrix3x2f(pose),x0,y0,x1,y1,x0,x1,y0,y1,tint,null));
     }
 
     // Render after the world and before the HUD so labels and equipment stay sharp.
@@ -223,6 +285,11 @@ public final class TrackerGlass {
         if (vertical!=null) vertical.close();
         if (kernelX!=null) kernelX.close();
         if (kernelY!=null) kernelY.close();
+        if (edgeView!=null) edgeView.close();
+        if (edge!=null) edge.close();
+        edge=null;
+        edgeView=null;
+        glass=null;
         horizontal=vertical=null;
         kernelX=kernelY=null;
         strength=-1;

@@ -65,7 +65,7 @@ final class StudioPanel {
     static int rowY(int i) { return COLORS+93+64*i; }
     static int hit(double x,double y) {
         if(Math.abs(y-MODE_Y)<=34) {
-            int i=Menu.segmentAt(x,32,696,MODES.length);
+            int i=Menu.choiceAt(x,MODES.length);
             return i<0?-1:MODE+i;
         }
         if(mode==PALETTE && Math.abs(y-COLORS)<=Wings.CHIP_H/2)

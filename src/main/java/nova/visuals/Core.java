@@ -75,6 +75,7 @@ public final class Core implements Hooks {
         PvpArena.tick(game);
         Updater.tick(game);
         TimeWeather.tick(game);
+        HomePage.Speed.sample(game.getFps());
     }
     @Override public void stop(Minecraft game) {
         if (game.gui!=null && game.gui.screen() instanceof NovaScreen menu) menu.saveSession();
@@ -97,14 +98,14 @@ public final class Core implements Hooks {
                 PlayerAuras.PIPELINE,PlayerAuras.LIGHTS,PlayerAuras.BATS,PlayerAuras.BATS_DEPTH,PlayerAuras.BATS_GLOW,
                 ConstellationRenderer.PIPELINE,ConstellationRenderer.LIGHT_PIPELINE,
                 ShatterRenderer.CRACKS,ShatterRenderer.PIECES,ShatterRenderer.LIGHTS,
-                WingRenderer.PIPELINE,WingRenderer.PREVIEW,WingRenderer.DEMON,WingRenderer.DEMON_PREVIEW,
+                WingRenderer.PIPELINE,WingRenderer.PREVIEW,WingRenderer.DEMON,WingRenderer.DEMON_PREVIEW,WingHalo.BLUR,WingHalo.STAGE,WingHalo.WORLD,
                 StudioRenderer.ROOM,StudioRenderer.AVATAR,StudioRenderer.STARS,StudioRenderer.FADE,TrackerPipelines.studio,
                 PearlRenderer.SHOWN,PearlRenderer.HIDDEN,PearlRenderer.LIGHTS,PearlMap.PIPELINE,
                 JumpPulseRenderer.PIPELINE,BlockOutline.FILL,BlockOutline.PREVIEW,
                 EffectPreviews.AVATAR,Hands.PIPELINE,HandLayer.RESOLVE,
-                TrackerPipelines.capture,TrackerPipelines.blur,TrackerPipelines.glass,TrackerPipelines.arrows,
+                TrackerPipelines.capture,TrackerPipelines.blur,TrackerPipelines.glass,TrackerPipelines.merged,TrackerPipelines.arrows,
                 TrackerPipelines.menuGlass,TrackerPipelines.window,Minimap.TERRAIN,Minimap.MARKER,TrackerPipelines.minimap,
-                TrackerPipelines.grid,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,SkyTile.PIPELINE,
+                TrackerPipelines.grid,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,SkyTile.PIPELINE,IconLayer.PIPELINE,TitleMark.PIPELINE,HomePage.Pipeline.CARDS,
                 TrackerPipelines.face,TrackerPipelines.health,TrackerPipelines.gear);
     }
     @Override public String shader(Identifier id,ShaderType type) { return ShaderFiles.source(id,type); }
@@ -153,6 +154,7 @@ public final class Core implements Hooks {
         NameTagHud.captureView(state);
         ConstellationRenderer.lightBlocks(state,target);
         PlayerAuras.lightBlocks(state,target);
+        WingRenderer.glow(state,target);
         PearlRenderer.lightBlocks(state,target);
         var fog=world().fog;
         if (fog.active(state,target)) fog.draw(state,target);
@@ -235,12 +237,15 @@ public final class Core implements Hooks {
     @Override public void hud(GuiGraphicsExtractor graphics,DeltaTracker delta) {
         PlayerArrows.render(graphics,delta);
         NameTagHud.render(graphics,delta);
+        HudLinks.follow(graphics.guiWidth(),graphics.guiHeight());
+        HudMerge.begin(graphics.guiWidth(),graphics.guiHeight());
         Minimap.render(graphics);
         InventoryHud.render(graphics);
         ArmorHud.render(graphics);
         EnemyHud.render(graphics);
         PotionHud.render(graphics);
         WatermarkHud.render(graphics);
+        MediaHud.render(graphics);
         // The menu blurs the HUD, so there the notifications go above it. See overlay.
         if (!(Minecraft.getInstance().gui.screen() instanceof NovaScreen)) NotificationsHud.render(graphics);
     }
@@ -267,14 +272,20 @@ public final class Core implements Hooks {
         InventoryHud.reset();
         PotionHud.reset();
         WatermarkHud.resetRender();
+        MediaHud.resetRender();
+        MediaHud.releasePreview();
+        HudGuides.release();
+        HudMerge.release();
         NotificationsHud.resetRender();
         NameTagHud.resetRender();
     }
     @Override public void guiStart() {
+        HudMerge.finish();
         TrackerGlass.capture();
         Minimap.renderPending();
         EffectPreviews.renderPending();
         StudioRenderer.renderPending();
+        HomeStage.renderPending();
         Hands.renderPending();
     }
     @Override public void guiEnd() { gear.endFrame(); }
@@ -283,12 +294,15 @@ public final class Core implements Hooks {
         gear.clear();
         Minimap.release();
         TrackerGlass.release();
+        HudMerge.release();
         EffectPreviews.release();
         StudioRenderer.release();
+        HomeStage.close();
         WingRenderer.close();
         Hands.release();
         UpdateCard.release();
         UiSounds.release();
+        IconLayer.release();
     }
     @Override public boolean guiItem(GuiRenderState gui,FeatureRenderDispatcher features,GuiItemRenderState item) {
         return gear.draw(gui,features,item);

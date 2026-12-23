@@ -68,6 +68,8 @@ final class MenuSearch {
         index.add(new Hit(Menu.SETTINGS,4,"Menu opacity","background transparency topography glass settings прозорість непрозорість фон топографія прозрачность"));
         index.add(new Hit(Menu.SETTINGS,3,"Widget blur","blur glass hud widgets settings блюр розмиття скло размытие"));
         index.add(new Hit(Menu.SETTINGS,5,"UI sounds","sound audio click pop kenney glass pack volume звуки звук клик пак громкость"));
+        index.add(new Hit(Menu.SETTINGS,6,"Title color","logo name version violet purple accent nova visuals лого логотип назва версія колір акцент фіолетовий название цвет фиолетовый settings"));
+        index.add(new Hit(Menu.SETTINGS,7,"Widgets","outline border opacity edge обводка прозорість рамка контур прозрачность merge join glue snap align magnet shift guides hud widgets злиття злити з'єднати прикріпити віджети магніт напрямні слияние прикрепить виджеты settings"));
         index.add(new Hit(Menu.HUD,0,Menu.hudName(0),"hud player items slots hotbar backpack inventory інвентар хотбар предмети рюкзак инвентарь"));
         index.add(new Hit(Menu.COMBAT,0,Menu.combatName(0),"combat pvp бій бой target health hp player ворог противник гравець здоров'я ціль хп цель враг трекер"));
         index.add(new Hit(Menu.COMBAT,1,Menu.combatName(1),"combat pvp visuals stars lines hit kill fight astral nebula zodiac сузір'я сузір’я зірки зорі удар бій перемога созвездия звезды"));
@@ -78,6 +80,7 @@ final class MenuSearch {
         index.add(new Hit(Menu.HUD,4,Menu.hudName(4),"hud watermark pill fps ping coords time logo status ватермарка пинг фпс лого"));
         index.add(new Hit(Menu.HUD,5,Menu.hudName(5),"hud smooth ui hotbar chat animation glide slide хотбар чат анимация плавный"));
         index.add(new Hit(Menu.HUD,6,Menu.hudName(6),"hud notifications toasts alert armor toggle уведомления тосты сповіщення"));
+        index.add(new Hit(Menu.HUD,7,Menu.hudName(7),"hud media player music song track spotify youtube soundcloud browser equalizer cover pause skip seek музика музыка пісня песня трек плеєр плеер спотіфай спотифай ютуб обкладинка обложка"));
         index.add(new Hit(Menu.COMBAT,3,Menu.combatName(3),"combat pvp ender pearl enderpearl trajectory path aim line landing beam marker throw teleport перл перли ендер траєкторія крива лінія промінь маркер приціл телепорт кидок жемчуг эндер траектория луч бросок"));
         index.add(new Hit(Menu.COMBAT,4,Menu.combatName(4),"combat enemy tracker scale resize розмір масштаб размер віджет виджет"));
         index.add(new Hit(Menu.COMBAT,5,Menu.combatName(5),"combat enemy tracker edit layout move position перемістити позиція віджет виджет"));

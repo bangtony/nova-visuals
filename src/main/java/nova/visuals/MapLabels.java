@@ -65,7 +65,20 @@ final class MapLabels {
             dx=-dz;
             dz=old;
         }
-        font.draw(text,coordinates,CENTER,Minimap.W+19,unit);
+        double glass=HudPiece.MAP.glass.covered();
+        if(glass>0 && HudSettings.style().light() && tint>>>24==255) {
+            // On a light card dark digits without an outline take their place.
+            int ink=(int)Math.round(255*Math.min(1,glass));
+            if(ink<255) {
+                var bright=new Batch(TrackerPipelines.text,font.texture,pose,bounds,255-ink<<24|tint&0xffffff,coordinates.length());
+                font.draw(bright,coordinates,CENTER,Minimap.W+19,unit);
+                gui.addGuiElement(bright);
+            }
+            var dark=new Batch(TrackerPipelines.text,font.texture,pose,bounds,ink<<24|0x2b2d38,coordinates.length());
+            dark.row=1;
+            font.draw(dark,coordinates,CENTER,Minimap.W+19,unit);
+            gui.addGuiElement(dark);
+        } else font.draw(text,coordinates,CENTER,Minimap.W+19,unit);
         gui.addGuiElement(text);
     }
 
@@ -80,6 +93,8 @@ final class MapLabels {
         private final int capacity;
         private float[] quads;
         private int used;
+        /** Of the letters: with a dark outline or without one. */
+        int row;
 
         Batch(RenderPipeline pipeline,TextureSetup texture,Matrix3x2f pose,ScreenRectangle bounds,int tint,int count) {
             this.pipeline=pipeline;
@@ -104,12 +119,13 @@ final class MapLabels {
         public ScreenRectangle bounds() { return bounds; }
         public ScreenRectangle scissorArea() { return null; }
         public void buildVertices(VertexConsumer out) {
-            float v=pipeline==TrackerPipelines.minimap?1:0;
+            boolean letters=pipeline!=TrackerPipelines.minimap;
+            float v=letters?row*.5f:1,low=letters?v+.5f:0;
             for(int i=0;i<used;i+=5) {
                 float x=quads[i],y=quads[i+1],s=quads[i+2],u=quads[i+3],end=quads[i+4];
                 out.addVertexWith2DPose(pose,x,y).setUv(u,v).setColor(tint);
-                out.addVertexWith2DPose(pose,x,y+s).setUv(u,1-v).setColor(tint);
-                out.addVertexWith2DPose(pose,x+s,y+s).setUv(end,1-v).setColor(tint);
+                out.addVertexWith2DPose(pose,x,y+s).setUv(u,low).setColor(tint);
+                out.addVertexWith2DPose(pose,x+s,y+s).setUv(end,low).setColor(tint);
                 out.addVertexWith2DPose(pose,x+s,y).setUv(end,v).setColor(tint);
             }
         }
@@ -134,7 +150,7 @@ final class MapLabels {
 
         private static Glyphs paint() {
             var advance=new float[SYMBOLS.length()];
-            var image=new BufferedImage(WIDTH*SAMPLES,CELL*SAMPLES,BufferedImage.TYPE_INT_ARGB_PRE);
+            var image=new BufferedImage(WIDTH*SAMPLES,2*CELL*SAMPLES,BufferedImage.TYPE_INT_ARGB_PRE);
             var g=image.createGraphics();
             try {
                 g.scale(SAMPLES,SAMPLES);
@@ -151,6 +167,9 @@ final class MapLabels {
                     g.draw(shape);
                     g.setColor(Color.WHITE);
                     g.fill(shape);
+                    g.translate(0,CELL);
+                    g.fill(shape);
+                    g.translate(0,-CELL);
                 }
             } finally { g.dispose(); }
             int[] pixels=((DataBufferInt)image.getRaster().getDataBuffer()).getData();
@@ -159,7 +178,7 @@ final class MapLabels {
         }
 
         Labels() {
-            super("Nova map labels",WIDTH*SAMPLES,CELL*SAMPLES,false);
+            super("Nova map labels",WIDTH*SAMPLES,2*CELL*SAMPLES,false);
             sampler=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
             getPixels().getPixelBytes().order(ByteOrder.BIG_ENDIAN).asIntBuffer().put(Painted.GLYPHS.pixels);
             Minecraft.getInstance().getTextureManager().register(ID,this);

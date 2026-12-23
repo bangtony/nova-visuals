@@ -64,6 +64,7 @@ public final class EffectPreviews {
     private int auraPage;
     private long turned;
     private final float[] focus=new float[Trails.STYLES.length];
+    private final WingHalo[] halos={new WingHalo(),new WingHalo()};
 
     /** The page is the one that the drawing of the window shows now. */
     static void submit(GuiGraphicsExtractor g,TrackerDialog panel,int page,int alpha,boolean light) {
@@ -146,16 +147,21 @@ public final class EffectPreviews {
                         x-CARD_W/2,y-AURA_H,x+CARD_W/2,y,.5f/W,1f/3-.5f/W,.5f-.5f/H,.5f/H,alpha<<24|0xffffff,null));
     }
 
-    private static final int WINGS_W=696,WINGS_H=W*Wings.STAGE_H/WINGS_W;
-    /** Your own model with the wings on the stage of their window, seen from behind. */
-    static void wings(GuiGraphicsExtractor g,int x,int y,int alpha) {
+    private static final int WINGS_W=Wings.TILE_W-12,WINGS_H=Wings.LABEL_Y-Wings.TILE_Y+Wings.TILE_H/2-18,WINGS_CELL=W/2,WINGS_ROWS=WINGS_CELL*WINGS_H/WINGS_W;
+    /** Your own model with each kind of wings in the tiles of their window, seen from behind. */
+    static void wings(GuiGraphicsExtractor g,int over,int alpha,boolean light) {
         if(atlas==null) atlas=new EffectPreviews();
         atlas.showAuras=atlas.showPulses=atlas.showStars=atlas.showGlass=atlas.showPearls=atlas.showPerson=false;
         atlas.showWings=true;
         atlas.pending=true;
-        Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState.addGuiElement(
-                new BlitRenderState(TrackerPipelines.text,atlas.texture,new Matrix3x2f(g.pose()),
-                        x,y,x+WINGS_W,y+Wings.STAGE_H,.5f/W,1-.5f/W,(WINGS_H-.5f)/H,.5f/H,alpha<<24|0xffffff,null));
+        atlas.hover=over;
+        var gui=Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState;
+        var pose=new Matrix3x2f(g.pose());
+        for(int i=0;i<Wings.STYLES.length;i++) {
+            int x=Wings.tileX(i),y=Wings.TILE_Y-Wings.TILE_H/2+4;
+            atlas.blit(gui,TrackerPipelines.text,pose,x-WINGS_W/2,y,x+WINGS_W/2,y+WINGS_H,
+                    (i*WINGS_CELL+.5f)/W,((i+1)*WINGS_CELL-.5f)/W,(WINGS_ROWS-.5f)/H,.5f/H,alpha,light,x,Wings.TILE_Y,Wings.TILE_W,Wings.TILE_H,Wings.LABEL_Y);
+        }
     }
 
     public static void renderPending() {
@@ -278,20 +284,38 @@ public final class EffectPreviews {
         var mc=Minecraft.getInstance();
         var skin=mc.player==null?DefaultPlayerSkin.get(mc.getGameProfile()):mc.player.getSkin();
         EffectQuads.prepare(6*6*6*2);
-        WingRenderer.preparePreview();
-        // The model stays whole at every size of the wings.
-        float top=Math.max(2.05f,WingRenderer.top()),zoom=WINGS_H/(top+.24f);
-        projection.identity().m00(2*zoom/W).m11(2*zoom/H).m22(.08f).m31((float)WINGS_H/H-1).m32(.88f);
+        WingRenderer.tick(dt,Wings.style);
+        for(int i=0;i<halos.length;i++) {
+            focus[i]+=((hover==i?1f:0f)-focus[i])*(float)(1.-Math.exp(-dt*10.));
+            if(!WingRenderer.preparePreview(i)) continue;
+            if(Wings.Param.GLOW.value==0) halos[i].close();
+            else {
+                wingView(i);
+                WingRenderer.previewHalo(halos[i],view,offset,i,false);
+            }
+        }
+        // The player and the wings fill the tile at every size of the wings.
+        float wide=3.7f*Math.max(1f,.25f+.75f*Wings.Param.SIZE.value*.01f);
         try(var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                 ()->"Nova wings preview",target.getColorTextureView(),TRANSPARENT,
                 target.getDepthTextureView(),OptionalDouble.of(0.))) {
-            pass.enableScissor(0,0,W,WINGS_H);
-            pass.setUniform("Projection",RenderSystem.getDynamicUniforms().writeTransform(projection).slice(0,64));
-            view.rotationX(.10f).rotateY((float)(Math.PI+.62*Math.sin(phase*Math.PI/5)));
-            offset.set(0,0,-5).mulTransposeDirection(view).add(0,-top*.5f,0);
-            avatar(pass,skin,(float)phase);
-            WingRenderer.preview(pass,view,offset,dt);
+            for(int i=0;i<halos.length;i++) {
+                float zoom=WINGS_CELL*(1+.05f*focus[i])/wide;
+                projection.identity().m00(2*zoom/W).m11(2*zoom/H).m22(.08f)
+                        .m30((2f*i+1)*WINGS_CELL/W-1).m31((float)WINGS_ROWS/H-1).m32(.88f);
+                pass.enableScissor(i*WINGS_CELL,0,WINGS_CELL,WINGS_ROWS);
+                pass.setUniform("Projection",RenderSystem.getDynamicUniforms().writeTransform(projection).slice(0,64));
+                wingView(i);
+                halos[i].draw(pass);
+                avatar(pass,skin,(float)phase);
+                WingRenderer.preview(pass,view,offset,i);
+            }
         }
+    }
+    /** From behind, and from the side to which the player turns. */
+    private void wingView(int i) {
+        view.rotationX(.10f).rotateY((float)(Math.PI+(i==0?-1:1)*(.30+.24*Math.sin(phase*Math.PI/5))*(1-.8*focus[i])));
+        offset.set(0,0,-5).mulTransposeDirection(view).add(0,-1.17f,0);
     }
     private void avatar(com.mojang.renderpearl.api.commands.RenderPass pass,net.minecraft.world.entity.player.PlayerSkin skin,float time) {
         avatar.set(skin.model()==PlayerModelType.SLIM?1:0,time,0,0);
@@ -309,6 +333,7 @@ public final class EffectPreviews {
         if(atlas.stars!=null) atlas.stars.close();
         if(atlas.glass!=null) atlas.glass.close();
         if(atlas.pearls!=null) atlas.pearls.close();
+        for(var halo:atlas.halos) halo.close();
         atlas.target.destroyBuffers();
         atlas=null;
         WingRenderer.trim();

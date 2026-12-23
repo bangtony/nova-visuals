@@ -8,7 +8,7 @@ final class PageMotion {
         SHELL(Menu.WIDTH,Menu.HEIGHT), PAGE(Menu.LAYER_W,Menu.LAYER_H), SWITCHES(Menu.STRIP_W,Menu.STRIP_H),
         GEARS(Menu.GEARS_W,Menu.GEARS_H),
         CONTROLS(Menu.CONTROLS_W,Menu.CONTROLS_H), SHORTCUT(Menu.LAYER_W,Menu.SHORTCUT_H),
-        BLUR(Menu.CONTROLS_W,Menu.GLASS_H);
+        BLUR(Menu.CONTROLS_W,Menu.GLASS_H), BACK(Menu.BACK_W,Menu.BACK_H);
         final int width, height;
         Surface(int width,int height) { this.width=width; this.height=height; }
     }
@@ -96,6 +96,9 @@ final class PageMotion {
         return 36+index*(world?39:76);
     }
 
+    /** How long a page has been coming in. After the menu has been opened, that begins a little later. */
+    static double clock(double ms,boolean opening) { return ms-(opening?OPEN_DELAY:0); }
+
     /** The stage of the studio comes in together with the title. */
     static double stageOpacity(double ms,boolean opening) { return fade(time(ms-(opening?OPEN_DELAY:0),0,240)); }
 
@@ -106,7 +109,7 @@ final class PageMotion {
 
     static int duration(int page,boolean opening) {
         boolean world=page==Menu.VISUALS;
-        int last=page==Menu.SETTINGS?4:Menu.rowCount(page)-1;
+        int last=Menu.rowCount(page)-1;
         return (opening?OPEN_DELAY:0)+Math.max(UNFOLD,rowDelay(world,last)+ROW_TIME);
     }
 
@@ -123,7 +126,9 @@ final class PageMotion {
         double clock=ms-(opening?OPEN_DELAY:0);
         double title=glide(time(clock,0,218));
         out.slice(Surface.PAGE,0,120,Menu.LAYER_X+direction*24*(1-title),0,1,fade(time(clock,0,165)));
-        if (page==Menu.STUDIO) return;
+        if (Menu.hasBack(page)) back(out,direction*24*(1-title),fade(time(clock,0,165)));
+        // HomePage and the Studio draw the rest themselves.
+        if (page==Menu.STUDIO || page==Menu.HOME) return;
         if (!list(page)) {
             double p=glide(time(clock,0,290));
             out.slice(Surface.PAGE,550,320,Menu.LAYER_X,550+32*(1-p),1,fade(time(clock,0,195)));
@@ -173,6 +178,28 @@ final class PageMotion {
                 out.slice(Surface.GEARS,i*gearH,gearH,Menu.actionX(i),y+Menu.ACTION_Y-gearH/2,1,alpha);
             }
         }
+    }
+
+    // How far the way back in the title has grown under the cursor.
+    private static final double GROW=.17,SHRINK=.23;
+    private double grown;
+    private long aimed;
+    void aim(boolean back,long now) {
+        double dt=Math.clamp((now-aimed)*1e-9,0,.05);
+        aimed=now;
+        grown=Math.clamp(grown+(back?dt/GROW:-dt/SHRINK),0,1);
+    }
+    /** The way back in front of the title of a page. */
+    void back(Painter out,double dx,double opacity) {
+        double t=fade(grown),zoom=1+(Menu.BACK_GROWTH-1)*t;
+        // One name takes over from the other without a gap between them.
+        if (t<1) row(out,0,dx,zoom,opacity*Math.min(1,2-2*t));
+        if (t>0) row(out,1,dx,zoom/Menu.BACK_GROWTH,opacity*Math.min(1,2*t));
+        row(out,2,dx,zoom,opacity);
+    }
+    private static void row(Painter out,int row,double dx,double zoom,double opacity) {
+        out.slice(Surface.BACK,row*Menu.BACK_ROW,Menu.BACK_ROW,Menu.BACK_X+dx-Menu.BACK_W*.5*zoom,
+                Menu.BACK_Y-Menu.BACK_ROW*.5*zoom,zoom,opacity);
     }
 
     private static void line(Painter out,int source,int y,int height,double ms,int travel) {

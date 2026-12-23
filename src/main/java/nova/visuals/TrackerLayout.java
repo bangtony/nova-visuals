@@ -10,7 +10,7 @@ import nova.visuals.TrackerDialog.Widget;
 public final class TrackerLayout {
     private final boolean chat;
     private final Widget widget;
-    private final int panelW,panelH,tag;
+    private final int panelW,tag;
     private int width,height;
     private boolean changed;
     private long showSizeUntil;
@@ -19,56 +19,72 @@ public final class TrackerLayout {
     private int startSize;
 
     public static TrackerLayout watermark() { return new TrackerLayout(true,Widget.WATERMARK); }
+    static TrackerLayout media() { return new TrackerLayout(true,Widget.MEDIA); }
     public static TrackerLayout minimap() { return new TrackerLayout(true,Widget.MINIMAP); }
     public TrackerLayout(boolean chat) { this(chat,Widget.ENEMY); }
     public TrackerLayout(boolean chat,boolean inventory) { this(chat,inventory?Widget.INVENTORY:Widget.ENEMY); }
     TrackerLayout(boolean chat,Widget widget) {
         this.chat=chat;
         this.widget=widget;
-        panelW=widget==Widget.WATERMARK?WatermarkHud.panelWidth():widget==Widget.MINIMAP?Minimap.W:widget==Widget.INVENTORY?InventoryHud.W:EnemyHud.WIDTH;
-        panelH=widget==Widget.WATERMARK?WatermarkHud.H:widget==Widget.MINIMAP?Minimap.H:widget==Widget.INVENTORY?InventoryHud.H:EnemyHud.HEIGHT;
+        panelW=widget==Widget.NOTIFICATIONS?NotificationsHud.CARD_W:widget==Widget.WATERMARK?WatermarkHud.panelWidth():widget==Widget.MINIMAP?Minimap.W:widget==Widget.INVENTORY?InventoryHud.W:EnemyHud.WIDTH;
         tag=widget==Widget.ENEMY?EnemyHud.TAG:0;
     }
-    private int panelWidth() { return widget==Widget.WATERMARK?WatermarkHud.panelWidth():panelW; }
+    private int panelWidth() { return widget==Widget.WATERMARK?WatermarkHud.panelWidth():widget==Widget.MEDIA?MediaHud.panelWidth():panelW; }
+    private int panelHeight() {
+        return switch(widget) {
+            case WATERMARK -> WatermarkHud.H;
+            case MEDIA -> MediaHud.panelHeight();
+            case NOTIFICATIONS -> NotificationsHud.CARD_H;
+            case MINIMAP -> Minimap.H;
+            case INVENTORY -> InventoryHud.H;
+            default -> EnemyHud.HEIGHT;
+        };
+    }
     static String title(Widget widget) {
-        return widget==Widget.WATERMARK?"Watermark":widget==Widget.MINIMAP?"Minimap":widget==Widget.INVENTORY?"Inventory":"Enemy tracker";
+        return widget==Widget.NOTIFICATIONS?"Notifications":widget==Widget.WATERMARK?"Watermark":widget==Widget.MEDIA?"Media Player":widget==Widget.MINIMAP?"Minimap":widget==Widget.INVENTORY?"Inventory":"Enemy tracker";
     }
     private boolean active() {
         return !chat || switch(widget) {
             case WATERMARK -> WatermarkHud.enabled;
+            case MEDIA -> MediaHud.present();
+            case NOTIFICATIONS -> NotificationsHud.enabled;
             case MINIMAP -> Minimap.enabled;
             case INVENTORY -> HudSettings.inventory() && InventoryHud.hasItems();
             default -> HudSettings.enabled();
         };
     }
     private int percent() {
-        return widget==Widget.WATERMARK?WatermarkHud.size:widget==Widget.MINIMAP?Minimap.size:widget==Widget.INVENTORY?HudSettings.inventoryScale():HudSettings.scale();
+        return widget==Widget.NOTIFICATIONS?NotificationsHud.values[2]:widget==Widget.WATERMARK?WatermarkHud.size:widget==Widget.MEDIA?MediaHud.size:widget==Widget.MINIMAP?Minimap.size:widget==Widget.INVENTORY?HudSettings.inventoryScale():HudSettings.scale();
     }
     private void percent(int value) {
-        if (widget==Widget.WATERMARK) WatermarkHud.size(value);
+        if (widget==Widget.NOTIFICATIONS) NotificationsHud.set(2,value);
+        else if (widget==Widget.WATERMARK) WatermarkHud.size(value);
+        else if (widget==Widget.MEDIA) MediaHud.size(value);
         else if (widget==Widget.MINIMAP) Minimap.size(value);
         else if (widget==Widget.INVENTORY) HudSettings.inventoryScale(value);
         else HudSettings.scale(value);
     }
+    /** Where the reset of the editor puts it. */
     private void position(double x,double y) {
         if (widget==Widget.WATERMARK) WatermarkHud.position(x,y);
+        else if (widget==Widget.MEDIA) MediaHud.position(x,y,width,height);
         else if (widget==Widget.MINIMAP) Minimap.position(x,y);
         else if (widget==Widget.INVENTORY) HudSettings.inventoryPosition(x,y);
         else HudSettings.position(x,y);
     }
     private float chatOffset() {
         // Keep the chat input row clear without rewriting the saved HUD position.
-        return chat?Math.min(0,height-16-panelH*.5f*scale()-17*unit()-centerY()):0;
+        return chat?Math.min(0,height-16-panelHeight()*.5f*scale()-17*unit()-centerY()):0;
     }
     private float scale() { return unit()*percent()/100; }
-    private float cx() { return widget==Widget.WATERMARK?WatermarkHud.centerX(width,height):widget==Widget.MINIMAP?Minimap.centerX(width,height):widget==Widget.INVENTORY?InventoryHud.centerX(width,height):EnemyHud.centerX(width,height); }
-    private float centerY() { return widget==Widget.WATERMARK?WatermarkHud.centerY(width,height):widget==Widget.MINIMAP?Minimap.centerY(width,height):widget==Widget.INVENTORY?InventoryHud.centerY(width,height):EnemyHud.centerY(width,height); }
+    private float cx() { return widget==Widget.NOTIFICATIONS?NotificationsHud.centerX(width,height):widget==Widget.WATERMARK?WatermarkHud.centerX(width,height):widget==Widget.MEDIA?MediaHud.centerX(width,height):widget==Widget.MINIMAP?Minimap.centerX(width,height):widget==Widget.INVENTORY?InventoryHud.centerX(width,height):EnemyHud.centerX(width,height); }
+    private float centerY() { return widget==Widget.NOTIFICATIONS?NotificationsHud.centerY(width,height):widget==Widget.WATERMARK?WatermarkHud.centerY(width,height):widget==Widget.MEDIA?MediaHud.centerY(width,height):widget==Widget.MINIMAP?Minimap.centerY(width,height):widget==Widget.INVENTORY?InventoryHud.centerY(width,height):EnemyHud.centerY(width,height); }
     private float cy() { return centerY()+chatOffset(); }
     private float unit() { return widget==Widget.MINIMAP?Minimap.unit(width,height):EnemyHud.unit(width,height); }
     // The frame encloses both the body and the extended Target tab.
     private float frameY() { return cy()-tag*.5f*scale(); }
     private int halfWidth() { return Math.round(panelWidth()*.5f*scale()/unit())+9; }
-    private int halfHeight() { return Math.round((panelH+tag)*.5f*scale()/unit())+9; }
+    private int halfHeight() { return Math.round((panelHeight()+tag)*.5f*scale()/unit())+9; }
 
     private float hintX(boolean top) {
         float u=unit();
@@ -91,18 +107,34 @@ public final class TrackerLayout {
         pose.translate(0,chatOffset());
         if (widget!=Widget.ENEMY) {
             EnemyHud.prepareWidgetEditor(chat,title(widget));
-            if (widget==Widget.WATERMARK) WatermarkHud.draw(g);
+            if (widget==Widget.NOTIFICATIONS) NotificationsHud.layout(g);
+            else if (widget==Widget.WATERMARK) WatermarkHud.draw(g);
+            else if (widget==Widget.MEDIA) MediaHud.draw(g);
             else if (widget==Widget.MINIMAP) Minimap.draw(g);
             else InventoryHud.draw(g);
         } else EnemyHud.layout(g,chat);
         pose.popMatrix();
         g.nextStratum();
-        boolean hot=busy() || inside(mx,my);
+        boolean hot=busy() || inside(mx,my) && !HudGuides.aimed();
+        if (chat && widget==Widget.MEDIA) {
+            // Its buttons have the cursor for themselves, and the frame is there only for moving it.
+            if (!busy() && MediaHud.overControls(mx,my)) {
+                g.requestCursor(CursorTypes.POINTING_HAND);
+                return;
+            }
+            if (!hot && System.nanoTime()>=showSizeUntil) return;
+        }
+        if (hot && moving) g.requestCursor(CursorTypes.RESIZE_ALL);
+        // The guides show the exact edges instead of the frames.
+        if (HudGuides.guiding()) return;
         if (widget!=Widget.ENEMY && hot) {
             boolean corner=Math.abs(Math.abs(mx-cx())/unit()-halfWidth())<=18 &&
                     Math.abs(Math.abs(my-frameY())/unit()-halfHeight())<=18;
             g.requestCursor(resizing || (!moving && corner)?CursorTypes.RESIZE_NS:CursorTypes.RESIZE_ALL);
         }
+        // On a common piece of glass only the widget under the cursor has a frame.
+        boolean joined=chat && HudPiece.of(widget).glass.joined(),sized=resizing || System.nanoTime()<showSizeUntil;
+        if (joined && !hot && !sized) return;
         pose.pushMatrix();
         pose.translate(cx(),frameY()).scale(unit(),unit());
         int w=halfWidth(),h=halfHeight();
@@ -110,7 +142,7 @@ public final class TrackerLayout {
         corners(g,w,h);
         pose.popMatrix();
         if (chat) {
-            if (hot || System.nanoTime()<showSizeUntil) {
+            if (hot && !joined || sized) {
                 pose.pushMatrix();
                 int labelY=frameY()>(h+44)*unit()?-h-40:h+12;
                 pose.translate(cx(),frameY()).scale(unit(),unit());
@@ -187,6 +219,7 @@ public final class TrackerLayout {
             startSize=percent();
         } else {
             moving=true;
+            HudGuides.grab(HudPiece.of(widget),startX,startY,width,height);
         }
         return true;
     }
@@ -200,13 +233,12 @@ public final class TrackerLayout {
         if (!busy() || e.button()!=InputConstants.MOUSE_BUTTON_LEFT) return false;
         changed=true;
         if (moving) {
-            position((e.x()-dx)/width,(e.y()-dy)/height);
-            position(cx()/width,cy()/height);
+            HudGuides.drag(e.x(),e.y());
         } else if (resizing) {
             // Project onto the original corner direction so screen-edge clamping
             // never feeds back into the size while the mouse is held.
             double vx=Math.copySign(panelWidth()*.5,dx);
-            double vy=panelH*.5+(dy<0?tag:0);
+            double vy=panelHeight()*.5+(dy<0?tag:0);
             vy=Math.copySign(vy,dy);
             double change=((e.x()-startX)*vx+(e.y()-startY)*vy)/(vx*vx+vy*vy);
             percent(startSize+(int)Math.round(100*change/unit()));
@@ -216,6 +248,7 @@ public final class TrackerLayout {
 
     public boolean release(MouseButtonEvent e) {
         if (!busy() || e.button()!=InputConstants.MOUSE_BUTTON_LEFT) return false;
+        if (moving) HudGuides.drop();
         moving=resizing=false;
         return true;
     }
@@ -229,11 +262,16 @@ public final class TrackerLayout {
         return true;
     }
     public void finish() {
+        if (moving) HudGuides.cancel();
         if (changed) HudSettings.save();
         changed=moving=resizing=false;
     }
     void reset() {
-        if (widget==Widget.WATERMARK) position(WatermarkHud.DEFAULT_X,WatermarkHud.DEFAULT_Y);
+        if (moving) HudGuides.cancel();
+        HudLinks.free(HudPiece.of(widget).id);
+        if (widget==Widget.NOTIFICATIONS) NotificationsHud.home();
+        else if (widget==Widget.WATERMARK) position(WatermarkHud.DEFAULT_X,WatermarkHud.DEFAULT_Y);
+        else if (widget==Widget.MEDIA) MediaHud.home();
         else if (widget==Widget.MINIMAP) position(0,0);
         else if (widget==Widget.INVENTORY) position(HudSettings.INVENTORY_X,HudSettings.INVENTORY_Y);
         else position(.5,.68);

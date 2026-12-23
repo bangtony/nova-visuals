@@ -17,7 +17,7 @@ final class KeyboardMorph {
         return (int)Math.round(255*amount)<<24 | 0xffffff;
     }
 
-    static void draw(GuiGraphicsExtractor g,ShortcutDialog d,Identifier board,Identifier atlas) {
+    static void draw(GuiGraphicsExtractor g,ShortcutDialog d,Identifier board,Identifier atlas,IconStage stage,IconLayer.Icon[] icons) {
         double p=d.amount();
         var pose=g.pose();
         pose.pushMatrix();
@@ -46,6 +46,9 @@ final class KeyboardMorph {
                 64,64,64,64,MORPH_W,MORPH_H,-1);
         if (badge>0) g.blit(RenderPipelines.GUI_TEXTURED,board,-48,-48,53f,43f,
                 96,96,96,96,ShortcutDialog.W,ShortcutDialog.H,tint(badge));
+        // The sign itself is alive all the way.
+        stage.add(stage.board,icons,53,43,96,96,-48,-48,1,1);
+        stage.submit(pose,-48,-48,96,96);
         pose.popMatrix();
 
         // The keyboard and text fit uniformly inside the changing aspect ratio.
@@ -60,8 +63,17 @@ final class KeyboardMorph {
             for (var key:d.keys()) appear(g,board,key,d.arrival(key));
         }
         part(g,board,48,900,1216,132,fade(time,.33,.63));
-        for (var action:ShortcutDialog.ACTIONS) appear(g,board,action,d.arrival(action));
+        for (var action:ShortcutDialog.ACTIONS) {
+            double t=d.arrival(action);
+            appear(g,board,action,t);
+            if (t>0) stage.add(stage.board,icons,action.x(),action.y(),action.w(),action.h(),action.x(),action.y()+lift(action,t),1,fade(t,0,.68));
+        }
+        stage.submit(pose,0,0,ShortcutDialog.W,ShortcutDialog.H);
         pose.popMatrix();
+    }
+    private static double lift(ShortcutDialog.Cap cap,double t) {
+        double r=1-Math.min(1,t);
+        return r*r*(1-2.28*Math.min(1,t))*(cap.code()>0?22:14);
     }
 
     // Reconstruct the empty deck from the margins of the cached keyboard.

@@ -14,6 +14,9 @@ final class FrameStats {
     private final Reading rate=new Reading(false), time=new Reading(true);
     private long revision;
     long revision() { return revision; }
+    int fps() { return fps; }
+    /** Hundredths of a millisecond, or -1. */
+    int gpu() { return gpu; }
 
     void gpuSample(long nanos) {
         // Vanilla returns the mean of the last three completed timestamp pairs.

@@ -73,6 +73,11 @@ void main() {
             float cycle=fract(i/6.+t*.12);
             l=vec4(polar(i*2.399-t*1.24,.88,.15+1.7*cycle),.72*smoothstep(0.,.18,cycle)*(1.-smoothstep(.7,1.,cycle)));
             h=.5+.5*sin(i*2.+t*.6);
+        } else if(mode==7) {
+            // Glowing wings: next to the body, the middle and the tip of each one, which beat up and down.
+            float n=float(k%3),side=k<3?1.:-1.,beat=.16*n*sin(TAU*t-.7*n);
+            l=vec4(TextureMat[2].xyz+TextureMat[3].xyz*side*(.25+.5*n)+vec3(0.,.12*n+beat,0.),n==1.?.85:.6);
+            h=.5*n;
         } else if(mode==6) {
             // Every third bat carries a lamp.
             Flight f=flight(3.*i,t);

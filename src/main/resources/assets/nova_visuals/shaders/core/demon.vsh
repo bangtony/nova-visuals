@@ -17,6 +17,7 @@ layout(location=1) out vec2 cloth;
 layout(location=2) out vec3 worn;
 layout(location=3) out vec3 seen;
 layout(location=4) out float reach;
+layout(location=6) out vec2 lamp;
 layout(location=5) out vec3 skin; // the way the skin faces, in the view
 
 // Made from tools/demon_wings.bbmodel. Angles are in radians, lengths in units of the model.
@@ -48,6 +49,12 @@ const vec3 SHOULDER=vec3(1.,20.,2.2);
 mat3 turn(vec3 r) {
     vec3 c=cos(r),s=sin(r);
     return mat3(c.z,s.z,0., -s.z,c.z,0., 0.,0.,1.)*mat3(c.y,0.,-s.y, 0.,1.,0., s.y,0.,c.y)*mat3(1.,0.,0., 0.,c.x,s.x, 0.,-s.x,c.x);
+}
+// Light of the world, eased on the processor: block and sky in one number.
+vec2 lightAt(float both) { return vec2(floor(both/4096.),mod(both,4096.))/16.; }
+/** From the light at the body to the light next to the tip of this wing. */
+vec2 lampFor(vec3 p) {
+    return mix(lightAt(TextureMat[3].x),lightAt(p.x>0.?TextureMat[3].y:TextureMat[3].w),clamp((abs(p.x)-2.)/(17.*ColorModulator.z),0.,1.));
 }
 void main() {
     float t=ColorModulator.x*6.2831853;
@@ -88,6 +95,7 @@ void main() {
     p.x*=Position.w;
     n.x*=Position.w;
     skin=mat3(ModelViewMat)*n;
+    lamp=lampFor(p);
     uv=UV0.xy;
     cloth=UV0.zw;
     worn=p;

@@ -16,7 +16,7 @@ import nova.visuals.HudSettings.Dock;
 /** Effect identity, rather than duration or list index, owns the saved position. */
 public final class PotionHud {
     private static final String PREFIX="potions.split.";
-    static final Panel group=new Panel(.09,.5);
+    static final Panel group=new Panel(null,.09,.5);
     private static final TreeMap<String,Panel> separate=new TreeMap<>();
     private static final List<Effect> effects=new ArrayList<>();
     private static final List<Panel> panels=new ArrayList<>();
@@ -31,7 +31,13 @@ public final class PotionHud {
         Dock dock=Dock.FREE;
         int size=100;
         final List<Effect> rows=new ArrayList<>();
-        Panel(double x,double y) { this.x=x; this.y=y; }
+        /** For everything that moves widgets. Null is the common stack. */
+        final HudPiece piece;
+        Panel(String effect,double x,double y) {
+            piece=HudPiece.potions(effect,this);
+            this.x=x;
+            this.y=y;
+        }
         String save() { return x+","+y+","+dock+","+size; }
         void load(String value) {
             if (value==null) return;
@@ -56,7 +62,7 @@ public final class PotionHud {
             pose.pushMatrix();
             pose.translate(cx-ArmorHud.W*.5f*scale,top).scale(scale,scale);
             g.nextStratum();
-            TrackerGlass.potions(pose,atTop,stick,rows.size());
+            TrackerGlass.potions(piece,pose,atTop,stick,rows.size());
             g.nextStratum();
             boolean light=HudSettings.style().light();
             for (int i=0;i<rows.size();i++)
@@ -95,9 +101,10 @@ public final class PotionHud {
         group.load(values.getProperty("potions.group"));
         for (String key:values.stringPropertyNames()) {
             if (!key.startsWith(PREFIX)) continue;
-            var p=new Panel(.17,.5);
+            String id=key.substring(PREFIX.length());
+            var p=new Panel(id,.17,.5);
             p.load(values.getProperty(key));
-            separate.put(key.substring(PREFIX.length()),p);
+            separate.put(id,p);
         }
     }
     static void save(Properties values) {
@@ -119,7 +126,7 @@ public final class PotionHud {
             double dx=(ArmorHud.W*s+38*EnemyHud.unit(w,h))/w;
             double dy=(ArmorHud.height(1)*s+38*EnemyHud.unit(w,h))/h;
             boolean right=group.x<.5;
-            Panel p=new Panel(.5,.5);
+            Panel p=new Panel(id,.5,.5);
             p.size=group.size;
             positions: for (int i=1;i*dx<1;i++) {
                 double x=group.x+(right?1:-1)*dx*i;

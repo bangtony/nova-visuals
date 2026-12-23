@@ -14,6 +14,10 @@ final class HudSettings {
     private static final Path FILE=CONFIG.resolve("nova-visuals-hud.properties");
     static final MenuState menu=new MenuState();
     private static int size=100,blur=60,menuOpacity=98;
+    private static boolean titleAccent,merge=true;
+    /** In percent. The first look of the outline. */
+    static final int OUTLINE=30;
+    private static int outline=OUTLINE;
     enum Dock { TOP, BOTTOM, FREE }
     private static boolean tracking,armor,inventory;
     static final double INVENTORY_X=.81,INVENTORY_Y=.37;
@@ -52,6 +56,8 @@ final class HudSettings {
                 PotionHud.load(values);
                 Minimap.load(values);
                 WatermarkHud.load(values);
+                MediaHud.load(values);
+                HudLinks.load(values);
                 TimeWeather.load(values);
                 CrosshairHud.load(values);
                 SmoothUi.load(values);
@@ -74,6 +80,9 @@ final class HudSettings {
                 armorX(Double.parseDouble(values.getProperty("armorX","0.76")));
                 armorScale(Integer.parseInt(values.getProperty("armorScale","100")));
                 blur(Integer.parseInt(values.getProperty("widgetBlur","60")));
+                titleAccent=Boolean.parseBoolean(values.getProperty("menuTitleAccent","false"));
+                merge=Boolean.parseBoolean(values.getProperty("widgetMerge","true"));
+                outline(Integer.parseInt(values.getProperty("widgetOutline",Integer.toString(OUTLINE))));
                 if (values.containsKey("menuOpacity")) menuOpacity(Integer.parseInt(values.getProperty("menuOpacity")));
                 scale(Integer.parseInt(values.getProperty("scale","100")));
                 position(Double.parseDouble(values.getProperty("x","0.5")),
@@ -117,6 +126,17 @@ final class HudSettings {
     static int armorScale() { return armorScale; }
     static void armorScale(int value) { armorScale=Math.clamp(value,MIN,MAX); }
     static int menuOpacity() { return menuOpacity; }
+    /** The title of the menu is in the accent instead of the violet of the logo. */
+    static boolean titleAccent() { return titleAccent; }
+    static void titleAccent(boolean on) { titleAccent=on; }
+    /** Attached widgets flow together into one piece of glass. */
+    static boolean merge() { return merge; }
+    static void merge(boolean on) { merge=on; }
+    /** How clear the outline of the widgets is, in percent. */
+    static int outline() { return outline; }
+    static void outline(int value) { outline=Math.clamp(value,0,100); }
+    /** The same for the shaders: how much lighter or darker the edge is than the glass. */
+    static float rim() { return .4667f*outline*outline/10000; }
     static void menuOpacity(int value) { menuOpacity=Math.clamp(value,0,100); }
     static int blur() { return blur; }
     static void blur(int value) { blur=Math.clamp(value,0,100); }
@@ -154,6 +174,8 @@ final class HudSettings {
         PotionHud.save(values);
         Minimap.save(values);
         WatermarkHud.save(values);
+        MediaHud.save(values);
+        HudLinks.save(values);
         TimeWeather.save(values);
         CrosshairHud.save(values);
         SmoothUi.save(values);
@@ -170,6 +192,9 @@ final class HudSettings {
         values.setProperty("armorY",Double.toString(armorY));
         values.setProperty("armorX",Double.toString(armorX));
         values.setProperty("armorScale",Integer.toString(armorScale));
+        values.setProperty("menuTitleAccent",Boolean.toString(titleAccent));
+        values.setProperty("widgetMerge",Boolean.toString(merge));
+        values.setProperty("widgetOutline",Integer.toString(outline));
         values.setProperty("menuOpacity",Integer.toString(menuOpacity));
         values.setProperty("widgetBlur",Integer.toString(blur));
         values.setProperty("scale",Integer.toString(size));

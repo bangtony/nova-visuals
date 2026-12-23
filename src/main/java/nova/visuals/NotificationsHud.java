@@ -11,20 +11,25 @@ import net.minecraft.world.item.ItemStack;
 
 /** Glass cards about switched features and worn out armor. */
 public final class NotificationsHud {
-    static final String[] CHIPS={"Modules","Low armor","Top corner"};
+    /** The last one is a button: it opens the editor in which the cards are moved. */
+    static final String[] CHIPS={"Modules","Low armor","Position"};
+    static final int POSITION=2;
     static final String[] LABELS={"Duration","Max toasts","Scale"};
     static final int[] MIN={1,1,60};
     static final int[] MAX={8,6,150};
     static final int[] INIT={3,4,100};
     static final String[] UNITS={" s","","%"};
 
-    static final MenuIcon[] ICONS={MenuIcon.SWITCH,MenuIcon.ARMOR,MenuIcon.CORNER};
+    static final MenuIcon[] ICONS={MenuIcon.SWITCH,MenuIcon.ARMOR,MenuIcon.MOVE};
 
     static final int STAGE_H=210, TILE_Y=384, TEST_Y=702, DIALOG_H=764;
     static final int CHIP=7400, TEST=7405, TRACK=7410, LESS=7420, MORE=7430;
 
     static volatile boolean enabled;
-    static final boolean[] chips={true,true,false}; // 0=modules, 1=lowArmor, 2=topCorner
+    /** Switched features, worn armor, and the upper corner for those who have not moved the cards yet. */
+    static final boolean[] chips={true,true,false};
+    /** The middle of the first card in parts of the screen. Nobody has moved it while this is not a number. */
+    private static double placeX=Double.NaN,placeY=Double.NaN;
     static final int[] values=INIT.clone();
 
     // The height and the corners are shared with tracker_glass.fsh.
@@ -78,8 +83,8 @@ public final class NotificationsHud {
             spare.clear();
         }
 
-        /** The right end of the cards and the edge from which they grow, in the units of the pose. */
-        void draw(GuiGraphicsExtractor g,float right,float edge,float s,boolean top,double opacity,boolean solid) {
+        /** The right end of the cards and the edge from which they grow, in the units of the pose. They come from this side. */
+        void draw(GuiGraphicsExtractor g,float right,float edge,float s,boolean top,int side,double opacity,boolean solid) {
             long now=System.nanoTime();
             float dt=Math.clamp((now-last)*1e-9f,0f,.1f);
             last=now;
@@ -108,7 +113,7 @@ public final class NotificationsHud {
                 double out=Math.clamp((t.durationNs-age)/OUT,0,1);
                 double shown=Math.min(in,out*out*(3-2*out))*opacity;
                 if (shown<=.01) continue;
-                float x=right-CARD_W*s+(float)(34*(1-Math.min(in,out)))*s;
+                float x=right-CARD_W*s+(float)(34*side*(1-Math.min(in,out)))*s;
                 float y=edge+(top?t.place:-t.place)*(CARD_H+GAP)*s-(top?0:CARD_H*s);
                 pose.pushMatrix();
                 pose.translate(x,y).scale(s,s);
@@ -121,7 +126,7 @@ public final class NotificationsHud {
         }
     }
     private static final long IN=230_000_000L,OUT=260_000_000L,FLIP=190_000_000L;
-    private static final Stack live=new Stack(),sample=new Stack();
+    private static final Stack live=new Stack(),sample=new Stack(),placing=new Stack();
     private static final boolean[] warnedArmor=new boolean[4];
     private static final long ARMOR_CHECK=250_000_000L;
     private static long armorAt;
@@ -178,13 +183,58 @@ public final class NotificationsHud {
             if (!enabled && !live.spare.isEmpty()) live.clear();
             return;
         }
-        int gw=g.guiWidth(), gh=g.guiHeight();
-        float s=EnemyHud.unit(gw,gh)*values[2]/100f,margin=16*s;
-        boolean top=chips[2],menu=Minecraft.getInstance().gui.screen() instanceof NovaScreen;
-        float edge=margin+armorRoom(gw,gh,gw-margin-CARD_W*s,top,margin,CARD_H*s);
+        var screen=Minecraft.getInstance().gui.screen();
+        if (screen instanceof EnemyEditor editor && editor.piece()==HudPiece.TOASTS) return;
         // Without the blur the glass is see-through, and the menu under it is full of text.
-        live.draw(g,gw-margin,top?edge:gh-edge,s,top,1,menu && HudSettings.blur()==0);
+        draw(g,live,screen instanceof NovaScreen && HudSettings.blur()==0);
     }
+    private static void draw(GuiGraphicsExtractor g,Stack stack,boolean solid) {
+        int w=g.guiWidth(),h=g.guiHeight();
+        float s=scale(w,h),x=centerX(w,h),y=centerY(w,h);
+        boolean down=down(w,h);
+        float room=moved()?0:armorRoom(w,h,x-CARD_W*.5f*s,down,16*s,CARD_H*s);
+        stack.draw(g,x+CARD_W*.5f*s,down?y-CARD_H*.5f*s+room:y+CARD_H*.5f*s-room,s,down,side(w,h),1,solid);
+    }
+
+    // The place of the first card. The others stand beside it, away from the edge or from the widget that holds it.
+    static float scale(int w,int h) { return EnemyHud.unit(w,h)*values[2]/100f; }
+    static boolean moved() { return !Double.isNaN(placeX); }
+    static float centerX(int w,int h) {
+        float s=scale(w,h),half=CARD_W*.5f*s;
+        return moved()?Math.clamp((float)(placeX*w),Math.min(half,w*.5f),Math.max(w-half,w*.5f)):w-16*s-half;
+    }
+    static float centerY(int w,int h) {
+        float s=scale(w,h),half=CARD_H*.5f*s;
+        return moved()?Math.clamp((float)(placeY*h),Math.min(half,h*.5f),Math.max(h-half,h*.5f)):chips[2]?16*s+half:h-16*s-half;
+    }
+    static void position(double x,double y) {
+        placeX=Math.clamp(x,0,1);
+        placeY=Math.clamp(y,0,1);
+    }
+    private static boolean down(int w,int h) {
+        var link=HudLinks.of(HudPiece.TOASTS.id);
+        if (link!=null && link.now.upright() && HudPiece.shown(link.parent)!=null) return link.now==HudLinks.Side.BELOW;
+        return moved()?centerY(w,h)<h*.5f:chips[2];
+    }
+    private static int side(int w,int h) { return centerX(w,h)<w*.42f?-1:1; }
+    /** Back to the corner. */
+    static void home() {
+        HudLinks.free(HudPiece.TOASTS.id);
+        chips[2]=false;
+        placeX=placeY=Double.NaN;
+    }
+    /** Cards that stay, for the editor. */
+    static void layout(GuiGraphicsExtractor g) {
+        int count=Math.min(values[1],3);
+        while (placing.active.size()>count) placing.drop(placing.active.size()-1);
+        while (placing.active.size()<count) {
+            int i=placing.active.size();
+            placing.active.add(i==1?worn(1,18,Long.MAX_VALUE/2):feature(i==0?"Minimap":"Constellations",i==0,Long.MAX_VALUE/2));
+        }
+        draw(g,placing,false);
+    }
+    /** Whether a card or a sample is on the screen. */
+    static boolean visible() { return !live.active.isEmpty() || !placing.active.isEmpty(); }
 
     private static int turn;
     private static long pushed;
@@ -201,10 +251,17 @@ public final class NotificationsHud {
             sample.push(armor?worn(1,18,duration):feature(turn%3==0?"Constellations":"Minimap",turn%2==0,duration),count);
             turn++;
         }
-        boolean top=chips[2];
-        sample.draw(g,TrackerDialog.W-32-16,top?Menu.STAGE_Y+14:Menu.STAGE_Y+STAGE_H-14,s,top,opacity,false);
+        var window=Minecraft.getInstance().getWindow();
+        int w=window.getGuiScaledWidth(),h=window.getGuiScaledHeight();
+        boolean down=down(w,h);
+        // On the stage they stand on the same side as on the screen.
+        float left=32+16+CARD_W*s,right=TrackerDialog.W-32-16,part=(float)Math.clamp((centerX(w,h)/w-.2)/.6,0,1);
+        sample.draw(g,left+(right-left)*part,down?Menu.STAGE_Y+14:Menu.STAGE_Y+STAGE_H-14,s,down,side(w,h),opacity,false);
     }
-    static void releasePreview() { sample.clear(); }
+    static void releasePreview() {
+        sample.clear();
+        placing.clear();
+    }
 
     private static Toast worn(int slot,int percent,long duration) {
         return new Toast(MenuIcon.ARMOR,"Low armor",SLOT_NAMES[slot]+" is wearing out",percent+"%",null,duration);
@@ -244,7 +301,7 @@ public final class NotificationsHud {
 
     public static void resetRender() {
         live.clear();
-        sample.clear();
+        releasePreview();
         for (int i=0;i<4;i++) warnedArmor[i]=false;
     }
 
@@ -283,7 +340,8 @@ public final class NotificationsHud {
     }
 
     static void reset() {
-        chips[0]=true; chips[1]=true; chips[2]=false;
+        chips[0]=chips[1]=true;
+        home();
         System.arraycopy(INIT,0,values,0,INIT.length);
     }
 
@@ -301,12 +359,24 @@ public final class NotificationsHud {
             chips[i]=Boolean.parseBoolean(p.getProperty("notifications.chip"+i,Boolean.toString(def[i])));
         for (int i=0;i<LABELS.length;i++)
             values[i]=read(p,"notifications.p"+i,INIT[i],MIN[i],MAX[i]);
+        placeX=placeY=Double.NaN;
+        try {
+            double x=Double.parseDouble(p.getProperty("notifications.x","NaN")),y=Double.parseDouble(p.getProperty("notifications.y","NaN"));
+            if (Double.isFinite(x) && Double.isFinite(y)) position(x,y);
+        } catch (NumberFormatException ignored) { /* The corner. */ }
     }
 
     static void save(Properties p) {
         p.setProperty("notifications",Boolean.toString(enabled));
         for (int i=0;i<CHIPS.length;i++) p.setProperty("notifications.chip"+i,Boolean.toString(chips[i]));
         for (int i=0;i<LABELS.length;i++) p.setProperty("notifications.p"+i,Integer.toString(values[i]));
+        if (moved()) {
+            p.setProperty("notifications.x",Double.toString(placeX));
+            p.setProperty("notifications.y",Double.toString(placeY));
+        } else {
+            p.remove("notifications.x");
+            p.remove("notifications.y");
+        }
     }
 
     /** Artwork thread. */

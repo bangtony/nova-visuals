@@ -2,6 +2,10 @@
 
 A menu for Windows and Fabric Loader 0.20.1, Java 25. The mod runs on the client. Fabric API does not have to be installed separately for it.
 
+## Home
+
+The first page shows a black hole in the accent color with a small planet beside it, your name, how many features are on, how long you have played and the version. Below are the time and the weather of your world, the FPS with a graph, eight quick switches and the number of active features on every page. Your character stands on the right with everything it wears. The sky, the character and the rows of the list lead to the page they show.
+
 ## Visuals → World
 
 **Nebula sky** and **Particles** have separate switches and settings gears. For each effect, the **Color** button opens a palette with HEX and RGB fields. **Speed** changes the speed from 0 to 300%. At zero the animation freezes. Settings are kept between launches.
@@ -45,7 +49,7 @@ Choose a style by its animated preview. **Mosaic** lights up blocks in turn, **R
 
 Turn on the **Wings** tile and switch to third person (**F5** by default). Choose between **Feathered** wings that beat softly and **Demonic** ones: a bony frame with claws and a skin that fills with air on every beat. Only you see them. An elytra takes their place while you wear one.
 
-Feathered wings are **White** by default. Demonic ones have a **Palette**: eight sets of colors that run from the bones to the free edge. **Accent** ties the wings to the menu color, **Custom** has two colors, for the **Feathers** and the **Tips** or for the **Inside** and the **Edge** of the skin, and **RGB** runs through the spectrum. **Size** changes them from 50 to 160%, **Flap speed** from 0 to 300% and **Flap strength** from 0 to 150%. At 0% speed the wings hold still. **Shine**, from 0 to 200%, sets how strong the gloss is that runs over the wings while they beat and turn. **Glow in the dark** keeps them bright at night. The settings show your character with the current wings.
+Feathered wings are **White** by default. Demonic ones have a **Palette**: eight sets of colors that run from the bones to the free edge. **Accent** ties the wings to the menu color, **Custom** has two colors, for the **Feathers** and the **Tips** or for the **Inside** and the **Edge** of the skin, and **RGB** runs through the spectrum. **Size** changes them from 50 to 160%, **Flap speed** from 0 to 300% and **Flap strength** from 0 to 150%. At 0% speed the wings hold still. **Shine**, from 0 to 200%, sets how strong the gloss is that runs over the wings while they beat and turn. The light of the world falls on the wings, so they are dark at night and bright beside a torch. **Glow** lets them shine by themselves, with a soft light around them and on the blocks nearby. The settings show both kinds of wings with the current colors.
 
 ## Studio → Hands
 
@@ -71,7 +75,9 @@ Press a preview card to choose a style. The first row has **Outline**, **Stars**
 
 ## Visuals → First Person → Crosshair
 
-Turn on **Crosshair** to replace the standard sight with **Cross**, **T-Shape** or **Circle**. **Dynamic** opens it while you swing, sprint or jump, and **Target tint** colors it over a mob or a player. Length, thickness, gap, expansion, opacity and color can be changed. The attack indicator of the game stays.
+Turn on **Crosshair** to replace the standard sight with **Cross**, **T-Shape**, **Circle** or your own drawing. Like the sight of the game, it inverts the colors behind it, so it can be seen on snow and at night. **Dynamic** opens it while you swing, sprint or jump, and **Target tint** colors it over a mob or a player. Length, thickness, gap, expansion, opacity and color can be changed. The attack indicator of the game stays.
+
+**Custom** opens a second window with a field of 21 by 21 pixels. Draw with the left mouse button in any color and erase with the right one. There are also an eraser, a fill, a color picker for a pixel of the drawing, a mirror that repeats every stroke on the other sides, and undo and redo (**Ctrl + Z** and **Ctrl + Y**). **Size** changes the drawing from 50 to 300%. Black does not invert anything, so black pixels cannot be seen in the game.
 
 ## HUD → Inventory
 
@@ -101,7 +107,13 @@ The scale can be changed from 50% to 200%. Drag a corner of the frame, scroll th
 
 ## HUD → Watermark
 
-A small bar with the logo, title, ping, FPS, player name, coordinates, time and speed. It is made of the same frosted glass as the other widgets and follows **Widget blur**. The settings show the bar itself, and each part has its own button. Drag it in the chat or in **Edit layout**, and change its size with the wheel.
+A small bar with the logo, title, ping, FPS, player name, coordinates, time and speed. It is made of the same frosted glass as the other widgets and follows **Widget blur**. The logo, the title and the icons move and have the accent color, and the numbers count smoothly to their new values. The settings show the bar itself, and each part has its own button. Drag it in the chat or in **Edit layout**, and change its size with the wheel.
+
+## HUD → Media Player
+
+Turn on **Media Player** to see the music that plays on this computer: the cover, the title, the artist, moving bars and the position in the song. The card slides in when music starts and leaves when it stops. Open the chat to unfold it. Then it has buttons for the previous song, pause and the next song, and a bar to seek in the song.
+
+It knows Spotify, YouTube Music, Apple Music and other players, and songs in a browser. Videos that are not music are left out: a browser counts with an album, an official channel of an artist, an "official video" or a title such as "Artist - Song" on the channel of that artist. **Any video** shows everything that a browser plays. **Cover**, **Artist** and **Bars** can be hidden. Windows itself reports what plays (Windows 10 version 1809 or newer), and the mod sends nothing anywhere.
 
 ## HUD → Smooth UI
 
@@ -113,7 +125,21 @@ A glass tag above your character in third person and above other players, with t
 
 ## HUD → Notifications
 
-Cards in the corner tell which feature was switched on or off and which armor piece is about to break. Their duration, number, scale and corner can be changed. The settings play an example with the current values, and **Send test** shows it on the screen.
+Cards in the corner tell which feature was switched on or off and which armor piece is about to break. Their duration, number and scale can be changed. **Position** opens the screen with example cards: drag them where they should appear, or hold **Shift** to align or attach them. The settings play an example with the current values, and **Send test** shows it on the screen.
+
+## Arranging the widgets
+
+Widgets are moved in the chat or in **Edit layout**. Hold **Shift** while you drag one: lines appear through the middle, the thirds and the edges of the screen and along the other widgets, and the widget is drawn softly to the nearest ones.
+
+Bring it to a side or a corner of another widget and let go, and it stays attached: it moves together with the other one and makes room when that one grows. A small chain between the two separates them again. Attached widgets flow together into one piece of glass, and each keeps its own size.
+
+## Settings → Widgets
+
+**Outline opacity** sets how clear the outline of all widgets is. **Merged** or **Separate** decides whether attached widgets flow together or keep a gap. Three small widgets show the result.
+
+## Settings → Title color
+
+The logo, the name and the version at the top of the menu are violet. **Accent** gives them the accent color of the menu, **Violet** brings the violet back. The choice is kept between launches.
 
 ## Settings → UI sounds
 

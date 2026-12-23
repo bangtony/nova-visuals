@@ -62,11 +62,7 @@ final class ShortcutArt {
     }
 
     private void icon(int cx,int cy,Color c) {
-        stroke(c,3);
-        g.drawRoundRect(cx-24,cy-16,48,32,9,9);
-        for(int j=-1;j<=0;j++) for(int i=-2;i<=2;i++)
-            g.fillRoundRect(cx+8*i-2,cy+7*j-2,4,4,2,2);
-        g.drawLine(cx-10,cy+8,cx+10,cy+8);
+        MenuIcon.BOARD.draw(g,cx,cy,38.92,c.getRGB());
     }
 
     static void binding(Graphics2D g,Appearance style,List<Integer> keys,boolean hot,RoundRectangle2D bounds,
@@ -78,6 +74,7 @@ final class ShortcutArt {
         bounds.setRoundRect(left,top-Menu.SHORTCUT_OFFSET,w,height,2*radius,2*radius);
         if (detached) return;
         a.button(left,top,w,height,radius,hot);
+        IconLayer.zone(g,left,top,w,height);
         a.icon(left+52,340,a.visibleAccent);
         a.bindingLabel(keys,left+94,340);
     }
@@ -140,6 +137,7 @@ final class ShortcutArt {
         g.setPaint(panel);
         g.fillRect(0,0,W,H);
         box(56,46,90,90,25,tint(light?36:44),tint(65));
+        IconLayer.zone(g,56,46,90,90);
         icon(101,91,visibleAccent);
         text("Menu shortcut",172,65,Menu.SEMIBOLD,41,ink,false);
         text("Click keys to combine them, or press a shortcut on your keyboard.",173,118,Menu.REGULAR,26,muted,false);
@@ -155,9 +153,8 @@ final class ShortcutArt {
         int x=b.x(),y=b.y(),cx=x+b.w()/2,cy=y+b.h()/2;
         switch (b.code()) {
             case CLOSE -> {
-                stroke(muted,4);
-                g.drawLine(cx-13,cy-13,cx+13,cy+13);
-                g.drawLine(cx-13,cy+13,cx+13,cy-13);
+                IconLayer.zone(g,x,y,b.w(),b.h());
+                MenuIcon.CROSS.draw(g,cx,cy,50,muted.getRGB());
             }
             case EXTRA -> {
                 box(x,y,b.w(),b.h(),16,color(0x1c1c1e,0xf2f3f9),border);
@@ -168,6 +165,7 @@ final class ShortcutArt {
             }
             case RESET -> {
                 box(x,y,b.w(),b.h(),21,color(0x222224,0xf1f2f7),border);
+                IconLayer.zone(g,x,y,b.w(),b.h());
                 MenuIcon.RESET.draw(g,cx-55,cy,35,muted.getRGB());
                 text(b.text(),cx+21,cy,Menu.MEDIUM,28,ink,true);
             }

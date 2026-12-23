@@ -1,14 +1,15 @@
 package nova.visuals;
 
+import java.awt.Font;
 import java.awt.Graphics2D;
 import java.time.LocalTime;
 import java.util.ArrayList;
-import java.util.List;
-import java.util.Locale;
 import java.util.Properties;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.ChatScreen;
+import org.joml.Matrix3x2f;
 
 /** Status bar on the shared HUD glass: mark, brand, ping, FPS, player, coordinates, time and speed. */
 public final class WatermarkHud {
@@ -27,14 +28,13 @@ public final class WatermarkHud {
     static volatile int size=100;
     static volatile double x=DEFAULT_X, y=DEFAULT_Y;
 
-    private static PaintedTexture texture;
+    // One holds the glyphs of the bar, the other one the shapes of the logo and the name. TitleMark brings those to life.
+    private static PaintedTexture texture,title;
     private static int width=296;
     // The game itself changes these values at most once per tick.
     private static final long TICK=50_000_000L;
-    private static long collected;
-    /** Everything that affects the pixels. */
-    private record Look(boolean logo,List<Segment> segments,boolean light,int accent) {}
-    private record Segment(MenuIcon icon,String value,String unit) {}
+    private static long collected,advanced;
+    private static String player="";
 
     private WatermarkHud() {}
 
@@ -59,6 +59,7 @@ public final class WatermarkHud {
         chips[4]=false; chips[5]=false; chips[6]=false; chips[7]=false;
         size=100;
         x=DEFAULT_X; y=DEFAULT_Y;
+        HudLinks.free(HudPiece.WATERMARK.id);
     }
 
     static void size(int value) { size=Math.clamp(value,HudSettings.MIN,HudSettings.MAX); }
@@ -120,19 +121,36 @@ public final class WatermarkHud {
     /** False while there is nothing to show. */
     private static boolean prepare() {
         if (texture==null) {
-            texture=new PaintedTexture("watermark",MAX_W,H);
+            texture=new PaintedTexture("watermark",SHEET_W,H);
+            title=new PaintedTexture("watermark_title",TitleMark.SMALL_W,TitleMark.SMALL_H);
+            title.request(NAME,paper->TitleMark.paintSmall(paper,HudPaint.font(Menu.SEMIBOLD,NAME_SIZE,NAME),NAME));
             collected=0;
         }
         long now=System.nanoTime();
+        var style=HudSettings.style();
         if (collected==0 || now-collected>=TICK) {
             collected=now;
-            var style=HudSettings.style();
-            var look=new Look(chips[0],List.copyOf(collectSegments()),style.light(),style.visibleAccent());
-            texture.request(look,paper->paint(paper,look));
+            collect();
+            if (wanted==null || wanted.light!=style.light() || !wanted.player.equals(player)) wanted=new Sheet(style.light(),player);
+            var sheet=wanted;
+            texture.request(sheet,sheet::paint);
         }
-        if (!texture.ready() || texture.result()==0) return false;
-        width=texture.result();
-        return true;
+        var sheet=(Sheet)texture.shown();
+        if (sheet==null || !title.ready()) return false;
+        double seconds=(now-advanced)*1e-9;
+        advanced=now;
+        boolean moved=false;
+        // After a pause there is nothing to count from.
+        for (var count:COUNTS) moved|=count.advance(sheet,Math.min(seconds,.05),seconds>.5);
+        int on=0;
+        for (int i=0;i<chips.length;i++) if (chips[i]) on|=1<<i;
+        if (moved || sheet!=composed || on!=parts || accent!=style.visibleAccent()) {
+            composed=sheet;
+            parts=on;
+            accent=style.visibleAccent();
+            compose(sheet);
+        }
+        return content>0;
     }
 
     static void draw(GuiGraphicsExtractor g) {
@@ -148,99 +166,253 @@ public final class WatermarkHud {
     }
 
     private static void card(GuiGraphicsExtractor g,float cx,float cy,float s,double opacity) {
+        if (opacity<=0) return;
         var pose=g.pose();
         pose.pushMatrix();
         pose.translate(cx-width*.5f*s,cy-H*.5f*s).scale(s,s);
         g.nextStratum();
         TrackerGlass.card(pose,TrackerGlass.Card.BAR,width,opacity);
         g.nextStratum();
-        texture.draw(g,width,H,(int)Math.round(255*opacity));
+        // A long name with every part switched on still fits.
+        float fit=Math.min(1,(width-2*PAD)/content);
+        pose.translate((width-content*fit)*.5f,H*.5f).scale(fit,fit);
+        var matrix=new Matrix3x2f(pose);
+        var bounds=new ScreenRectangle(-PAD,-H/2,(int)Math.ceil(content)+2*PAD,H).transformMaxBounds(matrix);
+        Quads.draw(glyphs,texture.setup(),matrix,-PAD,-H/2,(int)Math.ceil(content)+2*PAD,H,opacity);
+        if (icons.length>0) {
+            // They never stop, each one at its own moment of the round.
+            var state=new float[2*icons.length];
+            double time=System.nanoTime()*1e-9;
+            for (int i=0;i<icons.length;i++) {
+                double round=time/IconMotion.seconds(icons[i].symbol())+i*.29;
+                state[2*i]=(float)Math.min(round-Math.floor(round),.99999);
+            }
+            Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState.addGuiElement(new IconLayer.Layer(new IconLayer.Run[]{new IconLayer.Run(icons,state,-PAD,-H/2,MAX_W+PAD,H/2,-PAD,-H/2f,1,(float)opacity,null)},
+                    matrix,bounds,0,0,IconLayer.setup()));
+        }
+        if (chips[0] || chips[1]) TitleMark.drawSmall(pose,title.setup(),HudSettings.style(),opacity,chips[0],chips[1],title.result());
         pose.popMatrix();
     }
 
-    private static ArrayList<Segment> collectSegments() {
+    private static void collect() {
         var mc=Minecraft.getInstance();
-        var list=new ArrayList<Segment>(7);
-        if (chips[1]) list.add(new Segment(null,"Nova Visuals",""));
+        var self=mc.player;
         if (chips[2]) {
-            int ping=0;
-            if (mc.player!=null && mc.getConnection()!=null) {
-                var info=mc.getConnection().getPlayerInfo(mc.player.getUUID());
-                if (info!=null) ping=info.getLatency();
-            }
-            list.add(new Segment(MenuIcon.PING,Integer.toString(ping),"ms"));
-        }
-        if (chips[3]) list.add(new Segment(MenuIcon.GAUGE,Integer.toString(mc.getFps()),"FPS"));
-        if (chips[4]) list.add(new Segment(MenuIcon.PERSON,mc.player!=null?mc.player.getName().getString():mc.getUser().getName(),""));
+            var info=self==null || mc.getConnection()==null?null:mc.getConnection().getPlayerInfo(self.getUUID());
+            PING.show(info==null?0:info.getLatency());
+        } else PING.hide();
+        if (chips[3]) FPS.show(mc.getFps());
+        else FPS.hide();
+        if (chips[4]) player=self!=null?self.getName().getString():mc.getUser().getName();
         if (chips[5]) {
-            String coords=mc.player!=null
-                    ?(int)Math.floor(mc.player.getX())+", "+(int)Math.floor(mc.player.getY())+", "+(int)Math.floor(mc.player.getZ())
-                    :"0, 64, 0";
-            list.add(new Segment(MenuIcon.PIN,coords,""));
+            EAST.show(self==null?0:(int)Math.floor(self.getX()));
+            UP.show(self==null?64:(int)Math.floor(self.getY()));
+            SOUTH.show(self==null?0:(int)Math.floor(self.getZ()));
+        } else {
+            EAST.hide();
+            UP.hide();
+            SOUTH.hide();
         }
         if (chips[6]) {
             var now=LocalTime.now();
-            list.add(new Segment(MenuIcon.CLOCK,String.format("%02d:%02d",now.getHour(),now.getMinute()),""));
-        }
-        if (chips[7]) {
-            double bps=0;
-            if (mc.player!=null) {
-                double dx=mc.player.getX()-mc.player.xo;
-                double dz=mc.player.getZ()-mc.player.zo;
-                bps=Math.hypot(dx,dz)*20.0;
-            }
-            list.add(new Segment(MenuIcon.SPEED,String.format(Locale.ROOT,"%.1f",bps),"b/s"));
-        }
-        return list;
+            TIME.show(now.getHour()*60+now.getMinute());
+        } else TIME.hide();
+        if (chips[7]) SPEED.show(self==null?0:(int)Math.round(Math.hypot(self.getX()-self.xo,self.getZ()-self.zo)*200));
+        else SPEED.hide();
     }
 
     public static void resetRender() {
-        if (texture!=null) texture.release();
-        texture=null;
-    }
-
-    private static final int PAD=17,GAP=14,LOGO_W=34,LOGO_GAP=12,ICON_W=24,UNIT_GAP=5;
-
-    /** Artwork thread. Returns the width of the glass, zero when there is nothing on it. */
-    private static int paint(Graphics2D g,Look look) {
-        var segments=look.segments;
-        boolean light=look.light;
-        if (!look.logo && segments.isEmpty()) return 0;
-        float content=layout(g,look,false);
-        int full=TrackerGlass.Card.BAR.fit((int)Math.ceil(content)+2*PAD);
-        // A long name with every part switched on still fits.
-        double fit=Math.min(1,(full-2*PAD)/(double)content);
-        g.translate(full*.5,H*.5);
-        g.scale(fit,fit);
-        g.translate(-content*.5,0);
-        layout(g,look,true);
-        return full;
-    }
-    private static float layout(Graphics2D g,Look look,boolean paint) {
-        boolean light=look.light;
-        float at=0;
-        if (look.logo) {
-            if (paint) NovaMark.draw(g,LOGO_W*.5,0,LOGO_W,light);
-            at+=LOGO_W+(look.segments.isEmpty()?0:LOGO_GAP);
+        if (texture!=null) {
+            texture.release();
+            title.release();
         }
-        for (int i=0;i<look.segments.size();i++) {
-            var part=look.segments.get(i);
-            if (i>0) {
-                if (paint) HudPaint.slash(g,light,at+GAP,0,11);
+        texture=title=null;
+        wanted=composed=null;
+    }
+
+    static final int LOGO_GAP=12;
+    private static final int PAD=17,GAP=14,UNIT_GAP=5;
+    private static final float NAME_SIZE=18.5f,ICON=20.5f,ICON_GAP=7;
+    private static final String NAME="Nova Visuals";
+
+    // The picture: every glyph once, side by side.
+    private static final int SHEET_W=640,REACH=15;
+    private static final String SIGNS="0123456789.:-,";
+    private static final int COMMA=13,MS=14,FRAMES=15,BLOCKS=16,SLASH=17,PLAYER=18,CELLS=19;
+    private static Sheet wanted,composed;
+
+    /** The glyphs for one theme and one player. The artwork thread fills it in before the picture appears. */
+    private static final class Sheet {
+        private final boolean light;
+        private final String player;
+        private final float[] left=new float[CELLS],room=new float[CELLS];
+        private float name,end=2;
+
+        Sheet(boolean light,String player) {
+            this.light=light;
+            this.player=player;
+        }
+        int paint(Graphics2D g) {
+            // The icons need their geometry on the first frame with this picture.
+            IconLayer.geometry();
+            end=2;
+            var font=Menu.SEMIBOLD.deriveFont(17f);
+            int ink=HudPaint.ink(light),dim=HudPaint.dim(light);
+            for (int i=0;i<SIGNS.length();i++) cell(g,i,font,i==COMMA?", ":SIGNS.substring(i,i+1),ink,0);
+            var small=Menu.MEDIUM.deriveFont(14.5f);
+            cell(g,MS,small,"ms",dim,.6);
+            cell(g,FRAMES,small,"FPS",dim,.6);
+            cell(g,BLOCKS,small,"b/s",dim,.6);
+            HudPaint.slash(g,light,end+4,H*.5,11);
+            put(SLASH,8);
+            if (!player.isEmpty()) cell(g,PLAYER,HudPaint.font(Menu.SEMIBOLD,17,player),player,ink,0);
+            name=HudPaint.width(g,HudPaint.font(Menu.SEMIBOLD,NAME_SIZE,NAME),NAME);
+            return 1;
+        }
+        private void cell(Graphics2D g,int i,Font font,String text,int rgb,double lower) {
+            put(i,HudPaint.text(g,font,text,rgb,end,H*.5+lower));
+        }
+        private void put(int i,float wide) {
+            left[i]=end;
+            room[i]=wide;
+            end=(float)Math.ceil(end+wide)+4;
+        }
+    }
+
+    /**
+     * A number that counts to its new value and swells a little meanwhile, like the readouts of the menu in FrameStats. It
+     * always finishes one count before the next one, so a value that keeps changing does not tremble.
+     */
+    private static final class Count {
+        private static final double SECONDS=.26;
+        private static final int PLAIN=0,TENTHS=1,CLOCK=2,DAY=24*60;
+        private final int kind;
+        private int from,to,latest,shown;
+        private double progress=1,swell,room;
+        private boolean known,wanted;
+        private String text="";
+
+        Count(int kind) { this.kind=kind; }
+        void show(int value) {
+            latest=value;
+            wanted=true;
+        }
+        void hide() { known=wanted=false; }
+
+        /** True when it looks different now. */
+        boolean advance(Sheet sheet,double dt,boolean jump) {
+            if (!wanted) return false;
+            if (jump || !known) {
+                known=true;
+                from=to=latest;
+                progress=1;
+                swell=0;
+                write(latest);
+                room=measure(sheet);
+                return true;
+            }
+            if (progress>=1) {
+                from=to;
+                if (latest!=to) {
+                    // Midnight is one minute after 23:59, not a day before it.
+                    if (kind==CLOCK && latest<to) from=latest-1;
+                    to=latest;
+                    progress=0;
+                }
+            }
+            boolean moved=progress<1;
+            progress=Math.min(1,progress+dt/SECONDS);
+            int next=(int)Math.round(from+(to-from)*(progress*progress*(3-2*progress))),way=Integer.compare(to,from);
+            if (next!=shown) write(next);
+            boolean grow=progress<.5 || progress<1 && Integer.compare(latest,to)==way;
+            double before=swell,wide=room,target=measure(sheet);
+            swell+=((grow?way:0)-swell)*(1-Math.exp(-dt*16));
+            if (!grow && Math.abs(swell)<.01) swell=0;
+            room+=(target-room)*(1-Math.exp(-dt*22));
+            if (Math.abs(target-room)<.05) room=target;
+            return moved || swell!=before || room!=wide;
+        }
+        private void write(int value) {
+            shown=value;
+            text=switch(kind) {
+                case TENTHS -> value/10+"."+value%10;
+                case CLOCK -> {
+                    int minutes=Math.floorMod(value,DAY);
+                    yield ""+minutes/600+minutes/60%10+":"+minutes%60/10+minutes%60%10;
+                }
+                default -> Integer.toString(value);
+            };
+        }
+        private double measure(Sheet sheet) {
+            double sum=0;
+            for (int i=0;i<text.length();i++) sum+=sheet.room[SIGNS.indexOf(text.charAt(i))];
+            return sum;
+        }
+        /** Returns where the next part begins. */
+        float draw(Sheet sheet,float at) {
+            float zoom=(float)(1+.07*swell),x=0;
+            for (int i=0;i<text.length();i++) {
+                int sign=SIGNS.indexOf(text.charAt(i));
+                float wide=sheet.room[sign];
+                // A new digit appears together with the room for it.
+                glyph(sheet,sign,at+x,zoom,(float)Math.clamp((room-x)/wide,0,1));
+                x+=wide;
+            }
+            return at+(float)room;
+        }
+    }
+    private static final Count PING=new Count(Count.PLAIN),FPS=new Count(Count.PLAIN),EAST=new Count(Count.PLAIN),UP=new Count(Count.PLAIN),
+            SOUTH=new Count(Count.PLAIN),TIME=new Count(Count.CLOCK),SPEED=new Count(Count.TENTHS);
+    private static final Count[] COUNTS={PING,FPS,EAST,UP,SOUTH,TIME,SPEED};
+
+    // The line, put together anew only when something in it has changed. It begins at 0 and stands around 0.
+    private static final Quads pen=new Quads();
+    private static int parts=-1,accent;
+    private static float content;
+    private static Quads.Shape glyphs=Quads.NONE;
+    private static IconLayer.Icon[] icons=IconLayer.NONE;
+
+    private static void compose(Sheet sheet) {
+        pen.clear();
+        var found=new ArrayList<IconLayer.Icon>(6);
+        float at=chips[0]?TitleMark.SMALL_LOGO:0;
+        boolean first=true;
+        for (int i=1;i<chips.length;i++) {
+            if (!chips[i]) continue;
+            if (!first) {
+                glyph(sheet,SLASH,at+GAP-sheet.room[SLASH]*.5f,1,1);
                 at+=2*GAP;
+            } else if (chips[0]) at+=LOGO_GAP;
+            first=false;
+            if (i>1) {
+                found.add(new IconLayer.Icon(ICONS[i],at+ICON*.5f,0,ICON/24,ICON/24,accent&0xffffff,1,null,0,0,0,0));
+                at+=ICON+ICON_GAP;
             }
-            if (part.icon!=null) {
-                if (paint) part.icon.draw(g,at+8.5,0,17,look.accent);
-                at+=ICON_W;
-            }
-            var font=HudPaint.font(Menu.SEMIBOLD,part.icon==null?18.5f:17f,part.value);
-            at+=paint?HudPaint.text(g,font,part.value,HudPaint.ink(light),at,0):HudPaint.width(g,font,part.value);
-            if (!part.unit.isEmpty()) {
-                at+=UNIT_GAP;
-                font=Menu.MEDIUM.deriveFont(14.5f);
-                at+=paint?HudPaint.text(g,font,part.unit,HudPaint.dim(light),at,.6):HudPaint.width(g,font,part.unit);
-            }
+            at=switch(i) {
+                case 1 -> at+sheet.name;
+                case 2 -> unit(sheet,MS,PING.draw(sheet,at));
+                case 3 -> unit(sheet,FRAMES,FPS.draw(sheet,at));
+                case 4 -> glyph(sheet,PLAYER,at,1,1);
+                case 5 -> {
+                    at=glyph(sheet,COMMA,EAST.draw(sheet,at),1,1);
+                    at=glyph(sheet,COMMA,UP.draw(sheet,at),1,1);
+                    yield SOUTH.draw(sheet,at);
+                }
+                case 6 -> TIME.draw(sheet,at);
+                default -> unit(sheet,BLOCKS,SPEED.draw(sheet,at));
+            };
         }
-        return at;
+        content=at;
+        width=TrackerGlass.Card.BAR.fit((int)Math.ceil(at)+2*PAD);
+        glyphs=pen.shape();
+        icons=found.toArray(IconLayer.Icon[]::new);
+    }
+    private static float unit(Sheet sheet,int cell,float at) { return glyph(sheet,cell,at+UNIT_GAP,1,1); }
+    /** Zooms around its own middle. Returns where the next one begins. */
+    private static float glyph(Sheet sheet,int cell,float at,float zoom,float opacity) {
+        float wide=sheet.room[cell],half=wide*.5f+2,middle=at+wide*.5f;
+        if (wide>0) pen.add(middle-half*zoom,-REACH*zoom,middle+half*zoom,REACH*zoom,(sheet.left[cell]-2)/SHEET_W,(H*.5f-REACH)/H,
+                (sheet.left[cell]+wide+2)/SHEET_W,(H*.5f+REACH)/H,Quads.fade(0xffffff,opacity));
+        return at+wide;
     }
 }

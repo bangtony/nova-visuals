@@ -14,20 +14,14 @@ public final class ArmorLayout {
     private boolean moving,resizing,changed,atTop,fromTop;
     private double grabX,grabY,startX,startY,stick,fromStick;
     private long transition,showSizeUntil;
+    private Dock seen;
 
     // Armor and potion stacks share the same hit testing, resize handles and docking animation.
     final PotionHud.Panel potions;
+    private HudPiece piece() { return potions==null?HudPiece.ARMOR:potions.piece; }
     public ArmorLayout() { this(null); }
     ArmorLayout(PotionHud.Panel panel) { potions=panel; }
     private Dock dock() { return potions==null?HudSettings.armorDock():potions.dock; }
-    private void dock(Dock value) {
-        if (potions==null) HudSettings.armorDock(value);
-        else potions.dock=value;
-    }
-    private void moveX(double x) {
-        if (potions==null) HudSettings.armorX(x);
-        else potions.x=Math.clamp(x,0,1);
-    }
     private int percent() { return potions==null?HudSettings.armorScale():potions.size; }
     private void percent(int size) {
         if (potions==null) HudSettings.armorScale(size);
@@ -37,7 +31,6 @@ public final class ArmorLayout {
         return potions==null?ArmorHud.scale(width,height):potions.scale(width,height,CHAT_ROW);
     }
 
-    private float bottom() { return Math.max(0,height-CHAT_ROW-s*panelHeight); }
     private float cx() { return potions==null?ArmorHud.center(width,s):ArmorHud.center(width,s,potions.x); }
     private float handleTop() { return Math.max(8*unit,y-9*unit); }
     private float handleBottom() { return Math.min(height-CHAT_ROW-8*unit,y+s*panelHeight+9*unit); }
@@ -55,16 +48,17 @@ public final class ArmorLayout {
                 my>=y-9*unit && my<=y+s*panelHeight+9*unit);
     }
 
-    private void changeDock(Dock next) {
-        if (next==dock()) return;
-        fromY=y;
-        fromStick=stick;
-        fromTop=atTop;
-        transition=System.nanoTime();
-        dock(next);
-    }
-
     private void advance(long now) {
+        if (seen!=dock()) {
+            // The hand has pulled it off its edge or pushed it to one.
+            if (seen!=null) {
+                fromY=y;
+                fromStick=stick;
+                fromTop=atTop;
+                transition=now;
+            }
+            seen=dock();
+        }
         boolean free=dock()==Dock.FREE;
         float target=potions==null?ArmorHud.top(height,s,CHAT_ROW,count):
                 ArmorHud.top(height,s,CHAT_ROW,count,potions.y,dock());
@@ -97,6 +91,7 @@ public final class ArmorLayout {
         if (equipped!=count) {
             finish();
             transition=0;
+            seen=null;
             count=equipped;
             panelHeight=ArmorHud.height(count);
         }
@@ -110,9 +105,13 @@ public final class ArmorLayout {
         float center=cx();
         if (potions==null) ArmorHud.draw(g,center,y,s,count,atTop,stick);
         else potions.draw(g,center,y,s,atTop,stick);
-        boolean hot=busy() || inside(mx,my);
+        boolean hot=busy() || inside(mx,my) && !HudGuides.aimed();
         if (hot) g.requestCursor(resizing || (!moving && corner(mx,my))?CursorTypes.RESIZE_NS:CursorTypes.RESIZE_ALL);
         g.nextStratum();
+        // The guides show the exact edges instead of the frames.
+        if (HudGuides.guiding()) return;
+        boolean joined=piece().glass.joined(),sized=resizing || now<showSizeUntil;
+        if (joined && !hot && !sized) return;
         float mid=(handleTop()+handleBottom())*.5f;
         int w=halfWidth(),h=Math.round((handleBottom()-handleTop())*.5f/unit);
         var pose=g.pose();
@@ -126,7 +125,7 @@ public final class ArmorLayout {
                 g.fill(ix-6,iy-6,ix+6,iy+6,hot?ink:0xffffffff);
             }
         }
-        if (hot || now<showSizeUntil) {
+        if (hot && !joined || sized) {
             int side=center>width*.5f?-1:1;
             pose.translate(side*(w+45)-ArmorHud.W*.5f,0);
             ArmorHud.sizeBadge(g,-13,percent());
@@ -143,6 +142,7 @@ public final class ArmorLayout {
         startScale=percent();
         resizing=corner(startX,startY);
         moving=!resizing;
+        if (moving) HudGuides.grab(piece(),startX,startY,width,height);
         return true;
     }
 
@@ -157,24 +157,7 @@ public final class ArmorLayout {
             double delta=((e.x()-startX)*vx+(e.y()-startY)*vy)/(vx*vx+vy*vy);
             percent(startScale+(int)Math.round(100*delta/base));
             s=currentScale();
-        } else {
-            moveX((e.x()-grabX)/width);
-            moveX(cx()/width);
-            double raw=e.y()-grabY;
-            double top=Math.clamp(raw,0,bottom());
-            // A wider release zone avoids rapidly toggling while following an edge.
-            Dock previous=dock();
-            if (raw<=(previous==Dock.TOP?32:12)*unit) changeDock(Dock.TOP);
-            else if (bottom()-raw<=(previous==Dock.BOTTOM?32:12)*unit) changeDock(Dock.BOTTOM);
-            else changeDock(Dock.FREE);
-            double cy=(top+s*panelHeight*.5)/height;
-            if (potions==null) HudSettings.armorY(cy);
-            else {
-                potions.y=Math.clamp(cy,0,1);
-                // Wheel events can follow a drag before the next render.
-                if (transition==0 && dock()==Dock.FREE) y=(float)top;
-            }
-        }
+        } else HudGuides.drag(e.x(),e.y());
         changed=true;
         return true;
     }
@@ -182,6 +165,8 @@ public final class ArmorLayout {
     public boolean release(MouseButtonEvent e) {
         if (!busy() || e.button()!=InputConstants.MOUSE_BUTTON_LEFT) return false;
         if (e.x()!=startX || e.y()!=startY || changed) drag(e);
+        if (moving) HudGuides.drop();
+        moving=false;
         finish();
         return true;
     }
@@ -195,6 +180,7 @@ public final class ArmorLayout {
         return true;
     }
     public void finish() {
+        if (moving) HudGuides.cancel();
         if (changed) HudSettings.save();
         resizing=moving=changed=false;
     }

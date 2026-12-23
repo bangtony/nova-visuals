@@ -29,6 +29,7 @@ Sources of truth: `Menu.java` for the menu and the settings windows, `TrackerGla
 | HUD secondary text | `b6b8c4` | `5b5e70` |
 | HUD warning | `ff777a` | `b41932` |
 
+- A color that the player chooses has the same buttons everywhere: a round sample with the name beside it, a brush on `Custom`, and a real spectrum on `RGB` or `Rainbow` (`Menu.colorButton`). `Rainbow` means all hues, in the button and in the effect.
 - Take the accent from `style.visibleAccent()` or `gearColor(hot)`. Never write an accent color into the code: the player chooses it.
 - Chosen or switched on: the accent at `1e` alpha as the fill, and a 2.5 outline. In a segmented control: a pill with the accent at `40` alpha.
 - The dark backgrounds of previews are neutral. No blue in them.
@@ -39,12 +40,62 @@ Sources of truth: `Menu.java` for the menu and the settings windows, `TrackerGla
 - Only Poppins, from the fonts of `Menu`: SemiBold for titles, buttons and values, Medium for the names of sliders, Regular for descriptions.
 - Sizes in a settings window: title 33, rows with an icon 29, buttons 26, sliders 25, options 21 to 24.
 - Short names in normal English: `Low armor`, `Send test`. No capitals for a whole word, no exclamation marks, no explanations inside the window.
-- Icons come only from `MenuIcon`: a 24x24 grid, thin round lines, no fill. If one is missing, draw it there in the same way. Do not reuse an icon that means something else, and do not use emoji or pictures.
+- Icons come only from `MenuIcon`: a 24x24 grid, thin round lines, no fill. If one is missing, draw it there in the same way. Do not reuse an icon that means something else, and do not use emoji or pictures. Every one of them moves, see [Living icons](#living-icons).
 - Digits that change have a fixed width (`HudPaint.text`), so that nothing trembles.
+
+## Living icons
+
+Every icon in the menu moves all the time: in the sidebar, on the cards, in the headings, in every window, in the search. A new tab, card or window has to have living icons from the first day, and gets them almost for free.
+
+How it works: `MenuIcon` describes the lines of a symbol in parts. A painter does not draw an icon into the picture, `Menu.render` collects it with its place, size and color (`IconLayer`). `IconStage` keeps the time of every icon, `IconMotion` says how its parts move, and the graphics card draws all icons of a page in one call. Nothing is painted anew for it.
+
+### Adding an icon
+
+1. Draw the symbol in `MenuIcon.symbol`. Call `g.part()` before every line that has to move on its own.
+2. Give it a motion in `IconMotion.pose` that shows what the thing does: the gear turns, the bell swings, the rain falls, the slider slides. Without one it only breathes, which is not enough for a new feature.
+3. Give it a length in `IconMotion.seconds`: about 2 to 4 seconds, more for a slow thing such as a clock.
+4. In the painter, call `zone(x,y,w,h)` (or `rowZone(cy)` for a row of a window) with the clickable area, right before `MenuIcon.X.draw(...)`. Under the cursor the icon moves faster and takes the accent color.
+5. A new canvas of `MenuTextures` hands its `icons` to `IconStage.add` with the same place, scale and opacity as the picture, and with a `Clock` of its own.
+
+### How it moves
+
+- It never stops and never jumps. A round begins and ends exactly at the still icon, with the same speed: use `arch`, `sway`, `roll`, `visit`, or a constant turn by an angle after which the symbol looks the same. `glide` only for something that has faded out at its end.
+- Calm: turns there and back up to about 15 degrees, moves up to 2 units of the grid, growth up to 15 percent. No blinking, no bouncing, no shaking.
+- At every moment it can be recognized. A gap that runs along a line (`stream`, `shimmer`) stays short, and a part never disappears for long.
+- Lines keep their width. Move, turn and grow the parts, do not scale the stroke.
+- The icons of a page set off one after another, not all at once. The clocks do that.
+- What two surfaces share goes on without a break (`Clock.share`). A repaint of a surface does not restart its icons.
+
+### What stays still
+
+- Icons in the HUD, in the name tag and in notifications. Only the watermark lives, see below. They are in front of the eyes during the whole game and must not distract.
+- Checks, plus, minus and small arrows inside buttons.
+
+### The title
+
+`TitleMark` draws the logo, the name and the version of the mod. All three have the violet of the logo, or the accent when the player chooses it in Settings → Title color. The color and white run through the name, one round in 4 seconds, as in Nova Utilities. The logo has the smooth outline of the original (`NovaMark`), here and everywhere else, never a pixel version. It moves as one piece: violet flows inside it, two small comets with soft tails fly around it on paths that always change and always cross, a few tiny stars light up and go out, and a small light breathes around it. The version is always the real one (`Boot.version()`), small, with a wide and faint light. This is the only place where text and a logo glow.
+
+The watermark shows the same living logo and name, always in the accent (`TitleMark.drawSmall`). On a small logo the shader itself keeps comets and stars about one pixel large, shows fewer stars and less contrast, so that the outline stays easy to see. Its icons are the living ones of the menu, in the accent.
+
+### Numbers that change
+
+A readout that changes while the player looks at it counts to its new value in 260 ms and swells by up to 7 percent, outward when it grows and inward when it falls: `FrameStats` at the bottom of the menu, `WatermarkHud.Count` in the watermark. Every digit has the same width, so nothing next to it shakes, and a value that keeps changing finishes one count before the next one. The digits come once from a picture; counting only moves them.
+
+### The title of a page
+
+Every page has its icon in front of its name, the same one as in the sidebar (`Menu.header`). A page inside another one shows the way back first, `Visuals / World`. That name is a button: under the cursor it grows by 9 percent, gets the text color, and shrinks back when the cursor leaves (`PageMotion.back`). It is a picture of its own, so growing does not repaint the page.
+
+## Home
+
+- The page tells the state of the game at one glance and leads to everything else. What shows a page is a button to it, and every number is real.
+- The large card is space, and space is dark in both themes, with white words on it. The black hole is drawn by our own shader (`home.fsh`): the disc and the ring of light have the accent color and shimmer into the hues beside it, the hole itself is black. Its size, its tilt and its place at the right edge are chosen. Do not change them.
+- One small planet stands to the left of the hole and is always visible. No second one.
+- Words stand on the calm left side. Nothing bright passes behind them.
 
 ## Cards in the menu
 
 - One line in the list of the page in `Menu.java`: icon, name, description. The card, the grid and the panel around it follow from the list.
+- A card has its name and one control. A live preview belongs into the window behind it, not onto the card.
 - Look at the page after adding a card. The last row must be fully visible, also during the change of a page.
 
 ## Long lists
@@ -66,6 +117,7 @@ A window is 760 wide with a header of 92. The content is 696 wide, from x=32 to 
 - When a window has two rows of the same kind, each gets a heading.
 - 12 between tiles, about 20 between groups, corners of 19 to 22 for tiles and 30 for the window.
 - Everything clickable changes its tile under the cursor. The clickable area is exactly the drawn one: take both from the same constants (`Menu.optionX`, `Menu.optionAt`).
+- A window that needs a lot of room for one thing, such as drawing a crosshair, opens a second one on its right (`CrosshairPad`). The first one glides aside when there is no room, and returns afterwards. Escape closes the second one first.
 - Do not build rows of plain text buttons, and do not invent a new kind of slider, switch or button.
 
 ## Previews
@@ -92,6 +144,8 @@ A window is 760 wide with a header of 92. The content is 696 wide, from x=32 to 
 - The background is the frosted glass of `TrackerGlass`. It follows the common `Widget blur`, the theme and the light from above. No own backgrounds, no own blur, no own opacity slider.
 - Corners of 14 to 19, a barely visible outline, a thin slash (`HudPaint.slash`) between the parts of a line, small icons in the accent color.
 - No glow around logos, text or cards, no gradients on text, no thick colored borders.
+- Attached widgets become one piece of glass with round inner corners (`HudMerge`). The content of a widget must still be easy to read there: on light glass the text is dark and has no dark outline.
+- A new widget is a `HudPiece`, so that it has the lines, the snapping and the attaching of the others.
 - A widget has a size, can be moved in the layout editor and stays on the screen.
 - Notifications have an icon tile, a title, one short line, and the state on the right (a switch or a number). The same event updates the card that is already shown, it does not add another one.
 
@@ -100,9 +154,12 @@ A window is 760 wide with a header of 92. The content is 696 wide, from x=32 to 
 - Short and soft: 150 to 350 ms, `ThemeTransition.radiusFraction` or exponential smoothing by time. No bouncing, no blinking.
 - Appear with opacity and a small shift. Disappear the same way back.
 - Move with the matrix. Do not redraw the picture for it.
+- Something that moves all the time, like an icon, has a round without a seam and uses the time of the frame, not the number of frames.
 
 ## Effects in the world
 
+- What a player wears takes the light of the world, and glows only when the player asks for it. A glow never washes out the shape: the lines of a white feather stay visible.
+- The crosshair inverts what is behind it, like the one of the game (`GUI_INVERT`). Its pixels lie exactly on the pixels of the screen.
 - They use the accent or the chosen color and a soft light. They do not hide the opponent, the crosshair or the blocks one is building on.
 
 ## Before you finish
@@ -110,4 +167,5 @@ A window is 760 wide with a header of 92. The content is 696 wide, from x=32 to 
 - Look at screenshots of every screen you changed, in the dark and in the light theme, next to an existing window such as Trails or Minimap.
 - Try the smallest and the largest value of every slider and the longest text.
 - Nothing is cut off, overlaps or touches an edge.
+- Every new icon moves, also after its page has been open for a minute, and at least a dozen moments of its round look right in both themes.
 - The rules about FPS and updates in [AGENTS.md](AGENTS.md) apply to every visual detail as well.

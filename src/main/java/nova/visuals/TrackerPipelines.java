@@ -13,7 +13,7 @@ import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
 
 /** Native 26.3 GUI format. Pipelines shared by the HUD widgets. */
 public final class TrackerPipelines {
-    public static RenderPipeline arrows,face,health,gear,glass,menuGlass,window,capture,blur,grid,text,potion,trailPreview,minimap,studio;
+    public static RenderPipeline arrows,face,health,gear,glass,merged,menuGlass,window,capture,blur,grid,text,potion,trailPreview,minimap,studio;
     private TrackerPipelines() {}
 
     public static void init(RenderPipeline.Snippet gui) {
@@ -34,7 +34,8 @@ public final class TrackerPipelines {
         grid=build(gui,"inventory_grid",false);
         text=build(gui,"widget_text",true);
         trailPreview=build(gui,"trail_preview",true);
-        glass=build(gui,"tracker_glass",false);
+        glass=twoPictures(gui,"tracker_glass");
+        merged=twoPictures(gui,"merged_glass");
         arrows=arrowPipeline();
         menuGlass=RenderPipeline.builder(gui)
                 .withLocation(Identifier.fromNamespaceAndPath("nova_visuals","pipeline/menu_glass"))
@@ -62,6 +63,13 @@ public final class TrackerPipelines {
                 .withCull(false).build();
     }
 
+    private static RenderPipeline twoPictures(RenderPipeline.Snippet gui,String name) {
+        return RenderPipeline.builder(gui)
+                .withLocation(Identifier.fromNamespaceAndPath("nova_visuals","pipeline/"+name))
+                .withFragmentShader(Identifier.fromNamespaceAndPath("nova_visuals","core/"+name))
+                .withBindGroupLayout(net.minecraft.client.renderer.BindGroupLayouts.SAMPLER1)
+                .build();
+    }
     private static RenderPipeline build(RenderPipeline.Snippet gui,String name,boolean premultiplied) {
         var builder=RenderPipeline.builder(gui)
                 .withLocation(Identifier.fromNamespaceAndPath("nova_visuals","pipeline/"+name))

@@ -19,6 +19,7 @@ layout(location=4) flat in vec3 upward;
 layout(location=5) flat in vec3 restAcross;
 layout(location=6) flat in vec3 restUpward;
 layout(location=7) flat in vec4 crease;
+layout(location=8) in vec2 lamp;
 layout(location=0) out vec4 fragColor;
 
 // Snow in a cold shadow, from the deepest tone to the brightest.
@@ -74,10 +75,14 @@ void main() {
     shade+=shine*(.50*sharp*mix(vec3(1.),color,.25)+.16*wide*mix(vec3(.86,.93,1.),color,.7*strong)+.22*edge*edge*edge*mix(vec3(1.),color,.5));
     shade=min(shade,1.);
     shade=mix(shade,vec3(1.,0.,0.),.3*TextureMat[2].z);
+    // In their own light only a deeper shadow still shows the feathers of white wings.
+    shade=pow(shade,vec3(1.+.95*TextureMat[2].y*(1.-strong)));
+    // Glowing wings are a little brighter than daylight can make them.
+    shade+=.30*TextureMat[2].y*shade*(1.-shade);
 #ifdef SHOWCASE
     fragColor=vec4(shade,1.);
 #else
-    vec3 light=textureLod(WorldLight,clamp((TextureMat[3].xy+8.)/256.,vec2(.03125),vec2(.96875)),0.).rgb;
+    vec3 light=textureLod(WorldLight,clamp((lamp+8.)/256.,vec2(.03125),vec2(.96875)),0.).rgb;
     shade*=mix(light,vec3(1.),TextureMat[2].y);
     fragColor=apply_fog(vec4(shade,1.),fog_spherical_distance(seen),fog_cylindrical_distance(seen),
             FogEnvironmentalStart,FogEnvironmentalEnd,FogRenderDistanceStart,FogRenderDistanceEnd,FogColor);

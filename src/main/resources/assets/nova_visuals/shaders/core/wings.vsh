@@ -15,6 +15,7 @@ layout(location=3) flat out vec3 across;
 layout(location=4) flat out vec3 upward;
 layout(location=5) flat out vec3 restAcross;
 layout(location=6) flat out vec3 restUpward;
+layout(location=8) out vec2 lamp;
 layout(location=7) flat out vec4 crease; // where this sheet hangs on the wing, and how far it is folded there
 
 // Units are the pixels of a skin: x to the right and z backwards for somebody behind the player, the feet at y=0.
@@ -80,6 +81,12 @@ vec3 pose(vec3 p,int part) {
     }
     return p;
 }
+// Light of the world, eased on the processor: block and sky in one number.
+vec2 lightAt(float both) { return vec2(floor(both/4096.),mod(both,4096.))/16.; }
+/** From the light at the body to the light next to the tip of this wing. */
+vec2 lampFor(vec3 p) {
+    return mix(lightAt(TextureMat[3].x),lightAt(p.x>0.?TextureMat[3].y:TextureMat[3].w),clamp((abs(p.x)-2.)/(17.*ColorModulator.z),0.,1.));
+}
 void main() {
     int q=gl_VertexIndex/4,c=gl_VertexIndex%4,part=q%6;
     vec2 st=vec2(c==1||c==2?1.:0.,c>=2?1.:0.);
@@ -97,6 +104,7 @@ void main() {
         right.x=-right.x;
         up.x=-up.x;
     }
+    lamp=lampFor(p);
     across=mat3(ModelViewMat)*right*ColorModulator.z/RECT[part].z;
     upward=mat3(ModelViewMat)*up*ColorModulator.z/RECT[part].w;
     restAcross=RIGHT[part]/RECT[part].z;

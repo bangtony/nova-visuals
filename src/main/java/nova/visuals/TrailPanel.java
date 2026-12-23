@@ -19,8 +19,9 @@ final class TrailPanel {
     static int hit(double x,double y) {
         for (int i=0;i<Trails.STYLES.length;i++)
             if (Math.abs(x-styleX(i))<TILE_W/2 && Math.abs(y-styleY(i))<TILE_H/2) return STYLE+i;
-        if (Math.abs(y-MODE_Y)<29) {
-            for (int i=0;i<Trails.MODES.length;i++) if (Math.abs(x-modeX(i))<110) return MODE+i;
+        if (Math.abs(y-MODE_Y)<=32) {
+            int i=Menu.choiceAt(x,Trails.MODES.length);
+            if (i>=0) return MODE+i;
         } else if (Math.abs(y-COLOR_Y)<30 && !Trails.rainbow) {
             if (Trails.solid) return Math.abs(x-380)<348?COLOR:-1;
             if (Math.abs(x-380)<33) return SWAP;

@@ -29,9 +29,18 @@ final class Wings {
     static int defaultColor(int stop) { return DEFAULTS[2*style+stop]; }
     static String[] modes() { return MODES[style]; }
     static String[] stops() { return STOPS[style]; }
-    /** The color to draw with. The spectrum is made in the shader. */
-    static int swatch(int stop) {
-        return mode==WHITE?0xffffff:mode==ACCENT?HudSettings.style().accent()&0xffffff:color(stop);
+    /** The color of the feathered wings. The spectrum is made in the shader. */
+    static int feather(int stop) {
+        return mode==WHITE?0xffffff:mode==ACCENT?HudSettings.style().accent()&0xffffff:colors[stop];
+    }
+    /** The light that glowing wings throw: 0 next to the body, 1 at the tips. */
+    static int lamp(int style,int stop,double hue) {
+        if(mode==RGB) return java.awt.Color.HSBtoRGB((float)(hue-.12-.2*stop),.78f,1)&0xffffff;
+        return style==DEMONIC?skin(1+stop):feather(stop);
+    }
+    /** The colors behind the tile of a style. */
+    static int[] glow(int style) {
+        return mode==RGB?Menu.RAINBOW:style==DEMONIC?new int[]{skin(1),skin(2)}:new int[]{feather(0),feather(1)};
     }
     static int mix(int a,int b,double t) {
         int out=0;
@@ -53,7 +62,7 @@ final class Wings {
 
     enum Param {
         SIZE("Size",50,160,100), SPEED("Flap speed",0,300,100),
-        SWING("Flap strength",0,150,100), SHINE("Shine",0,200,100), GLOW("Glow in the dark",0,100,0);
+        SWING("Flap strength",0,150,100), SHINE("Shine",0,200,100), GLOW("Glow",0,100,0);
 
         final String label,key;
         final int min,max,initial;
@@ -74,21 +83,21 @@ final class Wings {
     }
     static final Param[] PARAMS=Param.values();
 
-    static final int STAGE_H=372, STYLE_Y=Menu.STAGE_Y+STAGE_H+54, MODE_Y=STYLE_Y+80, COLORS=MODE_Y+78, HEIGHT=COLORS+93+64*PARAMS.length-14;
+    /** One tile with a live player for each style. */
+    static final int TILE_W=342, TILE_H=276, TILE_Y=Menu.STAGE_Y+TILE_H/2, LABEL_Y=TILE_Y+TILE_H/2-29, MODE_Y=Menu.STAGE_Y+TILE_H+48, COLORS=MODE_Y+78, HEIGHT=COLORS+93+64*PARAMS.length-14;
+    static int tileX(int i) { return 32+TILE_W/2+i*(696-TILE_W); }
     static int rowY(int i) { return COLORS+93+64*i; }
     static final int PALETTE=TrailPanel.STYLE+4, CHIP_W=78, CHIP_H=56;
     /** As dark as on the wings. */
     static java.awt.Color chip(int rgb) { return new java.awt.Color(mix(rgb,0,.18)); }
     static int chipX(int i) { return 32+i*(696-CHIP_W)/(PALETTES.length-1); }
     static int hit(double x,double y) {
-        if(Math.abs(y-STYLE_Y)<=34) {
-            int i=Menu.segmentAt(x,32,696,STYLES.length);
-            return i<0?-1:TrailPanel.STYLE+i;
-        }
+        if(Math.abs(y-TILE_Y)<=TILE_H/2)
+            for(int i=0;i<STYLES.length;i++) if(Math.abs(x-tileX(i))<=TILE_W/2) return TrailPanel.STYLE+i;
         if(style==DEMONIC && mode==WHITE && Math.abs(y-COLORS)<=CHIP_H/2)
             for(int i=0;i<PALETTES.length;i++) if(x>=chipX(i) && x<chipX(i)+CHIP_W) return PALETTE+i;
         if(Math.abs(y-MODE_Y)<=34) {
-            int i=Menu.segmentAt(x,32,696,MODES[style].length);
+            int i=Menu.choiceAt(x,MODES[style].length);
             return i<0?-1:MODE+i;
         }
         int id=AuraPanel.hit(x,y,0,COLORS,rowY(0),PARAMS.length);

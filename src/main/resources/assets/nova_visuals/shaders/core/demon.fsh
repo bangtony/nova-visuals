@@ -17,6 +17,7 @@ layout(location=2) in vec3 worn;
 layout(location=3) in vec3 seen;
 layout(location=4) in float reach;
 layout(location=5) in vec3 skin;
+layout(location=6) in vec2 lamp;
 layout(location=0) out vec4 fragColor;
 
 vec3 spectrum(float hue) {
@@ -79,10 +80,12 @@ void main() {
     }
     color=min(color,1.);
     color=mix(color,vec3(1.,0.,0.),.3*TextureMat[2].z);
+    // Glowing wings are a little brighter than daylight can make them.
+    color+=.30*TextureMat[2].y*color*(1.-color);
 #ifdef SHOWCASE
     fragColor=vec4(color,1.);
 #else
-    vec3 light=textureLod(WorldLight,clamp((TextureMat[3].xy+8.)/256.,vec2(.03125),vec2(.96875)),0.).rgb;
+    vec3 light=textureLod(WorldLight,clamp((lamp+8.)/256.,vec2(.03125),vec2(.96875)),0.).rgb;
     color*=mix(light,vec3(1.),TextureMat[2].y);
     fragColor=apply_fog(vec4(color,1.),fog_spherical_distance(seen),fog_cylindrical_distance(seen),
             FogEnvironmentalStart,FogEnvironmentalEnd,FogRenderDistanceStart,FogRenderDistanceEnd,FogColor);

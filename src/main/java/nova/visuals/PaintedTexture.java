@@ -12,6 +12,7 @@ import java.util.concurrent.Future;
 import java.util.function.ToIntFunction;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.texture.AbstractTexture;
 import net.minecraft.resources.Identifier;
 
@@ -25,6 +26,7 @@ final class PaintedTexture extends AbstractTexture {
 
     private final int width,height;
     private final Identifier id;
+    private final TextureSetup setup;
     // Both belong to the artwork thread.
     private final BufferedImage image;
     private final PixelPatch.Tracker pixels=new PixelPatch.Tracker();
@@ -40,6 +42,7 @@ final class PaintedTexture extends AbstractTexture {
                 GpuFormat.RGBA8_UNORM,width*2,height*2,1,1);
         textureView=device.createTextureView(texture);
         sampler=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
+        setup=TextureSetup.singleTexture(textureView,sampler);
         image=new BufferedImage(width*2,height*2,BufferedImage.TYPE_INT_ARGB_PRE);
         // Two versions of the mod can hold a picture at once during an update.
         id=Identifier.fromNamespaceAndPath("nova_visuals",name+"_"+Integer.toHexString(System.identityHashCode(this))+"_"+count++);
@@ -86,6 +89,13 @@ final class PaintedTexture extends AbstractTexture {
         return key.equals(shown);
     }
     int result() { return result; }
+    /** The key of the painting that is on the graphics card. Null before the first one. */
+    Object shown() {
+        collect();
+        return shown;
+    }
+    /** For an element with its own shader. */
+    TextureSetup setup() { return setup; }
 
     void draw(GuiGraphicsExtractor g,int w,int h,int alpha) {
         g.blit(TrackerPipelines.text,id,0,0,0,0,w,h,w,h,width,height,(alpha<<24)|0xffffff);

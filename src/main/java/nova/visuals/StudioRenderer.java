@@ -112,6 +112,8 @@ public final class StudioRenderer {
     private final Vector3f normal=new Vector3f(),zero=new Vector3f(),contact=new Vector3f();
     private int stars;
     private double seconds;
+    /** The glow of the wings in front and in both mirrors. */
+    private final WingHalo[] halos={new WingHalo(),new WingHalo(),new WingHalo()};
     private final Vector4f tone=new Vector4f(),dim=new Vector4f();
     private final PlayerAuras auras=new PlayerAuras();
     private final JumpPulseRenderer pulses=new JumpPulseRenderer();
@@ -157,17 +159,17 @@ public final class StudioRenderer {
         height*=zoom;
         double start=y-over*zoom,top=Math.max(start,header),bottom=y+height;
         if(bottom<=top) return;
-        // A flat frame shows the middle of the player.
-        double part=Math.min(1,height*Studio.W/(width*Studio.H)),from=(1-part)*.42;
+        // A flat frame shows the middle of the player, and a narrow one as well.
+        double part=Math.min(1,height*Studio.W/(width*Studio.H)),from=(1-part)*.42,across=Math.min(1,width*Studio.H/(height*Studio.W));
         Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState.addGuiElement(new View(scene.texture,
                 new ScreenRectangle((int)Math.floor(x),(int)Math.floor(top),(int)Math.ceil(width)+1,(int)Math.ceil(bottom-top)+1).transformMaxBounds(pose),
                 pose,alpha,(float)x,(float)(x+width),(float)top,(float)bottom,
-                (float)(from+(top-y)/height*part),(float)(from+part),
+                (float)(from+(top-y)/height*part),(float)(from+part),(float)across,
                 (int)Math.round(255*(top-start)/(bottom-start)),Math.min(255,(int)(1020*radius*zoom/width))));
     }
     /** Red and green run across the frame, blue is its radius, see studio_view.fsh. */
     private record View(TextureSetup textureSetup,ScreenRectangle bounds,Matrix3x2f pose,int alpha,
-                        float left,float right,float top,float bottom,float from,float to,int cut,int curve) implements GuiElementRenderState {
+                        float left,float right,float top,float bottom,float from,float to,float across,int cut,int curve) implements GuiElementRenderState {
         @Override public RenderPipeline pipeline() { return TrackerPipelines.studio; }
         @Override public ScreenRectangle scissorArea() { return null; }
         @Override public void buildVertices(VertexConsumer out) {
@@ -176,9 +178,9 @@ public final class StudioRenderer {
             vertex(out,1,1);
             vertex(out,1,0);
         }
-        private void vertex(VertexConsumer out,int across,int down) {
-            out.addVertexWith2DPose(pose,across==0?left:right,down==0?top:bottom).setUv(across,1-(down==0?from:to))
-               .setColor(alpha<<24|across*255<<16|(down==0?cut:255)<<8|curve);
+        private void vertex(VertexConsumer out,int side,int down) {
+            out.addVertexWith2DPose(pose,side==0?left:right,down==0?top:bottom).setUv(.5f+(side-.5f)*across,1-(down==0?from:to))
+               .setColor(alpha<<24|side*255<<16|(down==0?cut:255)<<8|curve);
         }
     }
 
@@ -200,6 +202,7 @@ public final class StudioRenderer {
         scene.target.destroyBuffers();
         scene.mirror.destroyBuffers();
         scene.back.destroyBuffers();
+        for(var halo:scene.halos) halo.close();
         scene=null;
         WingRenderer.trim();
     }
@@ -251,6 +254,11 @@ public final class StudioRenderer {
             trail.prepare(s,seen);
         }
         boolean wings=s.shows(Studio.WINGS) && WingRenderer.preparePreview(),knife=s.shows(Studio.HANDS) && Hands.prepare(Hands.style==0);
+        if(wings) {
+            WingRenderer.tick(seconds,Wings.style);
+            for(int i=0;i<halos.length;i++)
+                if(i==FRONT || (i==WALL?inWall:inFloor)>0) WingRenderer.previewHalo(halos[i],upper(blade,looks[i].player,looks[i].feet,pose),zero,Wings.style,true);
+        }
         EffectQuads.prepare(6*2048);
         var skinView=mc.getTextureManager().getTexture(skin.body().texturePath()).getTextureView();
         var encoder=RenderSystem.getDevice().createCommandEncoder();
@@ -334,13 +342,10 @@ public final class StudioRenderer {
         var look=looks[index];
         var uniforms=RenderSystem.getDynamicUniforms();
         pass.setUniform("Projection",uniforms.writeTransform(look.projection).slice(0,64));
+        if(wings && index<halos.length) halos[index].draw(pass);
         avatar(pass,look.player,look.feet,skin);
         if(knife) knife(pass,look.player,look.feet,s.limbs,limbs.m21()>0);
-        // Only the first look moves the time of the wings.
-        if(wings) {
-            wings(pass,look.player,look.feet,s.limbs,seconds);
-            seconds=0;
-        }
+        if(wings) WingRenderer.preview(pass,upper(blade,look.player,look.feet,s.limbs),zero,Wings.style);
         if(stars>0) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(STARS));
             pass.setUniform("DynamicTransforms",uniforms.writeTransform(look.room,accent,look.away,night));
@@ -362,11 +367,8 @@ public final class StudioRenderer {
         EffectQuads.draw(pass,BODY);
     }
     /** The upper body leans, and what is fastened to it as well. */
-    private static Matrix4f upper(Matrix4f out,Matrix4f view,Vector3f offset,Pose pose) {
+    static Matrix4f upper(Matrix4f out,Matrix4f view,Vector3f offset,Pose pose) {
         return out.set(view).translate(offset).translate(0,.75f,0).rotateX(pose.lean).translate(0,-.75f,0);
-    }
-    private void wings(RenderPass pass,Matrix4f view,Vector3f offset,Pose pose,double seconds) {
-        WingRenderer.preview(pass,upper(blade,view,offset,pose),zero,seconds);
     }
     private void knife(RenderPass pass,Matrix4f view,Vector3f offset,Pose pose,boolean slim) {
         int i=Hands.style;

@@ -87,6 +87,7 @@ final class FeatureHint {
 
     static int paint(BufferedImage image,Menu.Row row,Appearance style) {
         Graphics2D g=image.createGraphics();
+        var places=IconLayer.begin(image,WIDTH,MAX_HEIGHT);
         try {
             g.setComposite(AlphaComposite.Clear);
             g.fillRect(0,0,image.getWidth(),image.getHeight());
@@ -121,6 +122,7 @@ final class FeatureHint {
             }
             return height;
         } finally {
+            IconLayer.end(places);
             g.dispose();
         }
     }

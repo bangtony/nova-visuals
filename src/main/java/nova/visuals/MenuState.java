@@ -23,14 +23,14 @@ final class MenuState {
         return false;
     }
     int page() {
-        int page=number("page",Menu.VISUALS);
+        int page=number("page",Menu.HOME);
         if (page==Menu.PLAYER && switch(data.getProperty("menu.dialog","")) {
             case "INVENTORY","ARMOR","POTIONS" -> true;
             default -> false;
         }) return Menu.HUD;
         // Older profiles had the cosmetics on these pages.
         if ((page==Menu.PLAYERS || page==Menu.FIRST_PERSON) && cosmetic(data.getProperty("menu.dialog",""))) return Menu.STUDIO;
-        return page>=0 && page<Menu.LINK_COUNT?Menu.pageFor(page):Menu.VISUALS;
+        return page>=0 && page<Menu.LINK_COUNT?Menu.pageFor(page):Menu.HOME;
     }
 
     void remember(int page,TrackerDialog panel,ColorPicker picker,ShortcutDialog keyboard) {
@@ -64,8 +64,8 @@ final class MenuState {
                 keyboard.show(shortcutDraft==null?MenuKey.current():shortcutDraft);
                 keyboard.position(number("keyboardX",keyboard.savedX()),number("keyboardY",keyboard.savedY()));
             }
-            else if(dialog.equals("UI_SOUNDS")) {
-                panel.restore(TrackerDialog.Widget.UI_SOUNDS,number("left",695),number("top",192),0);
+            else if(dialog.equals("UI_SOUNDS") || dialog.equals("WIDGETS")) {
+                panel.restore(TrackerDialog.Widget.valueOf(dialog),number("left",695),number("top",192),0);
             }
             else if(stop==-1) picker.show(style.accent());
             return;
@@ -77,10 +77,10 @@ final class MenuState {
         int owner=switch(widget) {
             case SKY,PARTICLES,FOG,TIME_WEATHER -> Menu.VISUALS;
             case ENEMY,CONSTELLATIONS,SHATTER,PEARL -> Menu.COMBAT;
-            case INVENTORY,ARMOR,POTIONS,MINIMAP,WATERMARK,SMOOTH_UI,NOTIFICATIONS -> Menu.HUD;
+            case INVENTORY,ARMOR,POTIONS,MINIMAP,WATERMARK,SMOOTH_UI,NOTIFICATIONS,MEDIA -> Menu.HUD;
             case NAMETAG -> Menu.PLAYERS;
             case OUTLINE,ARROWS,CROSSHAIR -> Menu.FIRST_PERSON;
-            case UI_SOUNDS -> Menu.SETTINGS;
+            case UI_SOUNDS,WIDGETS -> Menu.SETTINGS;
             case STUDIO,TRAILS,AURAS,JUMP_PULSE,WINGS,HANDS -> Menu.STUDIO;
         };
         if(page()!=owner) return;

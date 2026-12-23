@@ -18,12 +18,14 @@ final class SettledPage {
     private final MenuTextures.Palette palette;
     private final Matrix3x2f pose;
     private final ArrayList<GuiElementRenderState> body=new ArrayList<>();
+    private record Piece(PageMotion.Surface surface,int top,int height,double x,double y,double scale) {}
+    private final ArrayList<Piece> pieces=new ArrayList<>();
     private final ScreenRectangle digitBounds;
     final GuiElementRenderState shell;
     private Group digits;
     private long revision=-1;
 
-    SettledPage(int page,MenuTextures.Palette palette,Matrix3x2f matrix,Navigation nav,TextureSetup icon,TextureSetup setup) {
+    SettledPage(int page,MenuTextures.Palette palette,Matrix3x2f matrix,Navigation nav,TextureSetup setup) {
         this.page=page;
         this.palette=palette;
         pose=new Matrix3x2f(matrix);
@@ -36,10 +38,11 @@ final class SettledPage {
                 background(setup,0,260,620,bottom),
                 background(setup,Menu.panelRight(page)-30,260,Menu.WIDTH,bottom),
                 background(setup,0,bottom,Menu.WIDTH,Menu.HEIGHT)});
-        body.add(new BlitRenderState(RenderPipelines.GUI_TEXTURED,icon,pose,
-                Menu.THEME_X-40,Menu.THEME_Y-40,Menu.THEME_X+40,Menu.THEME_Y+40,0,1,0,1,-1,null));
         var card=new ArrayList<BlitRenderState>(4);
         PageMotion.draw((surface,sy,h,x,y,z,a) -> {
+            // It answers to the cursor, see NovaScreen.drawPage.
+            if (surface==PageMotion.Surface.BACK) return;
+            pieces.add(new Piece(surface,sy,h,x,y,z));
             if (surface==PageMotion.Surface.PAGE) card.add(slice(surface,sy,h,x,y,z));
             else if (surface!=PageMotion.Surface.SHELL) body.add(slice(surface,sy,h,x,y,z));
         },page,1000,1,false,nav);
@@ -63,6 +66,13 @@ final class SettledPage {
             revision=stats.revision();
         }
         gui.addGuiElement(digits);
+    }
+
+    void icons(IconStage stage) {
+        for (int i=0;i<pieces.size();i++) {
+            var piece=pieces.get(i);
+            stage.add(piece.surface,palette,piece.top,piece.height,piece.x,piece.y,piece.scale,1);
+        }
     }
 
     private ScreenRectangle bounds(int x,int y,int w,int h) {

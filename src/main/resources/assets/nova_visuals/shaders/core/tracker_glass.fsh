@@ -2,6 +2,8 @@
 #extension GL_ARB_separate_shader_objects : require
 #include <minecraft:dynamictransforms.glsl>
 uniform sampler2D Sampler0;
+// How clear the outline is.
+uniform sampler2D Sampler1;
 layout(location=0) in vec2 texCoord0;
 layout(location=1) in vec4 vertexColor;
 layout(location=0) out vec4 fragColor;
@@ -32,11 +34,18 @@ void main() {
         panelHeight=151.0;
         edge=roundedBox(p-vec2(158.0,75.5),vec2(158.0,75.5),14.0);
     } else if (potions && shape<0.5) {
-        // Free cards, see TrackerGlass.Card: name tag, notification, watermark.
+        // Free cards, see TrackerGlass.Card: name tag, notification, watermark. The last kind is the music with any height.
         float kind=floor(mod(packedStyle,64.0)/16.0);
+        if (kind>2.5) {
+            vec2 size=vec2(round(vertexColor.r*255.0)*2.0,40.0+mod(blue,128.0));
+            panelHeight=size.y;
+            blue=floor(blue/128.0);
+            edge=roundedBox(p-size*0.5,size*0.5,mix(15.0,21.0,clamp((size.y-44.0)/72.0,0.0,1.0)));
+        } else {
         vec2 size=vec2(round(vertexColor.r*255.0)*(kind>1.5?4.0:2.0),kind<0.5?40.0:kind<1.5?64.0:44.0);
         panelHeight=size.y;
         edge=roundedBox(p-size*0.5,size*0.5,kind<0.5?14.0:kind<1.5?17.0:15.0);
+        }
     } else if (shape>0.0) {
         // The free end is rounded. The docked end flares out into the screen edge.
         panelHeight=potions?20.0+54.0*floor(blue*0.5):74.0+54.0*floor(mod(packedStyle,64.0)/16.0);
@@ -68,6 +77,7 @@ void main() {
     }
     float rim=clamp(0.5+(edge+1.1)/aa,0.0,1.0);
     frosted+=vec3(0.028)*(1.0-clamp(p.y/panelHeight,0.0,1.0));
-    frosted+=vec3(rim*mix(0.042,-0.042,light));
+    float outline=texelFetch(Sampler1,ivec2(0),0).r;
+    frosted+=vec3(rim*mix(outline,-outline,light));
     fragColor=vec4(frosted,coverage*vertexColor.a*opacity)*ColorModulator;
 }
