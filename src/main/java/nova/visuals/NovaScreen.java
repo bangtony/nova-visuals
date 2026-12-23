@@ -20,10 +20,10 @@ public final class NovaScreen extends Screen {
     private CloseFade closing;
     // The World switches share their animation state across menu sessions.
     private static final Toggle[] toggles = Menu.toggles();
-    private final Toggle[] combatToggles={new Toggle(HudSettings.enabled()),new Toggle(Constellations.enabled),new Toggle(Shatter.enabled),new Toggle(PearlHelper.enabled)};
+    private final Toggle[] combatToggles={new Toggle(HudSettings.enabled()),new Toggle(Constellations.enabled),new Toggle(Shatter.enabled),new Toggle(PearlHelper.enabled),new Toggle(TargetEsp.enabled),new Toggle(FakePlayer.enabled),new Toggle(MaceHelper.enabled)};
     private final Toggle[] playerToggles={new Toggle(NameTagHud.enabled)};
-    private final Toggle[] firstToggles={new Toggle(BlockOutline.enabled),new Toggle(ArrowPanel.enabled),new Toggle(CrosshairHud.enabled)};
-    private final Toggle[] hudToggles={new Toggle(HudSettings.inventory()),new Toggle(HudSettings.armor()),new Toggle(PotionHud.enabled),new Toggle(Minimap.enabled),new Toggle(WatermarkHud.enabled),new Toggle(SmoothUi.enabled),new Toggle(NotificationsHud.enabled),new Toggle(MediaHud.enabled)};
+    private final Toggle[] firstToggles={new Toggle(BlockOutline.enabled),new Toggle(ArrowPanel.enabled),new Toggle(CrosshairHud.enabled),new Toggle(Zoom.enabled),new Toggle(Freelook.enabled)};
+    private final Toggle[] hudToggles={new Toggle(HudSettings.inventory()),new Toggle(HudSettings.armor()),new Toggle(PotionHud.enabled),new Toggle(Minimap.enabled),new Toggle(WatermarkHud.enabled),new Toggle(SmoothUi.enabled),new Toggle(NotificationsHud.enabled),new Toggle(MediaHud.enabled),new Toggle(EnchantHelper.enabled)};
     private final TrackerDialog tracker=new TrackerDialog();
     /** In the order of Studio.NAMES. */
     private final Toggle[] studioToggles={new Toggle(Trails.enabled),new Toggle(Auras.enabled),new Toggle(JumpPulse.enabled),new Toggle(Wings.enabled),new Toggle(Hands.enabled)};
@@ -399,7 +399,7 @@ public final class NovaScreen extends Screen {
         }
         if (tracker.outline()) OutlinePanel.previews(g,(int)Math.round(255*t),BlockOutline.custom<0?style.accent():BlockOutline.custom);
         if (tracker.wings()) EffectPreviews.wings(g,tracker.hover-TrailPanel.STYLE,(int)Math.round(255*t),style.light());
-        else if (tracker.playerEffect() && !tracker.studio()) EffectPreviews.submit(g,tracker,textures.trackerTab(),(int)Math.round(255*t),style.light());
+        else if ((tracker.playerEffect() && !tracker.studio()) || tracker.targetEsp()) EffectPreviews.submit(g,tracker,textures.trackerTab(),(int)Math.round(255*t),style.light());
         if (highlighted!=null && t==1) drawResultHighlight(g,now);
         pose.popMatrix();
         if (tracker.pad.visible()) drawPad(g,t);
@@ -975,7 +975,7 @@ public final class NovaScreen extends Screen {
                 return true;
             }
         }
-        if (tracker.visible() && (tracker.minimap() || tracker.aurora() || tracker.playerEffect() || tracker.fog() || tracker.outline() || tracker.arrows() || tracker.uiSounds() || tracker.widgets() || tracker.nametag())) {
+        if (tracker.visible() && (tracker.minimap() || tracker.aurora() || tracker.playerEffect() || tracker.fog() || tracker.outline() || tracker.arrows() || tracker.uiSounds() || tracker.widgets() || tracker.nametag() || tracker.targetEsp() || tracker.zoomWidget() || tracker.fullbright() || tracker.motionBlur() || tracker.fakePlayer())) {
             if (!picker.open && vertical!=0) tracker.fineStep(vertical>0?1:-1);
             return true;
         }
@@ -1084,7 +1084,7 @@ public final class NovaScreen extends Screen {
             finishPicker();
             return true;
         }
-        if (control==Menu.SKY_GEAR || control==Menu.PARTICLE_GEAR || control==Menu.FOG_GEAR || control==Menu.TIME_GEAR) {
+        if (control==Menu.SKY_GEAR || control==Menu.PARTICLE_GEAR || control==Menu.FOG_GEAR || control==Menu.TIME_GEAR || control==Menu.FULLBRIGHT_GEAR || control==Menu.MOTION_BLUR_GEAR || control==Menu.SPAWNER_GEAR || control==Menu.BEACON_GEAR) {
             transition=null;
             pressed=control;
             return true;
@@ -1165,7 +1165,7 @@ public final class NovaScreen extends Screen {
     }
 
     private void applyPickedColor() {
-        if (picker.panelColor() && (tracker.outline() || tracker.arrows() || tracker.pearl() || tracker.crosshair())) {
+        if (picker.panelColor() && (tracker.outline() || tracker.arrows() || tracker.pearl() || tracker.crosshair() || tracker.targetEsp() || tracker.beaconRange() || tracker.enchantHelper())) {
             int value=picker.rgb==picker.original?picker.originalCustom:picker.rgb;
             if (tracker.customColor()!=value) {
                 tracker.customColor(value);
@@ -1325,7 +1325,7 @@ public final class NovaScreen extends Screen {
                 minecraft.gui.setScreen(new EnemyEditor(this,tracker.widget()));
             } else if (tracker.pickColor) {
                 tracker.pickColor=false;
-                if (tracker.outline() || tracker.arrows() || tracker.crosshair()) HudSettings.style(style);
+                if (tracker.outline() || tracker.arrows() || tracker.crosshair() || tracker.targetEsp() || tracker.beaconRange() || tracker.enchantHelper()) HudSettings.style(style);
                 picker.showFor(tracker,tracker.colorStop);
                 if (page==Menu.STUDIO) picker.over(tracker);
             }
@@ -1343,9 +1343,9 @@ public final class NovaScreen extends Screen {
             return true;
         }
         if (pressed<0) return false;
-        if (pressed==Menu.SKY_GEAR || pressed==Menu.PARTICLE_GEAR || pressed==Menu.FOG_GEAR || pressed==Menu.TIME_GEAR) {
+        if (pressed==Menu.SKY_GEAR || pressed==Menu.PARTICLE_GEAR || pressed==Menu.FOG_GEAR || pressed==Menu.TIME_GEAR || pressed==Menu.FULLBRIGHT_GEAR || pressed==Menu.MOTION_BLUR_GEAR || pressed==Menu.SPAWNER_GEAR || pressed==Menu.BEACON_GEAR) {
             if (pressed==controlAt((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h))
-                tracker.show(pressed==Menu.TIME_GEAR?TrackerDialog.Widget.TIME_WEATHER:pressed==Menu.FOG_GEAR?TrackerDialog.Widget.FOG:pressed==Menu.SKY_GEAR?TrackerDialog.Widget.SKY:TrackerDialog.Widget.PARTICLES);
+                tracker.show(pressed==Menu.BEACON_GEAR?TrackerDialog.Widget.BEACON_RANGE:pressed==Menu.SPAWNER_GEAR?TrackerDialog.Widget.SPAWNER_ZONE:pressed==Menu.MOTION_BLUR_GEAR?TrackerDialog.Widget.MOTION_BLUR:pressed==Menu.FULLBRIGHT_GEAR?TrackerDialog.Widget.FULLBRIGHT:pressed==Menu.TIME_GEAR?TrackerDialog.Widget.TIME_WEATHER:pressed==Menu.FOG_GEAR?TrackerDialog.Widget.FOG:pressed==Menu.SKY_GEAR?TrackerDialog.Widget.SKY:TrackerDialog.Widget.PARTICLES);
             pressed=-1;
             return true;
         }
@@ -1382,6 +1382,8 @@ public final class NovaScreen extends Screen {
                 switch(index) {
                     case 1 -> ArrowPanel.enabled=on;
                     case 2 -> CrosshairHud.enabled=on;
+                    case 3 -> Zoom.enabled=on;
+                    case 4 -> Freelook.enabled=on;
                     default -> BlockOutline.enabled=on;
                 }
             }
@@ -1391,6 +1393,9 @@ public final class NovaScreen extends Screen {
                     case 1 -> Constellations.enabled=on;
                     case 2 -> Shatter.enabled=on;
                     case 3 -> PearlHelper.enabled=on;
+                    case 4 -> TargetEsp.enabled=on;
+                    case 5 -> FakePlayer.enabled=on;
+                    case 6 -> MaceHelper.enabled=on;
                     default -> HudSettings.enabled(on);
                 }
             }
@@ -1403,6 +1408,7 @@ public final class NovaScreen extends Screen {
                     case 5 -> SmoothUi.enabled=on;
                     case 6 -> NotificationsHud.enabled=on;
                     case 7 -> MediaHud.enabled=on;
+                    case 8 -> EnchantHelper.enabled=on;
                     default -> HudSettings.inventory(on);
                 }
             }
@@ -1417,10 +1423,10 @@ public final class NovaScreen extends Screen {
     private static TrackerDialog.Widget[] settings(int page) {
         return switch(page) {
             case Menu.PLAYERS -> new TrackerDialog.Widget[]{TrackerDialog.Widget.NAMETAG};
-            case Menu.FIRST_PERSON -> new TrackerDialog.Widget[]{TrackerDialog.Widget.OUTLINE,TrackerDialog.Widget.ARROWS,TrackerDialog.Widget.CROSSHAIR};
-            case Menu.COMBAT -> new TrackerDialog.Widget[]{TrackerDialog.Widget.ENEMY,TrackerDialog.Widget.CONSTELLATIONS,TrackerDialog.Widget.SHATTER,TrackerDialog.Widget.PEARL};
+            case Menu.FIRST_PERSON -> new TrackerDialog.Widget[]{TrackerDialog.Widget.OUTLINE,TrackerDialog.Widget.ARROWS,TrackerDialog.Widget.CROSSHAIR,TrackerDialog.Widget.ZOOM,TrackerDialog.Widget.FREELOOK};
+            case Menu.COMBAT -> new TrackerDialog.Widget[]{TrackerDialog.Widget.ENEMY,TrackerDialog.Widget.CONSTELLATIONS,TrackerDialog.Widget.SHATTER,TrackerDialog.Widget.PEARL,TrackerDialog.Widget.TARGET_ESP,TrackerDialog.Widget.FAKE_PLAYER,TrackerDialog.Widget.MACE_HELPER};
             default -> new TrackerDialog.Widget[]{TrackerDialog.Widget.INVENTORY,TrackerDialog.Widget.ARMOR,TrackerDialog.Widget.POTIONS,TrackerDialog.Widget.MINIMAP,
-                    TrackerDialog.Widget.WATERMARK,TrackerDialog.Widget.SMOOTH_UI,TrackerDialog.Widget.NOTIFICATIONS,TrackerDialog.Widget.MEDIA};
+                    TrackerDialog.Widget.WATERMARK,TrackerDialog.Widget.SMOOTH_UI,TrackerDialog.Widget.NOTIFICATIONS,TrackerDialog.Widget.MEDIA,TrackerDialog.Widget.ENCHANT_HELPER};
         };
     }
 
@@ -1554,6 +1560,16 @@ public final class NovaScreen extends Screen {
         if (closing!=null) return true;
         if (!typing() && walk.takes(minecraft,key,leading())) return true;
         if (tracker.visible() && !picker.open && !search.focused) {
+            if (Zoom.listening) {
+                Zoom.key(minecraft.getWindow().handle(),InputConstants.PRESS,key);
+                tracker.worldRevision++;
+                return true;
+            }
+            if (Freelook.listening) {
+                Freelook.key(minecraft.getWindow().handle(),InputConstants.PRESS,key);
+                tracker.worldRevision++;
+                return true;
+            }
             if (tracker.minimap() && Minimap.zoomKey(key)) {
                 tracker.worldRevision++;
                 return true;

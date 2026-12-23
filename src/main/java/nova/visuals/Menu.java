@@ -41,11 +41,19 @@ final class Menu {
         new Row(MenuIcon.FOG,"Fog","Atmospheric haze with shifting light and wind",
                 "Soften distant hills with layers of mist. Set the colors, distance and wind, or follow the daylight cycle."),
         new Row(MenuIcon.WEATHER,"Time & Weather","Lock time of day and override rain or thunder",
-                "Fix the client sky to day, sunset, night or custom time, and disable rain or snow without affecting the server.")
+                "Fix the client sky to day, sunset, night or custom time, and disable rain or snow without affecting the server."),
+        new Row(MenuIcon.FULLBRIGHT,"Fullbright","Brighten dark caves and nights without editing options",
+                "Boost gamma or apply clean night vision and optionally remove darkness effects on the client."),
+        new Row(MenuIcon.MOTION_BLUR,"Motion Blur","Smooth temporal frame blending during camera movement",
+                "Blend previous frames dynamically based on turn speed or at a fixed strength before the HUD is drawn."),
+        new Row(MenuIcon.SPAWNER,"Spawner Zone","Highlight mob spawner 9×3×9 volumes and valid spawn blocks",
+                "Show the spawn volume, spawnable floor blocks and blocked positions around nearby mob spawners."),
+        new Row(MenuIcon.BEACON,"Beacon Range","Visualize active beacon effect volumes and hand previews",
+                "Show the exact vanilla effect range of nearby beacons, with an optional preview while holding a beacon.")
     };
 
-    static final int WORLD_COUNT=ROWS.length, PARTICLE_ROW=0, NEBULA_ROW=1, FOG_ROW=2, TIME_ROW=3;
-    static int worldGear(int row) { return row==TIME_ROW?TIME_GEAR:row==FOG_ROW?FOG_GEAR:row==NEBULA_ROW?SKY_GEAR:row==PARTICLE_ROW?PARTICLE_GEAR:-1; }
+    static final int WORLD_COUNT=ROWS.length, PARTICLE_ROW=0, NEBULA_ROW=1, FOG_ROW=2, TIME_ROW=3, FULLBRIGHT_ROW=4, MOTION_BLUR_ROW=5, SPAWNER_ROW=6, BEACON_ROW=7;
+    static int worldGear(int row) { return row==BEACON_ROW?BEACON_GEAR:row==SPAWNER_ROW?SPAWNER_GEAR:row==MOTION_BLUR_ROW?MOTION_BLUR_GEAR:row==FULLBRIGHT_ROW?FULLBRIGHT_GEAR:row==TIME_ROW?TIME_GEAR:row==FOG_ROW?FOG_GEAR:row==NEBULA_ROW?SKY_GEAR:row==PARTICLE_ROW?PARTICLE_GEAR:-1; }
     private static final Row SCALE_ROW=new Row(MenuIcon.EXPAND,"Menu scale",
             "Drag the slider to preview a menu size from 70% to 100%. Release to apply it.");
     private static final Row ACCENT_ROW=new Row(MenuIcon.DROPPER,"Accent color",
@@ -78,7 +86,9 @@ final class Menu {
         new Row(MenuIcon.BELL,"Notifications",
                 "Show animated toast notifications when toggling modules or when armor durability drops low."),
         new Row(MenuIcon.MUSIC,"Media Player",
-                "Show the music that plays in Spotify, YouTube Music or a browser. Open the chat to pause, skip or seek.")
+                "Show the music that plays in Spotify, YouTube Music or a browser. Open the chat to pause, skip or seek."),
+        new Row(MenuIcon.ENCHANT,"Enchants",
+                "Replace Roman numeral enchantment levels with numbers and highlight chosen enchantments in tooltips.")
     };
     /** Everything the character wears is in the Studio, see Studio.NAMES. */
     private static final Row[] PLAYER_ROWS={
@@ -91,7 +101,11 @@ final class Menu {
         new Row(MenuIcon.ARROWS,"Player Arrows",
                 "Follow nearby players around your crosshair. An arrow below the crosshair points behind you."),
         new Row(MenuIcon.CROSSHAIR,"Crosshair",
-                "Replace the vanilla crosshair with a dynamic one or draw your own. It inverts the colors behind it, expands on swing or sprint and highlights targets.")
+                "Replace the vanilla crosshair with a dynamic one or draw your own. It inverts the colors behind it, expands on swing or sprint and highlights targets."),
+        new Row(MenuIcon.ZOOM,"Zoom",
+                "Smooth cinematic FOV zoom with scroll adjustment and optional sensitivity scaling. Default key: C."),
+        new Row(MenuIcon.FREELOOK,"Freelook",
+                "Look around freely in third person without rotating your body. Default key: Left Alt.")
     };
     private static final Row[] COMBAT_ROWS={
         new Row(MenuIcon.TARGET,"Enemy tracker",
@@ -101,7 +115,13 @@ final class Menu {
         new Row(MenuIcon.SHATTER,"Shatter",
                 "Each hit cracks your enemy like glass, right where it lands. A kill breaks the body into shards that fall and bounce."),
         new Row(MenuIcon.PEARL,"Pearl Helper",
-                "Hold an ender pearl to see exactly where it will land. A beam and the minimap then mark the spot.")
+                "Hold an ender pearl to see exactly where it will land. A beam and the minimap then mark the spot."),
+        new Row(MenuIcon.TARGET_ESP,"TargetESP",
+                "Highlight your current target with animated 3D visuals: ghosts, circle, square, orbit, rings or ribbons."),
+        new Row(MenuIcon.FAKE_PLAYER,"FakePlayer",
+                "Spawn a client-side dummy player in front of you to test TargetESP, Shatter, Constellations and NameTags solo."),
+        new Row(MenuIcon.MACE,"Mace Helper",
+                "Display live smash attack damage near the crosshair and optionally report charged hits in chat.")
     };
     private static final Row[] WIDGET_OPTIONS={
         new Row(MenuIcon.EXPAND,"Widget size",
@@ -218,7 +238,7 @@ final class Menu {
     }
 
     static Toggle[] toggles() {
-        return new Toggle[]{new Toggle(HudSettings.active(WorldEffect.PARTICLES)),new Toggle(HudSettings.active(WorldEffect.SKY)),new Toggle(HudSettings.fog()),new Toggle(TimeWeather.enabled)};
+        return new Toggle[]{new Toggle(HudSettings.active(WorldEffect.PARTICLES)),new Toggle(HudSettings.active(WorldEffect.SKY)),new Toggle(HudSettings.fog()),new Toggle(TimeWeather.enabled),new Toggle(Fullbright.enabled),new Toggle(MotionBlur.enabled),new Toggle(SpawnerZone.enabled),new Toggle(BeaconRange.enabled)};
     }
 
     static void worldSwitch(int row,boolean on) {
@@ -226,6 +246,10 @@ final class Menu {
         else if (row==PARTICLE_ROW) WorldEffect.PARTICLES.enabled=on;
         else if (row==FOG_ROW) FogPanel.enabled=on;
         else if (row==TIME_ROW) TimeWeather.enabled=on;
+        else if (row==FULLBRIGHT_ROW) Fullbright.enabled=on;
+        else if (row==MOTION_BLUR_ROW) MotionBlur.enabled=on;
+        else if (row==SPAWNER_ROW) SpawnerZone.enabled=on;
+        else if (row==BEACON_ROW) BeaconRange.enabled=on;
     }
 
     static int worldRow(double x,double y) {
@@ -1018,13 +1042,13 @@ final class Menu {
     static final int OPACITY=32, OPACITY_LESS=33, OPACITY_MORE=34;
     static final int BLUR=20, BLUR_LESS=21, BLUR_MORE=22;
     static final int TRACKER=17, EDIT_LAYOUT=18, GEAR=19;
-    static final int SKY_GEAR=27, PARTICLE_GEAR=28, FOG_GEAR=29, TIME_GEAR=30;
+    static final int SKY_GEAR=27, PARTICLE_GEAR=28, FOG_GEAR=29, TIME_GEAR=30, FULLBRIGHT_GEAR=49, MOTION_BLUR_GEAR=50, SPAWNER_GEAR=51, BEACON_GEAR=52;
     static final int ARMOR=23, ARMOR_GEAR=24, POTIONS=25, POTION_GEAR=26;
     static final int MINIMAP=35, MINIMAP_GEAR=36, WATERMARK=37, WATERMARK_GEAR=38;
     static final int SMOOTH_UI=39, SMOOTH_UI_GEAR=40, NOTIFICATIONS=41, NOTIFICATIONS_GEAR=42;
-    static final int UI_SOUNDS=43, TITLE_VIOLET=44, TITLE_ACCENT=45, MEDIA=46, MEDIA_GEAR=47, WIDGETS=48;
-    private static final int[] SWITCH_IDS={TRACKER,ARMOR,POTIONS,MINIMAP,WATERMARK,SMOOTH_UI,NOTIFICATIONS,MEDIA};
-    private static final int[] GEAR_IDS={GEAR,ARMOR_GEAR,POTION_GEAR,MINIMAP_GEAR,WATERMARK_GEAR,SMOOTH_UI_GEAR,NOTIFICATIONS_GEAR,MEDIA_GEAR};
+    static final int UI_SOUNDS=43, TITLE_VIOLET=44, TITLE_ACCENT=45, MEDIA=46, MEDIA_GEAR=47, WIDGETS=48, ENCHANT=53, ENCHANT_GEAR=54;
+    private static final int[] SWITCH_IDS={TRACKER,ARMOR,POTIONS,MINIMAP,WATERMARK,SMOOTH_UI,NOTIFICATIONS,MEDIA,ENCHANT};
+    private static final int[] GEAR_IDS={GEAR,ARMOR_GEAR,POTION_GEAR,MINIMAP_GEAR,WATERMARK_GEAR,SMOOTH_UI_GEAR,NOTIFICATIONS_GEAR,MEDIA_GEAR,ENCHANT_GEAR};
     static int switchIndex(int control) { return index(SWITCH_IDS,control); }
     static int gearIndex(int control) { return index(GEAR_IDS,control); }
     private static int index(int[] ids,int control) {
@@ -1234,8 +1258,18 @@ final class Menu {
         else if (dialog.shatter()) MenuIcon.SHATTER.draw(g,50,cy,39,gearColor(false));
         else if (dialog.pearl()) MenuIcon.PEARL.draw(g,50,cy,39,gearColor(false));
         else if (dialog.hands()) MenuIcon.HANDS.draw(g,50,cy,39,gearColor(false));
+        else if (dialog.fullbright()) MenuIcon.FULLBRIGHT.draw(g,50,cy,39,gearColor(false));
+        else if (dialog.motionBlur()) MenuIcon.MOTION_BLUR.draw(g,50,cy,39,gearColor(false));
+        else if (dialog.targetEsp()) MenuIcon.TARGET_ESP.draw(g,50,cy,39,gearColor(false));
+        else if (dialog.zoomWidget()) MenuIcon.ZOOM.draw(g,50,cy,39,gearColor(false));
+        else if (dialog.freelook()) MenuIcon.FREELOOK.draw(g,50,cy,39,gearColor(false));
+        else if (dialog.fakePlayer()) MenuIcon.FAKE_PLAYER.draw(g,50,cy,39,gearColor(false));
+        else if (dialog.spawnerZone()) MenuIcon.SPAWNER.draw(g,50,cy,39,gearColor(false));
+        else if (dialog.beaconRange()) MenuIcon.BEACON.draw(g,50,cy,39,gearColor(false));
+        else if (dialog.maceHelper()) MenuIcon.MACE.draw(g,50,cy,39,gearColor(false));
+        else if (dialog.enchantHelper()) MenuIcon.ENCHANT.draw(g,50,cy,39,gearColor(false));
         else navIcon(SETTINGS,50,cy,38,gearColor(false));
-        label(dialog.widgets()?"Widgets":dialog.uiSounds()?"UI sounds":dialog.wings()?"Wings":dialog.studio()?"Studio":dialog.nametag()?"NameTag":dialog.notifications()?"Notifications":dialog.smoothUi()?"Smooth UI":dialog.crosshair()?"Crosshair":dialog.timeWeather()?"Time & Weather":dialog.watermark()?"Watermark":dialog.media()?"Media Player":dialog.arrows()?"Player Arrows":dialog.outline()?"Block Outline":dialog.hands()?"Hands":dialog.fog()?"Fog":dialog.jumpPulse()?"Jump Pulse":dialog.constellations()?"Constellations":dialog.shatter()?"Shatter":dialog.pearl()?"Pearl Helper":dialog.auras()?"Auras":dialog.trails()?"Trails":dialog.effect()!=null?dialog.effect().title:widget==TrackerDialog.Widget.ENEMY?combatName(0):hudName(widget==TrackerDialog.Widget.MINIMAP?3:dialog.potions()?2:single?1:0),85,cy,33,SEMIBOLD,text);
+        label(dialog.spawnerZone()?"Spawner Zone":dialog.beaconRange()?"Beacon Range":dialog.maceHelper()?"Mace Helper":dialog.enchantHelper()?"Enchants":dialog.fakePlayer()?"FakePlayer":dialog.fullbright()?"Fullbright":dialog.motionBlur()?"Motion Blur":dialog.targetEsp()?"TargetESP":dialog.zoomWidget()?"Zoom":dialog.freelook()?"Freelook":dialog.widgets()?"Widgets":dialog.uiSounds()?"UI sounds":dialog.wings()?"Wings":dialog.studio()?"Studio":dialog.nametag()?"NameTag":dialog.notifications()?"Notifications":dialog.smoothUi()?"Smooth UI":dialog.crosshair()?"Crosshair":dialog.timeWeather()?"Time & Weather":dialog.watermark()?"Watermark":dialog.media()?"Media Player":dialog.arrows()?"Player Arrows":dialog.outline()?"Block Outline":dialog.hands()?"Hands":dialog.fog()?"Fog":dialog.jumpPulse()?"Jump Pulse":dialog.constellations()?"Constellations":dialog.shatter()?"Shatter":dialog.pearl()?"Pearl Helper":dialog.auras()?"Auras":dialog.trails()?"Trails":dialog.effect()!=null?dialog.effect().title:widget==TrackerDialog.Widget.ENEMY?combatName(0):hudName(widget==TrackerDialog.Widget.MINIMAP?3:dialog.potions()?2:single?1:0),85,cy,33,SEMIBOLD,text);
         // The longest title reaches the middle.
         int grip=dialog.timeWeather()?w/2+58:w/2;
         for(int i=-2;i<=2;i++) {
@@ -1265,6 +1299,16 @@ final class Menu {
         if (dialog.arrows() || dialog.minimap()) dimensionButtons(dialog);
         if (dialog.uiSounds()) { uiSoundsControls(dialog); return; }
         if (dialog.widgets()) { widgetsControls(dialog); return; }
+        if (dialog.fullbright()) { fullbrightControls(dialog); return; }
+        if (dialog.motionBlur()) { motionBlurControls(dialog); return; }
+        if (dialog.targetEsp()) { targetEspControls(dialog); return; }
+        if (dialog.zoomWidget()) { zoomControls(dialog); return; }
+        if (dialog.freelook()) { freelookControls(dialog); return; }
+        if (dialog.fakePlayer()) { fakePlayerControls(dialog); return; }
+        if (dialog.spawnerZone()) { spawnerZoneControls(dialog); return; }
+        if (dialog.beaconRange()) { beaconRangeControls(dialog); return; }
+        if (dialog.maceHelper()) { maceHelperControls(dialog); return; }
+        if (dialog.enchantHelper()) { enchantHelperControls(dialog); return; }
         if (dialog.nametag()) { nameTagControls(dialog); return; }
         if (dialog.notifications()) { notificationsControls(dialog); return; }
         if (dialog.smoothUi()) { smoothUiControls(dialog); return; }
@@ -1762,6 +1806,162 @@ final class Menu {
         for (int i=0;i<UiSounds.KINDS.length;i++)
             option(i,UiSounds.KINDS.length,UiSounds.PREVIEW_Y,UiSounds.PREVIEW_ICONS[i],UiSounds.PREVIEW_LABELS[i],
                     false,hover==UiSounds.PREVIEW+i);
+    }
+
+    private void fullbrightControls(TrackerDialog dialog) {
+        int hover=dialog.hover,accent=style.visibleAccent();
+        effectReset(hover,hotTile(),tile());
+        segments(32,Fullbright.MODE_Y,696,Fullbright.MODES,null,24,Fullbright.mode,hover-Fullbright.MODE);
+        separator(204);
+        rowZone(Fullbright.OPT_Y);
+        MenuIcon.EYE.draw(g,49,Fullbright.OPT_Y,33,Fullbright.noDarkness?gearColor(hover==Fullbright.OPT):secondary);
+        label(Fullbright.OPTIONS[0],82,Fullbright.OPT_Y,27,SEMIBOLD,text);
+        dialog.fullbrightDarkness.draw(g,680,Fullbright.OPT_Y,1,style);
+        separator(272);
+        parameterSlider("Strength",Fullbright.strength+"%",Fullbright.strength,25,150,
+                Fullbright.STRENGTH_Y,hover-Fullbright.TRACK,hotTile(),accent);
+    }
+
+    private void motionBlurControls(TrackerDialog dialog) {
+        int hover=dialog.hover,accent=style.visibleAccent();
+        effectReset(hover,hotTile(),tile());
+        segments(32,MotionBlur.MODE_Y,696,MotionBlur.MODES,null,23,MotionBlur.mode,hover-MotionBlur.MODE);
+        for (int i=0;i<MotionBlur.OPTIONS.length;i++)
+            option(i,MotionBlur.OPTIONS.length,MotionBlur.OPT_Y,MotionBlur.OPT_ICONS[i],MotionBlur.OPTIONS[i],MotionBlur.options[i],hover==MotionBlur.OPT+i);
+        separator(314);
+        for (int i=0;i<MotionBlur.LABELS.length;i++) {
+            int v=MotionBlur.values[i];
+            parameterSlider(MotionBlur.LABELS[i],v+MotionBlur.UNITS[i],v,MotionBlur.MIN[i],MotionBlur.MAX[i],
+                    MotionBlur.rowY(i),hover-MotionBlur.TRACK-i,hotTile(),accent);
+        }
+    }
+
+    private void zoomControls(TrackerDialog dialog) {
+        int hover=dialog.hover,accent=style.visibleAccent();
+        effectReset(hover,hotTile(),tile());
+        MenuIcon[] icons={MenuIcon.SWITCH,MenuIcon.ZOOM,MenuIcon.EYE};
+        for (int i=0;i<Zoom.OPTIONS.length;i++)
+            option(i,Zoom.OPTIONS.length,Zoom.OPT_Y,icons[i],Zoom.OPTIONS[i],Zoom.options[i],hover==Zoom.OPT+i);
+        separator(224);
+        for (int i=0;i<Zoom.LABELS.length;i++) {
+            int v=Zoom.values[i];
+            parameterSlider(Zoom.LABELS[i],v+Zoom.UNITS[i],v,Zoom.MIN[i],Zoom.MAX[i],
+                    Zoom.rowY(i),hover-Zoom.TRACK-i,hotTile(),accent);
+        }
+        separator(382);
+        action(Zoom.KEY_Y,MenuIcon.KEY,"Keybind",MenuIcon.KEYBOARD,Zoom.keyLabel(),hover==Zoom.KEY);
+    }
+
+    private void fakePlayerControls(TrackerDialog dialog) {
+        int hover=dialog.hover,accent=style.visibleAccent();
+        effectReset(hover,hotTile(),tile());
+        segments(32,FakePlayer.ARMOR_Y,696,FakePlayer.ARMOR,null,23,FakePlayer.armorMode,hover-FakePlayer.ARMOR_ID);
+        for (int i=0;i<FakePlayer.OPTIONS.length;i++)
+            option(i,FakePlayer.OPTIONS.length,FakePlayer.OPT_Y,FakePlayer.OPT_ICONS[i],FakePlayer.OPTIONS[i],FakePlayer.options[i],hover==FakePlayer.OPT+i);
+        separator(312);
+        parameterSlider("Distance",FakePlayer.distance+" m",FakePlayer.distance,1,8,
+                FakePlayer.DIST_Y,hover-FakePlayer.TRACK,hotTile(),accent);
+        separator(396);
+        action(FakePlayer.MOVE_Y,MenuIcon.MOVE,"Position",MenuIcon.FAKE_PLAYER,"Move here",hover==FakePlayer.MOVE);
+    }
+
+    private void freelookControls(TrackerDialog dialog) {
+        int hover=dialog.hover;
+        effectReset(hover,hotTile(),tile());
+        MenuIcon[] icons={MenuIcon.SWITCH,MenuIcon.EYE,MenuIcon.SLIDERS};
+        for (int i=0;i<Freelook.OPTIONS.length;i++)
+            option(i,Freelook.OPTIONS.length,Freelook.OPT_Y,icons[i],Freelook.OPTIONS[i],Freelook.options[i],hover==Freelook.OPT+i);
+        separator(224);
+        action(Freelook.KEY_Y,MenuIcon.KEY,"Keybind",MenuIcon.KEYBOARD,Freelook.keyLabel(),hover==Freelook.KEY);
+    }
+
+    private void targetEspControls(TrackerDialog dialog) {
+        int hover=dialog.hover,accent=style.visibleAccent();
+        effectReset(hover,hotTile(),tile());
+        int[] glow=TargetEsp.custom==-2?RAINBOW:new int[]{(TargetEsp.custom>=0?TargetEsp.custom:accent)&0xffffff};
+        for (int i=0;i<TargetEsp.MODES.length;i++) {
+            int x=TargetEsp.modeX(i),y=TargetEsp.modeY(i);
+            galleryTile(x,y,224,248,y+94,25,TargetEsp.MODES[i],i==TargetEsp.mode,hover==TargetEsp.MODE+i,glow);
+        }
+        segments(32,TargetEsp.TARGET_Y,696,TargetEsp.TARGETS,null,24,TargetEsp.targetMode,hover-TargetEsp.TARGET);
+        int activeColor=TargetEsp.custom==-1?0:TargetEsp.custom==-2?2:1;
+        int overColor=hover==TrackerDialog.ACCENT?0:hover==TrackerDialog.COLOR?1:hover==TrackerDialog.STOP?2:-1;
+        int customSample=TargetEsp.custom>=0?TargetEsp.custom:accent;
+        colorChoices(TargetEsp.COLOR_Y,new String[]{"Accent","Custom","Rainbow"},activeColor,overColor,
+                new int[]{accent&0xffffff},new int[]{customSample&0xffffff},new int[]{WHEEL});
+        separator(820);
+        for (int i=0;i<TargetEsp.LABELS.length;i++) {
+            int v=TargetEsp.values[i];
+            parameterSlider(TargetEsp.LABELS[i],v+TargetEsp.UNITS[i],v,TargetEsp.MIN[i],TargetEsp.MAX[i],
+                    TargetEsp.rowY(i),hover-TargetEsp.TRACK-i,hotTile(),accent);
+        }
+    }
+
+    private void spawnerZoneControls(TrackerDialog dialog) {
+        int hover=dialog.hover,accent=style.visibleAccent();
+        effectReset(hover,hotTile(),tile());
+        SpawnerZone.preview(g,112,style);
+        segments(32,SpawnerZone.MODE_Y,696,SpawnerZone.MODES,null,23,SpawnerZone.mode,hover-SpawnerZone.MODE);
+        for (int i=0;i<SpawnerZone.OPTIONS.length;i++)
+            option(i,SpawnerZone.OPTIONS.length,SpawnerZone.OPT_Y,SpawnerZone.OPT_ICONS[i],SpawnerZone.OPTIONS[i],SpawnerZone.options[i],hover==SpawnerZone.OPT+i);
+        separator(498);
+        for (int i=0;i<SpawnerZone.LABELS.length;i++) {
+            int v=SpawnerZone.values[i];
+            parameterSlider(SpawnerZone.LABELS[i],v+SpawnerZone.UNITS[i],v,SpawnerZone.MIN[i],SpawnerZone.MAX[i],
+                    SpawnerZone.rowY(i),hover-SpawnerZone.TRACK-i,hotTile(),accent);
+        }
+    }
+
+    private void beaconRangeControls(TrackerDialog dialog) {
+        int hover=dialog.hover,accent=style.visibleAccent();
+        effectReset(hover,hotTile(),tile());
+        BeaconRange.preview(g,112,style);
+        segments(32,BeaconRange.MODE_Y,696,BeaconRange.MODES,null,23,BeaconRange.mode,hover-BeaconRange.MODE);
+        for (int i=0;i<BeaconRange.OPTIONS.length;i++)
+            option(i,BeaconRange.OPTIONS.length,BeaconRange.OPT_Y,BeaconRange.OPT_ICONS[i],BeaconRange.OPTIONS[i],BeaconRange.options[i],hover==BeaconRange.OPT+i);
+        int activeColor=BeaconRange.custom<0?0:1;
+        int overColor=hover==TrackerDialog.ACCENT?0:hover==TrackerDialog.COLOR?1:-1;
+        int customSample=BeaconRange.custom>=0?BeaconRange.custom:accent;
+        colorChoices(BeaconRange.COLOR_Y,new String[]{"Accent","Custom"},activeColor,overColor,
+                new int[]{accent&0xffffff},new int[]{customSample&0xffffff});
+        separator(564);
+        parameterSlider("Opacity",BeaconRange.opacity+"%",BeaconRange.opacity,10,80,
+                BeaconRange.OPACITY_Y,hover-BeaconRange.TRACK,hotTile(),accent);
+    }
+
+    private void maceHelperControls(TrackerDialog dialog) {
+        int hover=dialog.hover,accent=style.visibleAccent();
+        effectReset(hover,hotTile(),tile());
+        MaceHelper.preview(g,112,style);
+        for (int i=0;i<MaceHelper.OPTIONS.length;i++)
+            option(i,MaceHelper.OPTIONS.length,MaceHelper.OPT_Y,MaceHelper.OPT_ICONS[i],MaceHelper.OPTIONS[i],MaceHelper.options[i],hover==MaceHelper.OPT+i);
+        separator(412);
+        parameterSlider("Size",MaceHelper.size+"%",MaceHelper.size,60,180,
+                MaceHelper.SIZE_Y,hover-MaceHelper.TRACK,hotTile(),accent);
+    }
+
+    private void enchantHelperControls(TrackerDialog dialog) {
+        int hover=dialog.hover,accent=style.visibleAccent();
+        effectReset(hover,hotTile(),tile());
+        EnchantHelper.preview(g,112,style);
+        for (int i=0;i<EnchantHelper.OPTIONS.length;i++)
+            option(i,EnchantHelper.OPTIONS.length,EnchantHelper.OPT_Y,EnchantHelper.OPT_ICONS[i],EnchantHelper.OPTIONS[i],EnchantHelper.options[i],hover==EnchantHelper.OPT+i);
+        separator(410);
+        for (int i=0;i<EnchantHelper.ENCHANTS.length;i++) {
+            int cx=EnchantHelper.chipX(i), cy=EnchantHelper.chipY(i);
+            boolean on=EnchantHelper.selected[i], over=hover==EnchantHelper.CHIP+i;
+            box(cx,cy,EnchantHelper.CHIP_W,EnchantHelper.CHIP_H,14,on?((0x1e<<24)|accent):(over?hotTile():tile()));
+            if (on) {
+                stroke(2f,accent);
+                g.drawRoundRect(cx+1,cy+1,EnchantHelper.CHIP_W-2,EnchantHelper.CHIP_H-2,13,13);
+            }
+            centeredControl(EnchantHelper.ENCHANTS[i],cx+EnchantHelper.CHIP_W/2,cy+EnchantHelper.CHIP_H/2,19,on?text:secondary);
+        }
+        int activeColor=EnchantHelper.custom<0?0:1;
+        int overColor=hover==TrackerDialog.ACCENT?0:hover==TrackerDialog.COLOR?1:-1;
+        int customSample=EnchantHelper.custom>=0?EnchantHelper.custom:accent;
+        colorChoices(EnchantHelper.COLOR_Y,new String[]{"Accent","Custom"},activeColor,overColor,
+                new int[]{accent&0xffffff},new int[]{customSample&0xffffff});
     }
 
     private void widgetsControls(TrackerDialog dialog) {

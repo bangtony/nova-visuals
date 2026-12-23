@@ -67,8 +67,8 @@ final class IconMotion {
             case GLOBE,WORLD,WINGS,DEMON_WINGS,BAT,PIN,EXPAND,CURSOR,CROSS,COPY,SWAP -> 2.4;
             case CLOCK -> 8;
             case GEAR,SUN,SPIRAL,HEXAGRAM -> 4.4;
-            case RESET,KNIFE,MAP_ROTATE,FOG,CONSTELLATIONS,HOTBAR,EYE,PEARL,WEATHER,MINIMAP,SLIDERS -> 3.8;
-            case AURAS,NEBULA,POTION,STUDIO,TRAILS,SHATTER,TARGET,CROSSHAIR,TURNTABLE,LOGO,SMOOTH,CHAT,BLOCK,ARMOR -> 3.3;
+            case RESET,KNIFE,MAP_ROTATE,FOG,CONSTELLATIONS,HOTBAR,EYE,PEARL,WEATHER,MINIMAP,SLIDERS,FREELOOK,FAKE_PLAYER,SPAWNER,BEACON -> 3.8;
+            case AURAS,NEBULA,POTION,STUDIO,TRAILS,SHATTER,TARGET,CROSSHAIR,TURNTABLE,LOGO,SMOOTH,CHAT,BLOCK,ARMOR,FULLBRIGHT,MOTION_BLUR,TARGET_ESP,ZOOM,MACE,ENCHANT -> 3.3;
             default -> 2.8;
         };
     }
@@ -306,6 +306,50 @@ final class IconMotion {
             case LINK -> { double d=(part==0?.75:-.75)*sway(t); p.move(-d,d); }
             case UNLINK -> { double d=(part==0?1:-1)*arch(t); p.move(-d,d); }
             case KEY -> p.turn(.24*sway(t),17,7);
+            case FULLBRIGHT -> {
+                if (part==0) p.grow(1+.06*arch(t),12,10);
+                else if (part==1) p.grow(1+.18*arch(t),12,10).show(.5+.5*arch(t));
+            }
+            case MOTION_BLUR -> {
+                if (part==0) p.move(.9*sway(t),0);
+                else p.move(-1.1*arch(t,(part-1)*.14,(part-1)*.14+.72),0).show(.35+.65*(1-arch(t,(part-1)*.14,(part-1)*.14+.72)));
+            }
+            case TARGET_ESP -> {
+                if (part==0) p.grow(1+.08*arch(t),12,12);
+                else if (part==1) p.turn(Math.PI/2*t,12,12);
+                else p.grow(1-.35*arch(t),12,12);
+            }
+            case ZOOM -> {
+                if (part==1) p.grow(1+.35*arch(t),9.8,9.8);
+                else if (part==0) p.grow(1+.05*arch(t),9.8,9.8);
+                else p.move(.4*arch(t),.4*arch(t));
+            }
+            case FREELOOK -> {
+                if (part==0) p.grow(1,1-.82*arch(t,.42,.62),12,12);
+                else if (part==1) p.move(2*sway(t),0).grow(1,1-.82*arch(t,.42,.62),12,12);
+                else p.turn(.18*sway(t),12,12);
+            }
+            case FAKE_PLAYER -> {
+                if (part==0) p.move(0,-.6*arch(t));
+                else if (part==1) p.grow(1+.04*arch(t),1,11,20);
+                else p.turn(Math.PI/2*t,19.6,7.3).grow(1+.18*arch(t),19.6,7.3);
+            }
+            case SPAWNER -> {
+                if (part==2) p.turn(Math.PI/2*t,12,12).grow(1+.14*arch(t),12,12);
+                else if (part==0) p.grow(1+.03*arch(t),12,12);
+            }
+            case BEACON -> {
+                if (part==2) p.move(0,-.9*arch(t)).show(.65+.35*arch(t));
+                else if (part==1) p.grow(1+.08*arch(t),12,11.5);
+            }
+            case MACE -> {
+                if (part==0 || part==1) p.turn(.22*sway(t),5,19);
+                else p.move(-.5*arch(t),.5*arch(t)).show(.45+.55*arch(t));
+            }
+            case ENCHANT -> {
+                if (part==0) p.move(0,-.35*arch(t));
+                else p.move(0,-.8*arch(t)).turn(Math.PI/2*t,12,3.9).grow(1+.2*arch(t),12,3.9);
+            }
             default -> p.grow(1+.08*arch(t),12,12);
         }
     }

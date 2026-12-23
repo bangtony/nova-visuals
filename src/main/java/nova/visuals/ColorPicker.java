@@ -35,8 +35,8 @@ final class ColorPicker {
 
     void show(int color) { show(color,null,-1); }
     void showFor(TrackerDialog panel,int stop) {
-        if (panel.outline() || panel.arrows() || panel.pearl()) originalCustom=panel.customColor();
-        int color=panel.arrows()?ArrowPanel.color(HudSettings.style().accent()):panel.outline()?BlockOutline.color():panel.pearl()?PearlHelper.color():panel.fog()?FogPanel.colors[stop]:
+        if (panel.outline() || panel.arrows() || panel.pearl() || panel.targetEsp() || panel.beaconRange() || panel.enchantHelper()) originalCustom=panel.customColor();
+        int color=panel.enchantHelper()?EnchantHelper.color():panel.beaconRange()?BeaconRange.color():panel.targetEsp()?(TargetEsp.custom>=0?TargetEsp.custom:HudSettings.style().visibleAccent()):panel.arrows()?ArrowPanel.color(HudSettings.style().accent()):panel.outline()?BlockOutline.color():panel.pearl()?PearlHelper.color():panel.fog()?FogPanel.colors[stop]:
                 panel.jumpPulse()?JumpPulse.color(stop):panel.constellations()?Constellations.color(stop):panel.shatter()?Shatter.color(stop):panel.wings()?Wings.color(stop):panel.studio()?StudioPanel.color(stop):panel.auras()?Auras.color(stop):panel.trails()?Trails.color(stop):
                 stop<0?panel.effect().color:Aurora.colors[stop];
         show(color,panel.effect(),stop);
@@ -53,7 +53,7 @@ final class ColorPicker {
         if (accent()) return Appearance.DEFAULT.accent();
         if (panelColor()) {
             if (panel.arrows()) return ArrowPanel.GOLD;
-            if (panel.outline() || panel.pearl()) return HudSettings.style().accent();
+            if (panel.outline() || panel.pearl() || panel.targetEsp() || panel.beaconRange() || panel.enchantHelper()) return HudSettings.style().accent();
             if (panel.fog()) return FogPanel.defaultColor(stop);
             if (panel.jumpPulse()) return JumpPulse.defaultColor(stop);
             if (panel.constellations()) return Constellations.defaultColor(stop);

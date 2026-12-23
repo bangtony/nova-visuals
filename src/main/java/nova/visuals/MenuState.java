@@ -75,11 +75,11 @@ final class MenuState {
         try { widget=TrackerDialog.Widget.valueOf(dialog); }
         catch(IllegalArgumentException invalid) { return; }
         int owner=switch(widget) {
-            case SKY,PARTICLES,FOG,TIME_WEATHER -> Menu.VISUALS;
-            case ENEMY,CONSTELLATIONS,SHATTER,PEARL -> Menu.COMBAT;
-            case INVENTORY,ARMOR,POTIONS,MINIMAP,WATERMARK,SMOOTH_UI,NOTIFICATIONS,MEDIA -> Menu.HUD;
+            case SKY,PARTICLES,FOG,TIME_WEATHER,FULLBRIGHT,MOTION_BLUR,SPAWNER_ZONE,BEACON_RANGE -> Menu.VISUALS;
+            case ENEMY,CONSTELLATIONS,SHATTER,PEARL,TARGET_ESP,FAKE_PLAYER,MACE_HELPER -> Menu.COMBAT;
+            case INVENTORY,ARMOR,POTIONS,MINIMAP,WATERMARK,SMOOTH_UI,NOTIFICATIONS,MEDIA,ENCHANT_HELPER -> Menu.HUD;
             case NAMETAG -> Menu.PLAYERS;
-            case OUTLINE,ARROWS,CROSSHAIR -> Menu.FIRST_PERSON;
+            case OUTLINE,ARROWS,CROSSHAIR,ZOOM,FREELOOK -> Menu.FIRST_PERSON;
             case UI_SOUNDS,WIDGETS -> Menu.SETTINGS;
             case STUDIO,TRAILS,AURAS,JUMP_PULSE,WINGS,HANDS -> Menu.STUDIO;
         };
@@ -87,7 +87,7 @@ final class MenuState {
         panel.restore(widget,number("left",695),number("top",192),number("auroraTab",0));
         if(owner==Menu.STUDIO && number("page",owner)!=owner) panel.dock(Studio.RIGHT,Studio.Y+Studio.H*.5);
         panel.fogTab=Math.clamp(number("fogTab",0),0,1);
-        if((panel.outline() || panel.arrows() || panel.pearl() || panel.crosshair()) && stop==0
+        if((panel.outline() || panel.arrows() || panel.pearl() || panel.crosshair() || panel.targetEsp() || panel.beaconRange() || panel.enchantHelper()) && stop==0
                 || panel.fog() && stop>=0 && stop<FogPanel.colors.length
                 || panel.playerEffect() && (stop==0 || stop==1)
                 || panel.effect()!=null && stop==-1

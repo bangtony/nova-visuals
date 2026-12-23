@@ -49,7 +49,11 @@ final class MenuSearch {
         String[] aliases={"частинки частицы sparks snow rise drift",
                 "aurora vortex mist skybox aura galaxy night space stars небо скайбокс аура туманність космос зорі зірки звезды",
                 "fog haze horizon mist density wind sunset туман імла дымка густина вітер захід",
-                "time weather day sunset night rain thunder clear sky час погода время дождь гроза день ночь закат"};
+                "time weather day sunset night rain thunder clear sky час погода время дождь гроза день ночь закат",
+                "fullbright gamma night vision darkness brightness фулбрайт яркость светло темрява ніч гамма",
+                "motion blur camera smooth blend моушн блюр размытие розмиття движение плавность",
+                "spawner zone spawnable blocked mob range спавнер зона спавн мобы спавну",
+                "beacon range radius pyramid preview маяк радиус зона превью пирамида"};
         for(int i=0;i<Menu.WORLD_COUNT;i++)
             index.add(new Hit(Menu.VISUALS,i,Menu.rowName(i),Menu.rowDetail(i)+" "+aliases[i]+" world visuals"));
         index.add(new Hit(Menu.STUDIO,0,"Studio","studio 3d scene preview player model character cosmetics rotate turn pose wardrobe trails auras wings knives background stars mirror reflection color студія студия фон зірки звёзды дзеркало зеркало сцена персонаж гравець модель косметика прев'ю прев’ю превью крутити гардероб"));
@@ -61,6 +65,8 @@ final class MenuSearch {
         index.add(new Hit(Menu.FIRST_PERSON,2,"Crosshair","visuals first person sight dot reticle dynamic target прицел приціл перекрестие точка"));
         index.add(new Hit(Menu.FIRST_PERSON,1,"Player Arrows","visuals first person direction indicator pointer smooth follow стрілки напрямок гравці стрелки игроки"));
         index.add(new Hit(Menu.FIRST_PERSON,0,"Block Outline","visuals first person block highlight glow обводка блока контур підсвічування подсветка"));
+        index.add(new Hit(Menu.FIRST_PERSON,3,"Zoom","visuals first person zoom fov spyglass optifine smooth scroll зум приближение наближення"));
+        index.add(new Hit(Menu.FIRST_PERSON,4,"Freelook","visuals first person freelook free look camera alt фрилук свободная камера вільна камера"));
         index.add(new Hit(Menu.STUDIO,5,"Hands","studio cosmetics first person customization knife knives karambit tanto stiletto spin руки ножі ніж керамбіт карамбит"));
         index.add(new Hit(Menu.SETTINGS,0,"Menu scale","window size resize розмір масштаб размер вікно settings"));
         index.add(new Hit(Menu.SETTINGS,1,"Accent color","palette colour акцент колір палітра цвет палитра settings"));
@@ -81,9 +87,13 @@ final class MenuSearch {
         index.add(new Hit(Menu.HUD,5,Menu.hudName(5),"hud smooth ui hotbar chat animation glide slide хотбар чат анимация плавный"));
         index.add(new Hit(Menu.HUD,6,Menu.hudName(6),"hud notifications toasts alert armor toggle уведомления тосты сповіщення"));
         index.add(new Hit(Menu.HUD,7,Menu.hudName(7),"hud media player music song track spotify youtube soundcloud browser equalizer cover pause skip seek музика музыка пісня песня трек плеєр плеер спотіфай спотифай ютуб обкладинка обложка"));
+        index.add(new Hit(Menu.HUD,8,Menu.hudName(8),"hud enchant enchantments tooltip numeric arabic roman highlight чары зачарования цифры подсветка"));
         index.add(new Hit(Menu.COMBAT,3,Menu.combatName(3),"combat pvp ender pearl enderpearl trajectory path aim line landing beam marker throw teleport перл перли ендер траєкторія крива лінія промінь маркер приціл телепорт кидок жемчуг эндер траектория луч бросок"));
-        index.add(new Hit(Menu.COMBAT,4,Menu.combatName(4),"combat enemy tracker scale resize розмір масштаб размер віджет виджет"));
-        index.add(new Hit(Menu.COMBAT,5,Menu.combatName(5),"combat enemy tracker edit layout move position перемістити позиція віджет виджет"));
+        index.add(new Hit(Menu.COMBAT,4,Menu.combatName(4),"combat pvp target esp targetesp ghosts circle square orbit rings ribbons таргет есп призраки круг квадратик орбита кольца ленты примари кільця стрічки"));
+        index.add(new Hit(Menu.COMBAT,5,Menu.combatName(5),"combat pvp fake player fakeplayer dummy bot test манекен фейк плеер игрок бот тест"));
+        index.add(new Hit(Menu.COMBAT,6,Menu.combatName(6),"combat pvp mace smash damage helper fall charged булава урон хелпер падение"));
+        index.add(new Hit(Menu.COMBAT,7,Menu.combatName(7),"combat enemy tracker scale resize розмір масштаб размер віджет виджет"));
+        index.add(new Hit(Menu.COMBAT,8,Menu.combatName(8),"combat enemy tracker edit layout move position перемістити позиція віджет виджет"));
         return List.copyOf(index);
     }
 

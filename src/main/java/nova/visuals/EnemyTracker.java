@@ -27,6 +27,10 @@ public final class EnemyTracker {
         return other!=mc.player && other.level()==mc.level && other.isAlive() && !other.isSpectator();
     }
 
+    static Player pinned(Minecraft mc) {
+        return playing(mc)?current(mc):null;
+    }
+
     private static Player current(Minecraft mc) {
         if (shown==null) return null;
         var player=shown.get();

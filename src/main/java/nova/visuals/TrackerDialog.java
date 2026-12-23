@@ -63,7 +63,7 @@ final class TrackerDialog {
     int editY() { return sizeY()+EDIT_Y-SIZE_Y; }
     int textureWidth() { return W+columnX(); }
     int textureHeight() { return minimap()?MAP_H:MAX_H; }
-    enum Widget { ENEMY, ARMOR, INVENTORY, POTIONS, SKY, PARTICLES, TRAILS, AURAS, FOG, HANDS, OUTLINE, ARROWS, JUMP_PULSE, MINIMAP, CONSTELLATIONS, SHATTER, PEARL, WATERMARK, TIME_WEATHER, CROSSHAIR, SMOOTH_UI, NOTIFICATIONS, NAMETAG, UI_SOUNDS, WINGS, STUDIO, MEDIA, WIDGETS }
+    enum Widget { ENEMY, ARMOR, INVENTORY, POTIONS, SKY, PARTICLES, TRAILS, AURAS, FOG, HANDS, OUTLINE, ARROWS, JUMP_PULSE, MINIMAP, CONSTELLATIONS, SHATTER, PEARL, WATERMARK, TIME_WEATHER, CROSSHAIR, SMOOTH_UI, NOTIFICATIONS, NAMETAG, UI_SOUNDS, WINGS, STUDIO, MEDIA, WIDGETS, FULLBRIGHT, MOTION_BLUR, TARGET_ESP, ZOOM, FREELOOK, FAKE_PLAYER, SPAWNER_ZONE, BEACON_RANGE, MACE_HELPER, ENCHANT_HELPER }
     static final int COLOR=40, STARS=41, MODE=42, COLOR_Y=246, MODE_Y=348;
     static final int MAX_H=Math.max(AuroraPanel.HEIGHT,TrailPanel.HEIGHT), AURORA_Y=447, AURORA_SPEED=30, SLOWER=31, FASTER=32, STOP=50;
     static final int PREVIEW=33, EYE_X=626;
@@ -82,9 +82,22 @@ final class TrackerDialog {
     boolean nametag() { return widget==Widget.NAMETAG; }
     boolean uiSounds() { return widget==Widget.UI_SOUNDS; }
     boolean widgets() { return widget==Widget.WIDGETS; }
-    int customColor() { return crosshair()?CrosshairHud.custom:arrows()?ArrowPanel.custom:pearl()?PearlHelper.custom:BlockOutline.custom; }
+    boolean fullbright() { return widget==Widget.FULLBRIGHT; }
+    boolean motionBlur() { return widget==Widget.MOTION_BLUR; }
+    boolean targetEsp() { return widget==Widget.TARGET_ESP; }
+    boolean zoomWidget() { return widget==Widget.ZOOM; }
+    boolean freelook() { return widget==Widget.FREELOOK; }
+    boolean fakePlayer() { return widget==Widget.FAKE_PLAYER; }
+    boolean spawnerZone() { return widget==Widget.SPAWNER_ZONE; }
+    boolean beaconRange() { return widget==Widget.BEACON_RANGE; }
+    boolean maceHelper() { return widget==Widget.MACE_HELPER; }
+    boolean enchantHelper() { return widget==Widget.ENCHANT_HELPER; }
+    int customColor() { return enchantHelper()?EnchantHelper.custom:beaconRange()?BeaconRange.custom:targetEsp()?TargetEsp.custom:crosshair()?CrosshairHud.custom:arrows()?ArrowPanel.custom:pearl()?PearlHelper.custom:BlockOutline.custom; }
     void customColor(int value) {
-        if (crosshair()) CrosshairHud.custom=value;
+        if (enchantHelper()) EnchantHelper.custom=value;
+        else if (beaconRange()) BeaconRange.custom=value;
+        else if (targetEsp()) TargetEsp.custom=value;
+        else if (crosshair()) CrosshairHud.custom=value;
         else if (arrows()) ArrowPanel.custom=value;
         else if (pearl()) PearlHelper.custom=value;
         else BlockOutline.custom=value;
@@ -100,6 +113,7 @@ final class TrackerDialog {
     final Toggle stars=new Toggle(WorldEffect.SKY.stars);
     final Toggle[] smooth={new Toggle(SmoothUi.hotbar),new Toggle(SmoothUi.chat)};
     final Toggle sounds=new Toggle(UiSounds.enabled);
+    final Toggle fullbrightDarkness=new Toggle(Fullbright.noDarkness);
     final Toggle smoothFollow=new Toggle(OutlinePanel.smooth);
     WorldEffect effect() {
         return widget==Widget.SKY?WorldEffect.SKY:widget==Widget.PARTICLES?WorldEffect.PARTICLES:null;
@@ -132,7 +146,7 @@ final class TrackerDialog {
     }
     int foldTop() { return hands()?190:100; }
     int height() { return whole()-fold(); }
-    int whole() { return studio()?StudioPanel.HEIGHT:wings()?Wings.HEIGHT:widgets()?WidgetsPanel.DIALOG_H:uiSounds()?UiSounds.DIALOG_H:nametag()?NameTagHud.DIALOG_H:notifications()?NotificationsHud.DIALOG_H:smoothUi()?SmoothUi.DIALOG_H:crosshair()?CrosshairHud.height():timeWeather()?TimeWeather.DIALOG_H:watermark()?WatermarkHud.DIALOG_H:media()?MediaHud.DIALOG_H:minimap()?MAP_H:arrows()?ArrowPanel.HEIGHT:outline()?OutlinePanel.HEIGHT:hands()?HandsPanel.height(handsTab):fog()?FogPanel.H:constellations()?Constellations.HEIGHT:shatter()?Shatter.HEIGHT:pearl()?PearlHelper.HEIGHT:jumpPulse()?JumpPulse.HEIGHT:auras()?AuraPanel.HEIGHT:trails()?TrailPanel.HEIGHT:aurora()?AuroraPanel.HEIGHT:effect()!=null?412:potions()?preview.height():widget==Widget.ARMOR?ARMOR_H:H; }
+    int whole() { return spawnerZone()?SpawnerZone.HEIGHT:beaconRange()?BeaconRange.HEIGHT:maceHelper()?MaceHelper.HEIGHT:enchantHelper()?EnchantHelper.HEIGHT:fakePlayer()?FakePlayer.HEIGHT:targetEsp()?TargetEsp.HEIGHT:zoomWidget()?Zoom.HEIGHT:freelook()?Freelook.HEIGHT:fullbright()?Fullbright.HEIGHT:motionBlur()?MotionBlur.HEIGHT:studio()?StudioPanel.HEIGHT:wings()?Wings.HEIGHT:widgets()?WidgetsPanel.DIALOG_H:uiSounds()?UiSounds.DIALOG_H:nametag()?NameTagHud.DIALOG_H:notifications()?NotificationsHud.DIALOG_H:smoothUi()?SmoothUi.DIALOG_H:crosshair()?CrosshairHud.height():timeWeather()?TimeWeather.DIALOG_H:watermark()?WatermarkHud.DIALOG_H:media()?MediaHud.DIALOG_H:minimap()?MAP_H:arrows()?ArrowPanel.HEIGHT:outline()?OutlinePanel.HEIGHT:hands()?HandsPanel.height(handsTab):fog()?FogPanel.H:constellations()?Constellations.HEIGHT:shatter()?Shatter.HEIGHT:pearl()?PearlHelper.HEIGHT:jumpPulse()?JumpPulse.HEIGHT:auras()?AuraPanel.HEIGHT:trails()?TrailPanel.HEIGHT:aurora()?AuroraPanel.HEIGHT:effect()!=null?412:potions()?preview.height():widget==Widget.ARMOR?ARMOR_H:H; }
     int scale() {
         return switch(widget) {
             case ENEMY -> HudSettings.scale();
@@ -143,7 +157,7 @@ final class TrackerDialog {
             case MEDIA -> MediaHud.size;
             case POTIONS -> PotionHud.group.size;
             case SKY, PARTICLES -> effect().speed;
-            case TRAILS, AURAS, JUMP_PULSE, CONSTELLATIONS, SHATTER, PEARL, FOG, HANDS, OUTLINE, ARROWS, TIME_WEATHER, CROSSHAIR, SMOOTH_UI, NOTIFICATIONS, NAMETAG, UI_SOUNDS, WIDGETS, WINGS, STUDIO -> 0;
+            case TRAILS, AURAS, JUMP_PULSE, CONSTELLATIONS, SHATTER, PEARL, FOG, HANDS, OUTLINE, ARROWS, TIME_WEATHER, CROSSHAIR, SMOOTH_UI, NOTIFICATIONS, NAMETAG, UI_SOUNDS, WIDGETS, WINGS, STUDIO, FULLBRIGHT, MOTION_BLUR, TARGET_ESP, ZOOM, FREELOOK, FAKE_PLAYER, SPAWNER_ZONE, BEACON_RANGE, MACE_HELPER, ENCHANT_HELPER -> 0;
         };
     }
     private void scale(int value) {
@@ -216,7 +230,7 @@ final class TrackerDialog {
         auroraTab=0;
         handsTab=0;
         auraPage=AuraPanel.page(Auras.style);
-        if (widget==Widget.SKY || playerEffect() || fog() || hands() || watermark() || media() || timeWeather() || crosshair() || smoothUi() || notifications() || nametag() || uiSounds() || widgets() || outline() || arrows()) worldRevision++;
+        if (widget==Widget.SKY || playerEffect() || fog() || hands() || watermark() || media() || timeWeather() || crosshair() || smoothUi() || notifications() || nametag() || uiSounds() || widgets() || outline() || arrows() || fullbright() || motionBlur() || targetEsp() || zoomWidget() || freelook() || fakePlayer() || spawnerZone() || beaconRange() || maceHelper() || enchantHelper()) worldRevision++;
         if (potions()) preview.open();
         position(centerX-width()*.5,center-height()*.5);
         open=waiting=true;
@@ -227,6 +241,8 @@ final class TrackerDialog {
     void hide() {
         finish();
         pad.close();
+        Zoom.listening=false;
+        Freelook.listening=false;
         if (previewSky) { previewSky=false; worldRevision++; }
         if (open) UiSounds.play(UiSounds.Kind.CLOSE);
         open=false;
@@ -245,6 +261,10 @@ final class TrackerDialog {
             if (sounds.isOn()!=UiSounds.enabled) sounds.flip();
             if (sounds.advance((now-last)*1e-9,hover==UiSounds.ENABLE)) worldRevision++;
         }
+        if (fullbright()) {
+            if (fullbrightDarkness.isOn()!=Fullbright.noDarkness) fullbrightDarkness.flip();
+            if (fullbrightDarkness.advance((now-last)*1e-9,hover==Fullbright.OPT)) worldRevision++;
+        }
         if (smoothUi()) for (int i=0;i<smooth.length;i++) {
             if (smooth[i].isOn()!=SmoothUi.on(i)) smooth[i].flip();
             if (smooth[i].advance((now-last)*1e-9,hover==SmoothUi.CHIP+i)) worldRevision++;
@@ -257,8 +277,16 @@ final class TrackerDialog {
         pad.hover=hover>=CrosshairPad.ID?hover:-1;
         if (hover>=CrosshairPad.ID) hover=-1;
     }
-    private boolean draggingSlider() { return pressed==Menu.SIZE_CONTROL || pressed==TILT || pressed==MAP_ZOOM || pressed==AURORA_SPEED || AuroraPanel.isTrack(pressed) || TrailPanel.isTrack(pressed) || FogPanel.track(pressed) || OutlinePanel.track(pressed) || ArrowPanel.track(pressed) || HandsPanel.isTrack(pressed) || TimeWeather.isTrack(pressed) || CrosshairHud.isTrack(pressed) || SmoothUi.isTrack(pressed) || NotificationsHud.isTrack(pressed) || NameTagHud.isTrack(pressed) || UiSounds.isTrack(pressed) || WidgetsPanel.isTrack(pressed); }
+    private boolean draggingSlider() { return pressed==Menu.SIZE_CONTROL || pressed==TILT || pressed==MAP_ZOOM || pressed==AURORA_SPEED || AuroraPanel.isTrack(pressed) || TrailPanel.isTrack(pressed) || FogPanel.track(pressed) || OutlinePanel.track(pressed) || ArrowPanel.track(pressed) || HandsPanel.isTrack(pressed) || TimeWeather.isTrack(pressed) || CrosshairHud.isTrack(pressed) || SmoothUi.isTrack(pressed) || NotificationsHud.isTrack(pressed) || NameTagHud.isTrack(pressed) || UiSounds.isTrack(pressed) || WidgetsPanel.isTrack(pressed) || pressed==Fullbright.TRACK || MotionBlur.isTrack(pressed) || TargetEsp.isTrack(pressed) || Zoom.isTrack(pressed) || pressed==FakePlayer.TRACK || SpawnerZone.isTrack(pressed) || pressed==BeaconRange.TRACK || pressed==MaceHelper.TRACK; }
     int activeSliderY() {
+        if (SpawnerZone.isTrack(pressed)) return SpawnerZone.rowY(pressed-SpawnerZone.TRACK);
+        if (pressed==BeaconRange.TRACK) return BeaconRange.OPACITY_Y;
+        if (pressed==MaceHelper.TRACK) return MaceHelper.SIZE_Y;
+        if (pressed==FakePlayer.TRACK) return FakePlayer.DIST_Y;
+        if (pressed==Fullbright.TRACK) return Fullbright.STRENGTH_Y;
+        if (MotionBlur.isTrack(pressed)) return MotionBlur.rowY(pressed-MotionBlur.TRACK);
+        if (TargetEsp.isTrack(pressed)) return TargetEsp.rowY(pressed-TargetEsp.TRACK);
+        if (Zoom.isTrack(pressed)) return Zoom.rowY(pressed-Zoom.TRACK);
         if (UiSounds.isTrack(pressed)) return UiSounds.VOL_Y;
         if (WidgetsPanel.isTrack(pressed)) return WidgetsPanel.SLIDER_Y;
         if (NameTagHud.isTrack(pressed)) return NameTagHud.rowY(pressed-NameTagHud.TRACK);
@@ -288,7 +316,7 @@ final class TrackerDialog {
         if (Math.abs(px-closeX())<31 && Math.abs(py-HEADER/2)<31) return CLOSE;
         if (fog() && Math.abs(px-525)<60 && Math.abs(py-HEADER/2)<25) return TrailPanel.RESET;
         if ((aurora() || fog()) && Math.abs(px-EYE_X)<32 && Math.abs(py-HEADER/2)<28) return PREVIEW;
-        if ((playerEffect() || hands() || watermark() || media() || timeWeather() || crosshair() || smoothUi() || notifications() || nametag() || uiSounds() || widgets()) && Math.abs(px-TrailPanel.RESET_X)<60 && Math.abs(py-HEADER/2)<25) return TrailPanel.RESET;
+        if ((playerEffect() || hands() || watermark() || media() || timeWeather() || crosshair() || smoothUi() || notifications() || nametag() || uiSounds() || widgets() || fullbright() || motionBlur() || targetEsp() || zoomWidget() || freelook() || fakePlayer()) && Math.abs(px-TrailPanel.RESET_X)<60 && Math.abs(py-HEADER/2)<25) return TrailPanel.RESET;
         if (py>=foldTop()) py+=fold();
         px-=columnX();
         if ((arrows() || minimap()) && Math.abs(py-HEADER/2)<=27 && px>=MODE_X && px<MODE_X+2*MODE_W)
@@ -312,6 +340,16 @@ final class TrackerDialog {
         if (nametag()) return NameTagHud.hit(px,py);
         if (uiSounds()) return UiSounds.hit(px,py);
         if (widgets()) return WidgetsPanel.hit(px,py);
+        if (fullbright()) return Fullbright.hit(px,py);
+        if (motionBlur()) return MotionBlur.hit(px,py);
+        if (targetEsp()) return TargetEsp.hit(px,py);
+        if (zoomWidget()) return Zoom.hit(px,py);
+        if (freelook()) return Freelook.hit(px,py);
+        if (fakePlayer()) return FakePlayer.hitUi(px,py);
+        if (spawnerZone()) return SpawnerZone.hit(px,py);
+        if (beaconRange()) return BeaconRange.hit(px,py);
+        if (maceHelper()) return MaceHelper.hit(px,py);
+        if (enchantHelper()) return EnchantHelper.hit(px,py);
         if (fog()) return FogPanel.hit(px,py);
         if (trails()) return TrailPanel.hit(px,py);
         if (jumpPulse()) return JumpPulse.hit(px,py);
@@ -377,6 +415,30 @@ final class TrackerDialog {
             adjustArrow(pressed,pressed>=ArrowPanel.MORE?1:-1);
         } else if (outline() && pressed>=OutlinePanel.LESS && pressed<OutlinePanel.SMOOTH) {
             adjustOutline(pressed,pressed>=OutlinePanel.MORE?1:-1);
+        } else if (fakePlayer() && (pressed==FakePlayer.TRACK || pressed==FakePlayer.LESS || pressed==FakePlayer.MORE)) {
+            if (pressed==FakePlayer.TRACK) drag(mx,my);
+            else adjustFakePlayer(pressed==FakePlayer.MORE?1:-1);
+        } else if (spawnerZone() && (SpawnerZone.isTrack(pressed) || pressed>=SpawnerZone.LESS)) {
+            if (SpawnerZone.isTrack(pressed)) drag(mx,my);
+            else adjustSpawnerZone(pressed,pressed>=SpawnerZone.MORE?1:-1);
+        } else if (beaconRange() && (pressed==BeaconRange.TRACK || pressed==BeaconRange.LESS || pressed==BeaconRange.MORE)) {
+            if (pressed==BeaconRange.TRACK) drag(mx,my);
+            else adjustBeaconRange(pressed==BeaconRange.MORE?1:-1);
+        } else if (maceHelper() && (pressed==MaceHelper.TRACK || pressed==MaceHelper.LESS || pressed==MaceHelper.MORE)) {
+            if (pressed==MaceHelper.TRACK) drag(mx,my);
+            else adjustMaceHelper(pressed==MaceHelper.MORE?1:-1);
+        } else if (fullbright() && (pressed==Fullbright.TRACK || pressed==Fullbright.LESS || pressed==Fullbright.MORE)) {
+            if (pressed==Fullbright.TRACK) drag(mx,my);
+            else adjustFullbright(pressed==Fullbright.MORE?1:-1);
+        } else if (motionBlur() && (MotionBlur.isTrack(pressed) || pressed>=MotionBlur.LESS)) {
+            if (MotionBlur.isTrack(pressed)) drag(mx,my);
+            else adjustMotionBlur(pressed,pressed>=MotionBlur.MORE?1:-1);
+        } else if (zoomWidget() && (Zoom.isTrack(pressed) || (pressed>=Zoom.LESS && pressed<Zoom.KEY))) {
+            if (Zoom.isTrack(pressed)) drag(mx,my);
+            else adjustZoomWidget(pressed,pressed>=Zoom.MORE?1:-1);
+        } else if (targetEsp() && (TargetEsp.isTrack(pressed) || pressed>=TargetEsp.LESS)) {
+            if (TargetEsp.isTrack(pressed)) drag(mx,my);
+            else adjustTargetEsp(pressed,pressed>=TargetEsp.MORE?1:-1);
         } else if (uiSounds() && (pressed==UiSounds.TRACK || pressed==UiSounds.LESS || pressed==UiSounds.MORE)) {
             if (UiSounds.isTrack(pressed)) drag(mx,my);
             else adjustUiSounds(pressed==UiSounds.MORE?1:-1);
@@ -443,6 +505,22 @@ final class TrackerDialog {
             if (ArrowPanel.drag(pressed,(mx-left())/zoom())) worldRevision++;
         } else if (OutlinePanel.track(pressed)) {
             if (OutlinePanel.drag(pressed,(mx-left())/zoom())) worldRevision++;
+        } else if (pressed==FakePlayer.TRACK) {
+            if (FakePlayer.drag((mx-left())/zoom())) worldRevision++;
+        } else if (SpawnerZone.isTrack(pressed)) {
+            if (SpawnerZone.drag(pressed,(mx-left())/zoom())) worldRevision++;
+        } else if (pressed==BeaconRange.TRACK) {
+            if (BeaconRange.drag((mx-left())/zoom())) worldRevision++;
+        } else if (pressed==MaceHelper.TRACK) {
+            if (MaceHelper.drag((mx-left())/zoom())) worldRevision++;
+        } else if (pressed==Fullbright.TRACK) {
+            if (Fullbright.drag((mx-left())/zoom())) worldRevision++;
+        } else if (MotionBlur.isTrack(pressed)) {
+            if (MotionBlur.drag(pressed,(mx-left())/zoom())) worldRevision++;
+        } else if (Zoom.isTrack(pressed)) {
+            if (Zoom.drag(pressed,(mx-left())/zoom())) worldRevision++;
+        } else if (TargetEsp.isTrack(pressed)) {
+            if (TargetEsp.drag(pressed,(mx-left())/zoom())) worldRevision++;
         } else if (UiSounds.isTrack(pressed)) {
             if (UiSounds.drag((mx-left())/zoom())) {
                 worldRevision++;
@@ -485,6 +563,140 @@ final class TrackerDialog {
     boolean release(double mx,double my) {
         if (pressed>=CrosshairPad.ID) {
             pad.release();
+            finish();
+            return false;
+        }
+        if (fakePlayer() && pressed>=TrailPanel.RESET) {
+            if (pressed==FakePlayer.TRACK) drag(mx,my);
+            else if (hit(mx,my)==pressed) {
+                if (pressed==TrailPanel.RESET) { FakePlayer.reset(); HudSettings.save(); }
+                else if (pressed>=FakePlayer.ARMOR_ID && pressed<FakePlayer.ARMOR_ID+FakePlayer.ARMOR.length) {
+                    FakePlayer.armorMode=pressed-FakePlayer.ARMOR_ID;
+                    HudSettings.save();
+                } else if (pressed>=FakePlayer.OPT && pressed<FakePlayer.OPT+FakePlayer.OPTIONS.length) {
+                    FakePlayer.options[pressed-FakePlayer.OPT]=!FakePlayer.options[pressed-FakePlayer.OPT];
+                    HudSettings.save();
+                } else if (pressed==FakePlayer.MOVE) {
+                    FakePlayer.moveHere();
+                    UiSounds.play(UiSounds.Kind.CLICK);
+                }
+                worldRevision++;
+            }
+            finish();
+            return false;
+        }
+        if (fullbright() && pressed>=TrailPanel.RESET) {
+            if (pressed==Fullbright.TRACK) drag(mx,my);
+            else if (hit(mx,my)==pressed) {
+                if (pressed==TrailPanel.RESET) Fullbright.reset();
+                else if (pressed>=Fullbright.MODE && pressed<Fullbright.MODE+Fullbright.MODES.length) Fullbright.mode=pressed-Fullbright.MODE;
+                else if (pressed==Fullbright.OPT) Fullbright.noDarkness=!Fullbright.noDarkness;
+                HudSettings.save();
+                worldRevision++;
+            }
+            finish();
+            return false;
+        }
+        if (motionBlur() && pressed>=TrailPanel.RESET) {
+            if (MotionBlur.isTrack(pressed)) drag(mx,my);
+            else if (hit(mx,my)==pressed) {
+                if (pressed==TrailPanel.RESET) MotionBlur.reset();
+                else if (pressed>=MotionBlur.MODE && pressed<MotionBlur.MODE+MotionBlur.MODES.length) MotionBlur.mode=pressed-MotionBlur.MODE;
+                else if (pressed>=MotionBlur.OPT && pressed<MotionBlur.OPT+MotionBlur.OPTIONS.length) MotionBlur.options[pressed-MotionBlur.OPT]=!MotionBlur.options[pressed-MotionBlur.OPT];
+                HudSettings.save();
+                worldRevision++;
+            }
+            finish();
+            return false;
+        }
+        if (zoomWidget() && pressed>=TrailPanel.RESET) {
+            if (Zoom.isTrack(pressed)) drag(mx,my);
+            else if (hit(mx,my)==pressed) {
+                if (pressed==TrailPanel.RESET) { Zoom.reset(); HudSettings.save(); }
+                else if (pressed>=Zoom.OPT && pressed<Zoom.OPT+Zoom.OPTIONS.length) {
+                    Zoom.options[pressed-Zoom.OPT]=!Zoom.options[pressed-Zoom.OPT];
+                    HudSettings.save();
+                } else if (pressed==Zoom.KEY) {
+                    Zoom.listening=!Zoom.listening;
+                    Freelook.listening=false;
+                }
+                worldRevision++;
+            }
+            finish();
+            return false;
+        }
+        if (freelook() && pressed>=TrailPanel.RESET) {
+            if (hit(mx,my)==pressed) {
+                if (pressed==TrailPanel.RESET) { Freelook.reset(); HudSettings.save(); }
+                else if (pressed>=Freelook.OPT && pressed<Freelook.OPT+Freelook.OPTIONS.length) {
+                    Freelook.options[pressed-Freelook.OPT]=!Freelook.options[pressed-Freelook.OPT];
+                    HudSettings.save();
+                } else if (pressed==Freelook.KEY) {
+                    Freelook.listening=!Freelook.listening;
+                    Zoom.listening=false;
+                }
+                worldRevision++;
+            }
+            finish();
+            return false;
+        }
+        if (targetEsp() && (pressed>=TrailPanel.RESET || pressed==ACCENT || pressed==COLOR || pressed==STOP)) {
+            if (TargetEsp.isTrack(pressed)) drag(mx,my);
+            else if (hit(mx,my)==pressed) {
+                if (pressed==TrailPanel.RESET) { TargetEsp.reset(); HudSettings.save(); }
+                else if (pressed>=TargetEsp.MODE && pressed<TargetEsp.MODE+TargetEsp.MODES.length) { TargetEsp.mode=pressed-TargetEsp.MODE; HudSettings.save(); }
+                else if (pressed>=TargetEsp.TARGET && pressed<TargetEsp.TARGET+TargetEsp.TARGETS.length) { TargetEsp.targetMode=pressed-TargetEsp.TARGET; HudSettings.save(); }
+                else if (pressed==ACCENT) { TargetEsp.custom=-1; HudSettings.save(); }
+                else if (pressed==STOP) { TargetEsp.custom=-2; HudSettings.save(); }
+                else if (pressed==COLOR) { colorStop=0; pickColor=true; }
+                worldRevision++;
+            }
+            finish();
+            return false;
+        }
+        if (spawnerZone() && pressed>=TrailPanel.RESET) {
+            if (SpawnerZone.isTrack(pressed)) drag(mx,my);
+            else if (hit(mx,my)==pressed) {
+                if (pressed==TrailPanel.RESET) { SpawnerZone.reset(); HudSettings.save(); }
+                else if (pressed>=SpawnerZone.MODE && pressed<SpawnerZone.MODE+SpawnerZone.MODES.length) { SpawnerZone.mode=pressed-SpawnerZone.MODE; HudSettings.save(); }
+                else if (pressed>=SpawnerZone.OPT && pressed<SpawnerZone.OPT+SpawnerZone.OPTIONS.length) { SpawnerZone.options[pressed-SpawnerZone.OPT]=!SpawnerZone.options[pressed-SpawnerZone.OPT]; HudSettings.save(); }
+                worldRevision++;
+            }
+            finish();
+            return false;
+        }
+        if (beaconRange() && (pressed>=TrailPanel.RESET || pressed==ACCENT || pressed==COLOR)) {
+            if (pressed==BeaconRange.TRACK) drag(mx,my);
+            else if (hit(mx,my)==pressed) {
+                if (pressed==TrailPanel.RESET) { BeaconRange.reset(); HudSettings.save(); }
+                else if (pressed>=BeaconRange.MODE && pressed<BeaconRange.MODE+BeaconRange.MODES.length) { BeaconRange.mode=pressed-BeaconRange.MODE; HudSettings.save(); }
+                else if (pressed>=BeaconRange.OPT && pressed<BeaconRange.OPT+BeaconRange.OPTIONS.length) { BeaconRange.options[pressed-BeaconRange.OPT]=!BeaconRange.options[pressed-BeaconRange.OPT]; HudSettings.save(); }
+                else if (pressed==ACCENT) { BeaconRange.custom=-1; HudSettings.save(); }
+                else if (pressed==COLOR) { colorStop=0; pickColor=true; }
+                worldRevision++;
+            }
+            finish();
+            return false;
+        }
+        if (maceHelper() && pressed>=TrailPanel.RESET) {
+            if (pressed==MaceHelper.TRACK) drag(mx,my);
+            else if (hit(mx,my)==pressed) {
+                if (pressed==TrailPanel.RESET) { MaceHelper.reset(); HudSettings.save(); }
+                else if (pressed>=MaceHelper.OPT && pressed<MaceHelper.OPT+MaceHelper.OPTIONS.length) { MaceHelper.options[pressed-MaceHelper.OPT]=!MaceHelper.options[pressed-MaceHelper.OPT]; HudSettings.save(); }
+                worldRevision++;
+            }
+            finish();
+            return false;
+        }
+        if (enchantHelper() && (pressed>=TrailPanel.RESET || pressed==ACCENT || pressed==COLOR)) {
+            if (hit(mx,my)==pressed) {
+                if (pressed==TrailPanel.RESET) { EnchantHelper.reset(); HudSettings.save(); }
+                else if (pressed>=EnchantHelper.OPT && pressed<EnchantHelper.OPT+EnchantHelper.OPTIONS.length) { EnchantHelper.options[pressed-EnchantHelper.OPT]=!EnchantHelper.options[pressed-EnchantHelper.OPT]; HudSettings.save(); }
+                else if (pressed>=EnchantHelper.CHIP && pressed<EnchantHelper.CHIP+EnchantHelper.ENCHANTS.length) { EnchantHelper.selected[pressed-EnchantHelper.CHIP]=!EnchantHelper.selected[pressed-EnchantHelper.CHIP]; HudSettings.save(); }
+                else if (pressed==ACCENT) { EnchantHelper.custom=-1; HudSettings.save(); }
+                else if (pressed==COLOR) { colorStop=0; pickColor=true; }
+                worldRevision++;
+            }
             finish();
             return false;
         }
@@ -734,6 +946,14 @@ final class TrackerDialog {
             HudSettings.save();
         }
     }
+    private void adjustFakePlayer(int direction) { if (FakePlayer.adjust(direction)) { worldRevision++; HudSettings.save(); } }
+    private void adjustFullbright(int direction) { if (Fullbright.adjust(direction)) { worldRevision++; HudSettings.save(); } }
+    private void adjustMotionBlur(int id,int direction) { if (MotionBlur.adjust(id,direction)) { worldRevision++; HudSettings.save(); } }
+    private void adjustZoomWidget(int id,int direction) { if (Zoom.adjust(id,direction)) { worldRevision++; HudSettings.save(); } }
+    private void adjustTargetEsp(int id,int direction) { if (TargetEsp.adjust(id,direction)) { worldRevision++; HudSettings.save(); } }
+    private void adjustSpawnerZone(int id,int direction) { if (SpawnerZone.adjust(id,direction)) { worldRevision++; HudSettings.save(); } }
+    private void adjustBeaconRange(int direction) { if (BeaconRange.adjust(direction)) { worldRevision++; HudSettings.save(); } }
+    private void adjustMaceHelper(int direction) { if (MaceHelper.adjust(direction)) { worldRevision++; HudSettings.save(); } }
     private void adjustUiSounds(int direction) {
         if (UiSounds.adjust(direction)) { worldRevision++; HudSettings.save(); UiSounds.play(UiSounds.Kind.CLICK); }
     }
@@ -792,6 +1012,14 @@ final class TrackerDialog {
             adjustOutline(hover,direction);
             return true;
         }
+        if (fakePlayer()) { if (hover==FakePlayer.TRACK || hover==FakePlayer.LESS || hover==FakePlayer.MORE) adjustFakePlayer(direction); return true; }
+        if (fullbright()) { if (hover==Fullbright.TRACK || hover==Fullbright.LESS || hover==Fullbright.MORE) adjustFullbright(direction); return true; }
+        if (motionBlur()) { if (MotionBlur.isTrack(hover) || hover>=MotionBlur.LESS) adjustMotionBlur(hover,direction); return true; }
+        if (zoomWidget()) { if (Zoom.isTrack(hover) || (hover>=Zoom.LESS && hover<Zoom.KEY)) adjustZoomWidget(hover,direction); return true; }
+        if (targetEsp()) { if (TargetEsp.isTrack(hover) || hover>=TargetEsp.LESS) adjustTargetEsp(hover,direction); return true; }
+        if (spawnerZone()) { if (SpawnerZone.isTrack(hover) || hover>=SpawnerZone.LESS) adjustSpawnerZone(hover,direction); return true; }
+        if (beaconRange()) { if (hover==BeaconRange.TRACK || hover==BeaconRange.LESS || hover==BeaconRange.MORE) adjustBeaconRange(direction); return true; }
+        if (maceHelper()) { if (hover==MaceHelper.TRACK || hover==MaceHelper.LESS || hover==MaceHelper.MORE) adjustMaceHelper(direction); return true; }
         if (uiSounds()) { if (hover==UiSounds.TRACK || hover==UiSounds.LESS || hover==UiSounds.MORE) adjustUiSounds(direction); return true; }
         if (widgets()) { if (hover>=WidgetsPanel.TRACK && hover<WidgetsPanel.JOIN) adjustWidgets(direction); return true; }
         if (nametag()) { if (hover>=NameTagHud.TRACK) adjustNameTag(hover,direction); return true; }

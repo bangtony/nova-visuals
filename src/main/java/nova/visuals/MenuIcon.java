@@ -13,7 +13,9 @@ enum MenuIcon {
     LOGO, TITLE, PING, GAUGE, PIN, SPEED, HEART, SWITCH, CORNER, DOT, RING, PULSE, HOTBAR, CHAT, WALK, SPEAKER, OPEN, CLOSE, TAB, CURSOR, SWITCH_OFF, STUDIO, TURNTABLE, FLIP,
     HOME, EYE, GEAR, WORLD, SEARCH, CROSS, SWAP, COPY, RINGS, SPIRAL, HEXAGRAM, BOARD,
     MUSIC, COVER, BARS, VIDEO, LINK, UNLINK,
-    ERASER, BUCKET, UNDO, REDO;
+    ERASER, BUCKET, UNDO, REDO,
+    FULLBRIGHT, MOTION_BLUR, TARGET_ESP, ZOOM, FREELOOK, FAKE_PLAYER,
+    SPAWNER, BEACON, MACE, ENCHANT;
 
     private volatile Sketch sketch;
     /** The parts of the symbol. IconMotion moves them in this order. */
@@ -974,6 +976,135 @@ enum MenuIcon {
                 g.lineTo(2,19);
                 g.closePath();
                 g.fillOval(15,6,3);
+            }
+            case FULLBRIGHT -> {
+                // Bulb outline + glowing filaments/rays (part 0 = bulb, part 1 = rays, part 2 = base)
+                g.moveTo(9,15.5);
+                g.curveTo(6.2,13.6,5.2,10.2,6.4,7.1);
+                g.curveTo(7.5,4.2,10.2,3,12,3);
+                g.curveTo(13.8,3,16.5,4.2,17.6,7.1);
+                g.curveTo(18.8,10.2,17.8,13.6,15,15.5);
+                g.lineTo(14.5,17.2);
+                g.lineTo(9.5,17.2);
+                g.closePath();
+                g.part();
+                g.drawLine(12,.8,12,1.6);
+                g.drawLine(3.2,4.4,4.2,5.4);
+                g.drawLine(20.8,4.4,19.8,5.4);
+                g.drawLine(1.8,10.5,3,10.5);
+                g.drawLine(22.2,10.5,21,10.5);
+                g.part();
+                g.drawLine(9.5,19.5,14.5,19.5);
+                g.drawLine(10.5,21.8,13.5,21.8);
+            }
+            case MOTION_BLUR -> {
+                // Moving circle with trailing speed arcs
+                g.drawOval(10.5,6.5,11,11);
+                g.part();
+                g.drawLine(2.2,8.5,8.2,8.5);
+                g.part();
+                g.drawLine(4.2,12,7.8,12);
+                g.part();
+                g.drawLine(2.2,15.5,8.2,15.5);
+            }
+            case TARGET_ESP -> {
+                // Corner brackets around an orbiting diamond reticle
+                g.moveTo(3,8); g.lineTo(3,3.5); g.quadTo(3,3,3.5,3); g.lineTo(8,3);
+                g.moveTo(16,3); g.lineTo(20.5,3); g.quadTo(21,3,21,3.5); g.lineTo(21,8);
+                g.moveTo(21,16); g.lineTo(21,20.5); g.quadTo(21,21,20.5,21); g.lineTo(16,21);
+                g.moveTo(8,21); g.lineTo(3.5,21); g.quadTo(3,21,3,20.5); g.lineTo(3,16);
+                g.part();
+                g.moveTo(12,7.4);
+                g.lineTo(16.6,12);
+                g.lineTo(12,16.6);
+                g.lineTo(7.4,12);
+                g.closePath();
+                g.part();
+                g.fillOval(10.7,10.7,2.6);
+            }
+            case ZOOM -> {
+                // Spyglass lens ring + inner zoom ring + handle
+                g.drawOval(3.2,3.2,13.2,13.2);
+                g.part();
+                g.drawOval(6.4,6.4,6.8,6.8);
+                g.part();
+                g.drawLine(14.6,14.6,20.8,20.8);
+            }
+            case FREELOOK -> {
+                // Free-orbiting curved arrow around an eye
+                g.moveTo(5.6,12);
+                g.curveTo(8.2,8.2,15.8,8.2,18.4,12);
+                g.curveTo(15.8,15.8,8.2,15.8,5.6,12);
+                g.closePath();
+                g.part();
+                g.drawOval(10.2,10.2,3.6,3.6);
+                g.part();
+                g.moveTo(3.5,7.5);
+                g.curveTo(6.5,2.2,17.5,2.2,20.5,7.5);
+                g.moveTo(18.6,4.2);
+                g.lineTo(20.6,7.6);
+                g.lineTo(16.8,7.9);
+            }
+            case FAKE_PLAYER -> {
+                // Dashed/ghost silhouette person with subtle plus marker
+                g.drawOval(7.2,3.2,7.6,7.6);
+                g.part();
+                g.moveTo(3.4,20.6);
+                g.curveTo(3.8,14.2,18.2,14.2,18.6,20.6);
+                g.part();
+                g.drawLine(19.6,4.8,19.6,9.8);
+                g.drawLine(17.1,7.3,22.1,7.3);
+            }
+            case SPAWNER -> {
+                // Cage bars + inner flame diamond
+                g.drawRoundRect(4,4,16,16,2.5);
+                g.part();
+                g.drawLine(9.3,4,9.3,20);
+                g.drawLine(14.7,4,14.7,20);
+                g.drawLine(4,12,20,12);
+                g.part();
+                g.moveTo(12,8.2);
+                g.lineTo(15.2,12);
+                g.lineTo(12,15.8);
+                g.lineTo(8.8,12);
+                g.closePath();
+            }
+            case BEACON -> {
+                // Pyramid base + crystal + rising light beam
+                g.moveTo(3,20.5); g.lineTo(6.5,14.5); g.lineTo(17.5,14.5); g.lineTo(21,20.5); g.closePath();
+                g.part();
+                g.drawRoundRect(8.5,8.5,7,6,1.2);
+                g.part();
+                g.drawLine(12,2.5,12,8.5);
+                g.drawLine(7.5,5,9.5,7);
+                g.drawLine(16.5,5,14.5,7);
+            }
+            case MACE -> {
+                // Diagonal heavy mace head + handle + impact arc
+                g.drawLine(4.5,19.5,12.5,11.5);
+                g.part();
+                g.moveTo(10.5,9.5);
+                g.lineTo(15,4.2);
+                g.lineTo(19.8,9);
+                g.lineTo(14.5,13.5);
+                g.closePath();
+                g.part();
+                g.drawLine(6.2,11.2,8.2,13.2);
+                g.drawLine(10.8,15.8,12.8,17.8);
+            }
+            case ENCHANT -> {
+                // Open book + floating sparkle star
+                g.moveTo(12,8.2);
+                g.curveTo(9.2,6.4,5.4,6.4,3,7.8);
+                g.lineTo(3,19);
+                g.curveTo(5.4,17.6,9.2,17.6,12,19.4);
+                g.curveTo(14.8,17.6,18.6,17.6,21,19);
+                g.lineTo(21,7.8);
+                g.curveTo(18.6,6.4,14.8,6.4,12,8.2);
+                g.drawLine(12,8.2,12,19.4);
+                g.part();
+                g.drawLine(12,2.2,12,5.6);
+                g.drawLine(10.3,3.9,13.7,3.9);
             }
         }
     }

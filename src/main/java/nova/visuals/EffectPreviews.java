@@ -54,9 +54,12 @@ public final class EffectPreviews {
     private ShatterRenderer.Preview glass;
     private PearlRenderer.Preview pearls;
     private final Matrix4f[] clips={new Matrix4f(),new Matrix4f(),new Matrix4f()};
+    private final Matrix4f[] targetProjs={new Matrix4f(),new Matrix4f(),new Matrix4f(),new Matrix4f(),new Matrix4f(),new Matrix4f()};
+    private final Matrix4f[] targetViews={new Matrix4f(),new Matrix4f(),new Matrix4f(),new Matrix4f(),new Matrix4f(),new Matrix4f()};
+    private final Vector3f[] targetOffsets={new Vector3f(),new Vector3f(),new Vector3f(),new Vector3f(),new Vector3f(),new Vector3f()};
     private final com.mojang.renderpearl.api.buffers.GpuBufferSlice[] projections=new com.mojang.renderpearl.api.buffers.GpuBufferSlice[3];
     private PlayerTrails.Gallery trails;
-    private boolean pending,showAuras,showPulses,showStars,showGlass,showPearls,showPerson,showWings;
+    private boolean pending,showAuras,showPulses,showStars,showGlass,showPearls,showTargetEsp,showPerson,showWings;
     private long previous;
     private double phase;
     private long lastUse;
@@ -79,9 +82,10 @@ public final class EffectPreviews {
         atlas.showStars=panel.constellations();
         atlas.showGlass=panel.shatter();
         atlas.showPearls=panel.pearl();
+        atlas.showTargetEsp=panel.targetEsp();
         atlas.showPerson=atlas.showWings=false;
-        boolean tall=atlas.showAuras || atlas.showPulses || atlas.showStars || atlas.showGlass || atlas.showPearls;
-        atlas.hover=panel.hover-TrailPanel.STYLE;
+        boolean tall=atlas.showAuras || atlas.showPulses || atlas.showStars || atlas.showGlass || atlas.showPearls || atlas.showTargetEsp;
+        atlas.hover=atlas.showTargetEsp?panel.hover-TargetEsp.MODE:panel.hover-TrailPanel.STYLE;
         atlas.pending=true;
         var gui=Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState;
         var pose=new Matrix3x2f(g.pose());
@@ -137,7 +141,7 @@ public final class EffectPreviews {
     /** Your own model on the stage of the name tag, down to the belt. The lower edge is at y. */
     static void person(GuiGraphicsExtractor g,int x,int y,int alpha) {
         if(atlas==null) atlas=new EffectPreviews();
-        atlas.showAuras=atlas.showPulses=atlas.showStars=atlas.showGlass=atlas.showPearls=false;
+        atlas.showAuras=atlas.showPulses=atlas.showStars=atlas.showGlass=atlas.showPearls=atlas.showTargetEsp=false;
         atlas.showPerson=true;
         atlas.showWings=false;
         atlas.hover=-1;
@@ -151,7 +155,7 @@ public final class EffectPreviews {
     /** Your own model with each kind of wings in the tiles of their window, seen from behind. */
     static void wings(GuiGraphicsExtractor g,int over,int alpha,boolean light) {
         if(atlas==null) atlas=new EffectPreviews();
-        atlas.showAuras=atlas.showPulses=atlas.showStars=atlas.showGlass=atlas.showPearls=atlas.showPerson=false;
+        atlas.showAuras=atlas.showPulses=atlas.showStars=atlas.showGlass=atlas.showPearls=atlas.showTargetEsp=atlas.showPerson=false;
         atlas.showWings=true;
         atlas.pending=true;
         atlas.hover=over;
@@ -176,7 +180,7 @@ public final class EffectPreviews {
     }
 
     private int count() {
-        return showPerson?1:showPearls?PearlHelper.STYLES.length:showGlass?Shatter.STYLES.length:showStars?Constellations.STYLES.length:showPulses?JumpPulse.STYLES.length:showAuras?AuraPanel.count(auraPage):Trails.STYLES.length;
+        return showPerson?1:showTargetEsp?TargetEsp.MODES.length:showPearls?PearlHelper.STYLES.length:showGlass?Shatter.STYLES.length:showStars?Constellations.STYLES.length:showPulses?JumpPulse.STYLES.length:showAuras?AuraPanel.count(auraPage):Trails.STYLES.length;
     }
     /** One aura on the whole atlas. */
     private boolean hero() { return showAuras && AuraPanel.count(auraPage)==1; }
@@ -186,8 +190,8 @@ public final class EffectPreviews {
         double dt=Math.clamp((now-previous)*1e-9,0.,.075);
         previous=now;
         if(showWings) { renderWings(dt); return; }
-        boolean tall=showPerson || showAuras || showPulses || showStars || showGlass || showPearls;
-        phase+=dt*.01*(showPerson?0:showPearls?PearlHelper.Param.SPEED.value:showGlass?Shatter.Param.SPEED.value:showStars?Constellations.Param.SPEED.value:showPulses?JumpPulse.Param.SPEED.value:showAuras?Auras.Param.SPEED.value:Trails.Param.SPEED.get());
+        boolean tall=showPerson || showAuras || showPulses || showStars || showGlass || showPearls || showTargetEsp;
+        phase+=dt*(showTargetEsp?1.0:.01*(showPerson?0:showPearls?PearlHelper.Param.SPEED.value:showGlass?Shatter.Param.SPEED.value:showStars?Constellations.Param.SPEED.value:showPulses?JumpPulse.Param.SPEED.value:showAuras?Auras.Param.SPEED.value:Trails.Param.SPEED.get()));
         var mc=Minecraft.getInstance();
         var skin=mc.player==null?DefaultPlayerSkin.get(mc.getGameProfile()):mc.player.getSkin();
         if(!tall) {
@@ -214,6 +218,18 @@ public final class EffectPreviews {
         int count=count(),first=showAuras?AuraPanel.first(auraPage):0;
         var uniforms=RenderSystem.getDynamicUniforms();
         for(int i=0;i<count;i++) focus[i]+=((hover==first+i?1f:0f)-focus[i])*(float)(1.-Math.exp(-dt*10.));
+        if(showTargetEsp) {
+            for(int i=0;i<count;i++) {
+                int tx=(i%3)*cell,ty=(i/3)*height;
+                float tZoom=(1+.04f*focus[i])/2.95f;
+                float sx=cell*tZoom,sy=height*CARD_W*tZoom/AURA_H;
+                targetProjs[i].identity().m00(2*sx/W).m11(2*sy/H).m22(.08f)
+                        .m30((2f*tx+cell)/W-1).m31((2f*ty+height)/H-1).m32(.88f);
+                targetViews[i].rotationX(.20f).rotateY(-.36f+.52f*focus[i]);
+                targetOffsets[i].set(0,0,-5).mulTransposeDirection(targetViews[i]).add(0,-.96f,0);
+            }
+            TargetEsp.preparePreviews(targetProjs,targetViews,targetOffsets,phase);
+        }
         try(var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                 ()->"Nova effect previews",target.getColorTextureView(),TRANSPARENT,
                 target.getDepthTextureView(),OptionalDouble.of(0.))) {
@@ -221,7 +237,7 @@ public final class EffectPreviews {
                 int x=(i%3)*cell,y=(i/3)*height;
                 pass.enableScissor(x,y,cell,height);
                 float auraScale=showAuras?PlayerAuras.scale(first+i):1f;
-                float size=showPerson?1.66f:showPearls?PearlRenderer.Preview.SIZE:showGlass?3.5f:showStars?4.3f:showPulses?1.92f:showAuras?2.83f*Math.max(1f,auraScale):trails.viewWidth(i);
+                float size=showPerson?1.66f:showTargetEsp?2.95f:showPearls?PearlRenderer.Preview.SIZE:showGlass?3.5f:showStars?4.3f:showPulses?1.92f:showAuras?2.83f*Math.max(1f,auraScale):trails.viewWidth(i);
                 // A shard carries the picture of a body that stood still, so this gallery does not zoom.
                 float zoom=(showGlass?1:1+.04f*focus[i])/size;
                 // Account for the atlas-to-card aspect ratio. One block must
@@ -263,6 +279,11 @@ public final class EffectPreviews {
                 } else if(showPulses) {
                     view.rotationX(.78f+.12f*focus[i]).rotateY(-.47f);
                     pulses.preview(pass,i,view,phase+.38+.10*(i%3));
+                } else if(showTargetEsp) {
+                    view.set(targetViews[i]);
+                    offset.set(targetOffsets[i]);
+                    avatar(pass,skin,(float)phase);
+                    TargetEsp.drawPreview(pass,i);
                 } else if(showAuras) {
                     view.rotationX(first+i==2?.40f:hero?.12f:.23f).rotateY(-.44f+.63f*focus[i]);
                     float center=hero?1.22f*Math.max(1f,auraScale):Math.max(1f,auraScale+PlayerAuras.lift(first+i,auraScale));
@@ -333,6 +354,7 @@ public final class EffectPreviews {
         if(atlas.stars!=null) atlas.stars.close();
         if(atlas.glass!=null) atlas.glass.close();
         if(atlas.pearls!=null) atlas.pearls.close();
+        TargetEsp.releasePreviews();
         for(var halo:atlas.halos) halo.close();
         atlas.target.destroyBuffers();
         atlas=null;

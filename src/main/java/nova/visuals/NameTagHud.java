@@ -7,6 +7,7 @@ import java.util.Properties;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.renderer.entity.state.AvatarRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
@@ -54,6 +55,14 @@ public final class NameTagHud {
 
     static int rowY(int i) { return 532+64*i; }
     static boolean isTrack(int id) { return id>=TRACK && id<TRACK+LABELS.length; }
+
+    static boolean hidesVanilla(AvatarRenderState state) {
+        if (!enabled || state==null) return false;
+        var mc=Minecraft.getInstance();
+        if (mc.player==null) return false;
+        if (state.id==mc.player.getId()) return chips[0];
+        return chips[1] && !state.isDiscrete;
+    }
 
     public static void projection(Matrix4f matrix) {
         if (!enabled) return;
