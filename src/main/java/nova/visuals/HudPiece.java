@@ -28,10 +28,28 @@ abstract class HudPiece {
     abstract float y(int w,int h);
     /** The settings of the widget get this place. */
     abstract void place(double x,double y,int w,int h);
+    // A screen pin owns only its axis. The other coordinate stays a fraction of the screen.
+    static final int LEFT=1,RIGHT=2,TOP=4,BOTTOM=8;
+    int pins;
+    boolean atTop() { return (pins&TOP)!=0; }
+
+    final int edge(double middle,double half,double end,double unit,int low,int high) {
+        if (middle<=half+unit*((pins&low)!=0?19:8)) return low;
+        if (middle>=end-half-unit*((pins&high)!=0?19:8)) return high;
+        return 0;
+    }
+    // Only a group root moves by hand. It can still have a link if its parent is hidden.
+    final void unhook() { if (HudLinks.of(id)!=null) HudLinks.free(id); }
+
     /** The same by hand: it stays on the screen, and a stack can take hold of the edge. */
     void move(double x,double y,int w,int h) {
-        place(x,y,w,h);
-        place(x(w,h),y(w,h),w,h);
+        float unit=EnemyHud.unit(w,h);
+        int row=typing();
+        unhook();
+        pins=edge(x,wide(w,h)*.5,w,unit,LEFT,RIGHT)
+                |edge(y,high(w,h)*.5,h-row-(row>0?17*unit:0),unit,TOP,BOTTOM);
+        // Save the extreme itself. Even when the card resizes it will clamp flush to that edge.
+        place((pins&LEFT)!=0?0:(pins&RIGHT)!=0?w:x,atTop()?0:(pins&BOTTOM)!=0?h:y,w,h);
     }
 
     /** The row in which one types. Nothing may stand on it while the chat is open. */
@@ -150,7 +168,7 @@ abstract class HudPiece {
         }
         @Override void place(double x,double y,int w,int h) {
             x/=w;
-            y=(y+tab()*.5*scale(w,h))/h;
+            y=atTop()?0:(pins&BOTTOM)!=0?1:(y+tab()*.5*scale(w,h))/h;
             switch(widget) {
                 case WATERMARK -> WatermarkHud.position(x,y);
                 case MEDIA -> MediaHud.position(x,y,w,h);
@@ -198,13 +216,14 @@ abstract class HudPiece {
             }
         }
         @Override void move(double x,double y,int w,int h) {
+            unhook();
             float half=high(w,h)*.5f,unit=EnemyHud.unit(w,h),bottom=Math.max(0,h-typing()-2*half);
             double raw=y-half;
             // A wider release zone avoids rapidly toggling while following an edge.
             Dock before=dock(),dock=raw<=(before==Dock.TOP?32:12)*unit?Dock.TOP:bottom-raw<=(before==Dock.BOTTOM?32:12)*unit?Dock.BOTTOM:Dock.FREE;
             double middle=(Math.clamp(raw,0,bottom)+half)/h;
-            set(x/w,middle,dock);
-            set(x(w,h)/w,middle,dock);
+            int side=edge(x,wide(w,h)*.5,w,unit,LEFT,RIGHT);
+            set(side==LEFT?0:side==RIGHT?1:x/w,middle,dock);
         }
     }
 }

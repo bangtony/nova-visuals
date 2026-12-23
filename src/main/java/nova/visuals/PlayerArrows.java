@@ -16,7 +16,7 @@ import org.joml.Matrix3x2f;
 public final class PlayerArrows {
     private static final class Marker {
         final ArrowMotion motion=new ArrowMotion();
-        double bearing,angle,offset,elevation,range;
+        double bearing,angle,offset,elevation,range,alpha;
         long seen;
         int lane;
     }
@@ -51,14 +51,23 @@ public final class PlayerArrows {
         var origin=camera.position();
         float partial=delta.getGameTimeDeltaPartialTick(false);
         boolean volume=ArrowPanel.volume;
-        double playerY=mc.player.getPosition(partial).y;
+        var self=mc.player.getPosition(partial);
+        double playerY=self.y;
+        int near=ArrowPanel.Param.NEAR.value,far=ArrowPanel.Param.FAR.value;
+        boolean limited=near>0 || far<ArrowPanel.Param.FAR.max;
         for (var player:level.players()) {
             if (player==mc.player || player.isRemoved() || !player.isAlive()
                     || player.isSpectator() || player.isInvisibleTo(mc.player)) continue;
             var point=player.getPosition(partial);
             double dx=point.x-origin.x,dz=point.z-origin.z;
             if (dx*dx+dz*dz<.0025 && (!volume || Math.abs(point.y-playerY)<.05)) continue;
+            double alpha=limited?ArrowMotion.distanceAlpha(self.distanceTo(point),near,far):1;
+            if (alpha<=0) {
+                markers.remove(player.getUUID());
+                continue;
+            }
             var marker=markers.computeIfAbsent(player.getUUID(),id->new Marker());
+            marker.alpha=alpha;
             if (dx*dx+dz*dz>=.0025) marker.bearing=ArrowMotion.bearing(dx,dz,0);
             else if (marker.seen==0) marker.bearing=Math.toRadians(camera.yRot())+(point.y>playerY?0:Math.PI);
             double dy=point.y-playerY, distance=Math.sqrt(dx*dx+dz*dz+dy*dy);
@@ -76,7 +85,7 @@ public final class PlayerArrows {
         var iterator=markers.values().iterator();
         while (iterator.hasNext()) {
             Marker marker=iterator.next();
-            double fade=marker.motion.fade(marker.seen==now,dt);
+            double fade=marker.motion.fade(marker.seen==now,dt)*marker.alpha;
             if (fade==0 && marker.seen!=now) { iterator.remove(); continue; }
             double targetAngle=Math.IEEEremainder(marker.bearing-Math.toRadians(camera.yRot()),Math.TAU);
             marker.angle=marker.motion.follow(targetAngle,dt,ArrowPanel.Param.FOLLOW.value);

@@ -132,7 +132,7 @@ final class MediaFeed {
                 }
             }
             if (!fresh && at-changed<PATIENCE && !best.sameTrack(shown==null?null:shown.session())) return shown;
-            return shown=new Track(best,cover,at);
+            return shown=new Track(best,cover,best.sampledAt());
         } catch(MediaSystem.Failure | RuntimeException e) {
             // A player or the service of Windows has just ended. Begin anew, but not all the time.
             system.close();

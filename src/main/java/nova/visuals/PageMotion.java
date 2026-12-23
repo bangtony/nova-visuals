@@ -76,7 +76,7 @@ final class PageMotion {
     }
 
     static boolean list(int page) {
-        return page==Menu.VISUALS || page==Menu.SETTINGS || Menu.widgetPage(page);
+        return page==Menu.SETTINGS || Menu.widgetPage(page);
     }
 
     void settled(int page) {

@@ -23,13 +23,24 @@ import org.joml.Matrix3x2f;
  */
 final class MediaHud {
     static final double DEFAULT_X=.5,DEFAULT_Y=.045;
-    static final String[] CHIPS={"Cover","Artist","Bars","Any video"};
-    static final MenuIcon[] ICONS={MenuIcon.COVER,MenuIcon.PERSON,MenuIcon.BARS,MenuIcon.VIDEO};
-    static final int COVER=0,ARTIST=1,BARS=2,ANY=3;
-    static final int STAGE_H=176,TILE_Y=350,SIZE_Y=462,DIALOG_H=644,CHIP=7600;
+    static final String[] CHIPS={"Cover","Artist","Bars","Any video","Top notch","Online · LRCLIB","Compact"};
+    static final MenuIcon[] ICONS={MenuIcon.COVER,MenuIcon.PERSON,MenuIcon.BARS,MenuIcon.VIDEO,MenuIcon.PIN,MenuIcon.MUSIC,MenuIcon.CORNER};
+    static final int COVER=0,ARTIST=1,BARS=2,ANY=3,NOTCH=4,ONLINE=5,COMPACT=6;
+    static final int STAGE_H=176,TILE_Y=350,NOTCH_Y=446,DELAY_Y=558,SIZE_Y=662,DIALOG_H=844,CHIP=7600;
+
+    static final int DELAY=7670,EARLIER=7671,LATER=7672,LIMIT=100;
+    // Signed 50 ms steps. Positive delays the text, never the audio or the seek bar.
+    static int delay;
+    static boolean setDelay(int steps) {
+        int value=Math.clamp(steps,-LIMIT,LIMIT);
+        if (value==delay) return false;
+        delay=value;
+        return true;
+    }
+    static double lyricTime(double seconds) { return seconds-delay/20.; }
 
     static volatile boolean enabled;
-    static final boolean[] chips={true,true,true,false};
+    static final boolean[] chips={true,true,true,false,true,false,false};
     static volatile int size=100;
     static volatile double x=DEFAULT_X,y=DEFAULT_Y;
 
@@ -38,12 +49,20 @@ final class MediaHud {
     // Settings.
 
     static int hit(double px,double py) {
-        int i=Menu.optionAt(px,py,TILE_Y,CHIPS.length);
+        int i=Menu.optionAt(px,py,NOTCH_Y,CHIPS.length-NOTCH);
+        if (i>=0) return CHIP+NOTCH+i;
+        i=Menu.optionAt(px,py,TILE_Y,NOTCH);
         return i>=0?CHIP+i:-1;
     }
+    static void toggle(int index) {
+        chips[index]^=true;
+        if (index==COMPACT && chips[COMPACT]) chips[NOTCH]=true;
+        if (index==NOTCH && !chips[NOTCH]) chips[COMPACT]=false;
+    }
     static void reset() {
-        for (int i=0;i<chips.length;i++) chips[i]=i!=ANY;
+        for (int i=0;i<chips.length;i++) chips[i]=i!=ANY && i!=ONLINE && i!=COMPACT;
         size=100;
+        delay=0;
         home();
     }
     /** Back to the upper edge. */
@@ -60,7 +79,10 @@ final class MediaHud {
     }
     static void load(Properties p) {
         enabled=Boolean.parseBoolean(p.getProperty("mediaPlayer","false"));
-        for (int i=0;i<chips.length;i++) chips[i]=Boolean.parseBoolean(p.getProperty("mediaPlayer.chip"+i,Boolean.toString(i!=ANY)));
+        for (int i=0;i<chips.length;i++) chips[i]=Boolean.parseBoolean(p.getProperty("mediaPlayer.chip"+i,Boolean.toString(i!=ANY && i!=ONLINE && i!=COMPACT)));
+        if (!chips[NOTCH]) chips[COMPACT]=false;
+        try { setDelay(Integer.parseInt(p.getProperty("mediaPlayer.lyricsDelayMs","0"))/50); }
+        catch (NumberFormatException ignored) { delay=0; }
         try {
             size(Integer.parseInt(p.getProperty("mediaPlayer.size","100")));
             place(Double.parseDouble(p.getProperty("mediaPlayer.x",Double.toString(DEFAULT_X))),
@@ -73,6 +95,7 @@ final class MediaHud {
     static void save(Properties p) {
         p.setProperty("mediaPlayer",Boolean.toString(enabled));
         for (int i=0;i<chips.length;i++) p.setProperty("mediaPlayer.chip"+i,Boolean.toString(chips[i]));
+        p.setProperty("mediaPlayer.lyricsDelayMs",Integer.toString(delay*50));
         p.setProperty("mediaPlayer.size",Integer.toString(size));
         p.setProperty("mediaPlayer.x",Double.toString(x));
         p.setProperty("mediaPlayer.y",Double.toString(y));
@@ -81,6 +104,15 @@ final class MediaHud {
     // The card on the screen.
 
     private static Card live,sample;
+    static boolean docked() { return chips[NOTCH] && HudPiece.MEDIA.atTop(); }
+    private static final TimedLyrics.Song DEMO=new TimedLyrics.Song(new TimedLyrics.Line[]{
+        new TimedLyrics.Line(0,"City lights are fading"),
+        new TimedLyrics.Line(2.6,"We follow the moon"),
+        new TimedLyrics.Line(5.2,"Over the skyline"),
+        new TimedLyrics.Line(7.8,"The night hums in blue"),
+        new TimedLyrics.Line(10.4,"City lights are fading"),
+        new TimedLyrics.Line(13,"We follow the moon")
+    },178);
     /** A paused track stays this long, so that one can go on with it. */
     private static final long REST=10_000_000_000L;
     private static long played;
@@ -105,7 +137,7 @@ final class MediaHud {
             played=now-REST;
         }
         if (track!=null && track.session().playing()) played=now;
-        live.show(track!=null && (chat || now-played<REST)?track:null);
+        live.show(track!=null && (chat || docked() || now-played<REST)?track:null);
         if (screen instanceof NovaScreen || screen instanceof EnemyEditor) return;
         live.advance(anchorY(w,h),chat,h);
         live.advanced=true;
@@ -139,7 +171,7 @@ final class MediaHud {
     static float scale(int w,int h) { return EnemyHud.unit(w,h)*size/100f; }
     private static float anchorY(int w,int h) {
         float s=scale(w,h),middle=(float)(y*h);
-        if (x==DEFAULT_X && y==DEFAULT_Y && WatermarkHud.enabled) {
+        if (HudPiece.MEDIA.pins==0 && x==DEFAULT_X && y==DEFAULT_Y && WatermarkHud.enabled) {
             // Until it gets a place of its own, it makes room for the watermark.
             float ws=WatermarkHud.scale(w,h),wx=WatermarkHud.centerX(w,h),wy=WatermarkHud.centerY(w,h),room=(WatermarkHud.H*ws+Card.LOW*s)*.5f+8*s;
             if (Math.abs(wx-w*.5f)<WatermarkHud.panelWidth()*.5f*ws+Card.WIDE*.5f*s && Math.abs(wy-middle)<room) middle=wy+room;
@@ -169,7 +201,7 @@ final class MediaHud {
     }
     static float centerX(int w,int h) {
         var card=current();
-        return card==null?(float)(x*w):card.middle((float)(x*w),scale(w,h),w);
+        return Card.middle((float)(x*w),scale(w,h),w,card==null?Card.WIDE:card.width);
     }
     static float centerY(int w,int h) {
         var card=current();
@@ -177,7 +209,7 @@ final class MediaHud {
     }
     static void position(double cx,double cy,int w,int h) {
         var card=current();
-        place(cx,cy-(card==null?0:card.shift()*scale(w,h)/h));
+        place(cx,(HudPiece.MEDIA.pins&(HudPiece.TOP|HudPiece.BOTTOM))!=0?cy:cy-(card==null?0:card.shift()*scale(w,h)/h));
     }
 
     // The buttons, while the chat is open.
@@ -203,7 +235,7 @@ final class MediaHud {
     private static MediaFeed.Track example() {
         long now=System.nanoTime();
         if (example==null || now-example.at()>150_000_000_000L) {
-            var session=new MediaSystem.Session("","Midnight Drive","Nova","",MediaSystem.MUSIC,true,false,42,0,214,1,1,true,true,true);
+            var session=new MediaSystem.Session("","Midnight Drive","Nova","",MediaSystem.MUSIC,true,false,42,0,now,214,1,1,true,true,true);
             example=new MediaFeed.Track(session,new MediaFeed.Cover(picture(),1),now);
         }
         return example;
@@ -219,7 +251,9 @@ final class MediaHud {
         card.show(track!=null?track:example());
         double round=System.nanoTime()*1e-9%7.6;
         float s=Math.min(1.35f*size/100f,Math.min(640f/Card.WIDE,(STAGE_H-28f)/Card.HIGH));
-        card.draw(g,TrackerDialog.W*.5f,Menu.STAGE_Y+STAGE_H*.5f-card.shift()*s,s,round>3.4,opacity,0);
+        if (chips[NOTCH] && !chips[COMPACT]) s=Math.min(s,Math.min(632f/(Card.DOCK_W+42),(STAGE_H-12f)/Card.DOCK_H));
+        float center=chips[NOTCH]?Menu.STAGE_Y+Card.LOW*.5f*s:Menu.STAGE_Y+STAGE_H*.5f-card.shift()*s;
+        card.draw(g,TrackerDialog.W*.5f,center,s,round>3.4,opacity,0);
     }
     static void releasePreview() {
         if (sample!=null) sample.release();
@@ -230,6 +264,7 @@ final class MediaHud {
     static void resetRender() {
         if (live!=null) live.release();
         live=null;
+        TimedLyrics.clear();
         MediaFeed.stop();
     }
 
@@ -280,11 +315,12 @@ final class MediaHud {
             g.fill(frame);
             return 1;
         }
-        /** Returns the length of the line. */
+        /** Remember the split too, so that the notch can stack the same artwork in two lines. */
         private static int paint(Graphics2D g,Line line) {
             double at=2+write(g,line.title,true,2,HudPaint.ink(line.light),line.artist.isEmpty()?TEXT_W-6:TEXT_W*.62);
+            int split=(int)Math.ceil(at)+2;
             if (!line.artist.isEmpty()) at+=11+write(g,line.artist,false,at+11,HudPaint.dim(line.light),TEXT_W-4-at-11);
-            return (int)Math.ceil(at)+2;
+            return split<<16 | ((int)Math.ceil(at)+2);
         }
         private static double write(Graphics2D g,String text,boolean strong,double x,int ink,double room) {
             var any=new Font(Font.SANS_SERIF,strong?Font.BOLD:Font.PLAIN,18);
@@ -354,7 +390,13 @@ final class MediaHud {
     }
 
     private static final class Card {
-        static final int LOW=44,HIGH=116,WIDE=372;
+        static final int LOW=44,HIGH=116,WIDE=372,DOCK_W=500,DOCK_H=132;
+        private static final float[] DOCK_KEYS={73,116,159};
+        private boolean notch;
+        private TimedLyrics.Song lyrics;
+        private LyricStrip strip;
+        private float[] keys() { return lyrics==null?KEYS:DOCK_KEYS; }
+        private float buttonY(float seekY) { return lyrics==null?seekY:79; }
         static final int NOTHING=-1,PREVIOUS=0,TOGGLE=1,NEXT=2,LINE=3;
         private static final int TEXT_ROOM=240,ROW=30;
         private static final float[] KEYS={290,318,346};
@@ -367,7 +409,7 @@ final class MediaHud {
         private long last;
         private final Glide shown=new Glide(),open=new Glide(),side=new Glide(),wide=new Glide();
         float width=WIDE,height=LOW;
-        private double swap=1,energy,beat,play,position;
+        private double swap=1,energy,beat,play,position,lyricPosition;
         private final double[] grown=new double[4];
         private final Quads pen=new Quads();
         // Where it was drawn, for the cursor.
@@ -402,7 +444,7 @@ final class MediaHud {
         boolean visible() { return shown.at>.01; }
         /** How far its middle is from the place, in its own units. */
         float shift() { return (float)side.at*(height-LOW)*.5f; }
-        float middle(float cx,float s,int w) {
+        static float middle(float cx,float s,int w,float width) {
             float pad=(width*.5f+HudLinks.margin(HudPiece.MEDIA,12))*s;
             return Math.clamp(cx,pad,Math.max(pad,w-pad));
         }
@@ -437,17 +479,35 @@ final class MediaHud {
             // Down from the upper half of the screen, up from the lower one.
             way=screen==0 || cy<screen*.5f?1:-1;
             int grows=screen==0?way:HudLinks.grows(HudPiece.MEDIA.id,way);
-            if (begin) side.set(grows);
+            notch=screen==0?chips[NOTCH]:docked();
+            if (begin || notch || screen!=0 && (HudPiece.MEDIA.pins&(HudPiece.TOP|HudPiece.BOTTOM))!=0) side.set(grows);
             side.go(grows,dt,14);
             shown.go(track!=null && ready?1:0,dt,screen==0?40:13);
-            open.go(unfold && track!=null && shown.at>.5?1:0,dt,13);
+            // A compact pin still opens its controls in chat. Keep the preview in the selected mode.
+            boolean expanded=notch && !chips[COMPACT];
+            if (expanded) open.set(1);
+            else open.go((screen!=0 || !notch) && unfold && track!=null && shown.at>.5?1:0,dt,13);
             if (!ready) return;
             float e=(float)Math.clamp(open.at,0,1);
-            wanted=Math.min(front.text.result()*.95,TEXT_ROOM);
+            wanted=Math.min((front.text.result()&0xffff)*.95,TEXT_ROOM);
             if (begin || shown.at<.05) wide.set(wanted);
             wide.go(wanted,dt,14);
             width=mix((float)(textAt(e)+wide.at+(chips[BARS]?14:16)+rightRoom(e)),WIDE,e);
             height=mix(LOW,HIGH,e);
+            if (expanded && track!=null) lyrics=!front.shows(track)?null:track==example?DEMO:TimedLyrics.get(track,chips[ONLINE]);
+            else if (!expanded) lyrics=null;
+            // Sample once. Layout, highlighting and the displayed time must agree even after a short seek.
+            if (track!=null) position=position(now);
+            if (lyrics!=null) {
+                if (strip==null) strip=new LyricStrip();
+                lyricPosition=lyricTime(position);
+                if (lyrics==DEMO) lyricPosition=lyricPosition%10.4+2.6;
+                width=DOCK_W-LyricStrip.W+strip.fit(lyrics,lyricPosition,dt);
+                height=DOCK_H;
+            } else if (strip!=null) {
+                strip.release();
+                strip=null;
+            }
         }
         private static float coverSize(float e) { return chips[COVER]?mix(30,46,e):0; }
         private static float textAt(float e) { return chips[COVER]?mix(7,13,e)+coverSize(e)+mix(11,14,e):17; }
@@ -468,14 +528,21 @@ final class MediaHud {
             float e=(float)Math.clamp(open.at,0,1),cover=coverSize(e),edge=mix(7,13,e),line=mix(LOW*.5f,36,e);
             float text=textAt(e),zoom=mix(.95f,1.06f,e);
             float bars=chips[BARS]?mix(21,29,e):0,right=rightRoom(e),gap=chips[BARS]?14:16;
-            float room=width-text-gap-right;
+            float body=lyrics==null?width:232;
+            if (lyrics!=null) {
+                bars*=.78f;
+                right=chips[BARS]?bars+10:0;
+                gap=10;
+                zoom=.88f;
+            }
+            float room=body-text-gap-right;
 
             // It slides in from its edge of the screen and leaves the same way.
             double v=Math.clamp(shown.at,0,1),strength=v*opacity;
             unit=s*(float)(.94+.06*v);
-            left=(screen==0?cx:middle(cx,s,g.guiWidth()))-width*.5f*unit;
+            left=(screen==0?cx:middle(cx,s,g.guiWidth(),width))-width*.5f*unit;
             top=cy+shift()*s-(float)(way*26*(1-v))*s-height*.5f*unit;
-            unfolded=e>.6f;
+            unfolded=e>.6f && (screen==0 || chat);
 
             var pose=g.pose();
             pose.pushMatrix();
@@ -484,7 +551,7 @@ final class MediaHud {
             left=pose.m20();
             top=pose.m21();
             g.nextStratum();
-            TrackerGlass.media(pose,Math.round(width),Math.round(height),v==1 && opacity==1 && (open.at==0 || open.at==1) && wide.at==wanted,strength);
+            TrackerGlass.media(pose,Math.round(width),Math.round(height),notch,v==1 && opacity==1 && (open.at==0 || open.at==1) && wide.at==wanted,strength);
             g.nextStratum();
             boolean two=swap<1 && back!=null;
             if (chips[COVER]) {
@@ -497,16 +564,17 @@ final class MediaHud {
             line(pose,front,text+12*(float)(1-comes),line,room,zoom,strength*comes,now);
 
             pen.clear();
-            if (chips[BARS]) equalizer(width-right,line,bars,mix(16,25,e),accent);
+            if (chips[BARS]) equalizer(body-right,line,bars,mix(16,25,e),accent);
             double row=smooth((e-.42)/.58);
             if (track!=null) {
-                double told=position(now);
-                // A small correction only slows the clock down, so that no second comes twice.
-                position=on && held!=LINE && told<position && position-told<.7?position+dt*.5:told;
                 fill.go(track.length()>0?position/track.length():0,dt,held==LINE?70:26);
                 if (begin || open.at==0) fill.set(track.length()>0?position/track.length():0);
             }
-            if (row>0) controls(dt,height-ROW+(float)(7*(1-row)),row,HudPaint.ink(light),HudPaint.dim(light),accent);
+            if (lyrics!=null) {
+                strip.draw(pose,lyrics,lyricPosition,dt,HudPaint.ink(light),strength*comes);
+                capsule(231,16,232,height-16,Quads.fade(HudPaint.ink(light),.15));
+            }
+            if (row>0) controls(dt,seekY()+(float)(7*(1-row)),row,HudPaint.ink(light),HudPaint.dim(light),accent);
             Quads.draw(pen.shape(),parts.picture.setup(),pose,0,0,Math.round(width)+1,Math.round(height)+1,strength);
             pose.popMatrix();
         }
@@ -549,15 +617,27 @@ final class MediaHud {
         }
 
         /** The name and the artist. What does not fit glides past, slowly there and back, with soft ends. */
-        private static void line(Matrix3x2f pose,Page page,float x,float cy,float room,float zoom,double opacity,long now) {
+        private void line(Matrix3x2f pose,Page page,float x,float cy,float room,float zoom,double opacity,long now) {
             if (opacity<=0 || room<=1) return;
-            float length=page.text.result(),shown=Math.min(length,room/zoom),far=length-shown,offset=0;
+            int layout=page.text.result(),total=layout&0xffff,title=layout>>>16;
+            boolean stack=lyrics!=null && title<total;
+            if (lyrics!=null && title>0) zoom=Math.clamp(room/title,.80f,zoom);
+            if (stack) {
+                float artist=title+7;
+                // Keep a short name steady even if the other line scrolls.
+                marquee(pose,page,x,cy+11,room,.78f,opacity,now,artist,total-artist);
+            }
+            marquee(pose,page,x,stack?cy-10:cy,room,zoom,opacity,now,0,stack?title:total);
+        }
+        private static void marquee(Matrix3x2f pose,Page page,float x,float cy,float room,float zoom,double opacity,long now,float start,float length) {
+            float shown=Math.min(length,room/zoom),far=length-shown,offset=0;
             if (far>1) {
                 if (page.begin<0) page.begin=now*1e-9;
                 double way=far/30.,t=(now*1e-9-page.begin)%(2*(way+2.4));
                 offset=far*(float)(t<2.4?0:t<2.4+way?smooth((t-2.4)/way):t<4.8+way?1:1-smooth((t-4.8-way)/way));
-            } else page.begin=-1;
+            }
             float a=Math.min(18,offset),b=Math.min(18,far-offset),half=TEXT_H*.5f*zoom;
+            offset+=start;
             var one=new Quads();
             piece(one,x,cy,half,zoom,offset,offset,offset+a,0,1);
             piece(one,x,cy,half,zoom,offset,offset+a,offset+shown-b,1,1);
@@ -580,6 +660,7 @@ final class MediaHud {
             }
         }
 
+        private float seekY() { return height-(lyrics==null?ROW:22); }
         private void controls(double dt,float cy,double opacity,int ink,int dim,int accent) {
             int over=held;
             if (held==NOTHING && chat && this==live) {
@@ -590,7 +671,7 @@ final class MediaHud {
             for (int i=0;i<grown.length;i++) grown[i]=Math.clamp(grown[i]+(i==over?dt/GROW:-dt/SHRINK),0,1);
             double length=front.track.length();
             // The room follows from the length, so that nothing moves while the time runs.
-            float room=time(0,0,Math.max(length,60),false,0),x=16,end=KEYS[0]-24;
+            float room=time(0,0,Math.max(length,60),false,0),x=16,end=lyrics==null?KEYS[0]-24:215;
             time(x,cy,position,false,Quads.fade(ink,opacity));
             if (length>0) {
                 float rest=time(0,0,length,true,0),now=time(0,0,length-position,true,0);
@@ -609,6 +690,7 @@ final class MediaHud {
             }
             var session=front.track.session();
             double toggle=session.toggle()!=0?1:.32;
+            cy=buttonY(cy);
             key(0,PREVIOUS,cy,session.returns()?1:.32,1,ink,opacity);
             // One turns into the other.
             key(1,TOGGLE,cy,toggle*(1-play),1-.35*play,ink,opacity);
@@ -616,7 +698,7 @@ final class MediaHud {
             key(3,NEXT,cy,session.skips()?1:.32,1,ink,opacity);
         }
         private void key(int cell,int button,float cy,double strength,double zoom,int ink,double opacity) {
-            float half=(float)(KEY*.43*zoom*(held==button?.9:1)*(1+.22*smooth(grown[button]))),x=KEYS[button];
+            float half=(float)(KEY*.43*zoom*(held==button?.9:1)*(1+.22*smooth(grown[button]))),x=keys()[button];
             float u=(parts.keys+cell*(KEY+2))/PARTS_W,v=(PARTS_H-KEY)*.5f/PARTS_H;
             pen.add(x-half,cy-half,x+half,cy+half,u,v,u+(float)KEY/PARTS_W,1-v,Quads.fade(ink,strength*opacity));
         }
@@ -657,12 +739,11 @@ final class MediaHud {
         /** What is under the cursor. */
         int control(double mx,double my) {
             if (!unfolded || front==null) return NOTHING;
-            double px=(mx-left)/unit,py=(my-top)/unit-(height-ROW);
-            if (Math.abs(py)>16) return NOTHING;
+            double px=(mx-left)/unit,py=(my-top)/unit;
             var session=front.track.session();
-            for (int i=0;i<KEYS.length;i++) if (Math.abs(px-KEYS[i])<=14)
+            if (Math.abs(py-buttonY(seekY()))<=15) for (int i=0;i<keys().length;i++) if (Math.abs(px-keys()[i])<=14)
                 return (i==PREVIOUS?session.returns():i==NEXT?session.skips():session.toggle()!=0)?i:NOTHING;
-            return session.seeks() && px>=from-8 && px<=to+8 && Math.abs(py)<=12?LINE:NOTHING;
+            return session.seeks() && px>=from-8 && px<=to+8 && Math.abs(py-seekY())<=12?LINE:NOTHING;
         }
         boolean press(double mx,double my) {
             int over=track==null?NOTHING:control(mx,my);
@@ -708,6 +789,7 @@ final class MediaHud {
         void release() {
             for (var page:new Page[]{front,back,spare}) if (page!=null) page.release();
             front=back=spare=null;
+            if (strip!=null) strip.release();
             parts.picture.release();
         }
 

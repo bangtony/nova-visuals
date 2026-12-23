@@ -35,6 +35,7 @@ final class HudMerge {
         // Round corners: top left, top right, bottom right, bottom left.
         private final float[] corners=new float[4];
         private float radius,zoom;
+        private int pins;
         private double seen;
         /** Below the card of the map stand its coordinates, above the card of the enemy its tab. */
         float tail,tab;
@@ -56,6 +57,7 @@ final class HudMerge {
             seen=opacity;
             tail=tab=0;
             dock=0;
+            pins=0;
         }
     }
 
@@ -136,6 +138,8 @@ final class HudMerge {
             for (int i=0;i<bodies.size();i++) {
                 var one=bodies.get(i);
                 if (one.drawn!=frame) continue;
+                if ((one.pins&HudPiece.BOTTOM)!=0) one.covered=1;
+                if ((one.pins&HudPiece.TOP)!=0) one.raised=1;
                 one.card[3]+=one.tail*(float)one.covered;
                 one.card[1]-=one.tab*(float)one.raised;
             }
@@ -224,6 +228,10 @@ final class HudMerge {
 
         private void card(Body one,float unit) {
             float[] c=one.card,k=one.corners;
+            if ((one.pins&(HudPiece.TOP|HudPiece.BOTTOM))!=0) {
+                one.top=(one.pins&HudPiece.TOP)!=0;
+                one.dock=1;
+            }
             float round=one.radius*(float)one.dock;
             if (one.dock>0) {
                 // The end at the edge of the screen flares out.
@@ -232,7 +240,18 @@ final class HudMerge {
                 fillet(one.seen,c[0],edge,-1,one.top?1:-1,round,unit);
                 fillet(one.seen,c[2],edge,1,one.top?1:-1,round,unit);
             }
-            box(one.seen,c[0],c[1],c[2],c[3],unit,k[0],k[1],k[2],k[3]);
+            if ((one.pins&(HudPiece.LEFT|HudPiece.RIGHT))!=0) {
+                boolean left=(one.pins&HudPiece.LEFT)!=0;
+                float edge=left?c[0]:c[2];
+                k[left?0:1]=k[left?3:2]=0;
+                fillet(one.seen,edge,c[1],left?1:-1,-1,one.radius,unit);
+                fillet(one.seen,edge,c[3],left?1:-1,1,one.radius,unit);
+            }
+            // Keep the outside rim offscreen, including at a corner pin.
+            float bleed=3*unit;
+            box(one.seen,c[0]-((one.pins&HudPiece.LEFT)!=0?bleed:0),c[1]-((one.pins&HudPiece.TOP)!=0?bleed:0),
+                    c[2]+((one.pins&HudPiece.RIGHT)!=0?bleed:0),c[3]+((one.pins&HudPiece.BOTTOM)!=0?bleed:0),
+                    unit,k[0],k[1],k[2],k[3]);
             float tab=one.tab*(1-(float)one.raised);
             if (tab<=.05f) return;
             // As in tracker_glass.fsh.
@@ -324,6 +343,7 @@ final class HudMerge {
         if (body.wanted!=frame) return null;
         float zoom=pose.m00();
         body.put(pose.m20(),pose.m21(),pose.m20()+w*zoom,pose.m21()+h*pose.m11(),radius*zoom,zoom,seen);
+        body.pins=TrackerGlass.touching(piece,pose,w,piece==HudPiece.MAP?Minimap.H:h,piece==HudPiece.ENEMY?EnemyHud.tab():0);
         body.drawn=frame;
         // Its own blurred part of the scene, with the room for the necks.
         int parity=TrackerGlass.prepare(pose,-28,-46,(int)w+28,(int)h+46);

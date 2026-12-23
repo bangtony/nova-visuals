@@ -36,6 +36,15 @@ final class ArrowMotion {
         lead=goal+(lead-goal)*decay+(angle-next);
         return angle;
     }
+    // Fade inside the selected interval, so even a one-block band has a solid centre.
+    static double distanceAlpha(double distance,int near,int far) {
+        double margin=Math.min(near==0?Double.POSITIVE_INFINITY:distance-near,
+                far==ArrowPanel.Param.FAR.max?Double.POSITIVE_INFINITY:far-distance);
+        double width=Math.min(2,Math.min(.1*far,.25*(far-near)));
+        double t=Math.clamp(margin/width,0,1);
+        return t*t*(3-2*t);
+    }
+
     double fade(boolean present,double seconds) {
         visibility=Math.clamp(visibility+seconds/(present?.17:-.23),0.,1.);
         return visibility*visibility*(3-2*visibility);

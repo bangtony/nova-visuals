@@ -83,6 +83,7 @@ final class HudLinks {
 
     /** By hand: the child goes its own way at once. */
     static void free(String child) {
+        for (var piece:HudPiece.FIXED) if (piece.id.equals(child)) piece.pins=0;
         var link=of(child);
         links.remove(link);
         if (link!=null) part(link,true);
@@ -134,6 +135,7 @@ final class HudLinks {
 
     /** The room to the edge of the screen. An attached widget keeps its place at the other one instead. */
     static float margin(HudPiece piece,float alone) {
+        if (piece.pins!=0) return 0;
         var link=of(piece.id);
         return link==null || HudPiece.shown(link.parent)==null?alone:0;
     }
@@ -249,6 +251,12 @@ final class HudLinks {
     }
 
     static void load(Properties values) {
+        for (var piece:HudPiece.FIXED) {
+            int bits=0;
+            try { bits=Integer.parseInt(values.getProperty("screenPin."+piece.id,"0")); }
+            catch (NumberFormatException ignored) {}
+            piece.pins=bits>=0 && bits<16 && (bits&3)!=3 && (bits&12)!=12 && !values.containsKey(KEY+piece.id)?bits:0;
+        }
         links.clear();
         parting.clear();
         offer=null;
@@ -263,6 +271,7 @@ final class HudLinks {
         }
     }
     static void save(Properties values) {
+        for (var piece:HudPiece.FIXED) if (piece.pins!=0) values.setProperty("screenPin."+piece.id,Integer.toString(piece.pins));
         for (var link:links) values.setProperty(KEY+link.child,link.parent+","+link.side+","+link.line+","+link.offset);
     }
 }

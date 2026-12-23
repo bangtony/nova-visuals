@@ -9,6 +9,7 @@ import java.io.IOException;
 import java.util.Map;
 import java.util.function.Consumer;
 import javax.imageio.ImageIO;
+import nova.visuals.TrackerDialog.Widget;
 
 final class Menu {
     static final int WIDTH = 2150, HEIGHT = 1400;
@@ -29,38 +30,41 @@ final class Menu {
     static int adjacentPage(int page,int step) {
         return PAGE_ORDER.get(Math.floorMod(PAGE_ORDER.indexOf(page)+step,PAGE_ORDER.size()));
     }
-    record Row(MenuIcon icon,String title,String detail,String description) {
+    record Row(Widget widget,MenuIcon icon,String title,String detail,String description) {
         Row(MenuIcon icon,String title,String description) {
-            this(icon,title,description,description);
+            this(null,icon,title,description,description);
+        }
+        Row(Widget widget,MenuIcon icon,String title,String description) {
+            this(widget,icon,title,description,description);
         }
     }
     /** The cards of a page: these ones, then all features from Panels. */
     private static Row[] rows(int page,Row... first) {
         var panels=Panels.on(page);
         var rows=java.util.Arrays.copyOf(first,first.length+panels.length);
-        for (int i=0;i<panels.length;i++) rows[first.length+i]=new Row(panels[i].icon,panels[i].title,panels[i].description);
+        for (int i=0;i<panels.length;i++) rows[first.length+i]=new Row(panels[i].widget,panels[i].icon,panels[i].title,panels[i].description);
+        for (Row row:rows) java.util.Objects.requireNonNull(row.widget,row.title);
         return rows;
     }
     private static final Row[] ROWS = rows(VISUALS,
-        new Row(MenuIcon.SPARKLES,WorldEffect.PARTICLES.title,"Ambient particles floating around you",
+        new Row(Widget.PARTICLES,MenuIcon.SPARKLES,WorldEffect.PARTICLES.title,"Ambient particles floating around you",
                 "Add drifting sparks, rising lights or snow around you. Use the gear to change their color and speed."),
-        new Row(MenuIcon.NEBULA,WorldEffect.SKY.title,"Dark sky with customizable stars and drifting mist",
+        new Row(Widget.SKY,MenuIcon.NEBULA,WorldEffect.SKY.title,"Dark sky with customizable stars and drifting mist",
                 "Choose mist, northern lights or a spiral sky. Use the gear to adjust motion and stars without changing daylight."),
-        new Row(MenuIcon.FOG,"Fog","Atmospheric haze with shifting light and wind",
+        new Row(Widget.FOG,MenuIcon.FOG,"Fog","Atmospheric haze with shifting light and wind",
                 "Soften distant hills with layers of mist. Set the colors, distance and wind, or follow the daylight cycle."),
-        new Row(MenuIcon.WEATHER,"Time & Weather","Lock time of day and override rain or thunder",
+        new Row(Widget.TIME_WEATHER,MenuIcon.WEATHER,"Time & Weather","Lock time of day and override rain or thunder",
                 "Fix the client sky to day, sunset, night or custom time, and disable rain or snow without affecting the server."),
-        new Row(MenuIcon.FULLBRIGHT,"Fullbright","See in caves and at night as if it were day",
+        new Row(Widget.FULLBRIGHT,MenuIcon.FULLBRIGHT,"Fullbright","See in caves and at night as if it were day",
                 "Raise the brightness beyond the slider of the game or see as with night vision. The darkness effect can be removed too."),
-        new Row(MenuIcon.MOTION_BLUR,"Motion Blur","Soft streaks while the camera moves",
+        new Row(Widget.MOTION_BLUR,MenuIcon.MOTION_BLUR,"Motion Blur","Soft streaks while the camera moves",
                 "Blur the world while you turn or fly. Choose one of four kinds, how strong it is and from which speed it begins."),
-        new Row(MenuIcon.SPAWNER,"Spawner Zone","Where the mobs of a spawner can appear",
+        new Row(Widget.SPAWNER_ZONE,MenuIcon.SPAWNER,"Spawner Zone","Where the mobs of a spawner can appear",
                 "Show the room in which a spawner nearby works. Green places are free for mobs, red ones are lit or blocked."),
-        new Row(MenuIcon.BEACON,"Beacon Range","How far the effects of a beacon reach",
+        new Row(Widget.BEACON_RANGE,MenuIcon.BEACON,"Beacon Range","How far the effects of a beacon reach",
                 "Show the exact range of the beacons around you. With a beacon in your hand you see its range before you place it."));
 
     static final int WORLD_COUNT=ROWS.length, PARTICLE_ROW=0, NEBULA_ROW=1, FOG_ROW=2, TIME_ROW=3, FULLBRIGHT_ROW=4, MOTION_BLUR_ROW=5, SPAWNER_ROW=6, BEACON_ROW=7;
-    static int worldGear(int row) { return row>BEACON_ROW?GEAR_IDS[row]:row==BEACON_ROW?BEACON_GEAR:row==SPAWNER_ROW?SPAWNER_GEAR:row==MOTION_BLUR_ROW?MOTION_BLUR_GEAR:row==FULLBRIGHT_ROW?FULLBRIGHT_GEAR:row==TIME_ROW?TIME_GEAR:row==FOG_ROW?FOG_GEAR:row==NEBULA_ROW?SKY_GEAR:row==PARTICLE_ROW?PARTICLE_GEAR:-1; }
     private static final Row SCALE_ROW=new Row(MenuIcon.EXPAND,"Menu scale",
             "Drag the slider to preview a menu size from 70% to 100%. Release to apply it.");
     private static final Row ACCENT_ROW=new Row(MenuIcon.DROPPER,"Accent color",
@@ -78,53 +82,53 @@ final class Menu {
     private static final Row SHORTCUT_ROW=new Row(MenuIcon.KEY,"Menu shortcut",
             "Choose a key or a combination of keys to open and close Nova Visuals.");
     private static final Row[] HUD_ROWS=rows(HUD,
-        new Row(MenuIcon.INVENTORY,"Inventory",
+        new Row(Widget.INVENTORY,MenuIcon.INVENTORY,"Inventory",
                 "Show your inventory and hotbar with live stack counts. Drag the panel in chat or use Edit layout to move and resize it."),
-        new Row(MenuIcon.ARMOR,"Armor info",
+        new Row(Widget.ARMOR,MenuIcon.ARMOR,"Armor info",
                 "See the remaining durability of each equipped piece. Drag in chat to move it, pull it to an edge to dock, or drag a corner to resize."),
-        new Row(MenuIcon.POTION,"Potions",
+        new Row(Widget.POTIONS,MenuIcon.POTION,"Potions",
                 "Show active effects and their remaining time. Split or join effects in the preview, then drag them in chat."),
-        new Row(MenuIcon.MINIMAP,"Minimap",
+        new Row(Widget.MINIMAP,MenuIcon.MINIMAP,"Minimap",
                 "Use + and − to zoom the terrain. Drag the map in chat or use Edit layout to move or resize the widget."),
-        new Row(MenuIcon.WATERMARK,"Watermark",
+        new Row(Widget.WATERMARK,MenuIcon.WATERMARK,"Watermark",
                 "Show the logo, ping, FPS, player, coordinates or time on a frosted-glass bar. Drag it in chat or use Edit layout to move and resize."),
-        new Row(MenuIcon.SMOOTH,"Smooth UI",
+        new Row(Widget.SMOOTH_UI,MenuIcon.SMOOTH,"Smooth UI",
                 "Smoothly glide the hotbar slot selection and slide in incoming chat messages."),
-        new Row(MenuIcon.BELL,"Notifications",
+        new Row(Widget.NOTIFICATIONS,MenuIcon.BELL,"Notifications",
                 "Show animated toast notifications when toggling modules or when armor durability drops low."),
-        new Row(MenuIcon.MUSIC,"Media Player",
+        new Row(Widget.MEDIA,MenuIcon.MUSIC,"Media Player",
                 "Show the music that plays in Spotify, YouTube Music or a browser. Open the chat to pause, skip or seek."),
-        new Row(MenuIcon.ENCHANT,"Enchants",
+        new Row(Widget.ENCHANT_HELPER,MenuIcon.ENCHANT,"Enchants",
                 "Show the levels of enchantments as digits and highlight the ones you are looking for."));
     /** Everything the character wears is in the Studio, see Studio.NAMES. */
     private static final Row[] PLAYER_ROWS=rows(PLAYERS,
-        new Row(MenuIcon.NAMETAG,"NameTag",
+        new Row(Widget.NAMETAG,MenuIcon.NAMETAG,"NameTag",
                 "Show a frosted-glass nametag with blur, logo and health above your head in F5 and over other players."));
     private static final Row[] FIRST_ROWS=rows(FIRST_PERSON,
-        new Row(MenuIcon.BLOCK,"Block Outline",
+        new Row(Widget.OUTLINE,MenuIcon.BLOCK,"Block Outline",
                 "Highlight the block under your crosshair in first person. Match the menu accent or pick a custom color."),
-        new Row(MenuIcon.ARROWS,"Player Arrows",
+        new Row(Widget.ARROWS,MenuIcon.ARROWS,"Player Arrows",
                 "Follow nearby players around your crosshair. An arrow below the crosshair points behind you."),
-        new Row(MenuIcon.CROSSHAIR,"Crosshair",
+        new Row(Widget.CROSSHAIR,MenuIcon.CROSSHAIR,"Crosshair",
                 "Replace the vanilla crosshair with a dynamic one or draw your own. It inverts the colors behind it, expands on swing or sprint and highlights targets."),
-        new Row(MenuIcon.ZOOM,"Zoom",
+        new Row(Widget.ZOOM,MenuIcon.ZOOM,"Zoom",
                 "Look closer while you hold the key, C at first. Turn the wheel to zoom further."),
-        new Row(MenuIcon.FREELOOK,"Freelook",
+        new Row(Widget.FREELOOK,MenuIcon.FREELOOK,"Freelook",
                 "Look around yourself while you keep walking in the same direction. Hold the key, Left Alt at first."));
     private static final Row[] COMBAT_ROWS=rows(COMBAT,
-        new Row(MenuIcon.TARGET,"Enemy tracker",
+        new Row(Widget.ENEMY,MenuIcon.TARGET,"Enemy tracker",
                 "Aim at a player to see their health and gear. A hit pins the target for 60 seconds after your last hit."),
-        new Row(MenuIcon.CONSTELLATIONS,"Constellations",
+        new Row(Widget.CONSTELLATIONS,MenuIcon.CONSTELLATIONS,"Constellations",
                 "Each hit lights a star around your enemy and lines join them into a figure. A kill sets it off in a burst of light."),
-        new Row(MenuIcon.SHATTER,"Shatter",
+        new Row(Widget.SHATTER,MenuIcon.SHATTER,"Shatter",
                 "Each hit cracks your enemy like glass, right where it lands. A kill breaks the body into shards that fall and bounce."),
-        new Row(MenuIcon.PEARL,"Pearl Helper",
+        new Row(Widget.PEARL,MenuIcon.PEARL,"Pearl Helper",
                 "Hold an ender pearl to see exactly where it will land. A beam and the minimap then mark the spot."),
-        new Row(MenuIcon.TARGET_ESP,"Target ESP",
+        new Row(Widget.TARGET_ESP,MenuIcon.TARGET_ESP,"Target ESP",
                 "Mark your target with moving light: ghosts, a circle, a square, an orbit, rings or ribbons."),
-        new Row(MenuIcon.FAKE_PLAYER,"Fake Player",
+        new Row(Widget.FAKE_PLAYER,MenuIcon.FAKE_PLAYER,"Fake Player",
                 "Put a player in front of you that only you can see. Hit it to try the effects of a fight alone."),
-        new Row(MenuIcon.MACE,"Mace Helper",
+        new Row(Widget.MACE_HELPER,MenuIcon.MACE,"Mace Helper",
                 "See how hard your mace would hit right now, below the crosshair. The chat can tell you the damage of every smash."));
     private static final Row[] HELPER_ROWS=rows(HELPER);
     private static final int LONGEST=java.util.stream.IntStream.of(ROWS.length,HUD_ROWS.length,FIRST_ROWS.length,COMBAT_ROWS.length,HELPER_ROWS.length).max().getAsInt();
@@ -204,7 +208,7 @@ final class Menu {
     static final int WORLD_BOTTOM=ROW_TOP+CELL_H;
     // The longest page decides how tall the painted layer is. A card below it would be cut off.
     static final int MAX_BOTTOM=Math.max(860,ROW_TOP+(LONGEST+COLUMNS-1)/COLUMNS*CELL_H);
-    static boolean widgetPage(int page) { return page==COMBAT || page==HUD || page==PLAYERS || page==FIRST_PERSON || page==HELPER; }
+    static boolean widgetPage(int page) { return page==VISUALS || page==COMBAT || page==HUD || page==PLAYERS || page==FIRST_PERSON || page==HELPER; }
     static boolean partialRow(int page) { return rowCount(page)>COLUMNS && rowCount(page)%COLUMNS!=0; }
     static int panelRight(int page) { return 2075-(COLUMNS-Math.min(COLUMNS,rowCount(page)))*CELL_W; }
     private static Row[] features(int page) {
@@ -1055,20 +1059,17 @@ final class Menu {
     static final int SHORTCUT=16, SHORTCUT_TOP=ROW_TOP+3*CELL_H+35, SHORTCUT_Y=SHORTCUT_TOP+90, SHORTCUT_H=296;
     static final int OPACITY=32, OPACITY_LESS=33, OPACITY_MORE=34;
     static final int BLUR=20, BLUR_LESS=21, BLUR_MORE=22;
-    static final int TRACKER=17, EDIT_LAYOUT=18, GEAR=19;
-    static final int SKY_GEAR=27, PARTICLE_GEAR=28, FOG_GEAR=29, TIME_GEAR=30, FULLBRIGHT_GEAR=49, MOTION_BLUR_GEAR=50, SPAWNER_GEAR=51, BEACON_GEAR=52;
-    static final int ARMOR=23, ARMOR_GEAR=24, POTIONS=25, POTION_GEAR=26;
-    static final int MINIMAP=35, MINIMAP_GEAR=36, WATERMARK=37, WATERMARK_GEAR=38;
-    static final int SMOOTH_UI=39, SMOOTH_UI_GEAR=40, NOTIFICATIONS=41, NOTIFICATIONS_GEAR=42;
-    static final int UI_SOUNDS=43, TITLE_VIOLET=44, TITLE_ACCENT=45, MEDIA=46, MEDIA_GEAR=47, WIDGETS=48, ENCHANT=53, ENCHANT_GEAR=54;
-    private static final int[] SWITCH_IDS={TRACKER,ARMOR,POTIONS,MINIMAP,WATERMARK,SMOOTH_UI,NOTIFICATIONS,MEDIA,ENCHANT,60,61,62,63,64,65,66,67,68};
-    private static final int[] GEAR_IDS={GEAR,ARMOR_GEAR,POTION_GEAR,MINIMAP_GEAR,WATERMARK_GEAR,SMOOTH_UI_GEAR,NOTIFICATIONS_GEAR,MEDIA_GEAR,ENCHANT_GEAR,80,81,82,83,84,85,86,87,88};
-    static int switchIndex(int control) { return index(SWITCH_IDS,control); }
-    static int gearIndex(int control) { return index(GEAR_IDS,control); }
-    private static int index(int[] ids,int control) {
-        for (int i=0;i<ids.length;i++) if (ids[i]==control) return i;
-        return -1;
-    }
+    static final int EDIT_LAYOUT=18, UI_SOUNDS=43, TITLE_VIOLET=44, TITLE_ACCENT=45, WIDGETS=48;
+
+    // Card actions use a separate range. Every row gets a switch and a gear, including appended panels.
+    private static final int CARD_BASE=0x10000;
+    private static int switchId(int row) { return CARD_BASE+2*row; }
+    private static int gearId(int row) { return switchId(row)+1; }
+    static int switchIndex(int id) { return id>=CARD_BASE && (id&1)==0?(id-CARD_BASE)/2:-1; }
+    static int gearIndex(int id) { return id>=CARD_BASE && (id&1)==1?(id-CARD_BASE)/2:-1; }
+    static final int GEAR=gearId(0), ARMOR_GEAR=gearId(1), POTION_GEAR=gearId(2), WATERMARK=switchId(4);
+    static int worldGear(int row) { return gearId(row); }
+
     static final int SHORTCUT_OFFSET=ROW_TOP-(SHORTCUT_Y-SHORTCUT_TOP);
     private static final int MINUS_X=SLIDER_X-42, PLUS_X=SLIDER_X+SLIDER_W+42;
     static final int CONTROLS_W=GEARS_W, CONTROLS_H=176, GLASS_H=CONTROLS_H/2*5;
@@ -1077,18 +1078,20 @@ final class Menu {
         if (Math.abs(x-THEME_X)<=44 && Math.abs(y-THEME_Y)<=44) return THEME_BUTTON;
         int i=cellAt(page,x,y);
         if (i<0) return -1;
-        if (widgetPage(page) && overSwitch(i,x,y)) return SWITCH_IDS[i];
+        if (widgetPage(page) && overSwitch(i,x,y)) return switchId(i);
         if (x<actionX(i) || x>=actionX(i)+GEARS_W || Math.abs(y-cellY(i)-ACTION_Y)>ACTION_H/2) return -1;
-        if (page==VISUALS) return worldGear(i);
-        if (widgetPage(page)) return gearId(page,i);
-        if (i==1) return PALETTE;
-        if (i==4) return UI_SOUNDS;
-        if (i==5) return x<actionX(i)+GEARS_W/2?TITLE_VIOLET:TITLE_ACCENT;
-        if (i==6) return WIDGETS;
+        if (widgetPage(page)) return gearId(i);
+        if (page!=SETTINGS) return -1;
+        Row option=APPEARANCE_ROWS[i];
+        if (option==ACCENT_ROW) return PALETTE;
+        if (option==SOUNDS_ROW) return UI_SOUNDS;
+        if (option==TITLE_ROW) return x<actionX(i)+GEARS_W/2?TITLE_VIOLET:TITLE_ACCENT;
+        if (option==WIDGETS_ROW) return WIDGETS;
+        if (option!=SCALE_ROW && option!=BLUR_ROW && option!=OPACITY_ROW) return -1;
         x-=cellX(i)-GRID_X;
-        if (Math.abs(x-MINUS_X)<=30) return i==2?BLUR_LESS:i==3?OPACITY_LESS:SMALLER;
-        if (Math.abs(x-PLUS_X)<=30) return i==2?BLUR_MORE:i==3?OPACITY_MORE:LARGER;
-        return x>MINUS_X && x<PLUS_X?(i==2?BLUR:i==3?OPACITY:SIZE_CONTROL):-1;
+        if (Math.abs(x-MINUS_X)<=30) return option==BLUR_ROW?BLUR_LESS:option==OPACITY_ROW?OPACITY_LESS:SMALLER;
+        if (Math.abs(x-PLUS_X)<=30) return option==BLUR_ROW?BLUR_MORE:option==OPACITY_ROW?OPACITY_MORE:LARGER;
+        return x>MINUS_X && x<PLUS_X?(option==BLUR_ROW?BLUR:option==OPACITY_ROW?OPACITY:SIZE_CONTROL):-1;
     }
 
     static void paintShortcut(BufferedImage image,Appearance style,java.util.List<Integer> keys,boolean hot,
@@ -1201,18 +1204,17 @@ final class Menu {
         return light?(hot?0xdce1ef:0xe4e8f1):(hot?0x303030:0x222222);
     }
 
-    private static int gearId(int page,int i) {
-        return page==VISUALS?worldGear(i):GEAR_IDS[i];
+    static Widget gearTarget(int page,int control) {
+        int i=gearIndex(control);
+        return i>=0 && widgetPage(page) && i<rowCount(page)?features(page)[i].widget:null;
     }
 
     static boolean isGear(int page,int control) {
-        if (control<0) return false;
-        for (int i=0;i<rowCount(page);i++) if (gearId(page,i)==control) return true;
-        return false;
+        return gearTarget(page,control)!=null;
     }
 
     private void gear(int page,int i,int hover,int x,int y) {
-        boolean hot=hover==gearId(page,i);
+        boolean hot=hover==gearId(i);
         box(x,y-ACTION_H/2,GEARS_W,ACTION_H,18,gridControlColor(hot));
         int center=x+GEARS_W/2;
         zone(x,y-ACTION_H/2,GEARS_W,ACTION_H);
@@ -2251,8 +2253,18 @@ final class Menu {
         int hover=dialog.hover;
         effectReset(hover,hotTile(),tile());
         stage(STAGE_Y,MediaHud.STAGE_H);
-        for (int i=0;i<MediaHud.CHIPS.length;i++)
-            option(i,MediaHud.CHIPS.length,MediaHud.TILE_Y,MediaHud.ICONS[i],MediaHud.CHIPS[i],MediaHud.chips[i],hover==MediaHud.CHIP+i);
+        for (int i=0;i<MediaHud.CHIPS.length;i++) {
+            boolean lower=i>=MediaHud.NOTCH;
+            option(lower?i-MediaHud.NOTCH:i,lower?MediaHud.CHIPS.length-MediaHud.NOTCH:MediaHud.NOTCH,lower?MediaHud.NOTCH_Y:MediaHud.TILE_Y,
+                    MediaHud.ICONS[i],MediaHud.CHIPS[i],MediaHud.chips[i],hover==MediaHud.CHIP+i);
+        }
+        separator(MediaHud.DELAY_Y-51);
+        rowZone(MediaHud.DELAY_Y);
+        MenuIcon.CLOCK.draw(g,49,MediaHud.DELAY_Y,33,secondary);
+        label("Lyrics delay",82,MediaHud.DELAY_Y,29,SEMIBOLD,text);
+        int control=hover==MediaHud.EARLIER?SMALLER:hover==MediaHud.LATER?LARGER:hover==MediaHud.DELAY?SIZE_CONTROL:-1;
+        String value=String.format(java.util.Locale.ROOT,"%.2f s",MediaHud.delay/20.);
+        sliderValue(dialog,control,MediaHud.delay,MediaHud.DELAY_Y,-MediaHud.LIMIT,MediaHud.LIMIT,value,21);
         separator(MediaHud.SIZE_Y-51);
     }
 
@@ -2668,6 +2680,10 @@ final class Menu {
     }
 
     private void slider(TrackerDialog dialog,int hover,int percent,int y,int min,int max,String suffix) {
+        sliderValue(dialog,hover,percent,y,min,max,percent+suffix,dialog.potions()?22:26);
+    }
+
+    private void sliderValue(TrackerDialog dialog,int hover,int percent,int y,int min,int max,String value,int fontSize) {
         int start=dialog.start(),end=dialog.end();
         int ink=style.visibleAccent();
         for(int side=-1;side<=1;side+=2) {
@@ -2682,9 +2698,8 @@ final class Menu {
         double fraction=(percent-min)/(double)(max-min);
         sliderTrack(start,end,y,fraction,hover==SIZE_CONTROL,14);
         g.setColor(new Color(0x26_000000|ink,true));
-        int badgeX=dialog.potions()?470:635,badgeW=dialog.potions()?78:93,fontSize=dialog.potions()?22:26;
+        int badgeX=dialog.potions()?470:635,badgeW=dialog.potions()?78:93;
         g.fillRoundRect(badgeX,y-25,badgeW,50,28,28);
-        String value=percent+suffix;
         int tw=g.getFontMetrics(SEMIBOLD.deriveFont((float)fontSize)).stringWidth(value);
         label(value,badgeX+(badgeW+1)/2-tw/2,y,fontSize,SEMIBOLD,light?text:gearColor(false));
     }

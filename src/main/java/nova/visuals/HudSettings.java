@@ -10,7 +10,7 @@ import net.minecraft.client.Minecraft;
 /** The position is the normalized centre of the card, independent of GUI scale. */
 final class HudSettings {
     static final int MIN=50,MAX=200,STEP=5;
-    private static final Path CONFIG=Minecraft.getInstance().gameDirectory.toPath().resolve("config");
+    static final Path CONFIG=Minecraft.getInstance().gameDirectory.toPath().resolve("config");
     private static final Path FILE=CONFIG.resolve("nova-visuals-hud.properties");
     static final MenuState menu=new MenuState();
     private static int size=100,blur=60,menuOpacity=98;

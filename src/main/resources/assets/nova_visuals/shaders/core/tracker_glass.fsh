@@ -13,8 +13,18 @@ float roundedBox(vec2 p,vec2 halfSize,float radius) {
     return length(max(q,0.0))+min(max(q.x,q.y),0.0)-radius;
 }
 
+// A concave shoulder tangent to the bezel and the straight side. At depth r
+// the capped distance matches the rounded box, including its interior (fwidth).
+float shoulder(float side,float depth,float r) {
+    return max(-r,r-length(max(vec2(r-side,r-depth),vec2(0.0))));
+}
+
 void main() {
-    vec2 p=texCoord0;
+    const vec2 page=vec2(4096.0,16384.0);
+    vec2 pin=round(texCoord0/page);
+    vec2 p=texCoord0-pin*page;
+    vec2 extent=vec2(360.0,112.0);
+    float radius=19.0,top=0.0;
     float packedStyle=round(vertexColor.g*255.0);
     float shape=floor(mod(packedStyle,16.0)/4.0);
     bool potions=mod(packedStyle,128.0)>=64.0;
@@ -29,26 +39,33 @@ void main() {
     float edge=mix(body,joined,smoothstep(0.0,0.28,vertexColor.r));
     if (shape>2.5 && mod(packedStyle,64.0)>=16.0) {
         panelHeight=268.0;
-        edge=roundedBox(p-vec2(134.0),vec2(134.0),15.0);
+        extent=vec2(268.0,pin.y>0.0?304.0:268.0);
+        radius=15.0;
+        edge=roundedBox(p-extent*.5,extent*.5,radius);
     } else if (shape>2.5) {
         panelHeight=151.0;
-        edge=roundedBox(p-vec2(158.0,75.5),vec2(158.0,75.5),14.0);
+        extent=vec2(316.0,151.0);
+        radius=14.0;
+        edge=roundedBox(p-extent*.5,extent*.5,radius);
     } else if (potions && shape<0.5) {
         // Free cards, see TrackerGlass.Card: name tag, notification, watermark. The last kind is the music with any height.
         float kind=floor(mod(packedStyle,64.0)/16.0);
         if (kind>2.5) {
-            vec2 size=vec2(round(vertexColor.r*255.0)*2.0,40.0+mod(blue,128.0));
-            panelHeight=size.y;
+            extent=vec2(round(vertexColor.r*255.0)*2.0,40.0+mod(blue,128.0));
+            panelHeight=extent.y;
             blue=floor(blue/128.0);
-            edge=roundedBox(p-size*0.5,size*0.5,mix(15.0,21.0,clamp((size.y-44.0)/72.0,0.0,1.0)));
+            radius=mix(15.0,21.0,clamp((extent.y-44.0)/72.0,0.0,1.0));
         } else {
-        vec2 size=vec2(round(vertexColor.r*255.0)*(kind>1.5?4.0:2.0),kind<0.5?40.0:kind<1.5?64.0:44.0);
-        panelHeight=size.y;
-        edge=roundedBox(p-size*0.5,size*0.5,kind<0.5?14.0:kind<1.5?17.0:15.0);
+            extent=vec2(round(vertexColor.r*255.0)*(kind>1.5?4.0:2.0),kind<0.5?40.0:kind<1.5?64.0:44.0);
+            panelHeight=extent.y;
+            radius=kind<0.5?14.0:kind<1.5?17.0:15.0;
         }
+        edge=roundedBox(p-extent*.5,extent*.5,radius);
     } else if (shape>0.0) {
         // The free end is rounded. The docked end flares out into the screen edge.
         panelHeight=potions?20.0+54.0*floor(blue*0.5):74.0+54.0*floor(mod(packedStyle,64.0)/16.0);
+        extent=vec2(66.0,panelHeight);
+        radius=16.0;
         float halfHeight=panelHeight*0.5;
         float distanceToDock=shape>1.5?p.y:panelHeight-p.y;
         float x=abs(p.x-33.0);
@@ -56,6 +73,17 @@ void main() {
         float foot=16.0-length(max(vec2(49.0-x,16.0-distanceToDock),vec2(0.0)));
         edge=mix(cap,distanceToDock<halfHeight?foot:cap,vertexColor.r);
         edge=max(edge,-distanceToDock-0.6);
+    } else if (pin.y<0.0) {
+        top=-tabHeight;
+        extent.y+=tabHeight;
+        edge=roundedBox(p-vec2(0.0,top)-extent*.5,extent*.5,radius);
+    }
+    if (pin.y!=0.0 || pin.x!=0.0) {
+        vec2 local=p-vec2(0.0,top);
+        vec2 side=abs(local-extent*.5)-extent*.5;
+        vec2 depth=mix(local,extent-local,greaterThan(pin,vec2(0.0)));
+        if (pin.y!=0.0 && depth.y<radius) edge=shoulder(side.x,depth.y,radius);
+        if (pin.x!=0.0 && depth.x<radius) edge=shoulder(side.y,depth.x,radius);
     }
     float aa=max(fwidth(edge),0.001);
     float coverage=clamp(0.5-edge/aa,0.0,1.0);

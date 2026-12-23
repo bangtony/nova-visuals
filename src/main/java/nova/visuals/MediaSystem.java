@@ -36,7 +36,7 @@ final class MediaSystem {
      * The toggle is the button that stops or continues, or 0.
      */
     record Session(String app,String title,String artist,String album,int type,boolean playing,boolean paused,
-                   double position,long told,double length,double rate,int toggle,boolean skips,boolean returns,boolean seeks) {
+                   double position,long told,long sampledAt,double length,double rate,int toggle,boolean skips,boolean returns,boolean seeks) {
         boolean sameTrack(Session other) {
             return other!=null && app.equals(other.app) && title.equals(other.title) && artist.equals(other.artist);
         }
@@ -168,6 +168,7 @@ final class MediaSystem {
             if (!(rate>0 && rate<=16)) rate=1;
         }
         var timeline=object(session,8);
+        long sampledAt=System.nanoTime();
         double position=0,length=0;
         long told=0;
         boolean playing=status==PLAYING;
@@ -181,7 +182,7 @@ final class MediaSystem {
             if (playing && told>0 && since>0 && since<86_400) position+=since*rate;
             if (length>0) position=Math.min(position,length);
         }
-        return new Session(app,title,artist,text(properties,10).strip(),kind==null?0:(int)number(kind,6),playing,status==PAUSED,position,told,length,rate,
+        return new Session(app,title,artist,text(properties,10).strip(),kind==null?0:(int)number(kind,6),playing,status==PAUSED,position,told,sampledAt,length,rate,
                 controls==null?0:flag(controls,playing?7:6)?playing?PAUSE:PLAY:flag(controls,16)?TOGGLE:0,controls!=null && flag(controls,12),controls!=null && flag(controls,13),
                 controls!=null && length>0 && flag(controls,20));
     }

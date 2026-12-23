@@ -25,7 +25,7 @@ final class HudGuides {
     private static HudPiece piece,subject;
     private static int width,height;
     private static double mouseX,mouseY,startX,startY,fromX,fromY;
-    private static boolean guiding;
+    private static boolean guiding,dragged;
     private static long last;
     // From the hand to the line.
     private static final Glide pullX=new Glide(),pullY=new Glide();
@@ -46,7 +46,7 @@ final class HudGuides {
         height=h;
         mouseX=mx;
         mouseY=my;
-        guiding=false;
+        guiding=dragged=false;
         join=null;
         HudLinks.loosen(taken.id);
         hold(HudLinks.root(taken));
@@ -61,6 +61,7 @@ final class HudGuides {
         pullY.set(0);
     }
     static void drag(double mx,double my) {
+        dragged=true;
         mouseX=mx;
         mouseY=my;
         apply(0);
@@ -129,7 +130,8 @@ final class HudGuides {
             pullX.go(targetX-x,dt,30);
             pullY.go(targetY-y,dt,30);
         }
-        subject.move(x+pullX.at,y+pullY.at,width,height);
+        // A click without a drag must not rewrite the pin, especially above the chat input.
+        if (dragged || guiding) subject.move(x+pullX.at,y+pullY.at,width,height);
         HudLinks.follow(width,height);
     }
 

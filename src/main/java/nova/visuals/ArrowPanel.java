@@ -12,11 +12,14 @@ final class ArrowPanel {
     }
     enum Param {
         SIZE("Arrow size",50,200), RADIUS("Orbit radius",40,150), FOLLOW("Follow speed",25,300),
+        NEAR("Min distance",0,16,0), FAR("Max distance",1,257,257),
         GLOW_RADIUS("Glow radius",0,250), EXPOSURE("Exposure",0,300);
         final String label,key;
-        final int min,max;
-        int value=100;
-        Param(String label,int min,int max) {
+        final int min,max,initial;
+        int value;
+        Param(String label,int min,int max) { this(label,min,max,100); }
+        Param(String label,int min,int max,int initial) {
+            this.initial=value=initial;
             this.label=label;
             this.min=min;
             this.max=max;
@@ -27,14 +30,22 @@ final class ArrowPanel {
             value=Math.clamp(next,min,max);
             return value!=old;
         }
+        boolean edit(int next) {
+            if (!set(next)) return false;
+            if (this==NEAR && value>=FAR.value) FAR.set(value+1);
+            if (this==FAR && value<=NEAR.value) NEAR.set(value-1);
+            return true;
+        }
         String display() {
+            if (this==NEAR) return value==0?"Off":value+" m";
+            if (this==FAR) return value==max?"All":value+" m";
             return this==EXPOSURE?String.format(Locale.ROOT,"%.2f×",value/100.0):value+"%";
         }
     }
 
     static final Shape[] SHAPES=Shape.values();
     static final Param[] PARAMS=Param.values();
-    static final int HEIGHT=762, TOP=114, TILE_W=224, TILE_H=180, COLOR_Y=350;
+    static final int HEIGHT=892, TOP=114, TILE_W=224, TILE_H=180, COLOR_Y=350;
     static final int STYLE=5000, TRACK=5010, LESS=5020, MORE=5030;
     static final int GOLD=0xffeb36;
     static Shape shape=Shape.HALO;
@@ -53,9 +64,10 @@ final class ArrowPanel {
         try { custom=Math.clamp(Integer.parseInt(p.getProperty("playerArrows.color")),-1,0xffffff); }
         catch (NumberFormatException e) { custom=GOLD; }
         for (var param:PARAMS) {
-            try { param.set(Integer.parseInt(p.getProperty(param.key,"100"))); }
-            catch (NumberFormatException e) { param.set(100); }
+            try { param.set(Integer.parseInt(p.getProperty(param.key))); }
+            catch (NumberFormatException e) { param.set(param.initial); }
         }
+        if (Param.NEAR.value>=Param.FAR.value) Param.NEAR.set(Param.FAR.value-1);
     }
     static void save(Properties p) {
         p.setProperty("playerArrows",Boolean.toString(enabled));
@@ -85,12 +97,13 @@ final class ArrowPanel {
         int i=id>=MORE?id-MORE:id>=LESS?id-LESS:id-TRACK;
         if (i<0 || i>=PARAMS.length) return false;
         var param=PARAMS[i];
-        return param.set(param.value+delta*5);
+        int step=param==Param.NEAR || param==Param.FAR?1:5;
+        return param.edit(param.value+delta*step);
     }
     static boolean drag(int id,double x) {
         var param=PARAMS[id-TRACK];
         double t=Math.clamp((x-AuroraPanel.START)/(AuroraPanel.END-AuroraPanel.START),0.,1.);
-        return param.set(param.min+(int)Math.round((param.max-param.min)*t));
+        return param.edit(param.min+(int)Math.round((param.max-param.min)*t));
     }
     private ArrowPanel() {}
 }

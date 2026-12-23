@@ -51,7 +51,7 @@ public final class ArmorHud {
         return center(width,scale,HudSettings.armorX());
     }
     static float center(int width,float scale,double x) {
-        float pad=(W/2+17)*scale;
+        float pad=W*.5f*scale;
         return (float)Math.clamp(x*width,pad,width-pad);
     }
     static float top(int height,float s,int reserved,int count) {

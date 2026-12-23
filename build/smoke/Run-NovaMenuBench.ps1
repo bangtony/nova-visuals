@@ -248,6 +248,29 @@ public final class StandaloneSmoke {
                 if((Boolean)get(o,"open")) call(o.getClass().getSimpleName(),o,"hide"); } });
             clock=.7;
             switch(name) {
+                case "notch" -> {
+                    page(0,HUD);
+                    double[] theme={num(value("Menu","THEME_X")),num(value("Menu","THEME_Y"))};
+                    for (var mode:new String[]{"dark","light"}) {
+                        click(.95,gear(7));
+                        snap(1.3,mode+"-notch");
+                        for (int i=0;i<2;i++) {
+                            then(.25,()->inDialog(.25,446./844));
+                            then(.03,this::down);
+                            then(.05,this::up);
+                            snap(.8,mode+(i==0?"-regular":"-restored"));
+                        }
+                        for (int i=0;i<2;i++) {
+                            then(.25,()->inDialog(.81,446./844));
+                            then(.03,this::down);
+                            then(.05,this::up);
+                            snap(.85,mode+(i==0?"-compact":"-expanded"));
+                        }
+                        then(.1,this::esc);
+                        click(.6,theme);
+                    }
+                    then(1,()->{});
+                }
                 case "idle" -> { page(0,VISUAL); then(3,()->{}); }
                 // The empty studio, with demonic wings, and with every cosmetic at once.
                 case "studio","studiowings","studiofull" -> {
@@ -575,6 +598,9 @@ foreach ($path in $appearance,$hud,$options) {
 try {
     $props=Get-Content -LiteralPath "$base\profiles\Nova Visuals\game\config\nova-visuals-hud.properties"
     if($ShortView){$props+=@('auras=true','fog=true','nebulaSky=true','hands=true')}
+    if (($Scenes -split ',') -contains 'notch') {
+        $props+=@('mediaPlayer=false','mediaPlayer.size=100','mediaPlayer.chip4=true','mediaPlayer.chip5=false','mediaPlayer.chip6=false')
+    }
     $props | Set-Content -LiteralPath $hud -Encoding ascii
 
     $theme = $Light.IsPresent.ToString().ToLowerInvariant()

@@ -132,7 +132,11 @@ A small bar with the logo, title, ping, FPS, player name, coordinates, time and 
 
 Turn on **Media Player** to see the music that plays on this computer: the cover, the title, the artist, moving bars and the position in the song. The card slides in when music starts and leaves when it stops. Open the chat to unfold it. Then it has buttons for the previous song, pause and the next song, and a bar to seek in the song.
 
-It knows Spotify, YouTube Music, Apple Music and other players, and songs in a browser. Videos that are not music are left out: a browser counts with an album, an official channel of an artist, an "official video" or a title such as "Artist - Song" on the channel of that artist. **Any video** shows everything that a browser plays. **Cover**, **Artist** and **Bars** can be hidden. Windows itself reports what plays (Windows 10 version 1809 or newer), and the mod sends nothing anywhere.
+It knows Spotify, YouTube Music, Apple Music and other players, and songs in a browser. Videos that are not music are left out: a browser counts with an album, an official channel of an artist, an "official video" or a title such as "Artist - Song" on the channel of that artist. **Any video** shows everything that a browser plays. **Cover**, **Artist** and **Bars** can be hidden. Windows itself reports what plays (Windows 10 version 1809 or newer), and the track information stays local by default.
+
+Drag the player to any point on the top edge for **Top notch**. It stays expanded there during playback and pauses. Open chat to use the buttons or scrub. Enable **Compact** for a single row with curved shoulders and controls that unfold in chat. Switch **Top notch** off to keep the regular player at the same anchor. The expanded player's width follows the visible lyrics. Other pinned widgets also curve into the screen edge.
+
+For synchronized lines on the right, place a UTF-8 file named `Artist - Title.lrc` in the game's `config/lyrics/` folder. Use the names reported by Windows and replace characters forbidden in filenames with underscores. Each line starts with a timestamp such as `[00:12.50]`. With **Online · LRCLIB** enabled, the player can send the artist and track title to [LRCLIB](https://lrclib.net/docs) when no local file exists. The player uses the narrower layout when no matching timed text is available. The whole line glides into focus at the timestamp, even when the file contains enhanced LRC word tags. Wrapped lines move together. **Lyrics delay** offsets the text for all tracks in 50 ms steps from −5 to +5 seconds. Move it left if lyrics arrive late or right if they appear too early. The playback position is unchanged.
 
 ## HUD → Cooldowns
 
@@ -156,7 +160,9 @@ Cards in the corner tell which feature was switched on or off and which armor pi
 
 ## Arranging the widgets
 
-Widgets are moved in the chat or in **Edit layout**. Hold **Shift** while you drag one: lines appear through the middle, the thirds and the edges of the screen and along the other widgets, and the widget is drawn softly to the nearest ones.
+In chat or **Edit layout**, drag a widget to any point along a screen edge to pin it. A corner pins both axes. Drag inward to release it or leave it anywhere in the middle. Resizing keeps the pinned edges in place. The chat input temporarily lifts bottom widgets.
+
+Hold **Shift** while you drag one: lines appear through the middle, the thirds and the edges of the screen and along the other widgets, and the widget is drawn softly to the nearest ones.
 
 Bring it to a side or a corner of another widget and let go, and it stays attached: it moves together with the other one and makes room when that one grows. A small chain between the two separates them again. Attached widgets flow together into one piece of glass, and each keeps its own size.
 

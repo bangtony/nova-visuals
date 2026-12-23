@@ -199,6 +199,19 @@ public final class StandaloneSmoke {
             for(var c:new String[]{"tracking","armor","inventory"}) put("HudSettings",c,all);
             mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON);
             moving=false;
+            if(scene.equals("notch")) {
+                // Exercise the real HUD and animation with a fixed track, without querying the desktop.
+                var example=Class.forName("nova.visuals.MediaHud").getDeclaredMethod("example");
+                example.setAccessible(true);
+                put("MediaFeed","track",example.invoke(null));
+                put("MediaFeed","next",System.nanoTime()+300_000_000_000L);
+                put("MediaHud","enabled",true);
+                put("WatermarkHud","enabled",false);
+                var type=Class.forName("nova.visuals.HudPiece");
+                var move=type.getDeclaredMethod("move",double.class,double.class,int.class,int.class);
+                move.setAccessible(true);
+                move.invoke(((java.lang.reflect.Field)field("HudPiece","MEDIA")).get(null),960.,0.,1920,1080);
+            } else if (java.util.Arrays.asList(scenes).contains("notch")) put("MediaHud","enabled",false);
             if(scene.equals("user")) {
                 effect("PARTICLES",true,2);
                 for(var c:new String[]{"Trails","JumpPulse","BlockOutline","ArrowPanel","PotionHud","Minimap"}) put(c,"enabled",true);
@@ -373,6 +386,14 @@ public final class StandaloneSmoke {
                 System.out.printf(java.util.Locale.ROOT,"NOVA_SMOKE %-10s FPS %6.1f cpu50 %.3f cpu99 %.3f gpu %.3f ms%n",scenes[scene],frames/count,
                     times.get(times.size()/2)*1e-6,times.get(times.size()*99/100)*1e-6,gpuTotal*1e-6/Math.max(1,gpuCount));
                 frames=0;count=0;times.clear();
+                if(now0.equals("notch")) {
+                    var width=Class.forName("nova.visuals.MediaHud").getDeclaredMethod("panelWidth");
+                    width.setAccessible(true);
+                    var height=Class.forName("nova.visuals.MediaHud").getDeclaredMethod("panelHeight");
+                    height.setAccessible(true);
+                    if((int)height.invoke(null)!=132 || (int)width.invoke(null)>500)
+                        throw new AssertionError("The timed lyrics did not appear or overflowed");
+                }
                 report(scenes[scene]);
                 shot(mc,scenes[scene]);
                 start=0; blow=0; mc.player.setPos(327.5,110,291.5); next=now+150_000_000L; return;
@@ -439,6 +460,9 @@ foreach ($path in $appearance,$hud,$options) {
 try {
     $props=Get-Content -LiteralPath "$base\profiles\Nova Visuals\game\config\nova-visuals-hud.properties"
     if($ShortView){$props+=@('auras=true','fog=true','nebulaSky=true','hands=true')}
+    if (($Scenes -split ',') -contains 'notch') {
+        $props+=@('mediaPlayer=false','mediaPlayer.size=100','mediaPlayer.chip4=true','mediaPlayer.chip5=false','mediaPlayer.chip6=false')
+    }
     $props | Set-Content -LiteralPath $hud -Encoding ascii
 
     $theme = $Light.IsPresent.ToString().ToLowerInvariant()

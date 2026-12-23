@@ -43,7 +43,7 @@ public final class EnemyHud {
     }
     static float centerY(int width,int height) {
         float s=scale(width,height), pad=HEIGHT*.5f*s+HudLinks.margin(HudPiece.ENEMY,17)*unit(width,height);
-        return (float)Math.clamp(HudSettings.y()*height,pad+TAG*s,height-pad);
+        return (float)Math.clamp(HudSettings.y()*height,pad+(HudPiece.ENEMY.atTop()?tab:TAG)*s,height-pad);
     }
 
     private static final HudItems items=new HudItems(SLOTS.length);

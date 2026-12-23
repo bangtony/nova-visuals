@@ -309,7 +309,7 @@ final class TrackerDialog {
         pad.hover=hover>=CrosshairPad.ID?hover:-1;
         if (hover>=CrosshairPad.ID) hover=-1;
     }
-    private boolean draggingSlider() { return panel()!=null && panel().track(pressed)!=null || pressed==Menu.SIZE_CONTROL || pressed==TILT || pressed==MAP_ZOOM || pressed==AURORA_SPEED || AuroraPanel.isTrack(pressed) || TrailPanel.isTrack(pressed) || FogPanel.track(pressed) || OutlinePanel.track(pressed) || ArrowPanel.track(pressed) || HandsPanel.isTrack(pressed) || TimeWeather.isTrack(pressed) || CrosshairHud.isTrack(pressed) || SmoothUi.isTrack(pressed) || NotificationsHud.isTrack(pressed) || NameTagHud.isTrack(pressed) || UiSounds.isTrack(pressed) || WidgetsPanel.isTrack(pressed) || pressed==Fullbright.TRACK || MotionBlur.isTrack(pressed) || TargetEsp.isTrack(pressed) || Zoom.isTrack(pressed) || pressed==FakePlayer.TRACK || SpawnerZone.isTrack(pressed) || pressed==BeaconRange.TRACK || pressed==MaceHelper.TRACK; }
+    private boolean draggingSlider() { return pressed==MediaHud.DELAY || panel()!=null && panel().track(pressed)!=null || pressed==Menu.SIZE_CONTROL || pressed==TILT || pressed==MAP_ZOOM || pressed==AURORA_SPEED || AuroraPanel.isTrack(pressed) || TrailPanel.isTrack(pressed) || FogPanel.track(pressed) || OutlinePanel.track(pressed) || ArrowPanel.track(pressed) || HandsPanel.isTrack(pressed) || TimeWeather.isTrack(pressed) || CrosshairHud.isTrack(pressed) || SmoothUi.isTrack(pressed) || NotificationsHud.isTrack(pressed) || NameTagHud.isTrack(pressed) || UiSounds.isTrack(pressed) || WidgetsPanel.isTrack(pressed) || pressed==Fullbright.TRACK || MotionBlur.isTrack(pressed) || TargetEsp.isTrack(pressed) || Zoom.isTrack(pressed) || pressed==FakePlayer.TRACK || SpawnerZone.isTrack(pressed) || pressed==BeaconRange.TRACK || pressed==MaceHelper.TRACK; }
     int activeSliderY() {
         if (panel()!=null && panel().track(pressed)!=null) return panel().track(pressed).cy;
         if (SpawnerZone.isTrack(pressed)) return SpawnerZone.rowY(pressed-SpawnerZone.TRACK);
@@ -334,6 +334,7 @@ final class TrackerDialog {
         if (pressed==AURORA_SPEED) return AURORA_Y;
         if (pressed==TILT) return TILT_Y;
         if (pressed==MAP_ZOOM) return ZOOM_Y;
+        if (pressed==MediaHud.DELAY) return MediaHud.DELAY_Y;
         if (pressed==Menu.SIZE_CONTROL) return sizeY();
         return -1;
     }
@@ -364,6 +365,11 @@ final class TrackerDialog {
             if (chip>=0) return chip;
         }
         if (media()) {
+            if (Math.abs(py-MediaHud.DELAY_Y)<=28) {
+                if (Math.abs(px-minus())<=22) return MediaHud.EARLIER;
+                if (Math.abs(px-plus())<=22) return MediaHud.LATER;
+                if (px>=start()-18 && px<=end()+18) return MediaHud.DELAY;
+            }
             int chip=MediaHud.hit(px,py);
             if (chip>=0) return chip;
         }
@@ -554,6 +560,9 @@ final class TrackerDialog {
             if (SpawnerZone.drag(pressed,(mx-left())/zoom())) worldRevision++;
         } else if (pressed==BeaconRange.TRACK) {
             if (BeaconRange.drag((mx-left())/zoom())) worldRevision++;
+        } else if (pressed==MediaHud.DELAY) {
+            double t=Math.clamp(((mx-left())/zoom()-start())/(end()-start()),0.,1.);
+            if (MediaHud.setDelay((int)Math.round((2*t-1)*MediaHud.LIMIT))) worldRevision++;
         } else if (pressed==MaceHelper.TRACK) {
             if (MaceHelper.drag((mx-left())/zoom())) worldRevision++;
         } else if (pressed==Fullbright.TRACK) {
@@ -876,10 +885,18 @@ final class TrackerDialog {
             finish();
             return false;
         }
+        if (media() && pressed==MediaHud.DELAY) {
+            drag(mx,my);
+            HudSettings.save();
+            finish();
+            return false;
+        }
         if (media() && pressed>=TrailPanel.RESET) {
             if (hit(mx,my)==pressed) {
                 if (pressed==TrailPanel.RESET) MediaHud.reset();
-                else if (pressed>=MediaHud.CHIP && pressed<MediaHud.CHIP+MediaHud.CHIPS.length) MediaHud.chips[pressed-MediaHud.CHIP]^=true;
+                else if (pressed==MediaHud.EARLIER || pressed==MediaHud.LATER)
+                    MediaHud.setDelay(MediaHud.delay+(pressed==MediaHud.LATER?1:-1));
+                else if (pressed>=MediaHud.CHIP && pressed<MediaHud.CHIP+MediaHud.CHIPS.length) MediaHud.toggle(pressed-MediaHud.CHIP);
                 HudSettings.save();
                 worldRevision++;
             }
@@ -1059,6 +1076,10 @@ final class TrackerDialog {
     }
     boolean fineStep(int direction) {
         if (!open || pressed!=-1) return false;
+        if (media() && hover>=MediaHud.DELAY && hover<=MediaHud.LATER) {
+            if (MediaHud.setDelay(MediaHud.delay+direction)) { worldRevision++; HudSettings.save(); }
+            return true;
+        }
         if (panel()!=null) { adjustPanel(hover,direction); return true; }
         if (minimap() && (hover==MAP_ZOOM || hover==ZOOM_LESS || hover==ZOOM_MORE)) {
             adjustZoom(direction);
