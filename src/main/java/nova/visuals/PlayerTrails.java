@@ -1,14 +1,24 @@
 package nova.visuals;
 
+import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.*;
 import java.nio.ByteBuffer;
+import java.util.Optional;
+import java.util.OptionalDouble;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.MappableRingBuffer;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.tags.FluidTags;
+import net.minecraft.world.level.material.FogType;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
 
 import static nova.visuals.Trails.Param.*;
 
@@ -33,10 +43,11 @@ public final class PlayerTrails implements AutoCloseable {
 
     // At most 72 committed samples per second plus a live tip. Both vec4 arrays
     // and the header together fit below the 16 KiB minimum uniform block size.
-    private static final int CAPACITY=256, HEADER=5*16, SIZE=HEADER+CAPACITY*32;
+    private static final int CAPACITY=256, HEADER=7*16, SIZE=HEADER+CAPACITY*32;
     private static final class Sample {
         double x,y,z,time,distance;
         float rightX,rightZ;
+        boolean wet;
     }
     private final Sample[] samples=new Sample[CAPACITY];
     private int first,count,avatarId,vertices;
@@ -45,6 +56,20 @@ public final class PlayerTrails implements AutoCloseable {
     private MappableRingBuffer path;
     private GpuBuffer frame;
     private RenderPipeline activePipeline;
+    // Water covers everything that is drawn before it. The knots on the other side of its surface than the camera are drawn
+    // before it and the rest after it, so the trail shines through water and never disappears in front of it.
+    private boolean cameraWet;
+    private int wetKnots;
+    private final BlockPos.MutableBlockPos place=new BlockPos.MutableBlockPos();
+    private final Matrix4f selection=new Matrix4f();
+    private static final Vector4f WHITE=new Vector4f(1);
+    private static final Vector3f ZERO=new Vector3f();
+    private boolean wet(double x,double y,double z) {
+        var level=Minecraft.getInstance().level;
+        if (level==null) return false;
+        var fluid=level.getFluidState(place.set(x,y,z));
+        return fluid.is(FluidTags.WATER) && y<place.getY()+fluid.getHeight(level,place);
+    }
 
     private Sample point(int index) { return samples[(first+index)&(CAPACITY-1)]; }
 
@@ -63,6 +88,7 @@ public final class PlayerTrails implements AutoCloseable {
         p.y=y;
         p.z=z-.19*p.rightX;
         p.time=time;
+        p.wet=wet(p.x,y+HEIGHT.get()*.01,p.z);
         p.distance=0;
         if (count>0) {
             Sample last=point(count-1);
@@ -134,6 +160,9 @@ public final class PlayerTrails implements AutoCloseable {
         if (path==null) path=new MappableRingBuffer(()->"Nova player trail",
                 GpuBuffer.USAGE_UNIFORM|GpuBuffer.USAGE_MAP_WRITE,SIZE);
         frame=path.currentBuffer();
+        cameraWet=camera.fogType==FogType.WATER;
+        wetKnots=0;
+        for (int i=0;i<count;i++) if (point(i).wet) wetKnots++;
         try (var mapped=frame.map(false,true)) {
             upload(mapped.data(),camera.pos,now,lifetime,Trails.style);
         }
@@ -211,6 +240,11 @@ public final class PlayerTrails implements AutoCloseable {
         double cameraRange=Math.sqrt(eye.distanceToSqr(px,py+1.6,pz));
         data.putFloat(firstSpark).putFloat((float)spacing).putFloat((float)Math.clamp(cameraRange*.42,.36,1.9))
                 .putFloat(modelQuads>0?modelQuads:divisions);
+        for (int word=0;word<CAPACITY/32;word++) {
+            int bits=0;
+            for (int i=0;i<32 && word*32+i<count;i++) if (point(word*32+i).wet) bits|=1<<i;
+            data.putInt(bits);
+        }
         float height=HEIGHT.get()*.01f;
         // Smooth the path over a fixed number of blocks, independent of
         // render FPS. The wider the strip, the more room a landing needs.
@@ -343,6 +377,7 @@ public final class PlayerTrails implements AutoCloseable {
             return new MappableRingBuffer(()->"Nova studio trail",GpuBuffer.USAGE_MAP_WRITE|GpuBuffer.USAGE_UNIFORM,SIZE);
         }
         private final PlayerTrails path=new PlayerTrails();
+        private final double[] times=new double[KNOTS],side=new double[KNOTS],ahead=new double[KNOTS];
 
         /** The places of the feet as each eye sees them. */
         void prepare(nova.visuals.Studio scene,org.joml.Vector3f[] feet) {
@@ -351,7 +386,11 @@ public final class PlayerTrails implements AutoCloseable {
             double radius=1.02+.14*Math.max(0,width-1),from=scene.walked();
             path.phase=scene.trailPhase();
             path.count=KNOTS;
-            double time=scene.time();
+            double time=scene.time(),free=scene.free();
+            if(free>0) {
+                for(int j=0;j<KNOTS;j++) times[j]=time-(1.-j/(KNOTS-1.))*lifetime;
+                scene.past(times,side,ahead);
+            }
             for(int j=0;j<KNOTS;j++) {
                 Sample p=path.samples[j];
                 if(p==null) path.samples[j]=p=new Sample();
@@ -361,7 +400,10 @@ public final class PlayerTrails implements AutoCloseable {
                 double bend=.30*way,bx=way<1e-6?0:(1-Math.cos(bend))/.30,bz=-.19-(way<1e-6?0:Math.sin(bend)/.30);
                 p.x=x+(bx-x)*walking;
                 p.z=z+(bz-z)*walking;
-                p.y=scene.height(time-age*lifetime)+(1-walking)*.13*Math.sin(2*a+.7)+.055*age*Math.sin(2.05*way-1.6*time);
+                p.y=scene.height(time-age*lifetime)+(1-free)*((1-walking)*.13*Math.sin(2*a+.7)+.055*age*Math.sin(2.05*way-1.6*time));
+                // A player who is led by the keys leaves it where they really were.
+                p.x+=(side[j]-p.x)*free;
+                p.z+=(ahead[j]-p.z)*free;
                 p.time=-age*lifetime;
             }
             // Glints are fixed to the length of the way, so they stay where the player has left them.
@@ -391,12 +433,28 @@ public final class PlayerTrails implements AutoCloseable {
         public void close() { for(var buffer:buffers) buffer.close(); }
     }
 
-    public void draw(RenderPass pass) {
+    /** The part behind the surface of the water, before the water is drawn, or the part in front of it, afterwards. */
+    public void draw(RenderPass pass,boolean behind) {
         if (frame==null || vertices==0) return;
+        boolean wet=behind!=cameraWet;
+        int knots=wet?wetKnots:count-wetKnots;
+        if (knots==0) return;
         pass.setPipeline(RenderSystem.getCompiledPipeline(activePipeline));
-        pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy()));
+        selection.m31(knots==count?0:wet?1:-1);
+        pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(
+                RenderSystem.getModelViewMatrixCopy(),WHITE,ZERO,selection));
         pass.setUniform("TrailPath",frame);
         EffectQuads.draw(pass,vertices);
+    }
+
+    public void drawAfterOit(RenderTarget target) {
+        if (frame==null || vertices==0 || (cameraWet?wetKnots:count-wetKnots)==0) return;
+        try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+                ()->"Nova trail",target.getColorTextureView(),Optional.empty(),
+                target.getDepthTextureView(),OptionalDouble.empty())) {
+            RenderSystem.bindDefaultUniforms(pass);
+            draw(pass,false);
+        }
     }
 
     public void finish() {

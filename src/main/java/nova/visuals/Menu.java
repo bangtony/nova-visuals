@@ -1426,9 +1426,13 @@ final class Menu {
     }
     /** One of several, on a common track. */
     private void segments(int left,int cy,int width,String[] names,MenuIcon[] icons,int size,int active,int over) {
+        segments(left,cy,width,null,names,icons,size,active,over);
+    }
+    /** The segments are equal, or they end at these places. */
+    private void segments(int left,int cy,int width,int[] ends,String[] names,MenuIcon[] icons,int size,int active,int over) {
         box(left,cy-34,width,68,20,tile());
         for (int i=0;i<names.length;i++) {
-            int from=left+width*i/names.length,to=left+width*(i+1)/names.length;
+            int from=left+(ends==null?width*i/names.length:i==0?0:ends[i-1]),to=left+(ends==null?width*(i+1)/names.length:ends[i]);
             if (i==active || i==over) {
                 g.setColor(i==active?new Color(0x40000000|style.visibleAccent()&0xffffff,true):new Color(hotTile()));
                 g.fillRoundRect(from+5,cy-29,to-from-10,58,32,32);
@@ -1446,7 +1450,7 @@ final class Menu {
     static void paintStudio(BufferedImage image,Toggle[] switches,StudioLook look) {
         render(image,Studio.DOCK_W,Studio.DOCK_H,look.style,m -> {
             int over=look.hover;
-            m.segments(0,34,Studio.SEGMENTS_W,Studio.POSES,null,23,look.pose,over>=Studio.POSE && over<Studio.SPIN?over-Studio.POSE:-1);
+            m.segments(0,34,Studio.SEGMENTS_W,Studio.POSE_ENDS,Studio.POSES,null,22,look.pose,over>=Studio.POSE && over<Studio.SPIN?over-Studio.POSE:-1);
             MenuIcon[] icons={MenuIcon.TURNTABLE,MenuIcon.FLIP,MenuIcon.RESET,MenuIcon.SLIDERS};
             for (int i=0;i<Studio.BUTTONS;i++) {
                 int x=Studio.buttonX(i);
@@ -1534,23 +1538,19 @@ final class Menu {
         separator(TimeWeather.SLIDER_Y+42);
         label("Weather",36,TimeWeather.WEATHER_Y-24,26,SEMIBOLD,text);
         for (int i=0;i<TimeWeather.TIME_MODES.length;i++)
-            sky(TimeWeather.timeX(i),TimeWeather.TIME_Y,TimeWeather.TIME_W,TimeWeather.TIME_MODES[i],i==0?MenuIcon.CLOCK:null,
-                    TimeWeather.shownTicks(i),0,i==TimeWeather.timeMode,hover==TimeWeather.TIME+i);
+            sky(TimeWeather.timeX(i),TimeWeather.TIME_Y,TimeWeather.TIME_W,TimeWeather.TIME_MODES[i],i==0,i==TimeWeather.timeMode,hover==TimeWeather.TIME+i);
         for (int i=0;i<TimeWeather.WEATHER_MODES.length;i++)
-            sky(TimeWeather.weatherX(i),TimeWeather.WEATHER_Y,TimeWeather.WEATHER_W,TimeWeather.WEATHER_MODES[i],i==0?MenuIcon.WEATHER:null,
-                    5000,i,i==TimeWeather.weatherMode,hover==TimeWeather.WEATHER+i);
+            sky(TimeWeather.weatherX(i),TimeWeather.WEATHER_Y,TimeWeather.WEATHER_W,TimeWeather.WEATHER_MODES[i],i==0,i==TimeWeather.weatherMode,hover==TimeWeather.WEATHER+i);
         parameterSlider("Custom time",TimeWeather.formatted(TimeWeather.customTime),TimeWeather.customTime,0,24000,
                 TimeWeather.SLIDER_Y,hover-TimeWeather.TRACK,hotTile(),style.visibleAccent());
     }
-    private void sky(int x,int y,int w,String title,MenuIcon icon,int ticks,int weather,boolean active,boolean over) {
-        int h=TimeWeather.TILE_H,art=TimeWeather.ART_H;
+    /** The picture itself is alive, see SkyTile. */
+    private void sky(int x,int y,int w,String title,boolean empty,boolean active,boolean over) {
+        int h=TimeWeather.TILE_H,art=TimeWeather.ART_H,in=SkyTile.INSET;
         box(x,y,w,h,19,over?hotTile():tile());
         if (active) outline(x,y,w,h,19);
-        if (icon!=null) {
-            box(x+7,y+7,w-14,art,14,floor());
-            icon.draw(g,x+w/2,y+7+art/2,44,active && !light?gearColor(false):floorText(active));
-        } else SkyTile.draw(g,x+7,y+7,w-14,art,14,ticks,weather);
-        centeredControl(title,x+w/2,y+art+7+(h-art-7)/2,22,active||over?text:secondary);
+        if (empty) box(x+in,y+in,w-2*in,art,14,floor());
+        centeredControl(title,x+w/2,y+art+in+(h-art-in)/2,22,active||over?text:secondary);
     }
 
     private void crosshairControls(TrackerDialog dialog) {

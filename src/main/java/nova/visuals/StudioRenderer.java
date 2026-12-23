@@ -79,7 +79,7 @@ public final class StudioRenderer {
         float rightArm,rightOut,leftArm,leftOut,rightLeg,leftLeg,headYaw,headPitch,lean,height;
     }
 
-    private static final int BODY=6*6*6*2,STAR_COUNT=110;
+    private static final int BODY=6*6*6*2,STAR_COUNT=180;
     /** The scene has at most this many pixels, however large the window is. */
     private static final double LIMIT=4_200_000;
     private static final long KEEP=8_000_000_000L;
@@ -106,10 +106,10 @@ public final class StudioRenderer {
     private final int width,height;
     private final TextureTarget target,mirror,back;
     private final TextureSetup texture;
-    private final Matrix4f camera=new Matrix4f(),reflection=new Matrix4f(),room=new Matrix4f(),limbs=new Matrix4f(),
-            night=new Matrix4f(),blade=new Matrix4f(),hand=new Matrix4f(),identity=new Matrix4f();
+    private final Matrix4f camera=new Matrix4f(),lens=new Matrix4f(),reflection=new Matrix4f(),room=new Matrix4f(),limbs=new Matrix4f(),
+            night=new Matrix4f(),blade=new Matrix4f(),hand=new Matrix4f(),identity=new Matrix4f(),flight=new Matrix4f();
     private final Vector4f accent=new Vector4f();
-    private final Vector3f normal=new Vector3f(),zero=new Vector3f();
+    private final Vector3f normal=new Vector3f(),zero=new Vector3f(),contact=new Vector3f();
     private int stars;
     private double seconds;
     private final Vector4f tone=new Vector4f(),dim=new Vector4f();
@@ -212,7 +212,7 @@ public final class StudioRenderer {
         var mc=Minecraft.getInstance();
         PlayerSkin skin=mc.player==null?DefaultPlayerSkin.get(mc.getGameProfile()):mc.player.getSkin();
         camera.rotationX((float)s.pitch());
-        float turn=(float)s.yaw(),hop=(float)s.hop();
+        float turn=(float)s.turn(),hop=(float)s.hop();
         look(s,turn,hop);
         var pose=s.limbs;
         boolean slim=skin.model()==PlayerModelType.SLIM;
@@ -229,16 +229,22 @@ public final class StudioRenderer {
                   pose.rightLeg,pose.leftLeg,pose.headYaw,pose.headPitch,
                   pose.lean,slim?1:0,hop,0,
                   (first>>16&255)/255f,(first>>8&255)/255f,(first&255)/255f,glow*.55f);
-        float wall=(float)s.wall(),center=(float)s.roomCenter(),mirrored=(float)s.mirrorTurn();
-        room.zero().m00((float)s.flow()).m01(hop).m02(turn).m03((float)Math.tan(mirrored))
-            .m10(center).m11(center+wall).m12(-wall*(1+(float)Math.cos(2*mirrored))).m13(StudioPanel.Param.BRIGHTNESS.part())
+        float center=(float)s.roomZ(),radius=(float)s.roomRadius(),side=(float)s.roomX(),yaw=(float)s.yaw(),share=(float)s.mirrorShare();
+        double mirrored=s.mirrorTurn(),behind=-2*s.mirrorDistance();
+        inWall*=share;
+        lens.set(camera).m30(side).m31(yaw).m32(share);
+        room.zero().m00((float)s.flow()).m01(hop).m02(turn).m03((float)(behind*Math.sin(mirrored)))
+            .m10(center).m11(radius).m12((float)(behind*Math.cos(mirrored))).m13(StudioPanel.Param.BRIGHTNESS.part())
             .m20(tone.x).m21(tone.y).m22(tone.z).m23(StudioPanel.Param.CLOUDS.part())
-            .m30(StudioPanel.Param.EDGE.part()).m31(inWall).m32(inFloor);
+            .m30(StudioPanel.Param.EDGE.part()).m31(StudioPanel.Param.WALL.part()).m32(inFloor);
         night.zero().m00((float)s.flow()).m01((float)s.roomSize()).m02(2f/Studio.W).m03(2f/Studio.H)
-             .m10((float)s.travelX()).m11((float)s.travelZ()).m12(center).m13(center+wall)
-             .m20(StudioPanel.Param.STAR_SIZE.part()).m21(tone.x).m22(tone.y).m23(tone.z);
+             .m10((float)s.travelX()).m11((float)s.travelZ()).m12(center).m13(radius)
+             .m20(StudioPanel.Param.STAR_SIZE.part()).m21(tone.x).m22(tone.y).m23(tone.z)
+             .m30(yaw).m31(side);
 
         boolean trails=s.shows(Studio.TRAILS) && Trails.Param.OPACITY.get()>0;
+        // Around a standing player the trail flies by itself.
+        flight.m30((float)((1-s.walking())*(1-s.free())));
         if(trails) {
             if(trail==null) trail=new PlayerTrails.Studio();
             for(int i=0;i<seen.length;i++) seen[i]=looks[i].ground;
@@ -267,7 +273,7 @@ public final class StudioRenderer {
             var linear=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
             pass.setUniform("Projection",uniforms.writeTransform(looks[FRONT].projection).slice(0,64));
             pass.setPipeline(RenderSystem.getCompiledPipeline(ROOM));
-            pass.setUniform("DynamicTransforms",uniforms.writeTransform(camera,accent,looks[FRONT].eye,room));
+            pass.setUniform("DynamicTransforms",uniforms.writeTransform(lens,accent,looks[FRONT].eye,room));
             pass.setUniform("Mirror",mirror.getColorTextureView(),linear);
             pass.setUniform("Back",back.getColorTextureView(),linear);
             pass.draw(3,1,0,0);
@@ -292,7 +298,7 @@ public final class StudioRenderer {
 
     /** Places the eye and its reflections. */
     private void look(Studio s,float turn,float hop) {
-        float f=(float)Studio.LENS,wall=(float)s.wall();
+        float f=(float)Studio.LENS,wall=(float)(s.roomRadius()-s.roomZ());
         for(var each:looks) each.projection.zero().m00(f*Studio.H/Studio.W).m11(f)
                 .m20(-(float)s.shiftX()).m21(-(float)s.shiftY()).m23(-1).m32(NEAR);
         var eye=looks[FRONT].eye.set((float)s.eyeX(),(float)s.eyeY(),(float)s.eyeZ());
@@ -306,7 +312,7 @@ public final class StudioRenderer {
         plane(floor.projection,normal,eye.z+wall,NEAR/(eye.z+wall),0);
 
         var look=looks[WALL];
-        float x=(float)Math.sin(s.mirrorTurn()),z=(float)Math.cos(s.mirrorTurn()),away=eye.x*x+(eye.z+wall)*z;
+        float x=(float)Math.sin(s.mirrorTurn()),z=(float)Math.cos(s.mirrorTurn()),away=eye.x*x+eye.z*z+(float)s.mirrorDistance();
         look.eye.set(eye.x-2*away*x,eye.y,eye.z-2*away*z);
         reflection.identity().m00(1-2*x*x).m20(-2*x*z).m02(-2*x*z).m22(1-2*z*z);
         look.set(camera,reflection,turn,hop);
@@ -340,9 +346,11 @@ public final class StudioRenderer {
             pass.setUniform("DynamicTransforms",uniforms.writeTransform(look.room,accent,look.away,night));
             EffectQuads.draw(pass,6*stars);
         }
-        if(pulse) for(int i=0;i<Studio.JUMPS;i++) pulses.studio(pass,look.player,look.ground,s.sinceContact(i));
+        // A wave stays where it began.
+        if(pulse) for(int i=0;i<Studio.JUMPS;i++)
+            pulses.studio(pass,look.player,contact.set(look.ground).add((float)s.contactSide(i),0,(float)s.contactAhead(i)),s.sinceContact(i));
         if(trails) {
-            pass.setUniform("DynamicTransforms",uniforms.writeTransform(look.player,accent,zero,identity));
+            pass.setUniform("DynamicTransforms",uniforms.writeTransform(look.player,accent,zero,flight));
             trail.draw(pass,index);
         }
         if(aura) auras.drawStyle(pass,Auras.style,(float)s.auraPhase(),look.player,look.feet);

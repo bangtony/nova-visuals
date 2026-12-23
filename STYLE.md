@@ -82,7 +82,9 @@ A window is 760 wide with a header of 92. The content is 696 wide, from x=32 to 
 
 - Everything the character wears lives only here, as a tile (`Studio.NAMES`), and not as a card on another page.
 - The scene fills the whole page below the line of the header, up to the outline of the pane. Nothing of the page shows around it.
-- The wall shows the player once, on the left.
+- The camera turns around the player, and everything in the room turns with it: the stars, the clouds, the light and the mirrors. The wall shows the player once at most.
+- The player and the controls are always in the free place beside the window of the settings (`Studio.arrange`). They glide there, and nothing jumps.
+- A ribbon has no cut ends and does not fold, whichever way the camera looks.
 - The search shows a feature of the Studio as a small stage (`Menu.studioResult`), all other results stay plain. A click lets this stage grow into the Studio.
 
 ## HUD widgets and notifications

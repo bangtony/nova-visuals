@@ -74,6 +74,7 @@ public final class Core implements Hooks {
         PracticeArena.tick(game);
         PvpArena.tick(game);
         Updater.tick(game);
+        TimeWeather.tick(game);
     }
     @Override public void stop(Minecraft game) {
         if (game.gui!=null && game.gui.screen() instanceof NovaScreen menu) menu.saveSession();
@@ -103,7 +104,7 @@ public final class Core implements Hooks {
                 EffectPreviews.AVATAR,Hands.PIPELINE,HandLayer.RESOLVE,
                 TrackerPipelines.capture,TrackerPipelines.blur,TrackerPipelines.glass,TrackerPipelines.arrows,
                 TrackerPipelines.menuGlass,TrackerPipelines.window,Minimap.TERRAIN,Minimap.MARKER,TrackerPipelines.minimap,
-                TrackerPipelines.grid,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,
+                TrackerPipelines.grid,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,SkyTile.PIPELINE,
                 TrackerPipelines.face,TrackerPipelines.health,TrackerPipelines.gear);
     }
     @Override public String shader(Identifier id,ShaderType type) { return ShaderFiles.source(id,type); }
@@ -138,9 +139,10 @@ public final class Core implements Hooks {
         WingRenderer.draw(pass);
         world.pulses.draw(state,pass);
         AmbientParticles.draw(state,pass);
-        world.trails.draw(pass);
+        world.trails.draw(pass,true);
     }
     @Override public void translucent(LevelRenderState state,RenderPass pass) {
+        world().trails.draw(pass,false);
         world().auras.draw(state,pass);
         ConstellationRenderer.defer();
         ShatterRenderer.defer();
@@ -161,6 +163,7 @@ public final class Core implements Hooks {
         PearlRenderer.drawDeferred(state,target);
     }
     @Override public void afterOit(LevelRenderState state,RenderTarget target) {
+        world().trails.drawAfterOit(target);
         world().auras.drawAfterOit(state,target);
         ShatterRenderer.drawAfterOit(state,target);
         ConstellationRenderer.drawAfterOit(state,target);
@@ -340,6 +343,7 @@ public final class Core implements Hooks {
         skyClosed();
         guiClosed();
         jumps.clear();
+        TimeWeather.release();
         SettingsFile.close();
         return menu;
     }

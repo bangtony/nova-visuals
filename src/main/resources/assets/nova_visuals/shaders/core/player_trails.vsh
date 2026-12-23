@@ -4,7 +4,7 @@
 layout(std140) uniform Projection { mat4 ProjMat; };
 layout(std140) uniform DynamicTransforms {
     mat4 ModelViewMat;
-    mat4 TextureMat;
+    mat4 TextureMat;      // [3].x is 1 where the trail flies around a standing player in the Studio, otherwise 0, [3].y see share()
     vec4 ColorModulator;
     vec3 ModelOffset;
 };
@@ -14,6 +14,7 @@ layout(std140) uniform TrailPath {
     vec4 Motion;   // style, width, twist, animation phase
     vec4 Counts;   // knots, segments per strand, ribbon quads, rainbow
     vec4 Glints;   // first index, spacing, camera fade distance, divisions per knot
+    uvec4 Wet[2];  // one bit for each knot
     vec4 Knots[256]; // camera-relative positions and normalized age
     vec4 Frames[256]; // XY: right or tangent XZ, Z: arc length, W: tangent Y
 };
@@ -40,6 +41,16 @@ vec3 colorAt(float age) {
     if (Counts.w<.5) return mix(Head.rgb,Tail.rgb,smoothstep(.0,.84,age));
     vec3 rgb=clamp(abs(fract(Motion.w*.145+age*.82+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);
     return mix(vec3(.18),vec3(1.),rgb*rgb*(3.-2.*rgb));
+}
+
+// Which part of the trail is drawn: 1 the knots under water, -1 those above it, 0 all of them.
+float share(int knot,float u) {
+    float part=TextureMat[3].y;
+    if (part==0.) return 1.;
+    ivec2 k=min(ivec2(knot,knot+1),int(Counts.x)-1);
+    float a=float(Wet[k.x>>7][k.x>>5&3]>>(k.x&31)&1u),b=float(Wet[k.y>>7][k.y>>5&3]>>(k.y&31)&1u);
+    float wet=mix(a,b,u);
+    return part>0.?wet:1.-wet;
 }
 
 // Uniform cubic B-spline with extrapolated ends. Nonnegative weights
@@ -84,7 +95,7 @@ void main() {
                      corner>=2 ? 1. : -1.);
     float age;
     vec3 view;
-    float strength=1.;
+    float strength=1.,part=1.;
     if (quad<int(Counts.z)) {
         int slices=Motion.x<.5?6:2;
         int strand=(quad/slices)/int(Counts.y);
@@ -100,9 +111,20 @@ void main() {
         // Measure width perpendicular to the projected centreline, including
         // vertical movement. The perspective divide matters on steep jumps.
         float halfWidth=width*Motion.y*(1.-.68*smoothstep(.70,1.,age));
+        // A trail that nobody drags along has a round head of its own.
+        float flight=TextureMat[3].x,nose=clamp(age/.13,0.,1.);
+        halfWidth*=mix(1.,sqrt(nose*(2.-nose)),flight);
         int last=int(Counts.x)-1;
         int knot=min(int(k),last-1);
-        if (Motion.x<.5 || Motion.x==VOLT) {
+        if (flight>.5 && (Motion.x<.5 || Motion.x==VOLT)) {
+            // A hoop seen from the side has no room for the inside rail of a flat ribbon. This one stands upright
+            // and leans out a little. On the way between the two it gets as thin as a line.
+            vec3 along=normalize(basis.xwy),outside=normalize(vec3(-along.z,0.,along.x));
+            vec3 upright=normalize(cross(outside,along)+.32*outside);
+            view+=mat3(ModelViewMat)*upright*(halfWidth*across*(2.*flight-1.));
+            uv=vec3(basis.z,across,across);
+        } else if (Motion.x<.5 || Motion.x==VOLT) {
+            halfWidth*=1.-2.*flight;
             vec3 heading=mat3(ModelViewMat)*basis.xwy;
             // Project the filtered tangent at this exact point on the path.
             // At high slopes a slight upright bias keeps the inside rail
@@ -150,7 +172,7 @@ void main() {
         float lengthSoFar=Frames[int(Counts.x)-1].z-Frames[0].z;
         float tail=smoothstep(0.,clamp(lengthSoFar*.45,.02,.68),basis.z-Frames[0].z);
         float tip=smoothstep(0.,.075,Frames[int(Counts.x)-1].z-basis.z);
-        strength=tail*tip*(strand==0?1.:.84);
+        strength=tail*tip*(strand==0?1.:.84)*share(knot,k-float(knot));
     } else {
         float id=Glints.x+float(quad-int(Counts.z));
         float arc=id*Glints.y;
@@ -162,6 +184,7 @@ void main() {
         float u=clamp((arc-Frames[lo].z)/max(.00001,Frames[hi].z-Frames[lo].z),0.,1.);
         vec4 point=mix(Knots[lo],Knots[hi],u);
         age=point.w;
+        part=share(lo,u);
         vec3 rnd=hash3(id+14.);
         float pulse=.5+.5*cos(Motion.w*(3.+rnd.y*3.)+rnd.z*6.28318);
         if (Motion.x<SAKURA) {
@@ -226,7 +249,7 @@ void main() {
             view.xy+=rotate2(rotation)*plane*radius;
         }
     }
-    float fade=(1.-smoothstep(.10,1.,age))*smoothstep(.12,Glints.z,-view.z);
+    float fade=part*(1.-smoothstep(.10,1.,age))*smoothstep(.12,Glints.z,-view.z);
     tint=vec4(colorAt(age),strength*Head.a*fade);
     gl_Position=ProjMat*vec4(view,1.);
 }

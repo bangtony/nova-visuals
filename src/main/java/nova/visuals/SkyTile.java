@@ -1,129 +1,91 @@
 package nova.visuals;
 
-import java.awt.AlphaComposite;
-import java.awt.BasicStroke;
-import java.awt.Color;
-import java.awt.GradientPaint;
-import java.awt.Graphics2D;
-import java.awt.geom.Path2D;
-import java.awt.geom.Rectangle2D;
-import java.awt.geom.RoundRectangle2D;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.renderpearl.api.pipeline.BlendFunction;
+import com.mojang.renderpearl.api.pipeline.ColorTargetState;
+import com.mojang.renderpearl.api.pipeline.PrimitiveTopology;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
+import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.BindGroupLayouts;
+import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+import net.minecraft.resources.Identifier;
+import org.joml.Matrix3x2f;
 
-/** A small landscape with the sky of the game at a given time. Drawn into the cached settings window. */
+/** The living pictures of Time & Weather: one quad each, drawn by a shader that gets only the time and the choice. */
 final class SkyTile {
-    static final int CLEAR=1,RAIN=2,THUNDER=3;
-    private static final double[][] CLOUD={{0,10,46,14},{10,0,26,16},{30,5,24,14}};
+    private static final Identifier SHADER=Identifier.fromNamespaceAndPath("nova_visuals","core/sky_tile");
+    static final RenderPipeline PIPELINE=RenderPipeline.builder()
+            .withLocation(Identifier.fromNamespaceAndPath("nova_visuals","pipeline/sky_tile"))
+            .withVertexShader(SHADER).withFragmentShader(SHADER)
+            .withBindGroupLayout(BindGroupLayouts.PROJECTION)
+            .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
+            .withVertexBinding(0,DefaultVertexFormat.POSITION_COLOR_TEX_LIGHTMAP)
+            .withPrimitiveTopology(PrimitiveTopology.QUADS)
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+            .withCull(false).build();
+    /** The pictures start here inside their tiles. */
+    static final int INSET=7;
+    private static final int TIMES=TimeWeather.TIME_MODES.length;
+    private static final float[] focus=new float[TIMES+TimeWeather.WEATHER_MODES.length];
+    private static double shownTime=TimeWeather.customTime;
+    private static long last;
 
     private SkyTile() {}
 
-    private static int mix(int a,int b,double t) {
-        t=Math.clamp(t,0,1);
-        int rgb=0;
-        for (int shift=0;shift<=16;shift+=8) {
-            int from=a>>shift&255,to=b>>shift&255;
-            rgb|=(int)Math.round(from+(to-from)*t)<<shift;
+    static void draw(GuiGraphicsExtractor g,int hover,double opacity,Appearance style) {
+        int alpha=(int)Math.round(255*opacity);
+        if (alpha<=0) return;
+        long now=System.nanoTime();
+        double dt=Math.min((now-last)*1e-9,.1);
+        boolean opened=now-last>500_000_000L;
+        last=now;
+        // The sun glides to the time of the slider.
+        shownTime=opened?TimeWeather.customTime:shownTime+(TimeWeather.customTime-shownTime)*(1-Math.exp(-dt*9));
+        int phase=(int)(now/976_562L&0xffff);
+        double turn=phase/65536.*2*Math.PI;
+        for (int i=0;i<focus.length;i++) {
+            boolean time=i<TIMES;
+            int mode=time?i:i-TIMES;
+            float over=hover==(time?TimeWeather.TIME:TimeWeather.WEATHER)+mode?1:0;
+            focus[i]=opened?over:focus[i]+(over-focus[i])*(float)(1-Math.exp(-dt*10));
+            boolean active=mode==(time?TimeWeather.timeMode:TimeWeather.weatherMode);
+            int ticks=time?TimeWeather.shownTicks(mode):TimeWeather.WEATHER_TICKS;
+            if (time) ticks=switch(mode) {
+                case 1 -> ticks+(int)(500*Math.sin(turn*2));
+                case 2 -> ticks+(int)(240*(1+Math.sin(turn*4))); // the moon rises at 12340
+                case 3 -> ticks+(int)(600*Math.sin(turn*2));
+                case 4 -> (int)Math.round(shownTime);
+                default -> 0;
+            };
+            var pose=new Matrix3x2f(g.pose()).translate((time?TimeWeather.timeX(mode):TimeWeather.weatherX(mode))+INSET,
+                    (time?TimeWeather.TIME_Y:TimeWeather.WEATHER_Y)+INSET);
+            int width=(time?TimeWeather.TIME_W:TimeWeather.WEATHER_W)-2*INSET;
+            int ink=active && !style.light()?style.visibleAccent():style.light()?active?0xffffff:0xe6e9f1:active || over>0?0xeeeeee:0xa5a5a5;
+            Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState.addGuiElement(
+                    new Quad(pose,width,i,Math.round(focus[i]*63),alpha<<24|ink,ticks,phase,
+                            new ScreenRectangle(0,0,width,TimeWeather.ART_H).transformMaxBounds(pose)));
         }
-        return rgb;
-    }
-    private static double smooth(double from,double to,double value) {
-        double t=Math.clamp((value-from)/(to-from),0,1);
-        return t*t*(3-2*t);
     }
 
-    /** Zero ticks is six in the morning. Weather is one of the constants above. */
-    static void draw(Graphics2D target,int x,int y,int w,int h,int radius,int ticks,int weather) {
-        var g=(Graphics2D)target.create();
-        try {
-            // Clipping a rounded shape has hard corners, so the corners are cut off with the clip only.
-            g.clip(new RoundRectangle2D.Double(x,y,w,h,radius*2,radius*2));
-            double angle=ticks/24000.*2*Math.PI,height=Math.sin(angle);
-            double day=smooth(-.12,.30,height),dusk=1-smooth(.0,.34,Math.abs(height-.03));
-            int top=mix(mix(0x090c20,0x4a86dd,day),0x4b3f86,dusk*.75);
-            int bottom=mix(mix(0x232b5c,0xa8d0f7,day),0xf59a5e,dusk);
-            if (weather>=RAIN) {
-                int gray=weather==RAIN?0x5f6b7d:0x343a49;
-                top=mix(top,mix(gray,0,.25),.88);
-                bottom=mix(bottom,gray,.82);
-            }
-            g.setPaint(new GradientPaint(0,y,new Color(top),0,y+h*.86f,new Color(bottom)));
-            g.fillRect(x,y,w,h);
-            double dark=(1-day)*(weather>=RAIN?0:1);
-            if (dark>.02) for (int i=0;i<26;i++) {
-                // Fixed places from a simple hash.
-                double u=(i*.61803398875)%1,v=(i*.7548776662+.13)%1;
-                g.setColor(new Color(0x00ffffff|(int)(dark*(90+i*53%150))<<24,true));
-                double size=i%5==0?2.6:1.7;
-                g.fill(new Rectangle2D.Double(x+6+u*(w-12),y+5+v*h*.62,size,size));
-            }
-            if (weather<RAIN) {
-                // The sun and the moon of the game are square. They travel from the left to the right.
-                boolean sun=height>=-.09;
-                double phase=((ticks+(sun?0:12000))%24000+24000)%24000;
-                if (sun && phase>18000) phase-=24000;
-                double t=Math.clamp(phase/12000,-.05,1.05),size=sun?h*.23:h*.19;
-                double cx=x+w*(.14+.72*t),cy=y+h*(.74-.52*Math.sin(Math.PI*Math.clamp(t,0,1)));
-                int color=sun?mix(0xfff6c8,0xffd27a,dusk):0xe6ebff;
-                for (int i=3;i>0;i--) {
-                    g.setColor(new Color((sun?0x24000000:0x14000000)|color,true));
-                    double r=size*(1+i*.34);
-                    g.fill(new RoundRectangle2D.Double(cx-r/2,cy-r/2,r,r,r*.35,r*.35));
-                }
-                g.setColor(new Color(color));
-                g.fill(new Rectangle2D.Double(cx-size/2,cy-size/2,size,size));
-            }
-            if (weather==CLEAR) clouds(g,x,y,w,h,mix(0xaeb7d8,0xffffff,day),.55*day+.16,1);
-            if (weather>=RAIN) clouds(g,x,y,w,h,weather==RAIN?0xb4bdcb:0x6b7386,.95,2);
-            if (weather>=RAIN) {
-                g.setStroke(new BasicStroke(2.1f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-                g.setColor(new Color(0xa8b9d7f5,true));
-                for (int i=0;i<17;i++) {
-                    double u=(i*.61803398875+.07)%1,v=(i*.7548776662)%1;
-                    double px=x+u*w,py=y+h*(.42+.44*v);
-                    g.draw(new java.awt.geom.Line2D.Double(px,py,px-h*.035,py+h*.13));
-                }
-            }
-            if (weather==THUNDER) {
-                var bolt=new Path2D.Double();
-                double[][] at={{.53,.30},{.44,.58},{.51,.58},{.46,.84},{.62,.50},{.54,.50},{.60,.30}};
-                for (int i=0;i<at.length;i++) {
-                    if (i==0) bolt.moveTo(x+at[i][0]*w,y+at[i][1]*h);
-                    else bolt.lineTo(x+at[i][0]*w,y+at[i][1]*h);
-                }
-                bolt.closePath();
-                g.setColor(new Color(0x38ffe9a0,true));
-                g.setStroke(new BasicStroke(9f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-                g.draw(bolt);
-                g.setColor(new Color(0xfff0b4));
-                g.fill(bolt);
-            }
-            // Two ridges of blocks.
-            double shade=Math.max(day,.12)*(weather>=RAIN?.62:1);
-            ridge(g,x,y,w,h,.76,new int[]{1,2,2,3,2,1,0,1,1,2,3,3,2,1},mix(0x141a30,0x6ba36b,shade));
-            ridge(g,x,y,w,h,.90,new int[]{2,1,1,0,0,1,1,2,1,0,0,1,2,2},mix(0x0b0f1d,0x4a8450,shade));
-        } finally { g.dispose(); }
-    }
-    private static void clouds(Graphics2D g,int x,int y,int w,int h,int color,double opacity,int rows) {
-        g.setComposite(AlphaComposite.SrcOver.derive((float)Math.min(1,opacity)));
-        g.setColor(new Color(color));
-        double s=h/108.;
-        double[][] places=rows==1?new double[][]{{.10,.22,.7},{.64,.36,.6}}:new double[][]{{-.06,.10,1.15},{.30,.04,1.25},{.68,.12,1.1}};
-        for (var place:places) for (var part:CLOUD)
-            g.fill(new RoundRectangle2D.Double(x+place[0]*w+part[0]*s*place[2],y+place[1]*h+part[1]*s*place[2],
-                    part[2]*s*place[2],part[3]*s*place[2],3*s,3*s));
-        g.setComposite(AlphaComposite.SrcOver);
-    }
-    private static void ridge(Graphics2D g,int x,int y,int w,int h,double base,int[] steps,int color) {
-        var path=new Path2D.Double();
-        double cell=w/(double)steps.length,block=h*.045;
-        path.moveTo(x,y+h+1);
-        for (int i=0;i<steps.length;i++) {
-            double level=y+h*base-steps[i]*block;
-            path.lineTo(x+i*cell,level);
-            path.lineTo(x+(i+1)*cell,level);
+    // The coordinates carry the picture and how close it is, in steps larger than the picture. The two shorts are the time
+    // of the day and the time of the motion, 64 seconds in 65536 steps.
+    private record Quad(Matrix3x2f pose,int width,int scene,int focus,int color,int ticks,int phase,
+                        ScreenRectangle bounds) implements GuiElementRenderState {
+        @Override public RenderPipeline pipeline() { return PIPELINE; }
+        @Override public TextureSetup textureSetup() { return TextureSetup.noTexture(); }
+        @Override public ScreenRectangle scissorArea() { return null; }
+        @Override public void buildVertices(VertexConsumer out) {
+            vertex(out,0,0);
+            vertex(out,0,TimeWeather.ART_H);
+            vertex(out,width,TimeWeather.ART_H);
+            vertex(out,width,0);
         }
-        path.lineTo(x+w,y+h+1);
-        path.closePath();
-        g.setColor(new Color(color));
-        g.fill(path);
+        private void vertex(VertexConsumer out,int x,int y) {
+            out.addVertexWith2DPose(pose,x,y).setColor(color).setUv(scene*512+x,focus*256+y).setUv2(ticks,phase);
+        }
     }
 }

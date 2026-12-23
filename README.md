@@ -14,7 +14,7 @@ A menu for Windows and Fabric Loader 0.20.1, Java 25. The mod runs on the client
   - While flying you can approach the aurora, pass through it and see it from above. Near folds shift more than distant ones. The galaxy and stars continue below the horizon wherever open sky is visible. Terrain and buildings cover the effect.
   - **Aurora speed** and **Star speed** are independent. **0%** stops the corresponding animation, and **300%** makes it three times faster than **100%**. Changing the style keeps the aurora speed. **Reset** restores the recommended speed of the chosen style. For fine adjustment, scroll the wheel over the slider. While you walk, the sky keeps its direction relative to the world.
 - **Particles** adds particles around the player. **Drift** mixes sparks, short trails and crescents. **Rise** lifts lights upward, **Snow** creates a snowfall.
-- **Time & Weather** changes the time of day and the weather only on your screen. Choose **Day**, **Sunset**, **Night** or **Custom** with its own slider, and **Clear**, **Rain** or **Thunder**. **Default** keeps what the server sends.
+- **Time & Weather** changes the time of day only on your screen. The weather you choose is what you see and hear, and in a local world it really changes. Choose **Day**, **Sunset**, **Night** or **Custom** with its own slider, and **Clear**, **Rain** or **Thunder**. **Default** keeps what the server sends.
 
 ## Studio → Trails
 
@@ -197,7 +197,9 @@ The settings have three styles of the line, **Comet**, **Helix** and **Dots**, t
 
 **Studio**, above **Settings** in the menu, is a round mirrored room with your character in the middle, which fills the whole page. **Trails**, **Auras**, **Jump Pulse**, **Wings** and **Hands** have a tile below. The switch on a tile turns the effect on, and a click on the tile opens its settings next to the character, who shows every change at once. These five features are only here, not in the other tabs. The search shows them as small stages, and a click lets the stage grow into the Studio with the settings already open.
 
-Drag to turn the camera and scroll to come as close or go as far away as you like. **Stand**, **Walk**, **Run** and **Jump** choose what the character does. The buttons next to them turn the character around slowly, show the other side, reset the camera and open the settings of the room.
+Drag to turn the camera around the character, together with the whole room, and scroll to come as close or go as far away as you like. **Stand**, **Walk**, **Run** and **Jump** choose what the character does. With **Control** you walk through the room yourself, with the keys of the game: W, A, S and D, Space to jump and Ctrl to run, while the mouse still turns the camera. The buttons next to them turn the camera around slowly, show the other side, reset the camera and open the settings of the room.
+
+The window with the settings can stand anywhere. The character and the controls glide to the free place beside, above or below it, and the settings of the next tile open where you have put the window.
 
 The room follows the **Accent** of the menu. **Palette** has eight pairs of colors, **Custom** has your own colors for the **Background** and the **Light**, and **RGB** runs through the spectrum. **Brightness**, **Clouds**, **Wall light**, **Stars**, **Star size**, **Movement**, **Wall reflection**, **Floor reflection** and **Room size** change the rest.
 

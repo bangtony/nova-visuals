@@ -43,15 +43,21 @@ enum MenuIcon {
                 p.quadTo(12,23.4,14.7,20);
             }
             case STUDIO -> {
-                // A person on a lit disc.
-                g.draw(new java.awt.geom.Ellipse2D.Double(9.2,1.6,5.6,5.6));
-                p.moveTo(7.2,15.6);
-                p.lineTo(7.2,13.6);
-                p.curveTo(7.2,9.2,16.8,9.2,16.8,13.6);
-                p.lineTo(16.8,15.6);
-                p.moveTo(7.2,14.4);
-                p.curveTo(-1,16,-.4,21.8,12,21.8);
-                p.curveTo(24.4,21.8,25,16,16.8,14.4);
+                // A hanger and a sparkle.
+                p.moveTo(6.9,8.2);
+                p.curveTo(6.6,3.7,12.7,3.7,12.5,7.9);
+                p.curveTo(12.4,10,9.9,10.2,9.9,12.6);
+                p.lineTo(18.1,17.7);
+                p.curveTo(20,18.9,19.2,21.4,17,21.4);
+                p.lineTo(2.8,21.4);
+                p.curveTo(.6,21.4,-.2,18.9,1.7,17.7);
+                p.lineTo(9.9,12.6);
+                p.moveTo(18.8,1.6);
+                p.quadTo(19.3,5.8,23.3,6.3);
+                p.quadTo(19.3,6.8,18.8,11);
+                p.quadTo(18.3,6.8,14.9,6.3);
+                p.quadTo(18.3,5.8,18.8,1.6);
+                p.closePath();
             }
             case TURNTABLE -> {
                 // A disc with an arrow around its edge.

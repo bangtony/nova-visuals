@@ -1,8 +1,19 @@
 package nova.visuals;
 
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.VarHandle;
 import java.util.Properties;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.level.Level;
 
-/** Client-side time-of-day lock and weather override (Visuals -> World). */
+/**
+ * The time of the day and the weather (Visuals -> World). The time changes only the picture. The weather also changes what
+ * one hears, and a local world really gets it.
+ */
 public final class TimeWeather {
     static final String[] TIME_MODES={"Default","Day","Sunset","Night","Custom"};
     static final String[] WEATHER_MODES={"Default","Clear","Rain","Thunder"};
@@ -26,6 +37,7 @@ public final class TimeWeather {
     // A little off the real presets, where the sun stands too low for a small picture.
     private static final int[] PICTURE_TICKS={0,3500,11800,18000};
     /** The time on a picture. The server's own time gets no sky, because nobody knows it in advance. */
+    static final int WEATHER_TICKS=5000;
     static int shownTicks(int mode) { return mode==4?customTime:PICTURE_TICKS[mode]; }
     static boolean isTrack(int id) { return id==TRACK; }
 
@@ -37,6 +49,81 @@ public final class TimeWeather {
     public static boolean overrideWeather() { return enabled && weatherMode>0; }
     public static float rainLevel() { return weatherMode>=2?1f:0f; }
     public static float thunderLevel() { return weatherMode==3?1f:0f; }
+
+    // ---- The weather of a local world ----
+    /** What the world had before the choice. */
+    private record Kept(MinecraftServer server,int clear,int rain,int thunder,boolean raining,boolean thundering) {}
+    private static volatile Kept kept;
+    private static MinecraftServer world;
+    private static int applied,ticks;
+    private static boolean silent;
+
+    static void tick(Minecraft game) {
+        var server=game.level==null?null:game.getSingleplayerServer();
+        int wanted=server!=null && enabled?weatherMode:0;
+        // The world goes on with its own weather, so look again every second.
+        if (server!=world || wanted!=applied || wanted>0 && ++ticks%20==0) {
+            world=server;
+            applied=wanted;
+            if (server==null) kept=null;
+            else server.execute(()->apply(server,wanted));
+        }
+        boolean clear=weatherMode==1 && enabled && game.level!=null;
+        if (clear!=silent) {
+            silent=clear;
+            // The last drops would be heard for some seconds more.
+            if (clear) game.getSoundManager().stop(null,SoundSource.WEATHER);
+        }
+    }
+    /** Gives the world its own weather back. */
+    static void release() {
+        var server=world;
+        if (server!=null && applied>0) server.execute(()->apply(server,0));
+        world=null;
+        applied=0;
+    }
+    private static void apply(MinecraftServer server,int mode) {
+        var weather=server.getWeatherData();
+        var before=kept;
+        if (before!=null && before.server!=server) before=null;
+        if (mode==0) {
+            kept=null;
+            if (before==null) return;
+            weather.setClearWeatherTime(before.clear);
+            weather.setRainTime(before.rain);
+            weather.setThunderTime(before.thunder);
+            weather.setRaining(before.raining);
+            weather.setThundering(before.thundering);
+            return;
+        }
+        boolean rain=mode>1,thunder=mode>2;
+        if (weather.isRaining()==rain && weather.isThundering()==thunder) return;
+        if (before==null) kept=new Kept(server,weather.getClearWeatherTime(),weather.getRainTime(),weather.getThunderTime(),
+                weather.isRaining(),weather.isThundering());
+        server.setWeatherParameters(rain?0:24000,rain?12000:0,rain,thunder);
+    }
+
+    // ---- The sound of a server ----
+    private static final class Storm {
+        static final VarHandle LEVEL;
+        static {
+            try { LEVEL=MethodHandles.privateLookupIn(Level.class,MethodHandles.lookup()).findVarHandle(Level.class,"thunderLevel",float.class); }
+            catch(ReflectiveOperationException e) { throw new ExceptionInInitializerError(e); }
+        }
+        /** A server also strikes with lightning when somebody wins a fight. That one belongs to the game and stays. */
+        static boolean real() {
+            var level=Minecraft.getInstance().level;
+            return level!=null && (float)LEVEL.get(level)>0;
+        }
+    }
+    /** A sound of the weather that is not chosen. */
+    static boolean hides(SoundInstance sound) {
+        if (sound.getSource()!=SoundSource.WEATHER) return false;
+        var id=sound.getIdentifier();
+        if (id.equals(SoundEvents.WEATHER_RAIN.location()) || id.equals(SoundEvents.WEATHER_RAIN_ABOVE.location())) return weatherMode==1;
+        return weatherMode<3 && (id.equals(SoundEvents.LIGHTNING_BOLT_THUNDER.location())
+                || id.equals(SoundEvents.LIGHTNING_BOLT_IMPACT.location())) && Storm.real();
+    }
 
     static String formatted(int time) {
         int ticks=Math.floorMod(time+6000,24000);

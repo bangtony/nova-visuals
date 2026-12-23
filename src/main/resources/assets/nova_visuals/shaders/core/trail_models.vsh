@@ -11,6 +11,7 @@ layout(std140) uniform DynamicTransforms {
 layout(std140) uniform TrailPath {
     vec4 Head, Tail, Motion, Counts;
     vec4 Glints; // first object, spacing, camera fade, quads per object
+    uvec4 Wet[2];  // one bit for each knot
     vec4 Knots[256];
     vec4 Frames[256];
 };
@@ -36,6 +37,16 @@ vec3 colorAt(float age) {
     if (Counts.w<.5) return mix(Head.rgb,Tail.rgb,smoothstep(.0,.84,age));
     vec3 rgb=clamp(abs(fract(Motion.w*.145+age*.82+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);
     return mix(vec3(.18),vec3(1.),rgb*rgb*(3.-2.*rgb));
+}
+
+// Which part of the trail is drawn: 1 the knots under water, -1 those above it, 0 all of them.
+float share(int knot,float u) {
+    float part=TextureMat[3].y;
+    if (part==0.) return 1.;
+    ivec2 k=min(ivec2(knot,knot+1),int(Counts.x)-1);
+    float a=float(Wet[k.x>>7][k.x>>5&3]>>(k.x&31)&1u),b=float(Wet[k.y>>7][k.y>>5&3]>>(k.y&31)&1u);
+    float wet=mix(a,b,u);
+    return part>0.?wet:1.-wet;
 }
 
 // Generate the surface of a tube around an ellipse. Its section is round
@@ -222,7 +233,7 @@ void main() {
         eyePosition.xy+=uv*haloRadius*size;
         part=-power;
     }
-    float fade=head*(1.-smoothstep(.12,1.,age))*smoothstep(.12,Glints.z,-center.z);
+    float fade=share(lo,u)*head*(1.-smoothstep(.12,1.,age))*smoothstep(.12,Glints.z,-center.z);
     tint=vec4(colorAt(age),Head.a*fade);
     material=vec3(style,part,Tail.w);
     gl_Position=ProjMat*vec4(eyePosition,1.);

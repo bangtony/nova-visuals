@@ -138,7 +138,8 @@ final class TrackerDialog {
     }
     // In the studio even the tallest window stays below the title of the page.
     private static final int ROOM=1236;
-    private boolean fitted;
+    // Placed: the player has dragged this window to another place of the studio.
+    private boolean fitted,placed;
     void fit() { fitted=true; }
     private double size() { return fitted?Math.min(1,(double)ROOM/height()):1; }
     /** Puts the window at the right edge of the studio, in the middle of its height. */
@@ -146,6 +147,19 @@ final class TrackerDialog {
         fit();
         position(right-width()*.5*(1+size()),center-height()*.5);
     }
+    /** Leaves the window where the player has moved it. */
+    void center(double centerX,double centerY) {
+        fit();
+        placed=true;
+        position(centerX-width()*.5,centerY-height()*.5);
+    }
+    /** Whether the window was last in the studio, at a place that the player has chosen. */
+    boolean placed() { return placed; }
+    double centerX() { return x+width()*.5; }
+    double centerY() { return y+height()*.5; }
+    /** The left (-1) or the right (1) edge of the open window. */
+    double edge(int side) { return centerX()+side*width()*.5*size(); }
+    double ceiling() { return centerY()-height()*.5*size(); }
     double bottom() { return y+height()*.5*(1+size()); }
     /** Gone at once, together with the page behind it. */
     void dismiss() {
@@ -159,7 +173,7 @@ final class TrackerDialog {
     void show(Widget widget) {
         double centerX=x+width()*.5,center=y+height()*.5;
         this.widget=widget;
-        fitted=false;
+        fitted=placed=false;
         pickColor=previewSky=false;
         auroraTab=0;
         handsTab=0;
@@ -357,6 +371,7 @@ final class TrackerDialog {
         }
         if (pressed==MOVE) {
             position(mx-grabX,my-grabY);
+            placed=fitted;
         } else if (ArrowPanel.track(pressed)) {
             if (ArrowPanel.drag(pressed,(mx-left())/zoom())) worldRevision++;
         } else if (OutlinePanel.track(pressed)) {

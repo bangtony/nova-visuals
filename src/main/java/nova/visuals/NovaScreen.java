@@ -340,6 +340,7 @@ public final class NovaScreen extends Screen {
         if (tracker.notifications()) NotificationsHud.preview(g,t);
         if (tracker.smoothUi()) SmoothUi.preview(g,t);
         if (tracker.crosshair()) CrosshairHud.preview(g,t);
+        if (tracker.timeWeather()) SkyTile.draw(g,tracker.hover,t,style);
         if (tracker.nametag()) {
             EffectPreviews.person(g,380,Menu.STAGE_Y+NameTagHud.STAGE_H,(int)Math.round(255*t));
             NameTagHud.preview(g,t);
@@ -358,14 +359,32 @@ public final class NovaScreen extends Screen {
         // The settings come after the stage has grown out of the search.
         boolean grown=entrance==null || openedAt!=0 && (now-openedAt)*1e-6>=CONTROLS_AT;
         if (following!=null && !tracker.visible() && grown) {
+            // The next settings open where the player has put the previous ones.
+            boolean placed=tracker.placed();
+            double centerX=tracker.centerX(),centerY=tracker.centerY();
             tracker.show(following);
-            tracker.dock(Studio.RIGHT,Studio.Y+Studio.H*.5);
+            if (placed) tracker.center(centerX,centerY);
+            else tracker.dock(Studio.RIGHT,Studio.Y+Studio.H*.5);
             following=null;
         }
         studio.open(following!=null?Studio.of(following):tracker.isOpen()?Studio.of(tracker.widget()):-1);
-        studio.advance(now,px,py,following!=null || tracker.isOpen(),style.light(),covered);
+        boolean model=leading() && !typing() && closing==null;
+        if (!model) walk.forget();
+        studio.steer(model?axis(MenuWalk.RIGHT,MenuWalk.LEFT):0,model?axis(MenuWalk.BACKWARDS,MenuWalk.FORWARDS):0,
+                model && walk.runs(),model && walk.down(MenuWalk.JUMP));
+        double left=Studio.PANEL_X,top=Studio.Y,right=Studio.RIGHT,bottom=Studio.Y+Studio.H;
+        if (following==null && !tracker.isOpen()) left=right=Studio.X;
+        else if (tracker.visible()) {
+            left=tracker.edge(-1);
+            top=tracker.ceiling();
+            right=tracker.edge(1);
+            bottom=tracker.bottom();
+        }
+        studio.advance(now,px,py,left,top,right,bottom,style.light(),covered);
         refreshSwitches(studioToggles,studio.hover>=Studio.SWITCH && studio.hover<Studio.POSE?studio.hover-Studio.SWITCH:-1,now);
     }
+
+    private int axis(int more,int less) { return (walk.down(more)?1:0)-(walk.down(less)?1:0); }
 
     private void drawStudio(GuiGraphicsExtractor g,double ms) {
         if (openedAt==0) {
@@ -392,7 +411,7 @@ public final class NovaScreen extends Screen {
         pose.pushMatrix();
         var shell=motion.shell();
         pose.translate(shell.x(),shell.y()).scale(shell.zoom(),shell.zoom());
-        pose.translate((float)studio.dockX(),(float)(Studio.DOCK_Y+16*(1-opacity)));
+        pose.translate((float)studio.dockX(),(float)(studio.dockY()+16*(1-opacity))).scale((float)studio.dockSize());
         g.blit(RenderPipelines.GUI_TEXTURED,controls,0,0,0f,0f,Studio.DOCK_W,Studio.DOCK_H,Studio.DOCK_W,Studio.DOCK_H,
                 Studio.DOCK_W,Studio.DOCK_H,alpha<<24|0xffffff);
         pose.popMatrix();
@@ -1260,12 +1279,14 @@ public final class NovaScreen extends Screen {
         return true;
     }
 
+    /** Whether the keys lead the model of the studio and not the player. */
+    private boolean leading() { return page==Menu.STUDIO && Studio.pose==Studio.CONTROL; }
     /** Whether the letters go into the menu and not to the player. */
     private boolean typing() { return search.focused || keyboard.visible() || picker.open && picker.field>=0; }
 
     @Override public boolean keyPressed(KeyEvent key) {
         if (closing!=null) return true;
-        if (!typing() && walk.takes(minecraft,key)) return true;
+        if (!typing() && walk.takes(minecraft,key,leading())) return true;
         if (tracker.visible() && !picker.open && !search.focused) {
             if (tracker.minimap() && Minimap.zoomKey(key)) {
                 tracker.worldRevision++;
@@ -1361,7 +1382,7 @@ public final class NovaScreen extends Screen {
 
     @Override public void tick() {
         super.tick();
-        walk.tick(minecraft,typing());
+        walk.tick(minecraft,typing() || leading());
         if (closing!=null && closing.finished() && minecraft.gui.screen()==this)
             minecraft.gui.setScreen(parent);
     }
