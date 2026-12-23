@@ -128,7 +128,7 @@ final class PageMotion {
         out.slice(Surface.PAGE,0,120,Menu.LAYER_X+direction*24*(1-title),0,1,fade(time(clock,0,165)));
         if (Menu.hasBack(page)) back(out,direction*24*(1-title),fade(time(clock,0,165)));
         // HomePage and the Studio draw the rest themselves.
-        if (page==Menu.STUDIO || page==Menu.HOME) return;
+        if (page==Menu.STUDIO || page==Menu.HOME || page==Menu.FRIENDS) return;
         if (!list(page)) {
             double p=glide(time(clock,0,290));
             out.slice(Surface.PAGE,550,320,Menu.LAYER_X,550+32*(1-p),1,fade(time(clock,0,195)));

@@ -18,7 +18,7 @@ enum MenuIcon {
     SPAWNER, BEACON, MACE, ENCHANT, BLOCKED, GEM, GRAPHICS_CARD,
     HOURGLASS, CHUNKS, ANGLE, HIGHLIGHT, CUBE, ARC, HITBOX, TNT, HELPER,
     COMMAND, HAMMER, HEAL, COIN, CART, COMBO, RADIUS, LOCK, REPORT, REGION,
-    RISE, DROP, GLIDE, BOW, TRIDENT, MOB, THROW;
+    RISE, DROP, GLIDE, BOW, TRIDENT, MOB, THROW, SEND, SIGN_IN;
 
     private volatile Sketch sketch;
     /** The parts of the symbol. IconMotion moves them in this order. */
@@ -508,6 +508,28 @@ enum MenuIcon {
                 g.drawLine(16,8,16,16);
                 g.part();
                 g.fillRoundRect(10,10,4,4,1);
+            }
+            case SEND -> {
+                g.moveTo(2.5,10);
+                g.lineTo(21,3);
+                g.lineTo(14,21.5);
+                g.lineTo(10.5,13.5);
+                g.lineTo(2.5,10);
+                g.part();
+                g.drawLine(10.5,13.5,20.5,3.5);
+            }
+            case SIGN_IN -> {
+                g.moveTo(13,3);
+                g.lineTo(18,3);
+                g.quadTo(21,3,21,6);
+                g.lineTo(21,18);
+                g.quadTo(21,21,18,21);
+                g.lineTo(13,21);
+                g.part();
+                g.drawLine(2,12,15,12);
+                g.moveTo(10,7);
+                g.lineTo(15,12);
+                g.lineTo(10,17);
             }
             case CHAT -> {
                 g.moveTo(6,3.5);

@@ -18,6 +18,7 @@ layout(location=0) out vec4 fragColor;
 // The cards of Home. Everything repeats after 64 seconds, so each motion has a whole number of rounds in that time.
 // The kinds, the places and the sizes are the ones of HomePage.
 const int WORDS=0,HERO=1,PLAYER=2,SKY=3,SPEED=4,QUICK=5,PARTS=6,GRAPH=7,TILE=8,PIP=9,DISC=10,ROW=11;
+const int PANORAMA=13,FRIENDS_ART=14,FRIENDS_HOVER=15;
 const float TURN=6.28318530718;
 // The size of the picture of a page comes from Menu.
 const vec2 SHEET=vec2(float(SHEET_W),float(SHEET_H)),TILE_SIZE=vec2(221.,156.);
@@ -64,6 +65,8 @@ vec4 card(vec3 c,vec2 size,float outline) {
     float d=rounded(place,size,28.),edge=cut(d);
     float rim=clamp((d+1.7)/px+.5,0.,1.);
     c=mix(c,mix(vec3(.135),vec3(.80,.825,.88),light),rim*outline);
+    // Panorama carries parallax rather than the pointer position in pair.
+    if (kind==PANORAMA) return vec4(c,edge*ink.a);
     vec2 r=place-pair;
     float near=exp(-dot(r,r)/26000.)*hover;
     c=mix(c,bright(ink.rgb,mix(.3,0.,light)),rim*near*.95);
@@ -433,6 +436,8 @@ vec3 sky() {
     return clamp(c,0.,1.);
 }
 
+#include <nova_visuals:friends.glsl>
+
 // ---- Small things ----
 /** One second of the graph. The curve goes through all points without a corner. */
 vec4 graph() {
@@ -537,6 +542,9 @@ void main() {
         c=textureLod(Sampler0,place/SHEET,0.);
         c.a*=ink.a;
     }
+    else if (kind==PANORAMA) c=panorama();
+    else if (kind==FRIENDS_ART) c=textureLod(Sampler0,place,0.)*vec4(1.,1.,1.,ink.a);
+    else if (kind==FRIENDS_HOVER) c=vec4(ink.rgb,ink.a*cut(rounded(place,pair,19.)));
     else if (kind==HERO) {
         c.rgb=hero();
         float d=rounded(place,HERO_SIZE,28.);

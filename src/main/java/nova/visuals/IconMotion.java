@@ -63,6 +63,7 @@ final class IconMotion {
     /** The length of one round in seconds. */
     static double seconds(MenuIcon icon) {
         return switch(icon) {
+            case SEND,SIGN_IN -> 3.1;
             case HEART,BELL,HANDS,BARS,GRAPHICS_CARD -> 1.9;
             case GLOBE,WORLD,WINGS,DEMON_WINGS,BAT,PIN,EXPAND,CURSOR,CROSS,COPY,SWAP -> 2.4;
             case CLOCK -> 8;
@@ -172,6 +173,8 @@ final class IconMotion {
             }
             case CURSOR -> p.grow(1-.17*arch(t),5,3.5);
             case HOTBAR -> { if (part==1) p.move(-6.9*sway(t),0); }
+            case SEND -> p.move(1.4*arch(t),-1.4*arch(t));
+            case SIGN_IN -> { if (part==1) p.move(2.1*arch(t),0); }
             case CHAT -> { if (part==1) p.stream(t/.75); else if (part==2) p.stream((t-.25)/.75); }
             case WALK -> p.move((part==0?1.7:-1.7)*sway(t),0);
             case ARROWS -> p.turn(.32*sway(t),12,13);

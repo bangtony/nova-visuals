@@ -1,0 +1,275 @@
+"""Nova Friends. Serve with one threaded gunicorn worker behind HTTPS."""
+import base64
+import hashlib
+import os
+import re
+import secrets
+import sqlite3
+import threading
+import time
+from contextlib import closing
+from pathlib import Path
+from urllib.parse import urlencode
+
+import jwt
+import requests
+from flask import Flask, jsonify, request
+
+app = Flask(__name__)
+app.config["MAX_CONTENT_LENGTH"] = 8192
+DB = Path(os.environ.get("STATE_DIRECTORY", ".")) / "friends.sqlite3"
+GOOGLE = os.environ["GOOGLE_ID"]
+MS = os.environ["MICROSOFT_ID"]
+MS_BASE = "https://login.microsoftonline.com/consumers"
+MS_ISSUER = "https://login.microsoftonline.com/9188040d-6c67-4c5b-b112-36a304b66dad/v2.0"
+KEYS = {
+    "google": jwt.PyJWKClient("https://www.googleapis.com/oauth2/v3/certs", timeout=6),
+    "microsoft": jwt.PyJWKClient(MS_BASE + "/discovery/v2.0/keys", timeout=6)
+}
+flows = {}
+lock = threading.Lock()
+
+
+def init():
+    with closing(sqlite3.connect(DB)) as db:
+        db.executescript("""
+        PRAGMA journal_mode=WAL;
+        CREATE TABLE IF NOT EXISTS profiles(
+          id INTEGER PRIMARY KEY, subject TEXT UNIQUE NOT NULL, name TEXT UNIQUE COLLATE NOCASE NOT NULL,
+          status TEXT DEFAULT 'Online', note TEXT DEFAULT '', seen INTEGER DEFAULT 0);
+        CREATE TABLE IF NOT EXISTS sessions(
+          digest BLOB PRIMARY KEY, subject TEXT NOT NULL, expires INTEGER NOT NULL);
+        CREATE TABLE IF NOT EXISTS links(
+          a INTEGER, b INTEGER, sender INTEGER, accepted INTEGER DEFAULT 0, PRIMARY KEY(a,b));
+        CREATE INDEX IF NOT EXISTS links_b ON links(b);
+        CREATE TABLE IF NOT EXISTS blocks(owner INTEGER, peer INTEGER, PRIMARY KEY(owner,peer));
+        CREATE TABLE IF NOT EXISTS messages(
+          id INTEGER PRIMARY KEY, a INTEGER, b INTEGER, sender INTEGER, text TEXT, stamp INTEGER,
+          received INTEGER DEFAULT 0, nonce TEXT, UNIQUE(sender,nonce));
+        CREATE INDEX IF NOT EXISTS thread ON messages(a,b,id);
+        CREATE INDEX IF NOT EXISTS unread ON messages(a,b,sender) WHERE received=0;
+        """)
+
+
+init()
+
+
+def fail(message, code=400):
+    return jsonify(error=message), code
+
+
+def digest(value):
+    return hashlib.sha256(value.encode()).digest()
+
+
+def oauth(url, data):
+    return requests.post(url, data=data, timeout=(4, 9), allow_redirects=False).json()
+
+
+def login(data, op, now):
+    with lock:
+        for key in [key for key, f in flows.items() if f["expires"] <= now]:
+            del flows[key]
+        if len(flows) >= 1024 and op in ("google", "microsoft"):
+            return fail("Please try again later", 429)
+    if op == "google":
+        port = data.get("port")
+        if type(port) != int or not 1024 <= port <= 65535:
+            return fail("Invalid callback")
+        flow = dict(provider=op, verifier=secrets.token_urlsafe(48), state=secrets.token_urlsafe(32),
+                    nonce=secrets.token_urlsafe(32), expires=now+300,
+                    redirect=f"http://127.0.0.1:{port}/nova/google-callback")
+        challenge = base64.urlsafe_b64encode(digest(flow["verifier"])).decode().rstrip("=")
+        answer = dict(state=flow["state"], url="https://accounts.google.com/o/oauth2/v2/auth?" + urlencode(dict(
+            client_id=GOOGLE, redirect_uri=flow["redirect"], response_type="code", response_mode="query",
+            scope="openid profile", prompt="select_account", code_challenge_method="S256",
+            code_challenge=challenge, state=flow["state"], nonce=flow["nonce"])))
+    elif op == "microsoft":
+        result = oauth(MS_BASE + "/oauth2/v2.0/devicecode", dict(client_id=MS, scope="openid profile"))
+        if "device_code" not in result:
+            return fail("Microsoft sign-in unavailable", 503)
+        interval = max(5, int(result.get("interval", 5)))
+        flow = dict(provider=op, device=result["device_code"], expires=now+min(int(result["expires_in"]), 900),
+                    interval=interval, after=now+interval)
+        answer = dict(userCode=result["user_code"], wait=interval)
+    else:
+        ticket = data.get("ticket")
+        if not isinstance(ticket, str):
+            return fail("Invalid request")
+        with lock:
+            flow = flows.pop(ticket, None)
+        if not flow:
+            return fail("Sign-in expired. Try again")
+        provider = flow["provider"]
+        if provider == "google":
+            if data.get("state") != flow["state"] or not isinstance(data.get("code"), str):
+                return fail("Invalid sign-in response")
+            result = oauth("https://oauth2.googleapis.com/token", dict(
+                client_id=GOOGLE, client_secret=os.environ["GOOGLE_SECRET"], code=data["code"],
+                redirect_uri=flow["redirect"], code_verifier=flow["verifier"], grant_type="authorization_code"))
+        else:
+            result = {"error": "authorization_pending"}
+            if now >= flow["after"]:
+                result = oauth(MS_BASE + "/oauth2/v2.0/token", dict(client_id=MS,
+                    grant_type="urn:ietf:params:oauth:grant-type:device_code", device_code=flow["device"]))
+                if result.get("error") == "slow_down":
+                    flow["interval"] += 5
+                flow["after"] = now+flow["interval"]
+            if result.get("error") in ("authorization_pending", "slow_down"):
+                with lock:
+                    flows[ticket] = flow
+                return jsonify(wait=max(1, flow["after"]-now))
+        token = result.get("id_token")
+        if not token:
+            return fail("Sign-in declined or expired")
+        key = KEYS[provider].get_signing_key_from_jwt(token)
+        claims = jwt.decode(token, key.key, algorithms=["RS256"], audience=GOOGLE if provider == "google" else MS,
+                            issuer=["accounts.google.com", "https://accounts.google.com"] if provider == "google" else MS_ISSUER,
+                            options={"require": ["exp", "iat", "iss", "aud", "sub"]})
+        if provider == "google" and claims.get("nonce") != flow["nonce"]:
+            return fail("Invalid sign-in response")
+        subject = provider + ":" + claims["sub"]
+        session = secrets.token_urlsafe(40)
+        with closing(sqlite3.connect(DB)) as db, db:
+            db.execute("DELETE FROM sessions WHERE expires<=?", (now,))
+            db.execute("INSERT INTO sessions VALUES(?,?,?)", (digest(session), subject, now+86400))
+        return jsonify(session=session)
+    ticket = secrets.token_urlsafe(36)
+    with lock:
+        flows[ticket] = flow
+    return jsonify(ticket=ticket, **answer)
+
+
+def clean(value, limit):
+    if not isinstance(value, str) or len(value) > limit or not value.isprintable():
+        return None
+    return value.strip()
+
+
+def social(db, data, op, now, session):
+    db.row_factory = sqlite3.Row
+    run = db.execute
+    db.execute("BEGIN IMMEDIATE")
+    auth = run("SELECT subject FROM sessions WHERE digest=? AND expires>?", (session, now)).fetchone()
+    if not auth:
+        return fail("Please sign in again", 401)
+    subject = auth["subject"]
+    if op == "logout":
+        run("DELETE FROM sessions WHERE digest=?", (session,))
+        if not run("SELECT 1 FROM sessions WHERE subject=? AND expires>?", (subject, now)).fetchone():
+            run("UPDATE profiles SET seen=0 WHERE subject=?", (subject,))
+        return jsonify(ok=True)
+    me = run("SELECT * FROM profiles WHERE subject=?", (subject,)).fetchone()
+    if op == "register" and not me:
+        name = clean(data.get("name"), 20)
+        if not name or not re.fullmatch(r"[A-Za-z0-9_]{3,20}", name):
+            return fail("Use 3–20 letters, numbers or underscores")
+        try:
+            run("INSERT INTO profiles(subject,name) VALUES(?,?)", (subject, name))
+        except sqlite3.IntegrityError:
+            return fail("That name is taken")
+        me = run("SELECT * FROM profiles WHERE subject=?", (subject,)).fetchone()
+    if not me:
+        return jsonify(register=True)
+    uid = me["id"]
+    if now-me["seen"] >= 12:
+        run("UPDATE profiles SET seen=? WHERE id=?", (now, uid))
+    if op == "ping":
+        return jsonify(ok=True)
+    if op == "status":
+        status, note = data.get("status"), clean(data.get("note", ""), 48)
+        if status not in ("Online", "Away", "Busy", "Invisible") or note is None:
+            return fail("Invalid status")
+        run("UPDATE profiles SET status=?,note=? WHERE id=?", (status, note, uid))
+        me = run("SELECT * FROM profiles WHERE id=?", (uid,)).fetchone()
+
+    peer = clean(data.get("peer", ""), 20)
+    messages, older, thread = [], False, ""
+    if op in ("invite", "accept", "remove", "block", "unblock", "send") or peer:
+        other = run("SELECT id,name FROM profiles WHERE name=?", (peer,)).fetchone()
+        if not other or other["id"] == uid:
+            return fail("Check the nickname")
+        pid = other["id"]
+        a, b = sorted((uid, pid))
+        pair = (a, b)
+        link = run("SELECT * FROM links WHERE a=? AND b=?", pair).fetchone()
+        if op == "unblock":
+            run("DELETE FROM blocks WHERE owner=? AND peer=?", (uid, pid))
+        elif op == "block":
+            run("INSERT OR IGNORE INTO blocks VALUES(?,?)", (uid, pid))
+            run("DELETE FROM links WHERE a=? AND b=?", pair)
+        elif op == "invite":
+            if link:
+                return fail("Already connected or pending")
+            if run("SELECT 1 FROM blocks WHERE (owner=? AND peer=?) OR (owner=? AND peer=?)",
+                   (uid, pid, pid, uid)).fetchone():
+                return fail("Request unavailable")
+            if run("SELECT count(*) FROM links WHERE sender=? AND accepted=0", (uid,)).fetchone()[0] >= 30:
+                return fail("Too many pending requests")
+            run("INSERT INTO links(a,b,sender) VALUES(?,?,?)", (a, b, uid))
+        elif op == "remove":
+            run("DELETE FROM links WHERE a=? AND b=?", pair)
+        elif op == "accept":
+            if not link or link["sender"] != pid or link["accepted"]:
+                return fail("Request unavailable")
+            run("UPDATE links SET accepted=1 WHERE a=? AND b=?", pair)
+        elif not link or not link["accepted"]:
+            if op == "send":
+                return fail("You are no longer friends")
+        else:
+            thread = other["name"]
+            if op == "send":
+                text, nonce = clean(data.get("text"), 320), clean(data.get("nonce"), 48)
+                if not text or not nonce:
+                    return fail("Invalid message")
+                run("INSERT OR IGNORE INTO messages(a,b,sender,text,stamp,nonce) VALUES(?,?,?,?,?,?)",
+                    (a,b,uid,text,now,nonce))
+            before = data.get("before", 0)
+            if type(before) != int or not 0 <= before < 2**63:
+                return fail("Invalid page")
+            rows = run("""SELECT id,text,sender,stamp,received FROM messages
+                        WHERE a=? AND b=? AND id<? ORDER BY id DESC LIMIT 41""",
+                       (a,b,before or 2**63-1)).fetchall()
+            older = len(rows)>40
+            if not before:
+                run("UPDATE messages SET received=1 WHERE a=? AND b=? AND sender=? AND received=0", (a,b,pid))
+            messages = [dict(id=r["id"], text=r["text"], mine=r["sender"]==uid, stamp=r["stamp"],
+                             read=bool(r["received"])) for r in reversed(rows[:40])]
+
+    contacts = []
+    for r in run("""SELECT p.*,l.sender,l.accepted,
+                (SELECT count(*) FROM messages WHERE a=l.a AND b=l.b AND sender=p.id AND received=0) AS unread
+                FROM links l JOIN profiles p ON p.id=CASE WHEN l.a=? THEN l.b ELSE l.a END
+                WHERE l.a=? OR l.b=? ORDER BY p.name""", (uid,uid,uid)):
+        kind = "friends" if r["accepted"] else "sent" if r["sender"]==uid else "requests"
+        active = r["accepted"] and now-r["seen"]<70 and r["status"]!="Invisible"
+        contacts.append(dict(name=r["name"], kind=kind, status=r["status"] if active else "Offline",
+                             note=r["note"] if r["accepted"] else "", unread=r["unread"] if r["accepted"] else 0))
+    for r in run("SELECT name FROM blocks JOIN profiles ON peer=id WHERE owner=? ORDER BY name", (uid,)):
+        contacts.append(dict(name=r["name"],kind="blocked",status="Offline",note="",unread=0))
+    return jsonify(name=me["name"], status=me["status"], note=me["note"], contacts=contacts,
+                   peer=thread, messages=messages, older=older)
+
+
+@app.post("/")
+def api():
+    data = request.get_json()
+    if not isinstance(data, dict):
+        return fail("Invalid input")
+    op = data.get("op")
+    if op in ("google", "microsoft", "finish"):
+        try:
+            return login(data, op, int(time.time()))
+        except (requests.RequestException, jwt.PyJWTError, ValueError, KeyError):
+            return fail("Could not verify sign-in", 503)
+    header = request.headers.get("Authorization", "")
+    if not header.startswith("Bearer "):
+        return fail("Please sign in", 401)
+    with closing(sqlite3.connect(DB)) as db, db:
+        return social(db, data, op, int(time.time()), digest(header[7:]))
+
+
+@app.after_request
+def private(response):
+    response.headers["Cache-Control"] = "no-store"
+    return response

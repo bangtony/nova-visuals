@@ -14,7 +14,8 @@ import nova.visuals.TrackerDialog.Widget;
 final class Menu {
     static final int WIDTH = 2150, HEIGHT = 1400;
     static final int HOME = 0, PLAYER = 1, VISUALS = 2, WORLD = 3, SETTINGS = 4, HUD = 5, COMBAT = 6, PLAYERS = 7, FIRST_PERSON = 8, STUDIO = 9, HELPER = 10;
-    private static final String[] NAMES = {"Home", "Player", "Visuals", "World", "Settings", "HUD", "Combat", "Players", "First Person", "Studio", "Helper"};
+    static final int FRIENDS=11;
+    private static final String[] NAMES = {"Home", "Player", "Visuals", "World", "Settings", "HUD", "Combat", "Players", "First Person", "Studio", "Helper", "Friends"};
     // Reserve the footer above the FPS / GPU readout, independent of the list.
     static final int SETTINGS_Y = HEIGHT - 195, STUDIO_Y = SETTINGS_Y - 80;
     private static final Rectangle[] LINKS = {
@@ -23,10 +24,10 @@ final class Menu {
         new Rectangle(25,SETTINGS_Y,480,75), new Rectangle(25,774,480,75),
         new Rectangle(25,854,480,75), new Rectangle(85,607,420,68),
         new Rectangle(85,679,420,68), new Rectangle(25,STUDIO_Y,480,75),
-        new Rectangle(25,934,480,75)
+        new Rectangle(25,934,480,75), new Rectangle(25,1014,480,75)
     };
     static final int LINK_COUNT=LINKS.length;
-    private static final java.util.List<Integer> PAGE_ORDER=java.util.List.of(HOME,PLAYER,VISUALS,PLAYERS,FIRST_PERSON,HUD,COMBAT,HELPER,STUDIO,SETTINGS);
+    private static final java.util.List<Integer> PAGE_ORDER=java.util.List.of(HOME,PLAYER,VISUALS,PLAYERS,FIRST_PERSON,HUD,COMBAT,HELPER,FRIENDS,STUDIO,SETTINGS);
     static int adjacentPage(int page,int step) {
         return PAGE_ORDER.get(Math.floorMod(PAGE_ORDER.indexOf(page)+step,PAGE_ORDER.size()));
     }
@@ -140,9 +141,9 @@ final class Menu {
     };
     private static final Row[] APPEARANCE_ROWS={SCALE_ROW,ACCENT_ROW,BLUR_ROW,OPACITY_ROW,SOUNDS_ROW,TITLE_ROW,WIDGETS_ROW};
 
-    private final int text, secondary, muted, card, line;
-    private final Appearance style;
-    private final boolean light;
+    final int text, secondary, muted, card, line;
+    final Appearance style;
+    final boolean light;
 
     private static final BufferedImage CONTOURS = image("contours.png");
     private static final class LightBackground {
@@ -602,7 +603,7 @@ final class Menu {
                 g.translate(-2*CELL_W,CELL_H);
                 settingsButton(MenuIcon.HUD,hover==WIDGETS);
             }
-        } else if (page!=STUDIO) emptyPage(page);
+        } else if (page!=STUDIO && page!=FRIENDS) emptyPage(page);
     }
 
     private static final String NAME="Nova Visuals";
@@ -1375,7 +1376,7 @@ final class Menu {
     }
 
     /** The next icon moves faster and takes the accent color while the cursor is in this rectangle. */
-    private void zone(double x,double y,double w,double h) { IconLayer.zone(g,x,y,w,h); }
+    void zone(double x,double y,double w,double h) { IconLayer.zone(g,x,y,w,h); }
     /** For an icon with the name of a row beside it. */
     private void rowZone(int cy) { zone(20,cy-32,300,64); }
 
@@ -1638,7 +1639,7 @@ final class Menu {
         return x<left || x>=left+width?-1:(int)((x-left)*count/width);
     }
 
-    private int tile() { return light?0xeceef6:0x222226; }
+    int tile() { return light?0xeceef6:0x222226; }
     private int hotTile() { return light?0xdfe3f0:0x303036; }
     private void separator(int y) {
         stroke(1.6f,light?0xdde0eb:0x2a2a2e);
@@ -2907,7 +2908,7 @@ final class Menu {
         label(NAMES[page],1332-w/2,761,38,SEMIBOLD,text);
     }
 
-    private void label(String s, int x, int cy, int size, Font face, int rgb) {
+    void label(String s, int x, int cy, int size, Font face, int rgb) {
         g.setColor(new Color(rgb));
         g.setFont(face.deriveFont((float)size));
         var metrics = g.getFont().getLineMetrics(s,g.getFontRenderContext());
@@ -2918,7 +2919,7 @@ final class Menu {
         g.setColor(new Color(rgb));
         g.setStroke(new BasicStroke(weight,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
     }
-    private void box(int x,int y,int w,int h,int radius,int rgb) {
+    void box(int x,int y,int w,int h,int radius,int rgb) {
         g.setColor(new Color(rgb));
         g.fillRoundRect(x,y,w,h,radius*2,radius*2);
     }
@@ -2931,6 +2932,7 @@ final class Menu {
             case FIRST_PERSON -> MenuIcon.TARGET;
             case COMBAT -> MenuIcon.SWORDS;
             case HELPER -> MenuIcon.HELPER;
+            case FRIENDS -> MenuIcon.CHAT;
             case STUDIO -> MenuIcon.STUDIO;
             case HOME -> MenuIcon.HOME;
             case VISUALS -> MenuIcon.EYE;

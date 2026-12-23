@@ -156,7 +156,7 @@ public final class NovaScreen extends Screen {
         long frame=System.nanoTime();
         stats.frame(frame,minecraft.getFps());
         stats.show(page!=Menu.HOME,frame);
-        textures.beginFrame(openedAt==0);
+        textures.beginFrame(openedAt==0 || page==Menu.FRIENDS);
         double previousSize=scale.value();
         scale.advance(frame);
         if (previousSize!=scale.value()) layoutMenu();
@@ -241,6 +241,7 @@ public final class NovaScreen extends Screen {
                     aim(pose,free);
                     drawPage(graphics,selected,pageMs);
                     if (page==Menu.HOME) drawHome(graphics,selected,style,pageMs,0,1);
+                    if (page==Menu.FRIENDS) drawFriends(graphics,pageMs,free);
                     if (highlighted!=null && !tracker.visible()) drawResultHighlight(graphics,now);
                     if (search.visible()) drawSearch(graphics,now);
                     if (scale.opacity()>0) {
@@ -290,6 +291,7 @@ public final class NovaScreen extends Screen {
                 },page,pageMs,direction,opening,navigation,stats);
                 icons.submit(pose,Menu.WIDTH,Menu.HEIGHT);
                 if (page==Menu.HOME) drawHome(graphics,target,style.withLight(!transition.startedLight),pageMs,Math.max(1e-3,radius),1);
+                if (page==Menu.FRIENDS) drawFriends(graphics,pageMs,false);
                 drawIcon(graphics,0xffffffff);
                 if (page==Menu.STUDIO) {
                     drawStudio(graphics,pageMs);
@@ -863,6 +865,39 @@ public final class NovaScreen extends Screen {
         pose.popMatrix();
     }
 
+    private void drawFriends(GuiGraphicsExtractor g,double ms,boolean free) {
+        var friends=Friends.get();
+        var view=friends.view(style);
+        var art=textures.friends(view);
+        if (art==null) return;
+        var layout=textures.friendsLayout();
+        var visible=layout.view();
+        var shell=motion.shell();
+        double fade=Math.clamp(ms/175,0,1);
+        int alpha=(int)Math.round(255*fade*shell.opacity());
+        var pose=g.pose();
+        g.nextStratum();
+        pose.pushMatrix();
+        pose.translate(shell.x(),shell.y()).scale(shell.zoom(),shell.zoom());
+        pose.translate(Friends.X,Friends.Y+(float)(19*(1-fade)*(1-fade)));
+        double px=free?(mouseX-x)*Menu.WIDTH/w-Friends.X:HomePage.AWAY;
+        double py=free?(mouseY-y)*Menu.HEIGHT/h-Friends.Y:HomePage.AWAY;
+        var cards=home();
+        var pictures=HomeStage.setup(art);
+        minecraft.gameRenderer.gameRenderState().guiRenderState.addGuiElement(
+                cards.friends(pose,pictures,layout,px,py,alpha/255.,HomePage.World.now(minecraft)));
+        aim(pose,free);
+        drawIcons(pose,icons.friends,textures.friendsIcons(),Friends.W,Friends.H,alpha);
+        var field=FriendsArt.field(view.page());
+        if (field!=null && visible.page()==view.page() && java.util.Objects.equals(visible.other(),view.other())) {
+            var input=textures.friendsField(friends.editor());
+            if (input!=null) g.blit(RenderPipelines.GUI_TEXTURED,input,field.x(),field.y(),0f,0f,
+                    FriendsArt.FIELD_W,FriendsArt.FIELD_H,FriendsArt.FIELD_W,FriendsArt.FIELD_H,
+                    FriendsArt.FIELD_W,FriendsArt.FIELD_H,alpha<<24|0xffffff);
+        }
+        pose.popMatrix();
+    }
+
     private void drawPage(GuiGraphicsExtractor graphics,MenuTextures.Palette palette,double ms) {
         var pose=graphics.pose();
         if (ms>=PageMotion.duration(page,opening) && PageMotion.list(page)
@@ -974,6 +1009,10 @@ public final class NovaScreen extends Screen {
             search.wheel(vertical);
             return true;
         }
+        if (page==Menu.FRIENDS && closing==null && textures.friendsLayout()!=null) {
+            Friends.get().wheel((mx-x)*Menu.WIDTH/w-Friends.X,vertical,textures.friendsLayout().limit());
+            return true;
+        }
         if (page==Menu.STUDIO && studio!=null && closing==null && !keyboard.visible()) {
             double px=(mx-x)*Menu.WIDTH/w,py=(my-y)*Menu.HEIGHT/h;
             if (!tracker.contains(px,py) && picker.hit(px,py)==-1 && studio.hit(px,py)>=0) {
@@ -1034,6 +1073,17 @@ public final class NovaScreen extends Screen {
             return true;
         }
         blurSearch();
+        if (page==Menu.FRIENDS && px>=Friends.X && py>=Friends.Y) {
+            var art=textures.friendsLayout();
+            var friends=Friends.get();
+            if (art!=null && art.view().equals(friends.view(style))) {
+                double fx=px-Friends.X,fy=py-Friends.Y;
+                if (art.view().name().isEmpty() && fx>=Friends.MAIN+Friends.GAP && fx<Friends.W
+                        && fy>=Friends.LOWER && fy<Friends.H) home().stoke();
+                else friends.click(art.hit(fx,fy),minecraft);
+            }
+            return true;
+        }
         if (page==Menu.STUDIO && studio!=null && studio.press(px,py)) {
             transition=null;
             if (doubleClick && studio.hit(px,py)==Studio.STAGE) studio.front();
@@ -1436,7 +1486,7 @@ public final class NovaScreen extends Screen {
         pressed = -1;
         page = next;
         // Its cards come in anew every time.
-        if (page==Menu.HOME) home=null;
+        if (page==Menu.HOME || page==Menu.FRIENDS) home=null;
         navigation.select(page);
         hint.clear();
         lastFrame = 0;
@@ -1494,7 +1544,7 @@ public final class NovaScreen extends Screen {
     }
 
     boolean blocksShortcut(int key) {
-        return Panel.focused!=null || Panel.listening!=null || closing!=null || search.focused || picker.open && picker.field>=0 && MenuKey.isColorInput(key);
+        return page==Menu.FRIENDS && Friends.get().typing() || Panel.focused!=null || Panel.listening!=null || closing!=null || search.focused || picker.open && picker.field>=0 && MenuKey.isColorInput(key);
     }
 
     boolean captureShortcut(int key,int action) {
@@ -1517,7 +1567,7 @@ public final class NovaScreen extends Screen {
             var widget=Studio.WIDGETS[result.index()-1];
             if (!inStudio(widget)) openInStudio(widget);
         }
-        highlighted=result.page()==Menu.STUDIO?null:result;
+        highlighted=result.page()==Menu.STUDIO || result.page()==Menu.FRIENDS?null:result;
         highlightStart=0;
     }
 
@@ -1535,6 +1585,10 @@ public final class NovaScreen extends Screen {
             if (!skip && event.isAllowedChatCharacter()) search.insert(value,System.nanoTime());
             return true;
         }
+        if (page==Menu.FRIENDS && Friends.get().typing()) {
+            if (event.isAllowedChatCharacter()) Friends.get().insert(event.codepointAsString());
+            return true;
+        }
         if (!picker.open || picker.field<0) return super.charTyped(event);
         picker.type(event.codepointAsString(),false);
         applyPickedColor();
@@ -1544,7 +1598,7 @@ public final class NovaScreen extends Screen {
     /** Whether the keys lead the model of the studio and not the player. */
     private boolean leading() { return page==Menu.STUDIO && Studio.pose==Studio.CONTROL; }
     /** Whether the letters go into the menu and not to the player. */
-    private boolean typing() { return Panel.focused!=null || Panel.listening!=null || search.focused || keyboard.visible() || picker.open && picker.field>=0; }
+    private boolean typing() { return page==Menu.FRIENDS && Friends.get().typing() || Panel.focused!=null || Panel.listening!=null || search.focused || keyboard.visible() || picker.open && picker.field>=0; }
 
     @Override public boolean keyPressed(KeyEvent key) {
         if (closing!=null) return true;
@@ -1619,6 +1673,10 @@ public final class NovaScreen extends Screen {
                 case InputConstants.KEY_UP -> search.step(-1);
                 case InputConstants.KEY_DOWN,InputConstants.KEY_TAB -> search.step(1);
             }
+            return true;
+        }
+        if (page==Menu.FRIENDS && Friends.get().typing()) {
+            Friends.get().key(key,minecraft);
             return true;
         }
         if (!picker.open && !draggingGlass && !scale.dragging() && key.key()==InputConstants.KEY_SLASH) {

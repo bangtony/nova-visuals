@@ -271,6 +271,13 @@ final class HomePage {
         }
         if (state.real) day.show(state.day,now,.5);
 
+        weather(state,fresh,dt);
+        scale(dt,fresh);
+        mark(px,py,now,dt);
+        figure.advance(dt,px,py,over==CARD+PLAYER || over>=DISCS && over<ROW);
+    }
+
+    private void weather(World state,boolean fresh,double dt) {
         // The sky does not jump when somebody changes the time.
         if (fresh || Double.isNaN(ticks)) {
             ticks=state.ticks;
@@ -282,9 +289,6 @@ final class HomePage {
             rain=follow(rain,state.rain,dt,2.5);
             thunder=follow(thunder,state.thunder,dt,2.5);
         }
-        scale(dt,fresh);
-        mark(px,py,now,dt);
-        figure.advance(dt,px,py,over==CARD+PLAYER || over>=DISCS && over<ROW);
     }
     /** When a card begins to appear. */
     private static double delay(int card) {
@@ -577,6 +581,62 @@ final class HomePage {
         return new Layer(pictures,matrix,new ScreenRectangle(580,115,1504,1260).transformMaxBounds(matrix),
                 Arrays.copyOf(numbers,count*SIZE),Arrays.copyOf(codes,count*CODES),phase,(float)circle);
     }
+    // Friends uses the same world, live figure, card shader and time base, in local page coordinates.
+    private static final int PANORAMA=13,FRIENDS_ART=14,FRIENDS_HOVER=15;
+    private FriendsArt.Hit friendTarget;
+    private double friendHover,campX,campY;
+    private long stoked;
+    void stoke() { stoked=System.nanoTime(); }
+    GuiElementRenderState friends(Matrix3x2f pose,TextureSetup pictures,FriendsArt.Layout layout,
+                                  double x,double y,double alpha,World state) {
+        long now=System.nanoTime();
+        double dt=last==0?0:Math.clamp((now-last)*1e-9,0.,.05);
+        weather(state,last==0 || now-last>400_000_000L,dt);
+        last=now;
+        var view=layout.view();
+        boolean login=view.name().isEmpty(),chat=view.page()==Friends.Page.CHAT && view.other()!=null;
+        int left=login?0:Friends.RIGHT,width=Friends.W-left;
+        boolean here=x>0 && y>0 && x<Friends.W && y<Friends.H;
+        lookX=follow(lookX,here?Math.clamp((x-left)/width-.5,-.5,.5)*14:0,dt,4);
+        lookY=follow(lookY,here?Math.clamp(y/Friends.H-.5,-.5,.5)*10:0,dt,4);
+        count=0;
+        theme=view.style().light()?1:0;
+        accent=view.style().visibleAccent();
+        whole=alpha;
+        at(0,0,1,1);
+        int height=chat?FriendsArt.CHAT_HEAD:Friends.HERO;
+        // The landscape and camp composite their own moving cutouts directly from the page.
+        put(PANORAMA,login?1:chat?.5:0,ticks,lookX,lookY,accent,1,left,0,width,height,0,0,width,height);
+        if (login) {
+            int dx=Friends.MAIN+Friends.GAP,dy=Friends.LOWER;
+            boolean over=x>=dx && x<Friends.W && y>=dy && y<Friends.H;
+            campX=follow(campX,over?(x-dx-240)*.055:0,dt,6);
+            campY=follow(campY,over?(y-dy-366)*.03:0,dt,6);
+            double age=stoked==0?4:Math.min(4,(now-stoked)*1e-9);
+            put(PANORAMA,.25,age,campX,campY,accent,1,dx,dy,480,732,0,0,480,732);
+        } else {
+            friendPanel(0,0,left,height);
+        }
+        friendPanel(0,height,login?Friends.MAIN:Friends.W,Friends.H-height);
+        var hit=layout.at(x,y);
+        if (friendTarget!=null && hit==null && !layout.hits().contains(friendTarget)) friendTarget=null;
+        if (hit!=null && !hit.equals(friendTarget)) { friendTarget=hit; friendHover=0; }
+        friendHover=follow(friendHover,hit==null?0:1,dt,17);
+        if (friendHover<=.01 && hit==null) friendTarget=null;
+        if (friendTarget!=null && friendHover>.01) {
+            var r=friendTarget;
+            put(FRIENDS_HOVER,0,0,r.w(),r.h(),accent,.105*friendHover,r.x(),r.y(),r.w(),r.h(),0,0,r.w(),r.h());
+        }
+        var matrix=new Matrix3x2f(pose);
+        return new Layer(pictures,matrix,new ScreenRectangle(0,0,Friends.W,Friends.H).transformMaxBounds(matrix),
+                Arrays.copyOf(numbers,count*SIZE),Arrays.copyOf(codes,count*CODES),(int)(now/976_562L&0xffff),0);
+    }
+
+    private void friendPanel(int x,int y,int w,int h) {
+        put(FRIENDS_ART,0,0,0,0,0xffffff,1,x,y,w,h,
+                x/(double)Friends.W,y/(double)Friends.H,(x+w)/(double)Friends.W,(y+h)/(double)Friends.H);
+    }
+
     private void graph(Place p,long now,double ms) {
         if (Double.isNaN(low)) return;
         double shift=Speed.phase(now),grow=time(ms,delay(SPEED)+80,900);

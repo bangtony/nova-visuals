@@ -6,6 +6,14 @@ A menu for Windows and Fabric Loader 0.20.1, Java 25. The mod runs on the client
 
 The first page shows a black hole in the accent color with a small planet beside it, your name, how many features are on, how long you have played and the version. Below are the time and the weather of your world, the FPS with a graph, eight quick switches and the number of active features on every page. Your character stands on the right with everything it wears. The sky, the character and the rows of the list lead to the page they show.
 
+## Friends
+
+Open **Friends** and choose Google or Microsoft. Complete sign-in in the browser. For Microsoft, enter the code shown in the game only at the Microsoft sign-in page. Choose a unique Nova nickname of 3–20 Latin letters, numbers or underscores. Return with the same provider to reopen that profile. A Google account and a Microsoft account are separate profiles, even when the email addresses match.
+
+Use **Add friend** with an exact nickname. Open **Requests** to accept or decline, or **Sent** to withdraw a request. Click a friend to chat, press Enter to send and scroll up for earlier messages. **Older** and **Newer** move between pages of history. **Edit profile** changes the status line and presence. Invisible appears offline. Use **Block** to disconnect and prevent new requests. Unblocking leaves the friendship disconnected.
+
+The service at `nova-hub.fun` stores the provider identifier, nickname, status, social connections and chat history. Messages travel over HTTPS and are readable by the service. Removing a friend or signing out keeps the history. The client holds its session in memory for up to 24 hours. Sign in again after a restart or live update.
+
 ## Visuals → World
 
 **Nebula sky** and **Particles** have separate switches and settings gears. For each effect, the **Color** button opens a palette with HEX and RGB fields. **Speed** changes the speed from 0 to 300%. At zero the animation freezes. Settings are kept between launches.

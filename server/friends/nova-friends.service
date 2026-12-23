@@ -1,0 +1,27 @@
+[Unit]
+Description=Nova Visuals Friends
+After=network-online.target
+
+[Service]
+DynamicUser=yes
+StateDirectory=nova-friends
+StateDirectoryMode=0700
+WorkingDirectory=/opt/nova-friends
+EnvironmentFile=/etc/nova-friends/oauth.env
+Environment=PYTHONDONTWRITEBYTECODE=1
+ExecStart=/opt/nova-friends/venv/bin/gunicorn --workers 1 --threads 6 --bind 127.0.0.1:18473 --timeout 35 app:app
+Restart=on-failure
+RestartSec=4
+UMask=0077
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+RestrictSUIDSGID=true
+ProtectKernelTunables=true
+ProtectControlGroups=true
+LimitCORE=0
+
+[Install]
+WantedBy=multi-user.target

@@ -78,11 +78,13 @@ public final class Core implements Hooks {
         Zoom.tick(game);
         Freelook.tick(game);
         Updater.tick(game);
+        Friends.tick();
         TimeWeather.tick(game);
         HomePage.Speed.sample(game.getFps());
         Panels.tick(game);
     }
     @Override public void stop(Minecraft game) {
+        Friends.close();
         if (game.gui!=null && game.gui.screen() instanceof NovaScreen menu) menu.saveSession();
         SettingsFile.flush();
     }
@@ -395,6 +397,7 @@ public final class Core implements Hooks {
         MenuTextures.warmUp(Minecraft.getInstance());
     }
     @Override public boolean leave(Minecraft game) {
+        Friends.close();
         boolean menu=game.gui.screen() instanceof NovaScreen;
         if (menu) ((NovaScreen)game.gui.screen()).leave();
         chatClosed(null);
