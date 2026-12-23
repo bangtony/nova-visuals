@@ -619,6 +619,7 @@ public final class MenuTextures implements AutoCloseable {
         return friendsShown!=null && friendsLayout().view().name().equals(view.name())?friendsShown.page.slot.setup():null;
     }
     IconLayer.Icon[] friendsIcons() { return friendsShown.page.icons; }
+    IconLayer.Icon[] friendsFieldIcons() { return friendsField.icons; }
     Identifier friendsField(Friends.Editor editor) {
         if (friendsField==null) friendsField=canvas("friends_input",FriendsArt.FIELD_W,FriendsArt.FIELD_H);
         var field=friendsField;

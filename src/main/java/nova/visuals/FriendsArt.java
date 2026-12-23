@@ -463,6 +463,12 @@ final class FriendsArt {
                 g.setStroke(new BasicStroke(2));
                 g.drawRoundRect(2,2,w-4,FIELD_H-4,36,36);
             }
+            boolean nickname=e.page()==Page.REGISTER || e.page()==Page.ADD;
+            int inset=nickname?76:26;
+            if (nickname) {
+                m.zone(0,0,w,FIELD_H);
+                NAMETAG.draw(g,38,FIELD_H/2,36,e.caret()>=0?m.style.visibleAccent():m.secondary);
+            }
             String s=e.input();
             String hint=switch(e.page()) {
                 case CHAT -> "Write a message";
@@ -472,8 +478,8 @@ final class FriendsArt {
             Font face=font(REGULAR,s,27);
             var fm=g.getFontMetrics(face);
             int caret=fm.stringWidth(s.substring(0,e.caret()<0?s.length():e.caret()));
-            int x=26-Math.max(0,caret-w+56);
-            g.clipRect(19,5,w-38,FIELD_H-10);
+            int x=inset-Math.max(0,caret+inset+30-w);
+            g.clipRect(inset-7,5,w-inset-12,FIELD_H-10);
             if (e.selected()) {
                 g.setColor(new Color(0x54000000|m.style.visibleAccent()&0xffffff,true));
                 g.fillRect(x,18,fm.stringWidth(s),48);
