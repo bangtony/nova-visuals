@@ -19,7 +19,8 @@ layout(location=0) out vec4 fragColor;
 // The kinds, the places and the sizes are the ones of HomePage.
 const int WORDS=0,HERO=1,PLAYER=2,SKY=3,SPEED=4,QUICK=5,PARTS=6,GRAPH=7,TILE=8,PIP=9,DISC=10,ROW=11;
 const float TURN=6.28318530718;
-const vec2 SHEET=vec2(1504.,1600.),TILE_SIZE=vec2(221.,156.);
+// The size of the picture of a page comes from Menu.
+const vec2 SHEET=vec2(float(SHEET_W),float(SHEET_H)),TILE_SIZE=vec2(221.,156.);
 float px;
 
 float wave(float rounds,float shift) { return sin(TURN*(seconds*rounds/64.+shift)); }

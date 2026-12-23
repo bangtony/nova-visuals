@@ -73,6 +73,7 @@ final class HudSettings {
                 BeaconRange.load(values);
                 MaceHelper.load(values);
                 EnchantHelper.load(values);
+                Panels.load(values);
                 UiSounds.load(values);
                 inventory=Boolean.parseBoolean(values.getProperty("inventory","false"));
                 inventoryScale(Integer.parseInt(values.getProperty("inventoryScale","100")));
@@ -201,6 +202,7 @@ final class HudSettings {
         BeaconRange.save(values);
         MaceHelper.save(values);
         EnchantHelper.save(values);
+        Panels.save(values);
         UiSounds.save(values);
         values.setProperty("enemyTracker",Boolean.toString(tracking));
         values.setProperty("inventory",Boolean.toString(inventory));

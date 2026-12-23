@@ -82,12 +82,13 @@ final class MenuState {
             case OUTLINE,ARROWS,CROSSHAIR,ZOOM,FREELOOK -> Menu.FIRST_PERSON;
             case UI_SOUNDS,WIDGETS -> Menu.SETTINGS;
             case STUDIO,TRAILS,AURAS,JUMP_PULSE,WINGS,HANDS -> Menu.STUDIO;
+            default -> Panels.page(widget);
         };
         if(page()!=owner) return;
         panel.restore(widget,number("left",695),number("top",192),number("auroraTab",0));
         if(owner==Menu.STUDIO && number("page",owner)!=owner) panel.dock(Studio.RIGHT,Studio.Y+Studio.H*.5);
         panel.fogTab=Math.clamp(number("fogTab",0),0,1);
-        if((panel.outline() || panel.arrows() || panel.pearl() || panel.crosshair() || panel.targetEsp() || panel.beaconRange() || panel.enchantHelper()) && stop==0
+        if((panel.panel()!=null && panel.panel().tint()!=null || panel.outline() || panel.arrows() || panel.pearl() || panel.crosshair() || panel.targetEsp() || panel.beaconRange() || panel.enchantHelper()) && stop==0
                 || panel.fog() && stop>=0 && stop<FogPanel.colors.length
                 || panel.playerEffect() && (stop==0 || stop==1)
                 || panel.effect()!=null && stop==-1

@@ -1,0 +1,462 @@
+package nova.visuals;
+
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.InputConstants;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Properties;
+import java.util.function.BooleanSupplier;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
+import net.minecraft.world.entity.Entity;
+
+/**
+ * A feature with a settings window put together from ready parts. The parts are laid out from top to bottom in the order of
+ * their creation. They answer the mouse, keep their values and are written to the settings under the id of the feature.
+ * Menu.panelControls draws them, and Panels knows the page of every feature.
+ */
+abstract class Panel {
+    /** The first number of all parts. Every part has room for this many places of its own. */
+    static final int FIRST=20000, ROOM=100;
+    static final int STAGE_H=MiniWorld.H;
+
+    final String id,title,description,words;
+    final MenuIcon icon;
+    final TrackerDialog.Widget widget;
+    final List<Part> parts=new ArrayList<>();
+    volatile boolean enabled;
+    private Tint tint;
+    int height=Menu.STAGE_Y+STAGE_H+32;
+    private boolean lines;
+
+    /** The description is for the card, the words are for the search. The window has the same name as the settings. */
+    Panel(String id,String title,MenuIcon icon,String description,String words) {
+        this.id=id;
+        this.title=title;
+        this.icon=icon;
+        this.description=description;
+        this.words=words;
+        widget=TrackerDialog.Widget.valueOf(id.toUpperCase(java.util.Locale.ROOT));
+    }
+
+    /** The small world on the stage. Null when the window shows something else there. */
+    MiniWorld.Scene scene() { return null; }
+    /** Draws over the stage with the current settings. Only while the window is open. */
+    void preview(GuiGraphicsExtractor g,double opacity,Appearance style) {}
+    /** Frees what the preview has used. */
+    void previewClosed() {}
+    /** Something in the window is different now. */
+    void changed() {}
+    /** The feature was switched on or off. */
+    void switched() {}
+    /** The key of a part was pressed in the game. */
+    void pressed(Key key) {}
+
+    // All of these only happen while the feature is on.
+    void tick(Minecraft game) {}
+    void attacked(LocalPlayer player,Entity target) {}
+    void damaged(ClientboundDamageEventPacket packet) {}
+    void message(Component text) {}
+    /** Puts its cards on the HUD. */
+    void render(GuiGraphicsExtractor g,DeltaTracker delta) {}
+    /** Draws into the world, after everything solid. */
+    void draw(LevelRenderState state,RenderTarget target) {}
+
+    /** The world is gone, or this version of the mod. Everything held for it goes as well. Also without being on. */
+    void closed() {}
+
+    /** One row of the window. */
+    abstract static class Part {
+        final String key;
+        /** The middle of the row, and the number of its first place. */
+        int cy,first;
+        /** Above this row there is a line across the window. Below 0 without one. */
+        int separator=-1;
+        /** Whether it does anything with the other settings as they are. Null when it always does. */
+        BooleanSupplier when;
+
+        Part(String key) { this.key=key; }
+        final boolean active() { return when==null || when.getAsBoolean(); }
+        abstract int half();
+        /** The place under this point, from 0. Below 0 without one. */
+        abstract int at(double x,double y);
+        void reset() {}
+        void load(Properties p,String name) {}
+        void save(Properties p,String name) {}
+    }
+
+    /** Up to four things in a row that are switched on or off. */
+    static final class Options extends Part {
+        final String[] names;
+        final MenuIcon[] icons;
+        final boolean[] initial,on;
+        Options(String key,String[] names,MenuIcon[] icons,boolean... initial) {
+            super(key);
+            this.names=names;
+            this.icons=icons;
+            this.initial=initial;
+            on=initial.clone();
+        }
+        boolean on(int i) { return on[i]; }
+        @Override int half() { return Menu.OPTION_H/2; }
+        @Override int at(double x,double y) { return Menu.optionAt(x,y,cy,names.length); }
+        @Override void reset() { System.arraycopy(initial,0,on,0,on.length); }
+        @Override void load(Properties p,String name) {
+            for (int i=0;i<on.length;i++) on[i]=Boolean.parseBoolean(p.getProperty(name+i,Boolean.toString(initial[i])));
+        }
+        @Override void save(Properties p,String name) { for (int i=0;i<on.length;i++) p.setProperty(name+i,Boolean.toString(on[i])); }
+    }
+
+    /** One of several. */
+    static final class Choice extends Part {
+        final String[] names;
+        final MenuIcon[] icons;
+        final int initial;
+        volatile int value;
+        Choice(String key,String[] names,MenuIcon[] icons,int initial) {
+            super(key);
+            this.names=names;
+            this.icons=icons;
+            this.initial=value=initial;
+        }
+        int size() { return names.length>3?20:23; }
+        @Override int half() { return 34; }
+        @Override int at(double x,double y) { return Math.abs(y-cy)>34?-1:Menu.segmentAt(x,32,696,names.length); }
+        @Override void reset() { value=initial; }
+        @Override void load(Properties p,String name) { value=number(p,name,initial,0,names.length-1); }
+        @Override void save(Properties p,String name) { p.setProperty(name,Integer.toString(value)); }
+    }
+
+    static class Slider extends Part {
+        static final int TRACK=0,LESS=1,MORE=2;
+        final String label,unit;
+        final int min,max,initial,step;
+        volatile int value;
+        Slider(String key,String label,String unit,int min,int max,int initial,int step) {
+            super(key);
+            this.label=label;
+            this.unit=unit;
+            this.min=min;
+            this.max=max;
+            this.step=step;
+            this.initial=value=initial;
+        }
+        String display() { return value+unit; }
+        boolean set(int next) {
+            next=Math.clamp(next,min,max);
+            if (value==next) return false;
+            value=next;
+            return true;
+        }
+        boolean drag(double x) {
+            double t=Math.clamp((x-AuroraPanel.START)/(AuroraPanel.END-AuroraPanel.START),0.,1.);
+            return set(min+(int)Math.round(t*(max-min)/step)*step);
+        }
+        @Override int half() { return 22; }
+        @Override int at(double x,double y) {
+            if (Math.abs(y-cy)>27) return -1;
+            if (Math.abs(x-AuroraPanel.MINUS)<=20) return LESS;
+            if (Math.abs(x-AuroraPanel.PLUS)<=20) return MORE;
+            return x>=AuroraPanel.START-18 && x<=AuroraPanel.END+18?TRACK:-1;
+        }
+        @Override void reset() { value=initial; }
+        @Override void load(Properties p,String name) { value=number(p,name,initial,min,max); }
+        @Override void save(Properties p,String name) { p.setProperty(name,Integer.toString(value)); }
+    }
+
+    /** The accent of the menu or an own color. */
+    static final class Tint extends Part {
+        volatile int custom=-1;
+        Tint(String key) { super(key); }
+        int rgb() { return (custom>=0?custom:HudSettings.style().visibleAccent())&0xffffff; }
+        @Override int half() { return 32; }
+        @Override int at(double x,double y) { return Math.abs(y-cy)>32?-1:Menu.choiceAt(x,2); }
+        @Override void reset() { custom=-1; }
+        @Override void load(Properties p,String name) { custom=number(p,name,-1,-1,0xffffff); }
+        @Override void save(Properties p,String name) { p.setProperty(name,Integer.toString(custom)); }
+    }
+
+    /** A key of the keyboard. 0 means none, and Escape takes it away. */
+    static final class Key extends Part {
+        final String label;
+        final int initial;
+        volatile int code;
+        Key(String key,String label,int initial) {
+            super(key);
+            this.label=label;
+            this.initial=code=initial;
+        }
+        String name(boolean narrow) {
+            if (listening==this) return narrow?"Press...":"Press key...";
+            if (code==0) return "None";
+            return ShortcutDialog.key(code);
+        }
+        @Override int half() { return 35; }
+        @Override int at(double x,double y) { return button(x,y,cy)?0:-1; }
+        @Override void reset() { code=initial; }
+        @Override void load(Properties p,String name) { code=number(p,name,initial,0,1024); }
+        @Override void save(Properties p,String name) { p.setProperty(name,Integer.toString(code)); }
+    }
+
+    /** A line of text that the player writes. With a key beside it, it is used when the key is pressed. */
+    static final class Text extends Part {
+        static final int FIELD=0,KEY=1;
+        /** The field stands beside its label, or it takes the room up to the key. */
+        static final int LEFT=250,KEY_W=168;
+        final String label,initial,hint;
+        final MenuIcon icon;
+        final int max;
+        final Key hot;
+        volatile String value;
+        Text(String key,String label,MenuIcon icon,String initial,int max) { this(key,label,icon,initial,"",max,null); }
+        Text(String key,String label,MenuIcon icon,String initial,String hint,int max) { this(key,label,icon,initial,hint,max,null); }
+        Text(String key,String hint,String initial,int max,Key hot) { this(key,null,null,initial,hint,max,hot); }
+        private Text(String key,String label,MenuIcon icon,String initial,String hint,int max,Key hot) {
+            super(key);
+            this.label=label;
+            this.icon=icon;
+            this.initial=value=initial;
+            this.hint=hint;
+            this.max=max;
+            this.hot=hot;
+        }
+        int left() { return hot==null?LEFT:32; }
+        int right() { return hot==null?728:728-KEY_W-12; }
+        @Override int half() { return 32; }
+        @Override int at(double x,double y) {
+            if (Math.abs(y-cy)>32) return -1;
+            return x>=left() && x<=right()?FIELD:hot!=null && x>=728-KEY_W && x<=728?KEY:-1;
+        }
+        @Override void reset() {
+            value=initial;
+            if (hot!=null) hot.reset();
+        }
+        @Override void load(Properties p,String name) {
+            String read=p.getProperty(name,initial);
+            value=read.length()>max?read.substring(0,max):read;
+            if (hot!=null) hot.load(p,name+".key");
+        }
+        @Override void save(Properties p,String name) {
+            p.setProperty(name,value);
+            if (hot!=null) hot.save(p,name+".key");
+        }
+    }
+
+    /** A line with a button that does something. */
+    static final class Action extends Part {
+        final String label;
+        final MenuIcon icon,buttonIcon;
+        final java.util.function.Supplier<String> button;
+        /** Null opens the layout editor. */
+        final Runnable run;
+        Action(String label,MenuIcon icon,MenuIcon buttonIcon,java.util.function.Supplier<String> button,Runnable run) {
+            super("");
+            this.label=label;
+            this.icon=icon;
+            this.buttonIcon=buttonIcon;
+            this.button=button;
+            this.run=run;
+        }
+        static Action layout() { return new Action("Widget position",MenuIcon.MOVE,MenuIcon.HUD,()->"Edit layout",null); }
+        @Override int half() { return 35; }
+        @Override int at(double x,double y) { return button(x,y,cy)?0:-1; }
+    }
+
+    private static boolean button(double x,double y,int cy) {
+        return Math.abs(y-cy)<=35 && x>=TrackerDialog.EDIT_X && x<=TrackerDialog.EDIT_X+TrackerDialog.EDIT_W;
+    }
+    static int number(Properties p,String key,int fallback,int min,int max) {
+        String s=p.getProperty(key);
+        if (s==null) return fallback;
+        try { return Math.clamp(Integer.parseInt(s),min,max); }
+        catch (NumberFormatException e) { return fallback; }
+    }
+
+    // ---- The layout ----
+    private static boolean line(Part part) { return part instanceof Key || part instanceof Text || part instanceof Action; }
+    /** Puts a part below the previous one. */
+    final <T extends Part> T add(T part) {
+        var last=parts.isEmpty()?null:parts.getLast();
+        int end=last==null?Menu.STAGE_Y+STAGE_H:last.cy+last.half();
+        if (line(part)) {
+            if (last!=null && line(last)) part.cy=last.cy+82;
+            else {
+                part.separator=end+24;
+                part.cy=part.separator+(part instanceof Text?54:56);
+            }
+        } else if (part instanceof Slider) part.cy=last instanceof Slider?last.cy+64:end+(last!=null && line(last)?56:46);
+        else part.cy=end+(last instanceof Slider?28:last==null?24:20)+part.half();
+        part.first=FIRST+parts.size()*ROOM;
+        parts.add(part);
+        height=part.cy+(line(part)?60:part instanceof Slider?56:part.half()+32);
+        if (part instanceof Tint color) tint=color;
+        return part;
+    }
+    final Tint tint() { return tint; }
+    /** A part that only does something together with certain other settings. Otherwise it is pale and does not answer. */
+    static <T extends Part> T only(BooleanSupplier when,T part) {
+        part.when=when;
+        return part;
+    }
+
+    // ---- The mouse ----
+    final Part part(int place) {
+        int i=(place-FIRST)/ROOM;
+        return place<FIRST || i>=parts.size()?null:parts.get(i);
+    }
+    final int hit(double x,double y) {
+        for (int i=0;i<parts.size();i++) {
+            var part=parts.get(i);
+            int at=part.active()?part.at(x,y):-1;
+            if (at<0) continue;
+            return part instanceof Tint?at==0?TrackerDialog.ACCENT:TrackerDialog.COLOR:part.first+at;
+        }
+        return -1;
+    }
+    /** The slider of which this is the track. Null for another place. */
+    final Slider track(int place) { return part(place) instanceof Slider slider && place-slider.first==Slider.TRACK?slider:null; }
+    /** One step of the slider under this place. */
+    final boolean adjust(int place,int direction) { return part(place) instanceof Slider slider && slider.set(slider.value+direction*slider.step); }
+    /** A finished click. True when the layout editor has to open. */
+    final boolean select(int place) {
+        int at=place%ROOM;
+        switch (part(place)) {
+            case Options options -> options.on[at]=!options.on[at];
+            case Choice choice -> choice.value=at;
+            case Key key -> listen(key);
+            case Text text -> {
+                if (at==Text.KEY) listen(text.hot);
+                else focus(text);
+            }
+            case Action action -> {
+                if (action.run==null) return true;
+                UiSounds.play(UiSounds.Kind.CLICK);
+                action.run.run();
+            }
+            case null,default -> {}
+        }
+        return false;
+    }
+
+    // ---- The keyboard. Only one field and one key at a time ----
+    static volatile Key listening;
+    static volatile Text focused;
+    static int caret;
+    /** The whole text is chosen, so the next letter replaces it. */
+    static boolean all;
+    /** Grows whenever the keyboard has changed something. */
+    static volatile int revision;
+
+    private static void listen(Key key) {
+        var next=listening==key?null:key;
+        blur();
+        listening=next;
+    }
+    private static void focus(Text text) {
+        listening=null;
+        if (focused!=text) all=true;
+        else all=false;
+        focused=text;
+        caret=text.value.length();
+    }
+    /** Whether a click at this place goes on with what the keyboard is doing. */
+    final boolean keeps(int place) {
+        var part=part(place);
+        return part!=null && (part==focused && place%ROOM==Text.FIELD || part==listening
+                || part instanceof Text text && text.hot!=null && text.hot==listening && place%ROOM==Text.KEY);
+    }
+    static void blur() {
+        if (focused==null && listening==null) return;
+        if (focused!=null) {
+            focused=null;
+            HudSettings.save();
+        }
+        listening=null;
+        revision++;
+    }
+    static void type(String more) {
+        var text=focused;
+        if (text==null) return;
+        more=more.replaceAll("[\\p{Cntrl}§]","");
+        String before=all?"":text.value.substring(0,Math.min(caret,text.value.length())),after=all?"":text.value.substring(before.length());
+        int room=text.max-before.length()-after.length();
+        if (more.length()>room) more=more.substring(0,Math.max(0,room));
+        text.value=before+more+after;
+        caret=before.length()+more.length();
+        all=false;
+        revision++;
+    }
+    static void key(KeyEvent key) {
+        var text=focused;
+        if (text==null) return;
+        String value=text.value;
+        caret=Math.clamp(caret,0,value.length());
+        if (key.isConfirmation() || key.key()==InputConstants.KEY_ESCAPE) blur();
+        else if (key.isSelectAll()) all=true;
+        else if (key.isCopy() || key.isCut()) {
+            Minecraft.getInstance().keyboardHandler.setClipboard(value);
+            if (key.isCut()) {
+                all=true;
+                type("");
+            }
+        } else if (key.isPaste()) type(Minecraft.getInstance().keyboardHandler.getClipboard());
+        else switch (key.key()) {
+            case InputConstants.KEY_BACKSPACE,InputConstants.KEY_DELETE -> {
+                if (all) type("");
+                else {
+                    boolean back=key.key()==InputConstants.KEY_BACKSPACE;
+                    if (back?caret==0:caret==value.length()) return;
+                    int other=value.offsetByCodePoints(caret,back?-1:1),from=Math.min(caret,other);
+                    text.value=value.substring(0,from)+value.substring(Math.max(caret,other));
+                    caret=from;
+                }
+            }
+            case InputConstants.KEY_LEFT -> {
+                caret=all || caret==0?0:value.offsetByCodePoints(caret,-1);
+                all=false;
+            }
+            case InputConstants.KEY_RIGHT -> {
+                caret=all || caret==value.length()?value.length():value.offsetByCodePoints(caret,1);
+                all=false;
+            }
+            case InputConstants.KEY_HOME -> { caret=0; all=false; }
+            case InputConstants.KEY_END -> { caret=value.length(); all=false; }
+            default -> {}
+        }
+        revision++;
+    }
+
+    // ---- The settings ----
+    final void reset() {
+        blur();
+        for (var part:parts) part.reset();
+        restored();
+        changed();
+    }
+    /** All parts have their first values again. */
+    void restored() {}
+    final void load(Properties p) {
+        enabled=Boolean.parseBoolean(p.getProperty(id,"false"));
+        for (var part:parts) part.load(p,id+"."+part.key);
+        loaded(p);
+    }
+    final void save(Properties p) {
+        p.setProperty(id,Boolean.toString(enabled));
+        for (var part:parts) part.save(p,id+"."+part.key);
+        saved(p);
+    }
+    /** For values without a part in the window. */
+    void loaded(Properties p) {}
+    void saved(Properties p) {}
+
+    static String[] names(String... names) { return names; }
+    static MenuIcon[] icons(MenuIcon... icons) { return icons; }
+    @Override public String toString() { return id+Arrays.asList(parts.toArray()); }
+}

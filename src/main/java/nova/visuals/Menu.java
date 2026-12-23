@@ -12,8 +12,8 @@ import javax.imageio.ImageIO;
 
 final class Menu {
     static final int WIDTH = 2150, HEIGHT = 1400;
-    static final int HOME = 0, PLAYER = 1, VISUALS = 2, WORLD = 3, SETTINGS = 4, HUD = 5, COMBAT = 6, PLAYERS = 7, FIRST_PERSON = 8, STUDIO = 9;
-    private static final String[] NAMES = {"Home", "Player", "Visuals", "World", "Settings", "HUD", "Combat", "Players", "First Person", "Studio"};
+    static final int HOME = 0, PLAYER = 1, VISUALS = 2, WORLD = 3, SETTINGS = 4, HUD = 5, COMBAT = 6, PLAYERS = 7, FIRST_PERSON = 8, STUDIO = 9, HELPER = 10;
+    private static final String[] NAMES = {"Home", "Player", "Visuals", "World", "Settings", "HUD", "Combat", "Players", "First Person", "Studio", "Helper"};
     // Reserve the footer above the FPS / GPU readout, independent of the list.
     static final int SETTINGS_Y = HEIGHT - 195, STUDIO_Y = SETTINGS_Y - 80;
     private static final Rectangle[] LINKS = {
@@ -21,10 +21,11 @@ final class Menu {
         new Rectangle(25,455,480,75), new Rectangle(85,535,420,68),
         new Rectangle(25,SETTINGS_Y,480,75), new Rectangle(25,774,480,75),
         new Rectangle(25,854,480,75), new Rectangle(85,607,420,68),
-        new Rectangle(85,679,420,68), new Rectangle(25,STUDIO_Y,480,75)
+        new Rectangle(85,679,420,68), new Rectangle(25,STUDIO_Y,480,75),
+        new Rectangle(25,934,480,75)
     };
     static final int LINK_COUNT=LINKS.length;
-    private static final java.util.List<Integer> PAGE_ORDER=java.util.List.of(HOME,PLAYER,VISUALS,PLAYERS,FIRST_PERSON,HUD,COMBAT,STUDIO,SETTINGS);
+    private static final java.util.List<Integer> PAGE_ORDER=java.util.List.of(HOME,PLAYER,VISUALS,PLAYERS,FIRST_PERSON,HUD,COMBAT,HELPER,STUDIO,SETTINGS);
     static int adjacentPage(int page,int step) {
         return PAGE_ORDER.get(Math.floorMod(PAGE_ORDER.indexOf(page)+step,PAGE_ORDER.size()));
     }
@@ -33,7 +34,14 @@ final class Menu {
             this(icon,title,description,description);
         }
     }
-    private static final Row[] ROWS = {
+    /** The cards of a page: these ones, then all features from Panels. */
+    private static Row[] rows(int page,Row... first) {
+        var panels=Panels.on(page);
+        var rows=java.util.Arrays.copyOf(first,first.length+panels.length);
+        for (int i=0;i<panels.length;i++) rows[first.length+i]=new Row(panels[i].icon,panels[i].title,panels[i].description);
+        return rows;
+    }
+    private static final Row[] ROWS = rows(VISUALS,
         new Row(MenuIcon.SPARKLES,WorldEffect.PARTICLES.title,"Ambient particles floating around you",
                 "Add drifting sparks, rising lights or snow around you. Use the gear to change their color and speed."),
         new Row(MenuIcon.NEBULA,WorldEffect.SKY.title,"Dark sky with customizable stars and drifting mist",
@@ -42,18 +50,17 @@ final class Menu {
                 "Soften distant hills with layers of mist. Set the colors, distance and wind, or follow the daylight cycle."),
         new Row(MenuIcon.WEATHER,"Time & Weather","Lock time of day and override rain or thunder",
                 "Fix the client sky to day, sunset, night or custom time, and disable rain or snow without affecting the server."),
-        new Row(MenuIcon.FULLBRIGHT,"Fullbright","Brighten dark caves and nights without editing options",
-                "Boost gamma or apply clean night vision and optionally remove darkness effects on the client."),
-        new Row(MenuIcon.MOTION_BLUR,"Motion Blur","Smooth temporal frame blending during camera movement",
-                "Blend previous frames dynamically based on turn speed or at a fixed strength before the HUD is drawn."),
-        new Row(MenuIcon.SPAWNER,"Spawner Zone","Highlight mob spawner 9×3×9 volumes and valid spawn blocks",
-                "Show the spawn volume, spawnable floor blocks and blocked positions around nearby mob spawners."),
-        new Row(MenuIcon.BEACON,"Beacon Range","Visualize active beacon effect volumes and hand previews",
-                "Show the exact vanilla effect range of nearby beacons, with an optional preview while holding a beacon.")
-    };
+        new Row(MenuIcon.FULLBRIGHT,"Fullbright","See in caves and at night as if it were day",
+                "Raise the brightness beyond the slider of the game or see as with night vision. The darkness effect can be removed too."),
+        new Row(MenuIcon.MOTION_BLUR,"Motion Blur","Soft streaks while the camera moves",
+                "Blur the world while you turn or fly. Choose one of four kinds, how strong it is and from which speed it begins."),
+        new Row(MenuIcon.SPAWNER,"Spawner Zone","Where the mobs of a spawner can appear",
+                "Show the room in which a spawner nearby works. Green places are free for mobs, red ones are lit or blocked."),
+        new Row(MenuIcon.BEACON,"Beacon Range","How far the effects of a beacon reach",
+                "Show the exact range of the beacons around you. With a beacon in your hand you see its range before you place it."));
 
     static final int WORLD_COUNT=ROWS.length, PARTICLE_ROW=0, NEBULA_ROW=1, FOG_ROW=2, TIME_ROW=3, FULLBRIGHT_ROW=4, MOTION_BLUR_ROW=5, SPAWNER_ROW=6, BEACON_ROW=7;
-    static int worldGear(int row) { return row==BEACON_ROW?BEACON_GEAR:row==SPAWNER_ROW?SPAWNER_GEAR:row==MOTION_BLUR_ROW?MOTION_BLUR_GEAR:row==FULLBRIGHT_ROW?FULLBRIGHT_GEAR:row==TIME_ROW?TIME_GEAR:row==FOG_ROW?FOG_GEAR:row==NEBULA_ROW?SKY_GEAR:row==PARTICLE_ROW?PARTICLE_GEAR:-1; }
+    static int worldGear(int row) { return row>BEACON_ROW?GEAR_IDS[row]:row==BEACON_ROW?BEACON_GEAR:row==SPAWNER_ROW?SPAWNER_GEAR:row==MOTION_BLUR_ROW?MOTION_BLUR_GEAR:row==FULLBRIGHT_ROW?FULLBRIGHT_GEAR:row==TIME_ROW?TIME_GEAR:row==FOG_ROW?FOG_GEAR:row==NEBULA_ROW?SKY_GEAR:row==PARTICLE_ROW?PARTICLE_GEAR:-1; }
     private static final Row SCALE_ROW=new Row(MenuIcon.EXPAND,"Menu scale",
             "Drag the slider to preview a menu size from 70% to 100%. Release to apply it.");
     private static final Row ACCENT_ROW=new Row(MenuIcon.DROPPER,"Accent color",
@@ -70,7 +77,7 @@ final class Menu {
             "Set how clear the outline of the widgets is, and whether attached ones flow into one piece of glass. Hold Shift while you move a widget to attach it.");
     private static final Row SHORTCUT_ROW=new Row(MenuIcon.KEY,"Menu shortcut",
             "Choose a key or a combination of keys to open and close Nova Visuals.");
-    private static final Row[] HUD_ROWS={
+    private static final Row[] HUD_ROWS=rows(HUD,
         new Row(MenuIcon.INVENTORY,"Inventory",
                 "Show your inventory and hotbar with live stack counts. Drag the panel in chat or use Edit layout to move and resize it."),
         new Row(MenuIcon.ARMOR,"Armor info",
@@ -88,14 +95,12 @@ final class Menu {
         new Row(MenuIcon.MUSIC,"Media Player",
                 "Show the music that plays in Spotify, YouTube Music or a browser. Open the chat to pause, skip or seek."),
         new Row(MenuIcon.ENCHANT,"Enchants",
-                "Replace Roman numeral enchantment levels with numbers and highlight chosen enchantments in tooltips.")
-    };
+                "Show the levels of enchantments as digits and highlight the ones you are looking for."));
     /** Everything the character wears is in the Studio, see Studio.NAMES. */
-    private static final Row[] PLAYER_ROWS={
+    private static final Row[] PLAYER_ROWS=rows(PLAYERS,
         new Row(MenuIcon.NAMETAG,"NameTag",
-                "Show a frosted-glass nametag with blur, logo and health above your head in F5 and over other players.")
-    };
-    private static final Row[] FIRST_ROWS={
+                "Show a frosted-glass nametag with blur, logo and health above your head in F5 and over other players."));
+    private static final Row[] FIRST_ROWS=rows(FIRST_PERSON,
         new Row(MenuIcon.BLOCK,"Block Outline",
                 "Highlight the block under your crosshair in first person. Match the menu accent or pick a custom color."),
         new Row(MenuIcon.ARROWS,"Player Arrows",
@@ -103,11 +108,10 @@ final class Menu {
         new Row(MenuIcon.CROSSHAIR,"Crosshair",
                 "Replace the vanilla crosshair with a dynamic one or draw your own. It inverts the colors behind it, expands on swing or sprint and highlights targets."),
         new Row(MenuIcon.ZOOM,"Zoom",
-                "Smooth cinematic FOV zoom with scroll adjustment and optional sensitivity scaling. Default key: C."),
+                "Look closer while you hold the key, C at first. Turn the wheel to zoom further."),
         new Row(MenuIcon.FREELOOK,"Freelook",
-                "Look around freely in third person without rotating your body. Default key: Left Alt.")
-    };
-    private static final Row[] COMBAT_ROWS={
+                "Look around yourself while you keep walking in the same direction. Hold the key, Left Alt at first."));
+    private static final Row[] COMBAT_ROWS=rows(COMBAT,
         new Row(MenuIcon.TARGET,"Enemy tracker",
                 "Aim at a player to see their health and gear. A hit pins the target for 60 seconds after your last hit."),
         new Row(MenuIcon.CONSTELLATIONS,"Constellations",
@@ -116,13 +120,14 @@ final class Menu {
                 "Each hit cracks your enemy like glass, right where it lands. A kill breaks the body into shards that fall and bounce."),
         new Row(MenuIcon.PEARL,"Pearl Helper",
                 "Hold an ender pearl to see exactly where it will land. A beam and the minimap then mark the spot."),
-        new Row(MenuIcon.TARGET_ESP,"TargetESP",
-                "Highlight your current target with animated 3D visuals: ghosts, circle, square, orbit, rings or ribbons."),
-        new Row(MenuIcon.FAKE_PLAYER,"FakePlayer",
-                "Spawn a client-side dummy player in front of you to test TargetESP, Shatter, Constellations and NameTags solo."),
+        new Row(MenuIcon.TARGET_ESP,"Target ESP",
+                "Mark your target with moving light: ghosts, a circle, a square, an orbit, rings or ribbons."),
+        new Row(MenuIcon.FAKE_PLAYER,"Fake Player",
+                "Put a player in front of you that only you can see. Hit it to try the effects of a fight alone."),
         new Row(MenuIcon.MACE,"Mace Helper",
-                "Display live smash attack damage near the crosshair and optionally report charged hits in chat.")
-    };
+                "See how hard your mace would hit right now, below the crosshair. The chat can tell you the damage of every smash."));
+    private static final Row[] HELPER_ROWS=rows(HELPER);
+    private static final int LONGEST=java.util.stream.IntStream.of(ROWS.length,HUD_ROWS.length,FIRST_ROWS.length,COMBAT_ROWS.length,HELPER_ROWS.length).max().getAsInt();
     private static final Row[] WIDGET_OPTIONS={
         new Row(MenuIcon.EXPAND,"Widget size",
                 "Scale the enemy tracker from 50% to 200%. Drag a corner in chat or scroll over the widget."),
@@ -193,13 +198,13 @@ final class Menu {
     static final int COLUMNS=3, CELL_W=489, CELL_H=220, GRID_X=599, ROW_TOP=245;
     private static final int CARD_INSET_X=9, CARD_INSET_Y=12, CARD_RADIUS=23;
     private static final int CARD_W=CELL_W-2*CARD_INSET_X, CARD_H=CELL_H-2*CARD_INSET_Y;
-    static final int STRIP_W=113, ROW_H=108, STRIP_H=ROW_H*HUD_ROWS.length;
-    static final int GEARS_W=CELL_W-68, GEAR_H=88, GEARS_H=GEAR_H*HUD_ROWS.length;
+    static final int STRIP_W=113, ROW_H=108, STRIP_H=ROW_H*LONGEST;
+    static final int GEARS_W=CELL_W-68, GEAR_H=88, GEARS_H=GEAR_H*LONGEST;
     static final int SWITCH_Y=68, ACTION_Y=151, ACTION_H=76;
     static final int WORLD_BOTTOM=ROW_TOP+CELL_H;
     // The longest page decides how tall the painted layer is. A card below it would be cut off.
-    static final int MAX_BOTTOM=Math.max(860,ROW_TOP+(HUD_ROWS.length+COLUMNS-1)/COLUMNS*CELL_H);
-    static boolean widgetPage(int page) { return page==COMBAT || page==HUD || page==PLAYERS || page==FIRST_PERSON; }
+    static final int MAX_BOTTOM=Math.max(860,ROW_TOP+(LONGEST+COLUMNS-1)/COLUMNS*CELL_H);
+    static boolean widgetPage(int page) { return page==COMBAT || page==HUD || page==PLAYERS || page==FIRST_PERSON || page==HELPER; }
     static boolean partialRow(int page) { return rowCount(page)>COLUMNS && rowCount(page)%COLUMNS!=0; }
     static int panelRight(int page) { return 2075-(COLUMNS-Math.min(COLUMNS,rowCount(page)))*CELL_W; }
     private static Row[] features(int page) {
@@ -208,6 +213,7 @@ final class Menu {
             case PLAYERS -> PLAYER_ROWS;
             case FIRST_PERSON -> FIRST_ROWS;
             case COMBAT -> COMBAT_ROWS;
+            case HELPER -> HELPER_ROWS;
             case VISUALS -> ROWS;
             default -> APPEARANCE_ROWS;
         };
@@ -218,7 +224,7 @@ final class Menu {
     /** The icon of a feature by the name on its card. */
     static MenuIcon iconOf(String title) {
         for (int i=0;i<Studio.NAMES.length;i++) if (Studio.NAMES[i].equalsIgnoreCase(title)) return Studio.ICONS[i];
-        for (int page:new int[]{HUD,PLAYERS,FIRST_PERSON,COMBAT,VISUALS})
+        for (int page:new int[]{HUD,PLAYERS,FIRST_PERSON,COMBAT,VISUALS,HELPER})
             for (var row:features(page)) if (row.title.equalsIgnoreCase(title)) return row.icon;
         return MenuIcon.SPARKLES;
     }
@@ -237,8 +243,15 @@ final class Menu {
                 && y>=cellY(i)+CARD_INSET_Y && y<cellY(i)+CARD_INSET_Y+CARD_H?i:-1;
     }
 
+    /** The switches of a page: these ones, then those of the features from Panels. */
+    static Toggle[] toggles(int page,Toggle... first) {
+        var panels=Panels.on(page);
+        var all=java.util.Arrays.copyOf(first,first.length+panels.length);
+        for (int i=0;i<panels.length;i++) all[first.length+i]=new Toggle(panels[i].enabled);
+        return all;
+    }
     static Toggle[] toggles() {
-        return new Toggle[]{new Toggle(HudSettings.active(WorldEffect.PARTICLES)),new Toggle(HudSettings.active(WorldEffect.SKY)),new Toggle(HudSettings.fog()),new Toggle(TimeWeather.enabled),new Toggle(Fullbright.enabled),new Toggle(MotionBlur.enabled),new Toggle(SpawnerZone.enabled),new Toggle(BeaconRange.enabled)};
+        return toggles(VISUALS,new Toggle(HudSettings.active(WorldEffect.PARTICLES)),new Toggle(HudSettings.active(WorldEffect.SKY)),new Toggle(HudSettings.fog()),new Toggle(TimeWeather.enabled),new Toggle(Fullbright.enabled),new Toggle(MotionBlur.enabled),new Toggle(SpawnerZone.enabled),new Toggle(BeaconRange.enabled));
     }
 
     static void worldSwitch(int row,boolean on) {
@@ -553,6 +566,7 @@ final class Menu {
             if (page==HUD) panel(MenuIcon.HUD,"HUD",bottom,panelRight(page),tail);
             else if (page==FIRST_PERSON) panel(MenuIcon.TARGET,"First Person",bottom,panelRight(page),tail);
             else if (page==PLAYERS) panel(MenuIcon.PLAYERS,"Players",bottom,panelRight(page),tail);
+            else if (page==HELPER) panel(MenuIcon.HELPER,"Helper",bottom,panelRight(page),tail);
             else if (page==COMBAT) panel(MenuIcon.SWORDS,"Combat",bottom,panelRight(page),tail);
             else if (page==VISUALS) panel(MenuIcon.GLOBE,"World",bottom,panelRight(page),tail);
             else panel(MenuIcon.BRUSH,"Appearance",bottom,panelRight(page),tail);
@@ -1047,8 +1061,8 @@ final class Menu {
     static final int MINIMAP=35, MINIMAP_GEAR=36, WATERMARK=37, WATERMARK_GEAR=38;
     static final int SMOOTH_UI=39, SMOOTH_UI_GEAR=40, NOTIFICATIONS=41, NOTIFICATIONS_GEAR=42;
     static final int UI_SOUNDS=43, TITLE_VIOLET=44, TITLE_ACCENT=45, MEDIA=46, MEDIA_GEAR=47, WIDGETS=48, ENCHANT=53, ENCHANT_GEAR=54;
-    private static final int[] SWITCH_IDS={TRACKER,ARMOR,POTIONS,MINIMAP,WATERMARK,SMOOTH_UI,NOTIFICATIONS,MEDIA,ENCHANT};
-    private static final int[] GEAR_IDS={GEAR,ARMOR_GEAR,POTION_GEAR,MINIMAP_GEAR,WATERMARK_GEAR,SMOOTH_UI_GEAR,NOTIFICATIONS_GEAR,MEDIA_GEAR,ENCHANT_GEAR};
+    private static final int[] SWITCH_IDS={TRACKER,ARMOR,POTIONS,MINIMAP,WATERMARK,SMOOTH_UI,NOTIFICATIONS,MEDIA,ENCHANT,60,61,62,63,64,65,66,67,68};
+    private static final int[] GEAR_IDS={GEAR,ARMOR_GEAR,POTION_GEAR,MINIMAP_GEAR,WATERMARK_GEAR,SMOOTH_UI_GEAR,NOTIFICATIONS_GEAR,MEDIA_GEAR,ENCHANT_GEAR,80,81,82,83,84,85,86,87,88};
     static int switchIndex(int control) { return index(SWITCH_IDS,control); }
     static int gearIndex(int control) { return index(GEAR_IDS,control); }
     private static int index(int[] ids,int control) {
@@ -1239,7 +1253,8 @@ final class Menu {
         g.fillRect(0,0,w+6,h+6);
         int header=TrackerDialog.HEADER,cy=header/2,cx=dialog.closeX();
         zone(16,0,w/2-100,header);
-        if (dialog.uiSounds()) MenuIcon.SPEAKER.draw(g,50,cy,39,gearColor(false));
+        if (dialog.panel()!=null) dialog.panel().icon.draw(g,50,cy,39,gearColor(false));
+        else if (dialog.uiSounds()) MenuIcon.SPEAKER.draw(g,50,cy,39,gearColor(false));
         else if (dialog.widgets()) MenuIcon.HUD.draw(g,50,cy,39,gearColor(false));
         else if (dialog.wings()) MenuIcon.WINGS.draw(g,50,cy,39,gearColor(false));
         else if (dialog.studio()) MenuIcon.STUDIO.draw(g,50,cy,39,gearColor(false));
@@ -1269,9 +1284,10 @@ final class Menu {
         else if (dialog.maceHelper()) MenuIcon.MACE.draw(g,50,cy,39,gearColor(false));
         else if (dialog.enchantHelper()) MenuIcon.ENCHANT.draw(g,50,cy,39,gearColor(false));
         else navIcon(SETTINGS,50,cy,38,gearColor(false));
-        label(dialog.spawnerZone()?"Spawner Zone":dialog.beaconRange()?"Beacon Range":dialog.maceHelper()?"Mace Helper":dialog.enchantHelper()?"Enchants":dialog.fakePlayer()?"FakePlayer":dialog.fullbright()?"Fullbright":dialog.motionBlur()?"Motion Blur":dialog.targetEsp()?"TargetESP":dialog.zoomWidget()?"Zoom":dialog.freelook()?"Freelook":dialog.widgets()?"Widgets":dialog.uiSounds()?"UI sounds":dialog.wings()?"Wings":dialog.studio()?"Studio":dialog.nametag()?"NameTag":dialog.notifications()?"Notifications":dialog.smoothUi()?"Smooth UI":dialog.crosshair()?"Crosshair":dialog.timeWeather()?"Time & Weather":dialog.watermark()?"Watermark":dialog.media()?"Media Player":dialog.arrows()?"Player Arrows":dialog.outline()?"Block Outline":dialog.hands()?"Hands":dialog.fog()?"Fog":dialog.jumpPulse()?"Jump Pulse":dialog.constellations()?"Constellations":dialog.shatter()?"Shatter":dialog.pearl()?"Pearl Helper":dialog.auras()?"Auras":dialog.trails()?"Trails":dialog.effect()!=null?dialog.effect().title:widget==TrackerDialog.Widget.ENEMY?combatName(0):hudName(widget==TrackerDialog.Widget.MINIMAP?3:dialog.potions()?2:single?1:0),85,cy,33,SEMIBOLD,text);
+        label(dialog.panel()!=null?dialog.panel().title:dialog.spawnerZone()?"Spawner Zone":dialog.beaconRange()?"Beacon Range":dialog.maceHelper()?"Mace Helper":dialog.enchantHelper()?"Enchants":dialog.fakePlayer()?"Fake Player":dialog.fullbright()?"Fullbright":dialog.motionBlur()?"Motion Blur":dialog.targetEsp()?"Target ESP":dialog.zoomWidget()?"Zoom":dialog.freelook()?"Freelook":dialog.widgets()?"Widgets":dialog.uiSounds()?"UI sounds":dialog.wings()?"Wings":dialog.studio()?"Studio":dialog.nametag()?"NameTag":dialog.notifications()?"Notifications":dialog.smoothUi()?"Smooth UI":dialog.crosshair()?"Crosshair":dialog.timeWeather()?"Time & Weather":dialog.watermark()?"Watermark":dialog.media()?"Media Player":dialog.arrows()?"Player Arrows":dialog.outline()?"Block Outline":dialog.hands()?"Hands":dialog.fog()?"Fog":dialog.jumpPulse()?"Jump Pulse":dialog.constellations()?"Constellations":dialog.shatter()?"Shatter":dialog.pearl()?"Pearl Helper":dialog.auras()?"Auras":dialog.trails()?"Trails":dialog.effect()!=null?dialog.effect().title:widget==TrackerDialog.Widget.ENEMY?combatName(0):hudName(widget==TrackerDialog.Widget.MINIMAP?3:dialog.potions()?2:single?1:0),85,cy,33,SEMIBOLD,text);
         // The longest title reaches the middle.
         int grip=dialog.timeWeather()?w/2+58:w/2;
+        if (dialog.panel()!=null) grip=Math.max(grip,85+g.getFontMetrics(SEMIBOLD.deriveFont(33f)).stringWidth(dialog.panel().title)+52);
         for(int i=-2;i<=2;i++) {
             box(grip+11*i-3,cy-8,6,6,3,light?0xb5bacb:0x555558);
             box(grip+11*i-3,cy+3,6,6,3,light?0xb5bacb:0x555558);
@@ -1297,6 +1313,7 @@ final class Menu {
         stroke(1.6f,light?0xdde0eb:0x2a2a2e);
         g.drawLine(1,header,w-1,header);
         if (dialog.arrows() || dialog.minimap()) dimensionButtons(dialog);
+        if (dialog.panel()!=null) { panelControls(dialog,dialog.panel()); return; }
         if (dialog.uiSounds()) { uiSoundsControls(dialog); return; }
         if (dialog.widgets()) { widgetsControls(dialog); return; }
         if (dialog.fullbright()) { fullbrightControls(dialog); return; }
@@ -1767,7 +1784,7 @@ final class Menu {
         box(left,cy-35,TrackerDialog.EDIT_W,70,20,light?(over?0xe1e5f2:0xeceff7):(over?0x303034:0x242427));
         zone(left,cy-35,TrackerDialog.EDIT_W,70);
         buttonIcon.draw(g,left+41,cy,33,style.visibleAccent());
-        label(button,left+73,cy,26,SEMIBOLD,text);
+        fitted(button,left+73,cy,26,TrackerDialog.EDIT_W-86,text);
     }
 
     private void effectReset(int hover,int hot,int tile) {
@@ -1776,6 +1793,75 @@ final class Menu {
         zone(TrailPanel.RESET_X-60,21,120,50);
         MenuIcon.RESET.draw(g,TrailPanel.RESET_X-35,46,27,ink);
         centeredControl("Reset",TrailPanel.RESET_X+14,46,22,ink);
+    }
+
+    /** A window that is put together from parts, see Panel. */
+    private void panelControls(TrackerDialog dialog,Panel panel) {
+        int hover=dialog.hover;
+        effectReset(hover,hotTile(),tile());
+        stage(STAGE_Y,Panel.STAGE_H);
+        for (var part:panel.parts) {
+            boolean active=part.active();
+            int over=active?hover-part.first:-1,cy=part.cy;
+            if (part.separator>=0) separator(part.separator);
+            var solid=g.getComposite();
+            if (!active) g.setComposite(AlphaComposite.SrcOver.derive(.32f));
+            switch(part) {
+                case Panel.Options o -> options(cy,o.icons,o.names,o.on,over);
+                case Panel.Choice c -> segments(32,cy,696,c.names,c.icons,c.size(),c.value,over);
+                case Panel.Slider s -> parameterSlider(s.label,s.display(),s.value,s.min,s.max,cy,
+                        over==Panel.Slider.LESS?AuroraPanel.LESS-AuroraPanel.TRACK:over==Panel.Slider.MORE?AuroraPanel.MORE-AuroraPanel.TRACK:over==Panel.Slider.TRACK?0:-1,
+                        hotTile(),style.visibleAccent());
+                case Panel.Tint t -> accentOrCustom(cy,t.custom,hover);
+                case Panel.Key k -> action(cy,MenuIcon.KEY,k.label,MenuIcon.KEYBOARD,k.name(false),over==0);
+                case Panel.Text t -> textRow(t,over);
+                case Panel.Action a -> action(cy,a.icon,a.label,a.buttonIcon,a.button.get(),over==0);
+                default -> {}
+            }
+            if (!active) g.setComposite(solid);
+        }
+    }
+    /** A field for a line of text, with its name or with a key beside it. */
+    private void textRow(Panel.Text row,int over) {
+        int cy=row.cy,left=row.left(),width=row.right()-left;
+        boolean active=Panel.focused==row;
+        if (row.label!=null) {
+            rowZone(cy);
+            row.icon.draw(g,49,cy,33,secondary);
+            label(row.label,82,cy,27,SEMIBOLD,text);
+        }
+        box(left,cy-32,width,64,18,active || over==Panel.Text.FIELD?hotTile():tile());
+        if (active) outline(left,cy-32,width,64,18);
+        String value=row.value;
+        var clip=g.getClip();
+        g.clipRect(left+14,cy-32,width-28,64);
+        if (value.isEmpty() && !active) label(row.hint.isEmpty()?"Nothing":row.hint,left+22,cy,24,MEDIUM,muted);
+        else {
+            Font font=MEDIUM.canDisplayUpTo(value)<0?MEDIUM:new Font("Dialog",Font.PLAIN,24);
+            var measure=font.deriveFont(24f);
+            int caret=active?(int)Math.round(measure.getStringBounds(value,0,Math.clamp(Panel.caret,0,value.length()),g.getFontRenderContext()).getWidth()):0;
+            int from=left+22-Math.max(0,caret-(width-48));
+            if (active && Panel.all && !value.isEmpty()) {
+                g.setColor(new Color(0x52000000|style.accent()&0xffffff,true));
+                g.fillRoundRect(from-3,cy-19,(int)Math.round(measure.getStringBounds(value,g.getFontRenderContext()).getWidth())+6,38,10,10);
+            }
+            if (!value.isEmpty()) label(value,from,cy,24,font,active || over==Panel.Text.FIELD?text:light?0x4a4c5c:0xd0d0d4);
+            if (active) box(from+caret,cy-17,3,34,1,light?0x474c68:text);
+        }
+        g.setClip(clip);
+        if (row.hot==null) return;
+        int key=728-Panel.Text.KEY_W;
+        boolean hot=over==Panel.Text.KEY;
+        box(key,cy-32,Panel.Text.KEY_W,64,18,hot?hotTile():tile());
+        if (Panel.listening==row.hot) outline(key,cy-32,Panel.Text.KEY_W,64,18);
+        zone(key,cy-32,Panel.Text.KEY_W,64);
+        MenuIcon.KEYBOARD.draw(g,key+33,cy,28,row.hot.code==0?secondary:style.visibleAccent());
+        fitted(row.hot.name(true),key+57,cy,22,Panel.Text.KEY_W-70,row.hot.code==0 && !hot?secondary:text);
+    }
+    /** A name that gets smaller when it would not fit. */
+    private void fitted(String title,int x,int cy,int size,int room,int ink) {
+        double wide=SEMIBOLD.deriveFont((float)size).getStringBounds(title,g.getFontRenderContext()).getWidth();
+        label(title,x,cy,(int)Math.floor(Math.min(size,size*room/Math.max(1,wide))),SEMIBOLD,ink);
     }
 
     private void uiSoundsControls(TrackerDialog dialog) {
@@ -1809,70 +1895,71 @@ final class Menu {
     }
 
     private void fullbrightControls(TrackerDialog dialog) {
-        int hover=dialog.hover,accent=style.visibleAccent();
+        int hover=dialog.hover;
         effectReset(hover,hotTile(),tile());
-        segments(32,Fullbright.MODE_Y,696,Fullbright.MODES,null,24,Fullbright.mode,hover-Fullbright.MODE);
-        separator(204);
+        stage(STAGE_Y,Fullbright.STAGE_H);
+        segments(32,Fullbright.MODE_Y,696,Fullbright.MODES,Fullbright.MODE_ICONS,24,Fullbright.mode,hover-Fullbright.MODE);
+        separator(Fullbright.MODE_Y+54);
         rowZone(Fullbright.OPT_Y);
-        MenuIcon.EYE.draw(g,49,Fullbright.OPT_Y,33,Fullbright.noDarkness?gearColor(hover==Fullbright.OPT):secondary);
-        label(Fullbright.OPTIONS[0],82,Fullbright.OPT_Y,27,SEMIBOLD,text);
+        MenuIcon.FOG.draw(g,49,Fullbright.OPT_Y,33,Fullbright.noDarkness?gearColor(hover==Fullbright.OPT):secondary);
+        label("Remove darkness effect",82,Fullbright.OPT_Y,27,SEMIBOLD,text);
         dialog.fullbrightDarkness.draw(g,680,Fullbright.OPT_Y,1,style);
-        separator(272);
         parameterSlider("Strength",Fullbright.strength+"%",Fullbright.strength,25,150,
-                Fullbright.STRENGTH_Y,hover-Fullbright.TRACK,hotTile(),accent);
+                Fullbright.STRENGTH_Y,hover-Fullbright.TRACK,hotTile(),style.visibleAccent());
     }
 
     private void motionBlurControls(TrackerDialog dialog) {
-        int hover=dialog.hover,accent=style.visibleAccent();
+        int hover=dialog.hover;
         effectReset(hover,hotTile(),tile());
-        segments(32,MotionBlur.MODE_Y,696,MotionBlur.MODES,null,23,MotionBlur.mode,hover-MotionBlur.MODE);
-        for (int i=0;i<MotionBlur.OPTIONS.length;i++)
-            option(i,MotionBlur.OPTIONS.length,MotionBlur.OPT_Y,MotionBlur.OPT_ICONS[i],MotionBlur.OPTIONS[i],MotionBlur.options[i],hover==MotionBlur.OPT+i);
-        separator(314);
+        stage(STAGE_Y,MotionBlur.STAGE_H);
+        segments(32,MotionBlur.MODE_Y,696,MotionBlur.MODES,MotionBlur.MODE_ICONS,22,MotionBlur.mode,hover-MotionBlur.MODE);
+        options(MotionBlur.OPT_Y,MotionBlur.OPT_ICONS,MotionBlur.OPTIONS,MotionBlur.options,hover-MotionBlur.OPT);
+        separator(MotionBlur.rowY(0)-44);
         for (int i=0;i<MotionBlur.LABELS.length;i++) {
             int v=MotionBlur.values[i];
             parameterSlider(MotionBlur.LABELS[i],v+MotionBlur.UNITS[i],v,MotionBlur.MIN[i],MotionBlur.MAX[i],
-                    MotionBlur.rowY(i),hover-MotionBlur.TRACK-i,hotTile(),accent);
+                    MotionBlur.rowY(i),hover-MotionBlur.TRACK-i,hotTile(),style.visibleAccent());
         }
     }
 
     private void zoomControls(TrackerDialog dialog) {
-        int hover=dialog.hover,accent=style.visibleAccent();
+        int hover=dialog.hover;
         effectReset(hover,hotTile(),tile());
-        MenuIcon[] icons={MenuIcon.SWITCH,MenuIcon.ZOOM,MenuIcon.EYE};
-        for (int i=0;i<Zoom.OPTIONS.length;i++)
-            option(i,Zoom.OPTIONS.length,Zoom.OPT_Y,icons[i],Zoom.OPTIONS[i],Zoom.options[i],hover==Zoom.OPT+i);
-        separator(224);
+        stage(STAGE_Y,Zoom.STAGE_H);
+        options(Zoom.OPT_Y,Zoom.OPT_ICONS,Zoom.OPTIONS,Zoom.options,hover-Zoom.OPT);
         for (int i=0;i<Zoom.LABELS.length;i++) {
             int v=Zoom.values[i];
             parameterSlider(Zoom.LABELS[i],v+Zoom.UNITS[i],v,Zoom.MIN[i],Zoom.MAX[i],
-                    Zoom.rowY(i),hover-Zoom.TRACK-i,hotTile(),accent);
+                    Zoom.rowY(i),hover-Zoom.TRACK-i,hotTile(),style.visibleAccent());
         }
-        separator(382);
+        separator(Zoom.KEY_Y-58);
         action(Zoom.KEY_Y,MenuIcon.KEY,"Keybind",MenuIcon.KEYBOARD,Zoom.keyLabel(),hover==Zoom.KEY);
     }
 
     private void fakePlayerControls(TrackerDialog dialog) {
-        int hover=dialog.hover,accent=style.visibleAccent();
+        int hover=dialog.hover;
         effectReset(hover,hotTile(),tile());
-        segments(32,FakePlayer.ARMOR_Y,696,FakePlayer.ARMOR,null,23,FakePlayer.armorMode,hover-FakePlayer.ARMOR_ID);
-        for (int i=0;i<FakePlayer.OPTIONS.length;i++)
-            option(i,FakePlayer.OPTIONS.length,FakePlayer.OPT_Y,FakePlayer.OPT_ICONS[i],FakePlayer.OPTIONS[i],FakePlayer.options[i],hover==FakePlayer.OPT+i);
-        separator(312);
+        stage(STAGE_Y,FakePlayer.STAGE_H);
+        segments(32,FakePlayer.ARMOR_Y,696,FakePlayer.ARMOR,FakePlayer.ARMOR_ICONS,22,FakePlayer.armorMode,hover-FakePlayer.ARMOR_ID);
+        options(FakePlayer.OPT_Y,FakePlayer.OPT_ICONS,FakePlayer.OPTIONS,FakePlayer.options,hover-FakePlayer.OPT);
         parameterSlider("Distance",FakePlayer.distance+" m",FakePlayer.distance,1,8,
-                FakePlayer.DIST_Y,hover-FakePlayer.TRACK,hotTile(),accent);
-        separator(396);
-        action(FakePlayer.MOVE_Y,MenuIcon.MOVE,"Position",MenuIcon.FAKE_PLAYER,"Move here",hover==FakePlayer.MOVE);
+                FakePlayer.DIST_Y,hover-FakePlayer.TRACK,hotTile(),style.visibleAccent());
+        separator(FakePlayer.DIST_Y+36);
+        action(FakePlayer.MOVE_Y,MenuIcon.PIN,"Position",MenuIcon.MOVE,"Move here",hover==FakePlayer.MOVE);
     }
 
     private void freelookControls(TrackerDialog dialog) {
         int hover=dialog.hover;
         effectReset(hover,hotTile(),tile());
-        MenuIcon[] icons={MenuIcon.SWITCH,MenuIcon.EYE,MenuIcon.SLIDERS};
-        for (int i=0;i<Freelook.OPTIONS.length;i++)
-            option(i,Freelook.OPTIONS.length,Freelook.OPT_Y,icons[i],Freelook.OPTIONS[i],Freelook.options[i],hover==Freelook.OPT+i);
-        separator(224);
+        stage(STAGE_Y,Freelook.STAGE_H);
+        options(Freelook.OPT_Y,Freelook.OPT_ICONS,Freelook.OPTIONS,Freelook.options,hover-Freelook.OPT);
+        separator(Freelook.KEY_Y-58);
         action(Freelook.KEY_Y,MenuIcon.KEY,"Keybind",MenuIcon.KEYBOARD,Freelook.keyLabel(),hover==Freelook.KEY);
+    }
+
+    /** A row of parts that can be switched on and off. */
+    private void options(int cy,MenuIcon[] icons,String[] names,boolean[] on,int over) {
+        for (int i=0;i<names.length;i++) option(i,names.length,cy,icons[i],names[i],on[i],over==i);
     }
 
     private void targetEspControls(TrackerDialog dialog) {
@@ -1883,7 +1970,7 @@ final class Menu {
             int x=TargetEsp.modeX(i),y=TargetEsp.modeY(i);
             galleryTile(x,y,224,248,y+94,25,TargetEsp.MODES[i],i==TargetEsp.mode,hover==TargetEsp.MODE+i,glow);
         }
-        segments(32,TargetEsp.TARGET_Y,696,TargetEsp.TARGETS,null,24,TargetEsp.targetMode,hover-TargetEsp.TARGET);
+        segments(32,TargetEsp.TARGET_Y,696,TargetEsp.TARGETS,TargetEsp.TARGET_ICONS,24,TargetEsp.targetMode,hover-TargetEsp.TARGET);
         int activeColor=TargetEsp.custom==-1?0:TargetEsp.custom==-2?2:1;
         int overColor=hover==TrackerDialog.ACCENT?0:hover==TrackerDialog.COLOR?1:hover==TrackerDialog.STOP?2:-1;
         int customSample=TargetEsp.custom>=0?TargetEsp.custom:accent;
@@ -1895,73 +1982,62 @@ final class Menu {
             parameterSlider(TargetEsp.LABELS[i],v+TargetEsp.UNITS[i],v,TargetEsp.MIN[i],TargetEsp.MAX[i],
                     TargetEsp.rowY(i),hover-TargetEsp.TRACK-i,hotTile(),accent);
         }
+        separator(TargetEsp.HIT_Y-39);
+        rowZone(TargetEsp.HIT_Y);
+        MenuIcon.SWORDS.draw(g,49,TargetEsp.HIT_Y,33,TargetEsp.hitAnimation?gearColor(hover==TargetEsp.HIT):secondary);
+        label("Hit animation",82,TargetEsp.HIT_Y,27,SEMIBOLD,text);
+        dialog.targetHit.draw(g,680,TargetEsp.HIT_Y,1,style);
     }
 
     private void spawnerZoneControls(TrackerDialog dialog) {
-        int hover=dialog.hover,accent=style.visibleAccent();
+        int hover=dialog.hover;
         effectReset(hover,hotTile(),tile());
-        SpawnerZone.preview(g,112,style);
-        segments(32,SpawnerZone.MODE_Y,696,SpawnerZone.MODES,null,23,SpawnerZone.mode,hover-SpawnerZone.MODE);
-        for (int i=0;i<SpawnerZone.OPTIONS.length;i++)
-            option(i,SpawnerZone.OPTIONS.length,SpawnerZone.OPT_Y,SpawnerZone.OPT_ICONS[i],SpawnerZone.OPTIONS[i],SpawnerZone.options[i],hover==SpawnerZone.OPT+i);
-        separator(498);
+        stage(STAGE_Y,SpawnerZone.STAGE_H);
+        options(SpawnerZone.OPT_Y,SpawnerZone.OPT_ICONS,SpawnerZone.OPTIONS,SpawnerZone.options,hover-SpawnerZone.OPT);
         for (int i=0;i<SpawnerZone.LABELS.length;i++) {
             int v=SpawnerZone.values[i];
             parameterSlider(SpawnerZone.LABELS[i],v+SpawnerZone.UNITS[i],v,SpawnerZone.MIN[i],SpawnerZone.MAX[i],
-                    SpawnerZone.rowY(i),hover-SpawnerZone.TRACK-i,hotTile(),accent);
+                    SpawnerZone.rowY(i),hover-SpawnerZone.TRACK-i,hotTile(),style.visibleAccent());
         }
     }
 
     private void beaconRangeControls(TrackerDialog dialog) {
-        int hover=dialog.hover,accent=style.visibleAccent();
+        int hover=dialog.hover;
         effectReset(hover,hotTile(),tile());
-        BeaconRange.preview(g,112,style);
-        segments(32,BeaconRange.MODE_Y,696,BeaconRange.MODES,null,23,BeaconRange.mode,hover-BeaconRange.MODE);
-        for (int i=0;i<BeaconRange.OPTIONS.length;i++)
-            option(i,BeaconRange.OPTIONS.length,BeaconRange.OPT_Y,BeaconRange.OPT_ICONS[i],BeaconRange.OPTIONS[i],BeaconRange.options[i],hover==BeaconRange.OPT+i);
-        int activeColor=BeaconRange.custom<0?0:1;
-        int overColor=hover==TrackerDialog.ACCENT?0:hover==TrackerDialog.COLOR?1:-1;
-        int customSample=BeaconRange.custom>=0?BeaconRange.custom:accent;
-        colorChoices(BeaconRange.COLOR_Y,new String[]{"Accent","Custom"},activeColor,overColor,
-                new int[]{accent&0xffffff},new int[]{customSample&0xffffff});
-        separator(564);
+        stage(STAGE_Y,BeaconRange.STAGE_H);
+        options(BeaconRange.OPT_Y,BeaconRange.OPT_ICONS,BeaconRange.OPTIONS,BeaconRange.options,hover-BeaconRange.OPT);
+        accentOrCustom(BeaconRange.COLOR_Y,BeaconRange.custom,hover);
         parameterSlider("Opacity",BeaconRange.opacity+"%",BeaconRange.opacity,10,80,
-                BeaconRange.OPACITY_Y,hover-BeaconRange.TRACK,hotTile(),accent);
+                BeaconRange.OPACITY_Y,hover-BeaconRange.TRACK,hotTile(),style.visibleAccent());
     }
 
     private void maceHelperControls(TrackerDialog dialog) {
-        int hover=dialog.hover,accent=style.visibleAccent();
+        int hover=dialog.hover;
         effectReset(hover,hotTile(),tile());
-        MaceHelper.preview(g,112,style);
-        for (int i=0;i<MaceHelper.OPTIONS.length;i++)
-            option(i,MaceHelper.OPTIONS.length,MaceHelper.OPT_Y,MaceHelper.OPT_ICONS[i],MaceHelper.OPTIONS[i],MaceHelper.options[i],hover==MaceHelper.OPT+i);
-        separator(412);
+        stage(STAGE_Y,MaceHelper.STAGE_H);
+        options(MaceHelper.OPT_Y,MaceHelper.OPT_ICONS,MaceHelper.OPTIONS,MaceHelper.options,hover-MaceHelper.OPT);
         parameterSlider("Size",MaceHelper.size+"%",MaceHelper.size,60,180,
-                MaceHelper.SIZE_Y,hover-MaceHelper.TRACK,hotTile(),accent);
+                MaceHelper.SIZE_Y,hover-MaceHelper.TRACK,hotTile(),style.visibleAccent());
     }
 
     private void enchantHelperControls(TrackerDialog dialog) {
-        int hover=dialog.hover,accent=style.visibleAccent();
+        int hover=dialog.hover;
         effectReset(hover,hotTile(),tile());
-        EnchantHelper.preview(g,112,style);
-        for (int i=0;i<EnchantHelper.OPTIONS.length;i++)
-            option(i,EnchantHelper.OPTIONS.length,EnchantHelper.OPT_Y,EnchantHelper.OPT_ICONS[i],EnchantHelper.OPTIONS[i],EnchantHelper.options[i],hover==EnchantHelper.OPT+i);
-        separator(410);
-        for (int i=0;i<EnchantHelper.ENCHANTS.length;i++) {
-            int cx=EnchantHelper.chipX(i), cy=EnchantHelper.chipY(i);
-            boolean on=EnchantHelper.selected[i], over=hover==EnchantHelper.CHIP+i;
-            box(cx,cy,EnchantHelper.CHIP_W,EnchantHelper.CHIP_H,14,on?((0x1e<<24)|accent):(over?hotTile():tile()));
-            if (on) {
-                stroke(2f,accent);
-                g.drawRoundRect(cx+1,cy+1,EnchantHelper.CHIP_W-2,EnchantHelper.CHIP_H-2,13,13);
-            }
-            centeredControl(EnchantHelper.ENCHANTS[i],cx+EnchantHelper.CHIP_W/2,cy+EnchantHelper.CHIP_H/2,19,on?text:secondary);
-        }
-        int activeColor=EnchantHelper.custom<0?0:1;
-        int overColor=hover==TrackerDialog.ACCENT?0:hover==TrackerDialog.COLOR?1:-1;
-        int customSample=EnchantHelper.custom>=0?EnchantHelper.custom:accent;
-        colorChoices(EnchantHelper.COLOR_Y,new String[]{"Accent","Custom"},activeColor,overColor,
-                new int[]{accent&0xffffff},new int[]{customSample&0xffffff});
+        stage(STAGE_Y,EnchantHelper.STAGE_H);
+        options(EnchantHelper.OPT_Y,EnchantHelper.OPT_ICONS,EnchantHelper.OPTIONS,EnchantHelper.options,hover-EnchantHelper.OPT);
+        separator(EnchantHelper.OPT_Y+66);
+        label("Highlighted",36,EnchantHelper.TITLE_Y,26,SEMIBOLD,text);
+        for (int i=0;i<EnchantHelper.ENCHANTS.length;i++)
+            option(i%EnchantHelper.ROW,EnchantHelper.ROW,EnchantHelper.CHIP_Y+i/EnchantHelper.ROW*EnchantHelper.CHIP_STEP,
+                    EnchantHelper.ICONS[i],EnchantHelper.ENCHANTS[i],EnchantHelper.selected[i],hover==EnchantHelper.CHIP+i);
+        accentOrCustom(EnchantHelper.COLOR_Y,EnchantHelper.custom,hover);
+    }
+
+    /** The color of the menu or an own one. */
+    private void accentOrCustom(int cy,int custom,int hover) {
+        int accent=style.visibleAccent()&0xffffff;
+        colorChoices(cy,new String[]{"Accent","Custom"},custom<0?0:1,hover==TrackerDialog.ACCENT?0:hover==TrackerDialog.COLOR?1:-1,
+                new int[]{accent},new int[]{custom>=0?custom:accent});
     }
 
     private void widgetsControls(TrackerDialog dialog) {
@@ -2837,6 +2913,7 @@ final class Menu {
             case PLAYERS -> MenuIcon.PLAYERS;
             case FIRST_PERSON -> MenuIcon.TARGET;
             case COMBAT -> MenuIcon.SWORDS;
+            case HELPER -> MenuIcon.HELPER;
             case STUDIO -> MenuIcon.STUDIO;
             case HOME -> MenuIcon.HOME;
             case VISUALS -> MenuIcon.EYE;

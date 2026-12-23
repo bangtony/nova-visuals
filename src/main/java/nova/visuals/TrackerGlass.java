@@ -154,12 +154,14 @@ public final class TrackerGlass {
         /** Red carries the width in whole steps. */
         int fit(int width) { return Math.clamp((width+step-1)/step*step,44,255*step); }
     }
-    static void card(Matrix3x2f pose,Card card,int width,double visibility) {
+    static void card(Matrix3x2f pose,Card card,int width,double visibility) { card(pose,card,card==Card.BAR?HudPiece.WATERMARK:null,width,visibility); }
+    /** The piece can flow together with others. Null for a card that belongs to no widget. */
+    static void card(Matrix3x2f pose,Card card,HudPiece piece,int width,double visibility) {
         // Bit 6 with shape 0 selects a free card. Bits 4 and 5 carry its kind.
         int w=card.fit(width);
         // A tag follows a moving player and a card on its way moves smoothly. What stands still has a sharp, even outline.
         var place=card==Card.TAG || visibility<1?pose:whole(pose,w,card.height);
-        if (card==Card.BAR && HudMerge.take(HudPiece.WATERMARK,place,w,card.height,15,visibility)!=null) return;
+        if (piece!=null && HudMerge.take(piece,place,w,card.height,15,visibility)!=null) return;
         draw(place,w/(255.0*card.step),visibility,64|card.ordinal()<<4,-3,-3,w+3,card.height+3);
     }
 

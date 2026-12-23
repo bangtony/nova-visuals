@@ -161,10 +161,24 @@ public final class StandaloneSmoke {
             }
         }
         private boolean moving,swapped,mid;
+        private double blow;
         private void command(Minecraft mc,String... lines) {
             var server=mc.getSingleplayerServer();
             server.execute(()->{ var src=server.createCommandSourceStack().withSuppressedOutput();
                 for(var c:lines) server.getCommands().performPrefixedCommand(src,c); });
+        }
+        /** One panel by its name, the whole Helper page with "*". */
+        private static void panels(String name) throws Exception {
+            Object pages;
+            try { pages=((java.lang.reflect.Field)field("Panels","PAGES")).get(null); } catch(ClassNotFoundException old) { return; }
+            var base=Class.forName("nova.visuals.Panel"); var on=base.getDeclaredField("enabled"); var id=base.getDeclaredField("id"); var switched=base.getDeclaredMethod("switched");
+            on.setAccessible(true); id.setAccessible(true); switched.setAccessible(true);
+            var list=(Object[])pages;
+            for(int i=0;i<list.length;i++) for(var panel:(Object[])list[i]) {
+                boolean next=name.equals("*")?i==list.length-1:id.get(panel).equals(name);
+                if(next==on.getBoolean(panel)) continue;
+                on.setBoolean(panel,next); switched.invoke(panel);
+            }
         }
         private void configure(Minecraft mc,String scene) throws Exception {
             boolean all=scene.equals("all");
@@ -225,6 +239,24 @@ public final class StandaloneSmoke {
             mc.gui.setScreen(scene.equals("menu")?(Screen)Class.forName("nova.visuals.NovaScreen").getConstructor(Screen.class).newInstance((Object)null):null);
             if(scene.equals("third")) mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
             mc.player.setYRot(180); mc.player.setXRot(scene.endsWith("down")?60:15);
+            // Builds before 0.3.0 do not have these. "target" is the same view without the light.
+            for(var c:new String[]{"TargetEsp","FakePlayer","MotionBlur","SpawnerZone","BeaconRange"}) try { put(c,"enabled",false); } catch(ClassNotFoundException old) {}
+            if(scene.startsWith("target") || scene.startsWith("esp") || scene.startsWith("zone")) {
+                mc.player.setPos(327.5,120,300.5); mc.player.setXRot(8);
+                command(mc,"tp @a 327.5 120 300.5 180 8",scene.startsWith("zone")?"setblock 327 120 292 spawner":"setblock 327 120 292 air");
+                if(!scene.startsWith("zone")) put("FakePlayer","enabled",true);
+                if(scene.startsWith("esp")) { put("TargetEsp","enabled",true); put("TargetEsp","mode",scene.charAt(3)-'0'); ((int[])((java.lang.reflect.Field)field("TargetEsp","values")).get(null))[4]=scene.endsWith("dark")?0:100; }
+                if(scene.equals("zones")) put("SpawnerZone","enabled",true);
+            }
+            if(scene.equals("turnblur")) put("MotionBlur","enabled",true);
+            // The features made of panels. "held", "thrown" and "crowd" are the views of the others without them.
+            panels(scene.equals("boxes")?"custom_hitbox":scene.equals("aim")?"prediction":scene.equals("arms")?"hands_3d":scene.equals("glow")?"hand_highlight"
+                    :scene.equals("chunks")?"chunk_animator":scene.equals("helper")?"*":"");
+            if(java.util.List.of("held","arms","glow","chunks","helper","thrown","aim","crowd","boxes").contains(scene)) {
+                mc.player.setPos(327.5,120,300.5); mc.player.setXRot(8);
+                command(mc,"tp @a 327.5 120 300.5 180 8","kill @e[type=villager]","item replace entity @a weapon.mainhand with "+(scene.equals("thrown") || scene.equals("aim")?"snowball":"diamond_sword"));
+                if(scene.equals("crowd") || scene.equals("boxes")) for(int i=0;i<24;i++) command(mc,"summon villager "+(322+2*(i%6))+" 120 "+(294-2*(i/6))+" {NoAI:1b}");
+            } else command(mc,"kill @e[type=villager]","item replace entity @a weapon.mainhand with air");
         }
         // Share of render thread time spent under each method of the mod.
         private static volatile boolean sampling; private static volatile Thread renderer;
@@ -311,6 +343,8 @@ public final class StandaloneSmoke {
                 double t=(now-start)*1e-9;
                 if(moving && t<Integer.getInteger("nova.seconds")-1.2) mc.player.setPos(327.5+6*Math.cos(t*1.1),110,291.5+6*Math.sin(t*1.1));
                 String now0=scenes[scene];
+                if(now0.startsWith("turn")) mc.player.setYRot((float)(180+90*t));
+                if(now0.endsWith("hit") && t-blow>.6) { blow=t; var h=(java.lang.reflect.Field)field("TargetEsp","hit"); var m=h.getType().getDeclaredMethod("hit",boolean.class); m.setAccessible(true); m.invoke(h.get(null),true); }
                 if(Boolean.getBoolean("nova.mid") && !mid && t>Integer.getInteger("nova.seconds")-1.) { mid=true; shot(mc,now0+"-mid"); }
                 if(now0.equals("churn")) {
                     double end=Integer.getInteger("nova.seconds")-4;
@@ -341,7 +375,7 @@ public final class StandaloneSmoke {
                 frames=0;count=0;times.clear();
                 report(scenes[scene]);
                 shot(mc,scenes[scene]);
-                start=0; mc.player.setPos(327.5,110,291.5); next=now+150_000_000L; return;
+                start=0; blow=0; mc.player.setPos(327.5,110,291.5); next=now+150_000_000L; return;
             }
             if(step==4){
                 if(recording!=null) { recording.stop();

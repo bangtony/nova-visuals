@@ -3,45 +3,30 @@ package nova.visuals;
 import java.util.Properties;
 import net.minecraft.client.renderer.state.LightmapRenderState;
 
-/** Client-side fullbright overriding the lightmap state directly without touching options.txt. */
+/** Light in the dark: the numbers behind the light map of the game are changed, the options of the game are not touched. */
 final class Fullbright {
     static final String[] MODES={"Gamma","Night vision"};
-    static final String[] OPTIONS={"No darkness"};
-    static final int HEIGHT=360, MODE_Y=148, OPT_Y=238, STRENGTH_Y=314;
+    static final MenuIcon[] MODE_ICONS={MenuIcon.SUN,MenuIcon.EYE};
+    static final int STAGE_H=MiniWorld.H, MODE_Y=Menu.STAGE_Y+STAGE_H+52, OPT_Y=MODE_Y+92, STRENGTH_Y=OPT_Y+78, HEIGHT=STRENGTH_Y+56;
     static final int MODE=8000, OPT=8010, TRACK=8020, LESS=8021, MORE=8022;
 
     static volatile boolean enabled;
     static volatile int mode; // 0=Gamma, 1=Night vision
     static volatile boolean noDarkness=true;
     static volatile int strength=100; // 25..150%
-    private static boolean wasEnabled;
 
     private Fullbright() {}
 
+    /** The game fills these numbers once per tick and draws the light map only then. */
     static void apply(LightmapRenderState state) {
-        if (state==null) return;
-        if (!enabled) {
-            if (wasEnabled) {
-                wasEnabled=false;
-                state.needsUpdate=true;
-            }
-            return;
-        }
-        wasEnabled=true;
-        float k=strength*0.01f;
-        state.needsUpdate=true;
-        if (noDarkness) {
-            state.darknessEffectScale=0f;
-            state.bossOverlayWorldDarkening=0f;
-        }
-        if (mode==1) {
-            state.nightVisionEffectIntensity=Math.max(state.nightVisionEffectIntensity,Math.min(1f,k));
-        } else {
-            state.brightness=Math.max(state.brightness,k);
-            state.blockFactor=Math.max(state.blockFactor,Math.min(1f,k));
-            state.skyFactor=Math.max(state.skyFactor,Math.min(1f,k));
-        }
+        if (!enabled || !state.needsUpdate) return;
+        if (noDarkness) state.darknessEffectScale=state.bossOverlayWorldDarkening=0;
+        state.brightness=brightness(state.brightness);
+        state.nightVisionEffectIntensity=nightVision(state.nightVisionEffectIntensity);
     }
+    /** The slider of the game ends at 1, there the darkest caves are still almost black. */
+    static float brightness(float now) { return mode==0?Math.max(now,.08f*strength):now; }
+    static float nightVision(float now) { return mode==1?Math.max(now,Math.min(1.5f,.01f*strength)):now; }
 
     static boolean setStrength(int next) {
         next=Math.clamp(next,25,150);
@@ -51,9 +36,7 @@ final class Fullbright {
     }
 
     static int hit(double x,double y) {
-        if (Math.abs(y-MODE_Y)<=30) {
-            for (int i=0;i<MODES.length;i++) if (Math.abs(x-(206+348*i))<170) return MODE+i;
-        }
+        if (Math.abs(y-MODE_Y)<=34 && x>=32 && x<728) return MODE+Menu.segmentAt(x,32,696,MODES.length);
         if (Math.abs(y-OPT_Y)<=30 && x>=32 && x<=728) return OPT;
         if (Math.abs(y-STRENGTH_Y)<=27) {
             if (Math.abs(x-AuroraPanel.MINUS)<=20) return LESS;

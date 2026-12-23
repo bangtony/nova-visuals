@@ -475,6 +475,13 @@ public final class PearlRenderer {
 
     /** Finds the pearl in the hand. The hand has its own field of view and swings a little behind the camera. */
     private static void hand(Minecraft mc,LevelRenderState state,boolean right,float partial,double x,double y,double z) {
+        hand(mc,state,right,partial,x,y,z,eyes,hand);
+        aim.hand[0]=hand.x;
+        aim.hand[1]=hand.y;
+        aim.hand[2]=hand.z;
+    }
+    /** Where the hand of the player is, relative to a place. */
+    static void hand(Minecraft mc,LevelRenderState state,boolean right,float partial,double x,double y,double z,double eyes,Vector3f hand) {
         var player=mc.player;
         var camera=state.cameraRenderState;
         if(camera.isFirstPerson) {
@@ -490,9 +497,6 @@ public final class PearlRenderer {
             double turn=Math.toRadians(Mth.rotLerp(partial,player.yBodyRotO,player.yBodyRot)),sin=Math.sin(turn),cos=Math.cos(turn),side=right?-.36:.36;
             hand.set((float)(cos*side-sin*.38),(float)(.88-eyes),(float)(sin*side+cos*.38));
         }
-        aim.hand[0]=hand.x;
-        aim.hand[1]=hand.y;
-        aim.hand[2]=hand.z;
     }
 
     /** Moves one pearl on. False when nothing of it is left. */

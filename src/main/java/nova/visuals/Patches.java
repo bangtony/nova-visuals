@@ -1,11 +1,37 @@
 package nova.visuals;
 
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.resources.Identifier;
+import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.input.MouseButtonEvent;
+import net.minecraft.client.multiplayer.ClientPacketListener;
+import net.minecraft.client.multiplayer.chat.ChatListener;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.player.KeyboardInput;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
+import net.minecraft.client.renderer.LevelRenderer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.entity.player.AvatarRenderer;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.state.level.FirstPersonHandsAndItemsRenderState;
+import net.minecraft.client.renderer.state.level.PlayerRenderState;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.renderer.chunk.ChunkSectionsToRender;
+import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
+import net.minecraft.client.renderer.oit.OitPipelineSet;
+import net.minecraft.client.renderer.oit.OitStage;
 import net.minecraft.client.renderer.Lightmap;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.entity.player.AvatarRenderer;
@@ -15,11 +41,11 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.network.chat.Component;
-import net.minecraft.world.entity.Entity;
 
 /**
  * New places where the mod connects to the game. The mixins stay in the game until it closes, and a change to them needs
  * a restart. These methods come and go with an update of the running game, so everything new belongs here.
+ * The places and the arguments are described in Patch, and sound() is a short example.
  */
 final class Patches {
     private static final MethodHandle SET_ROTATION;
@@ -40,42 +66,65 @@ final class Patches {
         return TimeWeather.overrideWeather() && TimeWeather.hides(sound)?SoundEngine.PlayResult.NOT_STARTED:null;
     }
 
-    /** Fullbright: override lightmap state directly before upload. */
+    /** Fullbright, before the light map is drawn. */
     @Patch(in="net.minecraft.client.renderer.Lightmap",method="render")
     static void lightmap(Lightmap lightmap,LightmapRenderState state) {
         Fullbright.apply(state);
     }
 
-    /** Smooth zoom: scale calculated camera FOV. */
+    /** Zoom makes the angle of the camera smaller. */
     @Patch(in="net.minecraft.client.Camera",method="calculateFov",at=Patch.At.RETURN)
     static float fov(Camera camera,float value) {
-        return Zoom.fov(value);
+        var own=Panels.CUSTOM_FOV;
+        return Zoom.fov(own.enabled?own.camera(camera,value):value);
+    }
+    @Patch(in="net.minecraft.client.Camera",method="calculateHudFov",at=Patch.At.RETURN)
+    static float handFov(Camera camera,float value) {
+        var own=Panels.CUSTOM_FOV;
+        return own.enabled?own.hand(value):value;
+    }
+    @Patch(in="net.minecraft.client.Camera",method="tickFov",at=Patch.At.REPLACE,call="net.minecraft.client.player.AbstractClientPlayer.getFieldOfViewModifier")
+    static float fovModifier(Camera camera,AbstractClientPlayer player,boolean first,float scale) {
+        var own=Panels.CUSTOM_FOV;
+        return own.enabled?own.modifier(player,first,scale):player.getFieldOfViewModifier(first,scale);
     }
 
-    /** Smooth zoom: intercept mouse wheel while zooming. */
+    /** The sleeves of the arms in first person get a body. */
+    @Patch(in="net.minecraft.client.renderer.entity.player.AvatarRenderer",method="renderHand")
+    static boolean arm(AvatarRenderer<?> renderer,PoseStack stack,SubmitNodeCollector nodes,int light,Identifier skin,ModelPart part,boolean sleeve) {
+        var own=Panels.HANDS_3D;
+        return own.enabled && sleeve && own.what.on(Hands3d.SLEEVES) && own.arm(renderer,stack,nodes,light,skin,part);
+    }
+    /** The arms hold the items. */
+    @Patch(in="net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer",method="submitArmWithItem")
+    static void holding(FirstPersonHandsAndItemsRenderer renderer,PlayerRenderState player,FirstPersonHandsAndItemsRenderState state,float delta,float pitch,
+            InteractionHand hand,float swing,ItemStack item,float lowered,PoseStack stack,SubmitNodeCollector nodes,int light) {
+        var own=Panels.HANDS_3D;
+        if (own.enabled && own.what.on(Hands3d.HOLD)) own.holding(player,hand,item);
+    }
+    @Patch(in="net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer",method="submitArmWithItem",at=Patch.At.REPLACE,
+            call="net.minecraft.client.renderer.item.ItemStackRenderState.submit")
+    static void held(FirstPersonHandsAndItemsRenderer renderer,ItemStackRenderState item,PoseStack stack,SubmitNodeCollector nodes,int light,int overlay,int outline) {
+        var own=Panels.HANDS_3D;
+        if (own.enabled && own.what.on(Hands3d.HOLD)) own.hold(renderer,item,stack,nodes,light);
+        item.submit(stack,nodes,light,overlay,outline);
+    }
+
+    /** The wheel belongs to the zoom while it is held. */
     @Patch(in="net.minecraft.client.MouseHandler",method="onScroll")
     static boolean scroll(MouseHandler handler,long window,double horizontal,double vertical) {
         return Zoom.scroll(vertical);
     }
 
-    /** Freelook & Zoom: divert camera rotation or scale look sensitivity cleanly. */
-    @Patch(in="net.minecraft.world.entity.Entity",method="turn")
-    static boolean turn(Entity entity,double dyaw,double dpitch) {
-        if (Freelook.turn(entity,dyaw,dpitch)) return true;
-        float scale=Zoom.sensitivityScale();
-        if (scale<1f && entity==net.minecraft.client.Minecraft.getInstance().player) {
-            float yRot=entity.getYRot()+(float)(dyaw*0.15*scale);
-            float xRot=Math.clamp(entity.getXRot()+(float)(dpitch*0.15*scale),-90f,90f);
-            entity.setYRot(yRot);
-            entity.setXRot(xRot);
-            entity.yRotO=yRot;
-            entity.xRotO=xRot;
-            return true;
-        }
-        return false;
+    /** Freelook takes the movement of the mouse for the camera, Zoom makes it finer. */
+    @Patch(in="net.minecraft.client.MouseHandler",method="turnPlayer",at=Patch.At.REPLACE,call="net.minecraft.client.player.LocalPlayer.turn")
+    static void turn(MouseHandler handler,LocalPlayer player,double yaw,double pitch) {
+        if (Freelook.turn(yaw,pitch)) return;
+        float finer=Zoom.sensitivityScale();
+        player.turn(yaw*finer,pitch*finer);
     }
 
-    /** NameTag: hide the vanilla player nametag when our frosted-glass NameTag replaces it. */
+    /** The name of the game, where the tag of glass takes its place. */
     @Patch(in="net.minecraft.client.renderer.entity.player.AvatarRenderer",
            method="submitNameDisplay(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V")
     static boolean hidePlayerNameTag(AvatarRenderer<?> renderer,AvatarRenderState state,PoseStack poses,
@@ -83,7 +132,7 @@ final class Patches {
         return NameTagHud.hidesVanilla(state);
     }
 
-    /** Freelook: override camera angles applied inside alignWithEntity. */
+    /** Freelook has its own angles for the camera. */
     @Patch(in="net.minecraft.client.Camera",method="alignWithEntity",at=Patch.At.REPLACE,call="net.minecraft.client.Camera.setRotation")
     static void cameraRotation(Camera self,Camera target,float yaw,float pitch) {
         if (Freelook.active()) {
@@ -97,7 +146,61 @@ final class Patches {
         }
     }
 
-    /** EnchantHelper: numeric levels and highlight colors in enchantment tooltips. */
+    /** Auto Sprint holds the key after the game has read all of them. */
+    @Patch(in="net.minecraft.client.player.KeyboardInput",method="tick",at=Patch.At.RETURN)
+    static void input(KeyboardInput input) {
+        if (Panels.AUTO_SPRINT.enabled) Panels.AUTO_SPRINT.press(input);
+    }
+
+    /** PvP Save asks once more before a command or a button takes the player out of a fight. */
+    @Patch(in="net.minecraft.client.multiplayer.ClientPacketListener",method="sendCommand")
+    static boolean command(ClientPacketListener connection,String line) {
+        return Panels.PVP_SAVE.enabled && Panels.PVP_SAVE.command(line);
+    }
+    @Patch(in="net.minecraft.client.Minecraft",method="disconnectFromWorld")
+    static boolean leave(Minecraft game,Component reason) {
+        return Panels.PVP_SAVE.enabled && Panels.PVP_SAVE.leaving();
+    }
+
+    /** New sections of the world come in with a motion, see ChunkAnimator. */
+    @Patch(in="net.minecraft.client.renderer.LevelRenderer",method="extractSectionDrawGroups",at=Patch.At.REPLACE,
+            call="net.minecraft.client.renderer.chunk.SectionRenderDispatcher$RenderSection.getVisibility")
+    static float sectionVisibility(LevelRenderer renderer,SectionRenderDispatcher.RenderSection section,long now,long fade) {
+        return ChunkAnimator.visibility(section,now,fade);
+    }
+    @Patch(in="net.minecraft.client.renderer.LevelRenderer",method="isSectionCompiledAndVisible",at=Patch.At.REPLACE,
+            call="net.minecraft.client.renderer.chunk.SectionRenderDispatcher$RenderSection.getVisibility")
+    static float sectionReady(LevelRenderer renderer,SectionRenderDispatcher.RenderSection section,long now,long fade) {
+        return ChunkAnimator.ready(section,now,fade);
+    }
+    @Patch(in="net.minecraft.client.renderer.chunk.ChunkSectionLayer",method="pipeline",at=Patch.At.RETURN)
+    static RenderPipeline sectionPipeline(ChunkSectionLayer layer,RenderPipeline own) {
+        return Panels.CHUNK_ANIMATOR.enabled?ChunkAnimator.pipeline(own):own;
+    }
+    @Patch(in="net.minecraft.client.renderer.chunk.ChunkSectionsToRender",method="renderOit",at=Patch.At.REPLACE,
+            call="net.minecraft.client.renderer.oit.OitPipelineSet.getPipeline")
+    static RenderPipeline sectionPipeline(ChunkSectionsToRender sections,OitPipelineSet set,OitStage stage) {
+        var own=set.getPipeline(stage);
+        return Panels.CHUNK_ANIMATOR.enabled?ChunkAnimator.pipeline(own):own;
+    }
+
+    /** What the server writes into the chat. */
+    @Patch(in="net.minecraft.client.multiplayer.chat.ChatListener",method="handleSystemMessage")
+    static void message(ChatListener chat,Component text,boolean remote) {
+        Panels.message(text);
+    }
+
+    /** The button of Quick Report. */
+    @Patch(in="net.minecraft.client.gui.screens.DeathScreen",method="extractRenderState")
+    static void deathScreen(DeathScreen screen,GuiGraphicsExtractor graphics,int x,int y,float delta) {
+        if (Panels.QUICK_REPORT.enabled) Panels.QUICK_REPORT.draw(screen,graphics,x,y);
+    }
+    @Patch(in="net.minecraft.client.gui.screens.DeathScreen",method="mouseClicked")
+    static Object deathClick(DeathScreen screen,MouseButtonEvent event,boolean twice) {
+        return Panels.QUICK_REPORT.enabled && Panels.QUICK_REPORT.click(screen,event.x(),event.y())?Boolean.TRUE:null;
+    }
+
+    /** Levels as digits and the color of chosen enchantments. */
     @Patch(in="net.minecraft.world.item.enchantment.Enchantment",method="getFullname",at=Patch.At.RETURN)
     static Component enchantmentName(Component result) {
         return EnchantHelper.format(result);

@@ -131,11 +131,11 @@ public final class Minimap {
         return Math.min(EnemyHud.unit(width,height),Math.min(width/(2f*W+34),height/(2f*H+34)));
     }
     static float centerX(int width,int height) {
-        float margin=(W*.005f*size+17)*unit(width,height);
+        float margin=(W*.005f*size+HudLinks.margin(HudPiece.MAP,17))*unit(width,height);
         return (float)Math.clamp(x*width,margin,Math.max(margin,width-margin));
     }
     static float centerY(int width,int height) {
-        float margin=(H*.005f*size+17)*unit(width,height);
+        float margin=(H*.005f*size+HudLinks.margin(HudPiece.MAP,17))*unit(width,height);
         return (float)Math.clamp(y*height,margin,Math.max(margin,height-margin));
     }
 

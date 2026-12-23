@@ -86,7 +86,8 @@ final class MediaHud {
     private static long played;
     private static boolean chat;
 
-    static void render(GuiGraphicsExtractor g) {
+    /** Before the attached widgets take their places: they need the size of this frame. */
+    static void advance(int w,int h) {
         if (!enabled && live==null && sample==null) return;
         var screen=Minecraft.getInstance().gui.screen();
         // The settings and the editor have closed.
@@ -105,8 +106,15 @@ final class MediaHud {
         }
         if (track!=null && track.session().playing()) played=now;
         live.show(track!=null && (chat || now-played<REST)?track:null);
+        if (screen instanceof NovaScreen || screen instanceof EnemyEditor) return;
+        live.advance(anchorY(w,h),chat,h);
+        live.advanced=true;
+    }
+    static void render(GuiGraphicsExtractor g) {
+        if (!enabled || live==null) return;
+        var screen=Minecraft.getInstance().gui.screen();
         // The chat and the editor draw it themselves, together with its frame.
-        if (chat || screen instanceof NovaScreen || screen instanceof EnemyEditor) return;
+        if (screen instanceof ChatScreen || screen instanceof NovaScreen || screen instanceof EnemyEditor) return;
         draw(g);
     }
 
@@ -136,7 +144,7 @@ final class MediaHud {
             float ws=WatermarkHud.scale(w,h),wx=WatermarkHud.centerX(w,h),wy=WatermarkHud.centerY(w,h),room=(WatermarkHud.H*ws+Card.LOW*s)*.5f+8*s;
             if (Math.abs(wx-w*.5f)<WatermarkHud.panelWidth()*.5f*ws+Card.WIDE*.5f*s && Math.abs(wy-middle)<room) middle=wy+room;
         }
-        float pad=(Card.LOW*.5f+10)*s;
+        float pad=(Card.LOW*.5f+HudLinks.margin(HudPiece.MEDIA,10))*s;
         return Math.clamp(middle,pad,Math.max(pad,h-pad));
     }
 
@@ -149,6 +157,15 @@ final class MediaHud {
     static int panelHeight() {
         var card=current();
         return card==null?Card.LOW:Math.round(card.height);
+    }
+    /** The same without rounding, for the widgets beside it. */
+    static float exactWidth() {
+        var card=current();
+        return card==null?Card.WIDE:card.width;
+    }
+    static float exactHeight() {
+        var card=current();
+        return card==null?Card.LOW:card.height;
     }
     static float centerX(int w,int h) {
         var card=current();
@@ -386,7 +403,7 @@ final class MediaHud {
         /** How far its middle is from the place, in its own units. */
         float shift() { return (float)side.at*(height-LOW)*.5f; }
         float middle(float cx,float s,int w) {
-            float pad=(width*.5f+12)*s;
+            float pad=(width*.5f+HudLinks.margin(HudPiece.MEDIA,12))*s;
             return Math.clamp(cx,pad,Math.max(pad,w-pad));
         }
 
@@ -399,18 +416,45 @@ final class MediaHud {
 
         /** The place is the middle of the small card. Without a height of the screen it is a preview. */
         void draw(GuiGraphicsExtractor g,float cx,float cy,float s,boolean unfold,double opacity,int screen) {
+            if (!advanced) advance(cy,unfold,screen);
+            advanced=false;
+            paint(g,cx,cy,s,opacity,screen);
+        }
+        // What has been worked out for this frame.
+        boolean advanced;
+        private boolean ready,begin;
+        private double dt,wanted;
+        private int way;
+
+        /** Its size and place in this frame. */
+        void advance(float cy,boolean unfold,int screen) {
             long now=System.nanoTime();
-            double dt=Math.min((now-last)*1e-9,.05);
-            boolean begin=last==0 || now-last>500_000_000L;
+            dt=Math.min((now-last)*1e-9,.05);
+            begin=last==0 || now-last>500_000_000L;
             last=now;
             parts.picture.request("parts",parts::paint);
-            boolean ready=pages(HudSettings.style(),dt) && parts.picture.ready();
+            ready=pages(HudSettings.style(),dt) && parts.picture.ready();
             // Down from the upper half of the screen, up from the lower one.
-            int way=screen==0 || cy<screen*.5f?1:-1;
-            if (begin) side.set(way);
-            side.go(way,dt,14);
+            way=screen==0 || cy<screen*.5f?1:-1;
+            int grows=screen==0?way:HudLinks.grows(HudPiece.MEDIA.id,way);
+            if (begin) side.set(grows);
+            side.go(grows,dt,14);
             shown.go(track!=null && ready?1:0,dt,screen==0?40:13);
             open.go(unfold && track!=null && shown.at>.5?1:0,dt,13);
+            if (!ready) return;
+            float e=(float)Math.clamp(open.at,0,1);
+            wanted=Math.min(front.text.result()*.95,TEXT_ROOM);
+            if (begin || shown.at<.05) wide.set(wanted);
+            wide.go(wanted,dt,14);
+            width=mix((float)(textAt(e)+wide.at+(chips[BARS]?14:16)+rightRoom(e)),WIDE,e);
+            height=mix(LOW,HIGH,e);
+        }
+        private static float coverSize(float e) { return chips[COVER]?mix(30,46,e):0; }
+        private static float textAt(float e) { return chips[COVER]?mix(7,13,e)+coverSize(e)+mix(11,14,e):17; }
+        private static float rightRoom(float e) { return chips[BARS]?mix(21,29,e)+mix(15,18,e):0; }
+
+        private void paint(GuiGraphicsExtractor g,float cx,float cy,float s,double opacity,int screen) {
+            long now=last;
             unfolded=false;
             if (!ready || shown.at<=.004) return;
             var style=HudSettings.style();
@@ -421,14 +465,9 @@ final class MediaHud {
             play+=((on?1:0)-play)*(1-Math.exp(-dt*18));
 
             // Everything glides between its places in the small and in the unfolded card.
-            float e=(float)Math.clamp(open.at,0,1),cover=chips[COVER]?mix(30,46,e):0,edge=mix(7,13,e),line=mix(LOW*.5f,36,e);
-            float text=chips[COVER]?edge+cover+mix(11,14,e):17,zoom=mix(.95f,1.06f,e);
-            float bars=chips[BARS]?mix(21,29,e):0,right=chips[BARS]?bars+mix(15,18,e):0,gap=chips[BARS]?14:16;
-            double wanted=Math.min(front.text.result()*.95,TEXT_ROOM);
-            if (begin || shown.at<.05) wide.set(wanted);
-            wide.go(wanted,dt,14);
-            width=mix((float)(text+wide.at+gap+right),WIDE,e);
-            height=mix(LOW,HIGH,e);
+            float e=(float)Math.clamp(open.at,0,1),cover=coverSize(e),edge=mix(7,13,e),line=mix(LOW*.5f,36,e);
+            float text=textAt(e),zoom=mix(.95f,1.06f,e);
+            float bars=chips[BARS]?mix(21,29,e):0,right=rightRoom(e),gap=chips[BARS]?14:16;
             float room=width-text-gap-right;
 
             // It slides in from its edge of the screen and leaves the same way.

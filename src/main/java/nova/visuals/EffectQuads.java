@@ -24,4 +24,10 @@ public final class EffectQuads {
         pass.setIndexBuffer(quads.getBuffer(),quads.type());
         pass.drawIndexed(indices,1,0,0,0);
     }
+    /** Some of the quads of a buffer. */
+    static void draw(RenderPass pass,int first,int count) {
+        var quads=RenderSystem.getSequentialBuffer(PrimitiveTopology.QUADS);
+        pass.setIndexBuffer(quads.getBuffer(),quads.type());
+        pass.drawIndexed(6*count,1,6*first,0,0);
+    }
 }

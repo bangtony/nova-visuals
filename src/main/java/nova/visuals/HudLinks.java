@@ -34,6 +34,9 @@ final class HudLinks {
         Side now;
         // From the middle of the parent to the middle of the child.
         private final Glide dx=new Glide(),dy=new Glide();
+        // Where the two would have put it in the last frame, and on which side.
+        private double aimX=Double.NaN,aimY;
+        private Side aimed;
         private long last;
         // For the button between the two, see HudGuides.
         double shown,grown;
@@ -112,6 +115,27 @@ final class HudLinks {
         if (parent==null || child==HudPiece.TOASTS || !HudSettings.merge()) return;
         if (offer==null) offer=new Link(child.id,parent.id,side,Line.CENTER,0);
         offer.merged=Math.min(.55,offer.merged+dt/.3);
+    }
+
+    /** Which way an attached widget grows, so that the edge at the other one stays: 1 down, -1 up, 0 both. Otherwise the given one. */
+    static int grows(String child,int alone) {
+        var link=of(child);
+        if (link==null || HudPiece.shown(link.parent)==null) return alone;
+        return switch(link.now) {
+            case BELOW -> 1;
+            case ABOVE -> -1;
+            default -> switch(link.line) {
+                case START,AFTER -> 1;
+                case END,BEFORE -> -1;
+                case CENTER -> 0;
+            };
+        };
+    }
+
+    /** The room to the edge of the screen. An attached widget keeps its place at the other one instead. */
+    static float margin(HudPiece piece,float alone) {
+        var link=of(piece.id);
+        return link==null || HudPiece.shown(link.parent)==null?alone:0;
     }
 
     /** Whether some widgets flow together now. */
@@ -208,9 +232,19 @@ final class HudLinks {
             link.dx.set(x);
             link.dy.set(y);
         } else {
+            // While one of the two unfolds or gets another size, their edges stay together, or the glass between them would
+            // tear. Two separate cards may glide over a jump, and everyone glides to another side.
+            double step=link.merged>0?Double.MAX_VALUE:10*EnemyHud.unit(w,h);
+            if (link.aimed==link.now && Math.abs(x-link.aimX)<step && Math.abs(y-link.aimY)<step) {
+                link.dx.at+=x-link.aimX;
+                link.dy.at+=y-link.aimY;
+            }
             link.dx.go(x,dt,32);
             link.dy.go(y,dt,32);
         }
+        link.aimX=x;
+        link.aimY=y;
+        link.aimed=link.now;
         child.place(px+link.dx.at,py+link.dy.at,w,h);
     }
 

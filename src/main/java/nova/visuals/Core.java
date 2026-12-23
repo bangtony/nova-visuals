@@ -8,6 +8,7 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.OptionalDouble;
@@ -74,9 +75,12 @@ public final class Core implements Hooks {
         PracticeArena.tick(game);
         PvpArena.tick(game);
         FakePlayer.tick(game);
+        Zoom.tick(game);
+        Freelook.tick(game);
         Updater.tick(game);
         TimeWeather.tick(game);
         HomePage.Speed.sample(game.getFps());
+        Panels.tick(game);
     }
     @Override public void stop(Minecraft game) {
         if (game.gui!=null && game.gui.screen() instanceof NovaScreen menu) menu.saveSession();
@@ -86,7 +90,7 @@ public final class Core implements Hooks {
         if (Minecraft.getInstance().gui!=null && Minecraft.getInstance().gui.screen() instanceof NovaScreen menu) menu.walk.event(action,event);
         return UpdateCard.key(window,action,event) || MenuKey.handle(window,action,event)
                 || Hands.key(window,action,event) || Minimap.key(window,action,event)
-                || Zoom.key(window,action,event) || Freelook.key(window,action,event);
+                || Zoom.key(window,action,event) || Freelook.key(window,action,event) || Panels.key(window,action,event);
     }
     @Override public boolean wantsGpuTime(Minecraft game) { return game.gui.screen() instanceof NovaScreen; }
     @Override public void gpuTime(Minecraft game,long nanos) {
@@ -95,11 +99,11 @@ public final class Core implements Hooks {
 
     @Override public List<RenderPipeline> pipelines(RenderPipeline.Snippet gui) {
         TrackerPipelines.init(gui);
-        return List.of(NebulaSky.PIPELINE,NebulaSky.POLAR,NebulaSky.FIELD,NebulaSky.PIPELINE_BEHIND,NebulaSky.POLAR_BEHIND,
+        var all=new ArrayList<>(List.of(NebulaSky.PIPELINE,NebulaSky.POLAR,NebulaSky.FIELD,NebulaSky.PIPELINE_BEHIND,NebulaSky.POLAR_BEHIND,
                 AmbientParticles.PIPELINE,AtmosphericFog.PIPELINE,PlayerTrails.PIPELINE,PlayerTrails.MODELS,
                 PlayerAuras.PIPELINE,PlayerAuras.LIGHTS,PlayerAuras.BATS,PlayerAuras.BATS_DEPTH,PlayerAuras.BATS_GLOW,
                 ConstellationRenderer.PIPELINE,ConstellationRenderer.LIGHT_PIPELINE,
-                TargetEsp.PIPELINE,MotionBlur.CAPTURE,MotionBlur.PIPELINE,ZoneOverlay.PIPELINE,
+                TargetRenderer.PIPELINE,TargetRenderer.LIGHTS,MotionBlur.CAPTURE,MotionBlur.PIPELINE,ZoneOverlay.PIPELINE,MiniWorld.PIPELINE,MiniWorld.PLAYER,HandStage.PIPELINE,HandHighlight.BLUR,HandHighlight.PIPELINE,Prediction.SHOWN,Prediction.HIDDEN,CustomHitbox.PIPELINE,
                 ShatterRenderer.CRACKS,ShatterRenderer.PIECES,ShatterRenderer.LIGHTS,
                 WingRenderer.PIPELINE,WingRenderer.PREVIEW,WingRenderer.DEMON,WingRenderer.DEMON_PREVIEW,WingHalo.BLUR,WingHalo.STAGE,WingHalo.WORLD,
                 StudioRenderer.ROOM,StudioRenderer.AVATAR,StudioRenderer.STARS,StudioRenderer.FADE,TrackerPipelines.studio,
@@ -109,7 +113,9 @@ public final class Core implements Hooks {
                 TrackerPipelines.capture,TrackerPipelines.blur,TrackerPipelines.glass,TrackerPipelines.merged,TrackerPipelines.arrows,
                 TrackerPipelines.menuGlass,TrackerPipelines.window,Minimap.TERRAIN,Minimap.MARKER,TrackerPipelines.minimap,
                 TrackerPipelines.grid,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,SkyTile.PIPELINE,IconLayer.PIPELINE,TitleMark.PIPELINE,HomePage.Pipeline.CARDS,
-                TrackerPipelines.face,TrackerPipelines.health,TrackerPipelines.gear);
+                TrackerPipelines.face,TrackerPipelines.health,TrackerPipelines.gear));
+        all.addAll(ChunkAnimator.Pipelines.OURS.values());
+        return all;
     }
     @Override public String shader(Identifier id,ShaderType type) { return ShaderFiles.source(id,type); }
 
@@ -120,7 +126,7 @@ public final class Core implements Hooks {
     @Override public void projection(Matrix4f projection) {
         ShatterRenderer.projection(projection);
         PearlRenderer.projection(projection);
-        NameTagHud.projection(projection);
+        HudSpace.projection(projection);
         TargetEsp.projection(projection);
         ZoneOverlay.projection(projection);
     }
@@ -134,6 +140,7 @@ public final class Core implements Hooks {
         ShatterRenderer.prepare(state);
         PearlRenderer.prepare(state);
         WingRenderer.prepare(state);
+        TargetEsp.prepare(state);
     }
     @Override public boolean sky(RenderTarget target,GpuBufferSlice fog,SkyRenderState state) {
         return NebulaSky.render(target,fog,state);
@@ -156,11 +163,12 @@ public final class Core implements Hooks {
     }
     @Override public boolean delaysClouds(LevelRenderState state,RenderTarget target) { return world().fog.active(state,target); }
     @Override public void surfaces(LevelRenderState state,RenderTarget target) {
-        NameTagHud.captureView(state);
+        HudSpace.capture(state);
         ConstellationRenderer.lightBlocks(state,target);
         PlayerAuras.lightBlocks(state,target);
         WingRenderer.glow(state,target);
         PearlRenderer.lightBlocks(state,target);
+        TargetEsp.lightBlocks(state,target);
         var fog=world().fog;
         if (fog.active(state,target)) fog.draw(state,target);
     }
@@ -170,7 +178,8 @@ public final class Core implements Hooks {
         PearlRenderer.drawDeferred(state,target);
         SpawnerZone.draw(state,target);
         BeaconRange.draw(state,target);
-        if (!Minecraft.getInstance().gameRenderer.useImprovedTransparency()) TargetEsp.draw(state,target);
+        Panels.draw(state,target);
+        if (!Minecraft.getInstance().gameRenderer.useImprovedTransparency()) TargetRenderer.draw(target);
     }
     @Override public void afterOit(LevelRenderState state,RenderTarget target) {
         world().trails.drawAfterOit(target);
@@ -178,7 +187,7 @@ public final class Core implements Hooks {
         ShatterRenderer.drawAfterOit(state,target);
         ConstellationRenderer.drawAfterOit(state,target);
         PearlRenderer.drawAfterOit(state,target);
-        TargetEsp.draw(state,target);
+        TargetRenderer.draw(target);
     }
     @Override public void frameEnd() {
         world().trails.finish();
@@ -200,7 +209,7 @@ public final class Core implements Hooks {
         MotionBlur.close();
         SpawnerZone.close();
         BeaconRange.close();
-        ZoneOverlay.close();
+        Panels.closed();
         Zoom.release();
         Freelook.release();
         FakePlayer.remove();
@@ -225,9 +234,11 @@ public final class Core implements Hooks {
         EnemyTracker.damage(packet);
         ConstellationRenderer.damage(packet);
         ShatterRenderer.damage(packet);
+        Panels.damaged(packet);
     }
     @Override public boolean attack(Player attacker,Entity target) {
         MaceHelper.onAttack(attacker,target);
+        Panels.attacked(attacker,target);
         return PracticeArena.hit(attacker,target) || FakePlayer.hit(attacker,target);
     }
     @Override public void jumped(LocalPlayer player) { jumps.jumped(player); }
@@ -257,6 +268,7 @@ public final class Core implements Hooks {
     @Override public void hud(GuiGraphicsExtractor graphics,DeltaTracker delta) {
         PlayerArrows.render(graphics,delta);
         NameTagHud.render(graphics,delta);
+        MediaHud.advance(graphics.guiWidth(),graphics.guiHeight());
         HudLinks.follow(graphics.guiWidth(),graphics.guiHeight());
         HudMerge.begin(graphics.guiWidth(),graphics.guiHeight());
         Minimap.render(graphics);
@@ -266,7 +278,10 @@ public final class Core implements Hooks {
         PotionHud.render(graphics);
         WatermarkHud.render(graphics);
         MediaHud.render(graphics);
+        HudTag.begin();
         MaceHelper.render(graphics);
+        Panels.render(graphics,delta);
+        HudText.rest();
         // The menu blurs the HUD, so there the notifications go above it. See overlay.
         if (!(Minecraft.getInstance().gui.screen() instanceof NovaScreen)) NotificationsHud.render(graphics);
     }
@@ -299,7 +314,10 @@ public final class Core implements Hooks {
         HudMerge.release();
         NotificationsHud.resetRender();
         NameTagHud.resetRender();
+        MaceHelper.resetRender();
         FakePlayer.remove();
+        Panels.closed();
+        HudText.release();
     }
     @Override public void guiStart() {
         MotionBlur.draw(Minecraft.getInstance().gameRenderer.mainRenderTarget());
@@ -309,10 +327,15 @@ public final class Core implements Hooks {
         EffectPreviews.renderPending();
         StudioRenderer.renderPending();
         HomeStage.renderPending();
+        MiniWorld.renderPending();
         Hands.renderPending();
     }
     @Override public void guiEnd() { gear.endFrame(); }
-    @Override public void guiReload() { gear.clear(); }
+    @Override public void guiReload() {
+        gear.clear();
+        // The blocks have other places in the new atlas.
+        MiniWorld.release();
+    }
     @Override public void guiClosed() {
         gear.clear();
         Minimap.release();
@@ -321,6 +344,7 @@ public final class Core implements Hooks {
         EffectPreviews.release();
         StudioRenderer.release();
         HomeStage.close();
+        MiniWorld.release();
         WingRenderer.close();
         Hands.release();
         UpdateCard.release();
@@ -387,7 +411,6 @@ public final class Core implements Hooks {
         MotionBlur.close();
         SpawnerZone.close();
         BeaconRange.close();
-        ZoneOverlay.close();
         FakePlayer.remove();
         SettingsFile.close();
         return menu;

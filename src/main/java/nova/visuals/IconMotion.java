@@ -63,12 +63,12 @@ final class IconMotion {
     /** The length of one round in seconds. */
     static double seconds(MenuIcon icon) {
         return switch(icon) {
-            case HEART,BELL,HANDS,BARS -> 1.9;
+            case HEART,BELL,HANDS,BARS,GRAPHICS_CARD -> 1.9;
             case GLOBE,WORLD,WINGS,DEMON_WINGS,BAT,PIN,EXPAND,CURSOR,CROSS,COPY,SWAP -> 2.4;
             case CLOCK -> 8;
             case GEAR,SUN,SPIRAL,HEXAGRAM -> 4.4;
-            case RESET,KNIFE,MAP_ROTATE,FOG,CONSTELLATIONS,HOTBAR,EYE,PEARL,WEATHER,MINIMAP,SLIDERS,FREELOOK,FAKE_PLAYER,SPAWNER,BEACON -> 3.8;
-            case AURAS,NEBULA,POTION,STUDIO,TRAILS,SHATTER,TARGET,CROSSHAIR,TURNTABLE,LOGO,SMOOTH,CHAT,BLOCK,ARMOR,FULLBRIGHT,MOTION_BLUR,TARGET_ESP,ZOOM,MACE,ENCHANT -> 3.3;
+            case RESET,KNIFE,MAP_ROTATE,FOG,CONSTELLATIONS,HOTBAR,EYE,PEARL,WEATHER,MINIMAP,SLIDERS,FREELOOK,FAKE_PLAYER,SPAWNER,BEACON,HOURGLASS,RADIUS -> 3.8;
+            case AURAS,NEBULA,POTION,STUDIO,TRAILS,SHATTER,TARGET,CROSSHAIR,TURNTABLE,LOGO,SMOOTH,CHAT,BLOCK,ARMOR,BLOCKED,GEM,FULLBRIGHT,MOTION_BLUR,TARGET_ESP,ZOOM,MACE,ENCHANT,CHUNKS,RISE,DROP,GLIDE,BOW,TRIDENT,MOB,THROW,ANGLE,ARC,HELPER,COIN,REGION,LOCK,HAMMER -> 3.3;
             default -> 2.8;
         };
     }
@@ -335,17 +335,84 @@ final class IconMotion {
                 else p.turn(Math.PI/2*t,19.6,7.3).grow(1+.18*arch(t),19.6,7.3);
             }
             case SPAWNER -> {
-                if (part==2) p.turn(Math.PI/2*t,12,12).grow(1+.14*arch(t),12,12);
-                else if (part==0) p.grow(1+.03*arch(t),12,12);
+                if (part==2) p.turn(Math.PI/2*roll(t),12,12).grow(1-.14*arch(t),12,12);
             }
             case BEACON -> {
-                if (part==2) p.move(0,-.9*arch(t)).show(.65+.35*arch(t));
-                else if (part==1) p.grow(1+.08*arch(t),12,11.5);
+                if (part==1) p.grow(1+.16*arch(t),12,15.9);
+                else if (part==2) p.stream(t,.8);
+                else if (part==3) p.move(0,-1.3*arch(t)).show(1-.75*arch(t));
             }
             case MACE -> {
-                if (part==0 || part==1) p.turn(.22*sway(t),5,19);
-                else p.move(-.5*arch(t),.5*arch(t)).show(.45+.55*arch(t));
+                // It swings up and strikes.
+                double swing=.26*arch(t,0,.62)-.10*arch(t,.5,.86);
+                p.turn(-swing,3.4,20.6);
             }
+            case HOURGLASS -> { if (part==0) p.turn(Math.PI*roll(t),12,12); else p.turn(Math.PI*roll(t),12,12).grow(1+.5*arch(t),1,12,18.2); }
+            case CHUNKS -> p.move(0,(part==0?-1.1:part==1?-.2:.9)*arch(t,.08*part,.7+.15*part));
+            case RISE -> { if (part==0) p.move(0,-1.1*arch(t)); else p.move(0,-1.3*arch(t,.08,.9)); }
+            case DROP -> { if (part==0) p.move(0,1.1*arch(t)); else p.move(0,1.3*arch(t,.08,.9)); }
+            case GLIDE -> { if (part==0) p.move(1.1*arch(t),0); else p.stream(t); }
+            case BOW -> {
+                if (part==0) p.grow(1-.04*arch(t),12,12);
+                else if (part==1) p.move(-.7*arch(t,0,.6),.7*arch(t,0,.6));
+                else p.move(-1.4*arch(t,0,.6)+1.3*arch(t,.5,1),1.4*arch(t,0,.6)-1.3*arch(t,.5,1));
+            }
+            case TRIDENT -> p.move(1.3*arch(t),-1.3*arch(t));
+            case MOB -> {
+                if (part==0) p.turn(.05*sway(t),12,12);
+                else if (part==1) p.grow(1,1-.85*arch(t,.35,.65),12,9.5);
+                else p.move(0,.5*arch(t));
+            }
+            case THROW -> { if (part==0) p.move(.9*arch(t),-.9*arch(t)); else p.stream(t); }
+            case ANGLE -> {
+                if (part==0) p.grow(1,1-.22*arch(t),3,12);
+                else if (part==1) p.grow(1,1-.22*arch(t),12,12);
+                else p.move(-1.6*arch(t),0);
+            }
+            case HIGHLIGHT -> { if (part==1) p.show(1-.75*arch(t)).grow(1-.12*arch(t),12,12); }
+            case CUBE -> { if (part==0) p.move(-.6*arch(t),.6*arch(t)); else if (part==1) p.move(.6*arch(t),-.6*arch(t)); else p.grow(1+.35*arch(t),18.5,5.6); }
+            case ARC -> {
+                if (part==0) p.stream(t);
+                else p.grow(1+.14*arch(t,.45,1),16.4,18);
+            }
+            case HITBOX -> { if (part==0) p.move(0,-.6*arch(t)); else p.grow(1-.10*arch(t),12,12); }
+            case TNT -> {
+                if (part==1) p.stream(t,.4);
+                else if (part==2) p.turn(.5*sway(t),16.4,4.4).grow(1+.25*arch(2*t%1),16.4,4.4);
+            }
+            case HELPER -> {
+                if (part==0) p.turn(.10*sway(t),3,21);
+                else if (part==1) p.turn(Math.PI/2*roll(t),18,6);
+                else if (part==2) p.grow(1-.7*arch(t,0,.6),6.6,4.8);
+                else p.grow(1-.7*arch(t,.4,1),19.4,17.6);
+            }
+            case COMMAND -> { if (part==1) p.show(1-arch(2*t%1)); }
+            case HAMMER -> p.turn(-.30*arch(t,0,.62)+.10*arch(t,.5,.86),3,21);
+            case HEAL -> { if (part==0) p.grow(1+.07*arch(2*t%1),12,12); else p.turn(Math.PI/2*roll(t),12,11.8); }
+            case COIN -> { if (part==1) p.grow(Math.cos(Math.PI*t),1,12,12); }
+            case CART -> {
+                if (part==0) p.move(0,-.35*arch(2*t%1));
+                else if (part==1) p.move(0,-1.1*arch(2*t%1));
+                else p.turn(2*Math.PI*t,part==2?7.6:16.4,20.2);
+            }
+            case COMBO -> {
+                if (part==0) p.move(0,.9*arch(t,0,.5));
+                else p.move(0,-1.5*arch(t,part==1?.25:.1,part==1?.95:.8));
+            }
+            case RADIUS -> {
+                if (part==0) p.grow(1-.10*arch(t),12,12);
+                else if (part==2) p.turn(2*Math.PI*t,12,12);
+            }
+            case LOCK -> { if (part==1) p.move(0,-1.5*arch(t)); }
+            case REPORT -> { if (part==1) p.grow(1-.14*arch(t),1+.05*sway(t),4,8.6); }
+            case REGION -> {
+                if (part==0) p.shimmer(t);
+                else if (part==1) p.grow(1+.06*arch(t),12,12);
+                else p.grow(1+.14*arch(t),12,12);
+            }
+            case BLOCKED -> { if (part==1) p.turn(Math.PI*roll(t),12,12); }
+            case GEM -> { if (part==1) p.grow(Math.cos(Math.PI*t),1,12,12); }
+            case GRAPHICS_CARD -> { if (part>0) p.turn(2*Math.PI*roll(t),part==1?8:17.5,11.1); }
             case ENCHANT -> {
                 if (part==0) p.move(0,-.35*arch(t));
                 else p.move(0,-.8*arch(t)).turn(Math.PI/2*t,12,3.9).grow(1+.2*arch(t),12,3.9);

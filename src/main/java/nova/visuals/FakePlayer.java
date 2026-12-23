@@ -16,12 +16,13 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/** Client-side dummy player for solo testing TargetESP, Shatter, Constellations, EnemyTracker and NameTags. */
+/** A player to practise on and to look at the effects alone. Only this game knows about it. */
 final class FakePlayer {
     static final String[] ARMOR={"None","Diamond","Netherite","Copy me"};
     static final String[] OPTIONS={"Look at you","Auto heal","Copy skin"};
     static final MenuIcon[] OPT_ICONS={MenuIcon.EYE,MenuIcon.HEART,MenuIcon.PERSON};
-    static final int HEIGHT=498, ARMOR_Y=148, OPT_Y=248, DIST_Y=356, MOVE_Y=438;
+    static final MenuIcon[] ARMOR_ICONS={MenuIcon.BLOCKED,MenuIcon.GEM,MenuIcon.ARMOR,MenuIcon.COPY};
+    static final int STAGE_H=MiniWorld.H, ARMOR_Y=Menu.STAGE_Y+STAGE_H+52, OPT_Y=ARMOR_Y+92, DIST_Y=OPT_Y+110, MOVE_Y=DIST_Y+84, HEIGHT=MOVE_Y+60;
     static final int ARMOR_ID=8500, OPT=8510, TRACK=8520, LESS=8521, MORE=8522, MOVE=8530;
 
     static volatile boolean enabled;
@@ -45,10 +46,12 @@ final class FakePlayer {
     }
 
     private static ClientLevel owner;
-    private static Dummy dummy;
+    private static Dummy dummy,fallen;
     private static boolean lastCopySkin=true;
     private static int lastArmor=-1;
     private static boolean pendingMove;
+    /** Ticks until a new one takes the place of the one that has died. */
+    private static int gone;
 
     private FakePlayer() {}
 
@@ -80,6 +83,15 @@ final class FakePlayer {
             remove();
             owner=level;
         }
+        if (dummy!=null && dummy.getHealth()<=0) {
+            if (dummy.hurtTime>0) return;
+            var place=dummy;
+            remove();
+            owner=level;
+            fallen=place;
+            gone=35;
+        }
+        if (gone>0 && --gone>0) return;
         boolean respawn=dummy==null || dummy.isRemoved() || lastCopySkin!=options[2];
         if (respawn) {
             remove();
@@ -88,10 +100,13 @@ final class FakePlayer {
             UUID dummyId=UUID.nameUUIDFromBytes("NovaVisuals:FakePlayer".getBytes(StandardCharsets.UTF_8));
             GameProfile selfProfile=self.getGameProfile();
             GameProfile profile=options[2]
-                    ?new GameProfile(dummyId,selfProfile.name(),selfProfile.properties())
-                    :new GameProfile(dummyId,"FakePlayer");
+                    ?new GameProfile(dummyId,"Fake Player",selfProfile.properties())
+                    :new GameProfile(dummyId,"Fake Player");
             dummy=new Dummy(level,profile);
-            placeInFront(dummy,self);
+            // After a fight it comes back to the same place.
+            if (fallen==null || pendingMove || fallen.distanceToSqr(self)>32*32) placeInFront(dummy,self);
+            else dummy.snapTo(fallen.getX(),fallen.getY(),fallen.getZ(),fallen.getYRot(),0);
+            fallen=null;
             applyArmor(dummy,self);
             lastArmor=armorMode;
             level.addEntity(dummy);
@@ -156,8 +171,7 @@ final class FakePlayer {
         EnemyTracker.practiceHit(bot);
         ConstellationRenderer.hit(bot);
         ShatterRenderer.hit(bot);
-        if (options[1]) bot.setHealth(Math.max(2f,bot.getHealth()-4f));
-        else bot.setHealth(Math.max(0f,bot.getHealth()-4f));
+        bot.setHealth(Math.max(options[1]?2:0,bot.getHealth()-4));
         attacker.resetAttackStrengthTicker();
         if (owner!=null) owner.playLocalSound(bot,SoundEvents.PLAYER_ATTACK_STRONG,SoundSource.PLAYERS,.65f,1f);
         return true;
@@ -167,9 +181,10 @@ final class FakePlayer {
         if (dummy!=null && owner!=null && !dummy.isRemoved()) {
             owner.removeEntity(dummy.getId(),Entity.RemovalReason.DISCARDED);
         }
-        dummy=null;
+        dummy=fallen=null;
         owner=null;
         lastArmor=-1;
+        gone=0;
         pendingMove=false;
     }
 

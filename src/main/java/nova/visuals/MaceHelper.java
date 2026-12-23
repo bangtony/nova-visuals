@@ -1,10 +1,12 @@
 package nova.visuals;
 
-import java.awt.*;
+import java.awt.Graphics2D;
+import java.util.Locale;
 import java.util.Properties;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
@@ -12,139 +14,174 @@ import net.minecraft.world.item.Items;
 import net.minecraft.world.item.MaceItem;
 import net.minecraft.world.item.enchantment.Enchantments;
 
-/**
- * Live mace smash damage readout matching vanilla Minecraft 26.3 MaceItem math
- * and optional client-side chat report after a smash attack.
- */
+/** The damage of a hit with the mace at this moment, on a small card of glass under the crosshair. */
 final class MaceHelper {
     static final String[] OPTIONS={"Overlay","Charged only","Chat message"};
     static final MenuIcon[] OPT_ICONS={MenuIcon.EYE,MenuIcon.MACE,MenuIcon.CHAT};
-    static final int HEIGHT=518, STAGE_H=180, OPT_Y=348, SIZE_Y=454;
+    static final int STAGE_H=MiniWorld.H, OPT_Y=Menu.STAGE_Y+STAGE_H+66, SIZE_Y=OPT_Y+110, HEIGHT=SIZE_Y+56;
     static final int OPT=8800, TRACK=8810, LESS=8811, MORE=8812;
 
     static volatile boolean enabled;
     static final boolean[] options={true,true,false}; // Overlay, Charged only, Chat message
     static volatile int size=100; // 60..180%
 
-    private static int cachedTenths=-1;
-    private static int cachedFallTenths=-1;
-    private static boolean cachedCharged;
-    private static String cachedText="";
-    private static final float BASE_MACE_DAMAGE=6.0f; // 1 player base + 5 mace modifier
+    /** One of the player and five of the mace. */
+    private static final float BASE=6;
+    private static final int H=40,MAX_W=220;
+
+    /** Everything that affects the pixels. The numbers are tenths. */
+    private record Look(int damage,int fall,boolean charged,boolean light,int accent) {}
+    /** The card in the game and the one in the window. */
+    private static final class Readout {
+        private PaintedTexture picture;
+        private Look look;
+        private float shown;
+        private long last;
+
+        /** The middle of its upper edge is at x and y. */
+        void draw(GuiGraphicsExtractor g,float damage,double fall,boolean charged,boolean visible,Appearance style,float x,float y,float s,float opacity) {
+            long now=System.nanoTime();
+            float dt=last==0?0:Math.clamp((now-last)*1e-9f,0f,.1f);
+            last=now;
+            shown=Math.clamp(shown+(visible?dt/.14f:-dt/.20f),0f,1f);
+            if (visible) {
+                int tenths=Math.round(damage*10),blocks=(int)Math.round(fall*10);
+                boolean light=style.light();
+                int accent=style.visibleAccent();
+                if (look==null || look.damage!=tenths || look.fall!=blocks || look.charged!=charged || look.light!=light || look.accent!=accent)
+                    look=new Look(tenths,blocks,charged,light,accent);
+            }
+            if (shown==0 || look==null) return;
+            if (picture==null) picture=new PaintedTexture("mace",MAX_W,H);
+            var wanted=look;
+            picture.request(wanted,paper->paint(paper,wanted));
+            if (!picture.ready()) return;
+            float t=shown*shown*(3-2*shown),alpha=t*opacity;
+            s*=.94f+.06f*t;
+            int w=picture.result();
+            var pose=g.pose();
+            pose.pushMatrix();
+            pose.translate(x-w*.5f*s,y).scale(s,s);
+            g.nextStratum();
+            TrackerGlass.card(pose,TrackerGlass.Card.TAG,w,alpha);
+            g.nextStratum();
+            picture.draw(g,w,H,Math.round(alpha*255));
+            pose.popMatrix();
+        }
+        void release() {
+            if (picture!=null) picture.release();
+            picture=null;
+            look=null;
+            shown=0;
+            last=0;
+        }
+    }
+    private static final Readout card=new Readout(),sample=new Readout();
+
+    private static ItemStack read;
+    private static int density;
 
     private MaceHelper() {}
 
-    /** Vanilla MC 26.3 MaceItem.getAttackDamageBonus formula (with Density bonus). */
-    static float estimateDamage(double fallDistance,int densityLevel) {
-        if (fallDistance<=MaceItem.SMASH_ATTACK_FALL_THRESHOLD) return BASE_MACE_DAMAGE;
-        double bonus;
-        if (fallDistance<=3.0) bonus=4.0*fallDistance;
-        else if (fallDistance<=8.0) bonus=12.0+2.0*(fallDistance-3.0);
-        else bonus=22.0+(fallDistance-8.0);
-        if (densityLevel>0) bonus+=0.5*densityLevel*fallDistance;
-        return (float)(BASE_MACE_DAMAGE+bonus);
+    /** Player.attack with MaceItem.getAttackDamageBonus: the charge is from 0 to 1, a critical hit counts half as much again. */
+    static float damage(float base,double fall,int density,float charge,boolean smash,boolean critical) {
+        double total=base*(.2+charge*charge*.8);
+        if (smash) total+=(fall<=3?4*fall:fall<=8?12+2*(fall-3):22+fall-8)+.5*density*fall;
+        return (float)(critical?total*1.5:total);
     }
-
-    private static int densityLevel(Minecraft mc,ItemStack stack) {
-        if (mc.level==null) return 0;
-        var enchantments=stack.getEnchantments();
-        for (var entry:enchantments.entrySet()) {
-            var key=entry.getKey().unwrapKey();
-            if (key.isPresent() && key.get().equals(Enchantments.DENSITY)) return entry.getIntValue();
+    private static float damage(Player player,ItemStack mace) {
+        // The enchantments belong to the item. Another one is another object.
+        if (read!=mace) {
+            read=mace;
+            density=0;
+            for (var entry:mace.getEnchantments().entrySet()) if (entry.getKey().is(Enchantments.DENSITY)) density=entry.getIntValue();
         }
-        return 0;
+        var strength=player.getEffect(MobEffects.STRENGTH);
+        var weakness=player.getEffect(MobEffects.WEAKNESS);
+        float base=BASE+(strength==null?0:3*(strength.getAmplifier()+1))-(weakness==null?0:4*(weakness.getAmplifier()+1)),
+                charge=player.getAttackStrengthScale(.5f);
+        boolean critical=charge>.9f && player.fallDistance>0 && !player.onGround() && !player.onClimbable() && !player.isInWater()
+                && !player.isMobilityRestricted() && !player.isPassenger() && !player.isSprinting();
+        return damage(Math.max(0,base),player.fallDistance,density,charge,MaceItem.canSmashAttack(player),critical);
     }
 
     static void onAttack(Player attacker,Entity target) {
         if (!enabled || !options[2]) return;
         var mc=Minecraft.getInstance();
         if (attacker!=mc.player || target==null) return;
-        ItemStack stack=attacker.getMainHandItem();
-        if (!stack.is(Items.MACE) || !MaceItem.canSmashAttack(attacker)) return;
-        double fall=attacker.fallDistance;
-        float dmg=estimateDamage(fall,densityLevel(mc,stack));
-        int accent=HudSettings.style().visibleAccent()&0xffffff;
-        var msg=Component.literal("Mace smash · ")
-                .withColor(accent)
-                .append(Component.literal(String.format("%.1f dmg (%.1f m fall)",dmg,fall)).withColor(0xffffff));
-        mc.player.sendSystemMessage(msg);
+        var mace=attacker.getMainHandItem();
+        if (!mace.is(Items.MACE) || !MaceItem.canSmashAttack(attacker)) return;
+        mc.player.sendSystemMessage(Component.literal("Mace smash \u00b7 ").withColor(HudSettings.style().visibleAccent()&0xffffff)
+                .append(Component.literal(String.format(Locale.ROOT,"%.1f damage, %.1f m fall",damage(attacker,mace),attacker.fallDistance)).withColor(0xffffff)));
     }
 
     static void render(GuiGraphicsExtractor g) {
-        if (!enabled || !options[0]) return;
-        var mc=Minecraft.getInstance();
-        if (mc.level==null || mc.player==null || !mc.player.isAlive()
-                || mc.gameRenderer.gameRenderState().guiRenderState.isHudHidden
-                || mc.gui.screen() instanceof NovaScreen) return;
-        ItemStack stack=mc.player.getMainHandItem();
-        if (!stack.is(Items.MACE)) return;
-        boolean charged=MaceItem.canSmashAttack(mc.player);
-        if (options[1] && !charged) return;
-
-        double fall=mc.player.fallDistance;
-        float dmg=estimateDamage(fall,densityLevel(mc,stack));
-        int dt=Math.round(dmg*10f), ft=Math.round((float)fall*10f);
-        if (dt!=cachedTenths || ft!=cachedFallTenths || charged!=cachedCharged) {
-            cachedTenths=dt;
-            cachedFallTenths=ft;
-            cachedCharged=charged;
-            cachedText=charged?String.format("%.1f dmg · %.1fm",dmg,fall):String.format("%.1f dmg",dmg);
+        if (!enabled || !options[0]) {
+            if (card.picture!=null) card.release();
+            return;
         }
-
-        int cx=g.guiWidth()/2;
-        int cy=g.guiHeight()/2+24;
-        var font=mc.font;
-        float scale=size*0.01f;
-        int tw=font.width(cachedText);
-        int padX=7, boxW=tw+padX*2, boxH=16;
-        boolean light=HudSettings.style().light();
-        int accent=HudSettings.style().visibleAccent()&0xffffff;
-        int bg=light?0xe6fafafd:0xb8141418;
-        int ink=charged?(light?Wings.mix(accent,0x202129,.42):accent):(light?0x202129:0xeeeeee);
-
-        var pose=g.pose();
-        pose.pushMatrix();
-        pose.translate(cx,cy).scale(scale,scale);
-        g.fill(-boxW/2,0,boxW/2,boxH,bg);
-        g.fill(-boxW/2,0,boxW/2,1,(charged?0xc0000000:0x40000000)|accent);
-        g.text(font,cachedText,-tw/2,4,0xff000000|ink,false);
-        pose.popMatrix();
+        var mc=Minecraft.getInstance();
+        var player=mc.player;
+        if (mc.level==null || player==null || mc.gameRenderer.gameRenderState().guiRenderState.isHudHidden || mc.gui.screen() instanceof NovaScreen) return;
+        var mace=player.getMainHandItem();
+        boolean charged=false,visible=false;
+        if (player.isAlive() && mace.is(Items.MACE)) {
+            charged=MaceItem.canSmashAttack(player);
+            visible=charged || !options[1];
+        }
+        if (!visible && card.shown==0) return;
+        int w=g.guiWidth(),h=g.guiHeight();
+        float unit=EnemyHud.unit(w,h);
+        card.draw(g,visible?damage(player,mace):0,visible?player.fallDistance:0,charged,visible,HudSettings.style(),
+                w*.5f,HudTag.place(h,unit,size/100f),unit*size/100f,1);
     }
 
-    static void preview(Graphics2D g,int stageY,Appearance style) {
-        boolean light=style.light();
-        int x=32,w=696,h=STAGE_H,accent=style.visibleAccent();
-        g.setColor(new Color(light?0x667085:0x1b1b1b));
-        g.fillRoundRect(x,stageY,w,h,22,22);
-        double cx=x+w*0.5, cy=stageY+h*0.4;
-        // Subtle crosshair
-        g.setColor(new Color(0x80ffffff,true));
-        g.setStroke(new BasicStroke(2f));
-        g.drawLine((int)(cx-10),(int)cy,(int)(cx+10),(int)cy);
-        g.drawLine((int)cx,(int)(cy-10),(int)cx,(int)(cy+10));
-        // Live pill
-        String text=options[1]?"28.0 dmg · 14.0m":"6.0 dmg";
-        float s=Math.clamp(size*0.01f,0.75f,1.45f);
-        g.setFont(Menu.SEMIBOLD.deriveFont(22f*s));
-        FontMetrics fm=g.getFontMetrics();
-        int pw=fm.stringWidth(text)+32, ph=(int)(42*s);
-        int px=(int)(cx-pw/2.0), py=(int)(cy+26);
-        g.setColor(new Color(light?0xf0fafafd:0xd8141418,true));
-        g.fillRoundRect(px,py,pw,ph,12,12);
-        g.setColor(new Color(options[1]?0xc0000000|accent:0x55000000|accent,true));
-        g.setStroke(new BasicStroke(1.8f));
-        g.drawRoundRect(px,py,pw,ph,12,12);
-        g.setColor(new Color(options[1]?(light?Wings.mix(accent,0x202129,.42):accent):(light?0x202129:0xeeeeee)));
-        g.drawString(text,px+16,py+ph/2+fm.getAscent()/2-fm.getDescent()/2);
+    /** The same card over a player who falls onto the head of another one, see MiniWorld. */
+    static void preview(GuiGraphicsExtractor g,double opacity,Appearance style) {
+        int x=TrackerDialog.W/2,y=Menu.STAGE_Y+STAGE_H/2;
+        cross(g,x,y,opacity);
+        float fall=MiniWorld.drop(),s=1.12f*size/100f;
+        boolean charged=fall>MaceItem.SMASH_ATTACK_FALL_THRESHOLD;
+        float top=Math.min(y+20,Menu.STAGE_Y+STAGE_H-8-H*s);
+        sample.draw(g,damage(BASE,fall,0,1,charged,fall>0),fall,charged,options[0] && (charged || !options[1]),style,x,top,s,(float)opacity);
+    }
+    /** The crosshair of the game on a stage. */
+    static void cross(GuiGraphicsExtractor g,int x,int y,double opacity) {
+        int ink=(int)Math.round(225*opacity)<<24|0xffffff;
+        g.fill(x-10,y-1,x+10,y+1,ink);
+        g.fill(x-1,y-10,x+1,y-1,ink);
+        g.fill(x-1,y+1,x+1,y+10,ink);
+    }
+    static void releasePreview() { sample.release(); }
+    static void resetRender() {
+        card.release();
+        sample.release();
+        read=null;
+    }
+
+    /** Artwork thread. Returns the width of the card. */
+    private static int paint(Graphics2D g,Look look) {
+        boolean light=look.light;
+        var strong=Menu.SEMIBOLD.deriveFont(18f);
+        var small=Menu.SEMIBOLD.deriveFont(14.5f);
+        String damage=look.damage/10+"."+look.damage%10,fall=look.fall/10+"."+look.fall%10+" m";
+        double number=HudPaint.width(g,strong,damage),content=27+number+(look.charged?24+HudPaint.width(g,small,fall):0);
+        int w=Math.min(TrackerGlass.Card.TAG.fit((int)Math.ceil(content)+28),MAX_W);
+        double at=(w-content)*.5,cy=H*.5;
+        int accent=look.accent&0xffffff,ink=!look.charged?HudPaint.dim(light):light?Wings.mix(accent,0x202129,.34):accent;
+        MenuIcon.MACE.draw(g,at+9.5,cy,20,ink);
+        HudPaint.text(g,strong,damage,look.charged?HudPaint.ink(light):HudPaint.dim(light),at+27,cy);
+        at+=27+number;
+        if (look.charged) {
+            HudPaint.slash(g,light,at+12,cy,9.5);
+            HudPaint.text(g,small,fall,HudPaint.dim(light),at+24,cy);
+        }
+        return w;
     }
 
     static int hit(double x,double y) {
-        if (Math.abs(y-OPT_Y)<=42) {
-            for (int i=0;i<OPTIONS.length;i++) {
-                double ox=Menu.optionX(i,OPTIONS.length);
-                if (Math.abs(x-ox)<=110) return OPT+i;
-            }
-        }
+        int option=Menu.optionAt(x,y,OPT_Y,OPTIONS.length);
+        if (option>=0) return OPT+option;
         if (Math.abs(y-SIZE_Y)<=27) {
             if (Math.abs(x-AuroraPanel.MINUS)<=20) return LESS;
             if (Math.abs(x-AuroraPanel.PLUS)<=20) return MORE;

@@ -1,0 +1,106 @@
+package nova.visuals;
+
+import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.platform.InputConstants;
+import java.util.EnumMap;
+import java.util.Properties;
+import net.minecraft.client.DeltaTracker;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.input.KeyEvent;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.client.renderer.state.level.LevelRenderState;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
+import nova.visuals.TrackerDialog.Widget;
+
+/** All features whose windows are made of ready parts, in the order of their cards, after the other cards of the page. */
+final class Panels {
+    static final CooldownHud COOLDOWNS=new CooldownHud();
+    static final ChunkAnimator CHUNK_ANIMATOR=new ChunkAnimator();
+    static final CustomFov CUSTOM_FOV=new CustomFov();
+    static final HandHighlight HAND_HIGHLIGHT=new HandHighlight();
+    static final Hands3d HANDS_3D=new Hands3d();
+    static final Prediction PREDICTION=new Prediction();
+    static final CustomHitbox CUSTOM_HITBOX=new CustomHitbox();
+    static final AutoSprint AUTO_SPRINT=new AutoSprint();
+    static final CartFinder CART_FINDER=new CartFinder();
+    static final ItemRadius ITEM_RADIUS=new ItemRadius();
+    static final PvpSave PVP_SAVE=new PvpSave();
+    static final QuickReport QUICK_REPORT=new QuickReport();
+    static final RegionHelper REGION_HELPER=new RegionHelper();
+    static final TntTimer TNT_TIMER=new TntTimer();
+
+    private static final Panel[] NONE={},HUD={COOLDOWNS},WORLD={CHUNK_ANIMATOR},FIRST={CUSTOM_FOV,HAND_HIGHLIGHT,HANDS_3D},COMBAT={PREDICTION,CUSTOM_HITBOX},
+            HELPER={new AutoCommand(),new AutoFix(),new AutoHeal(),new AutoSell(),new AutoSetHome(),AUTO_SPRINT,new KeyCommand(),new CoordDropper(),
+                    CART_FINDER,new HitCounter(),ITEM_RADIUS,TNT_TIMER,PVP_SAVE,QUICK_REPORT,REGION_HELPER};
+    private static final Panel[][] PAGES={HUD,WORLD,FIRST,COMBAT,HELPER};
+    private static final EnumMap<Widget,Panel> WINDOWS=new EnumMap<>(Widget.class);
+    static { for (var page:PAGES) for (var panel:page) WINDOWS.put(panel.widget,panel); }
+
+    private Panels() {}
+
+    static Panel[] on(int page) {
+        return switch(page) {
+            case Menu.HUD -> HUD;
+            case Menu.VISUALS -> WORLD;
+            case Menu.FIRST_PERSON -> FIRST;
+            case Menu.COMBAT -> COMBAT;
+            case Menu.HELPER -> HELPER;
+            default -> NONE;
+        };
+    }
+    /** Null for a window that draws itself. */
+    static Panel of(Widget widget) { return WINDOWS.get(widget); }
+    /** The page with the card of this window. Below 0 for the other windows. */
+    static int page(Widget widget) {
+        var panel=of(widget);
+        if (panel!=null) for (int page=0;page<Menu.LINK_COUNT;page++) for (var one:on(page)) if (one==panel) return page;
+        return -1;
+    }
+
+    static void load(Properties p) { for (var page:PAGES) for (var panel:page) panel.load(p); }
+    static void save(Properties p) { for (var page:PAGES) for (var panel:page) panel.save(p); }
+
+    // ---- The game. Only what is switched on ----
+    static void tick(Minecraft game) { for (var page:PAGES) for (var panel:page) if (panel.enabled) panel.tick(game); }
+    static void attacked(Player attacker,Entity target) {
+        if (!(attacker instanceof LocalPlayer player) || target==null) return;
+        for (var page:PAGES) for (var panel:page) if (panel.enabled) panel.attacked(player,target);
+    }
+    static void damaged(ClientboundDamageEventPacket packet) { for (var page:PAGES) for (var panel:page) if (panel.enabled) panel.damaged(packet); }
+    static void message(Component text) { for (var page:PAGES) for (var panel:page) if (panel.enabled) panel.message(text); }
+    static void render(GuiGraphicsExtractor g,DeltaTracker delta) { for (var page:PAGES) for (var panel:page) if (panel.enabled) panel.render(g,delta); }
+    static void draw(LevelRenderState state,RenderTarget target) { for (var page:PAGES) for (var panel:page) if (panel.enabled) panel.draw(state,target); }
+    static void closed() { for (var page:PAGES) for (var panel:page) panel.closed(); }
+    /** Whether something on the HUD stands at a place of the world, see HudSpace. */
+    static boolean labels() { return TNT_TIMER.enabled || CART_FINDER.enabled || PREDICTION.enabled && PREDICTION.what.on(Prediction.DISTANCE); }
+
+    /** The key that a window waits for, or one that does something in the game. */
+    static boolean key(long window,int action,KeyEvent event) {
+        var mc=Minecraft.getInstance();
+        if (action!=InputConstants.PRESS || mc.gui==null || window!=0 && window!=mc.getWindow().handle()) return false;
+        var waiting=Panel.listening;
+        int code=event.key();
+        if (waiting!=null) {
+            waiting.code=code==InputConstants.KEY_ESCAPE?0:code;
+            Panel.listening=null;
+            Panel.revision++;
+            HudSettings.save();
+            return true;
+        }
+        if (mc.player==null || mc.gui.screen()!=null || mc.gui.overlay()!=null || code==0) return false;
+        for (var page:PAGES) for (var panel:page) {
+            if (!panel.enabled) continue;
+            for (int i=0;i<panel.parts.size();i++) {
+                var part=panel.parts.get(i);
+                var key=part instanceof Panel.Key own?own:part instanceof Panel.Text text?text.hot:null;
+                if (key!=null && key.code==code) panel.pressed(key);
+            }
+        }
+        // The key keeps what it does in the game.
+        return false;
+    }
+}

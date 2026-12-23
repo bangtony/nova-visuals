@@ -25,11 +25,11 @@ public final class InventoryHud {
         return EnemyHud.unit(width,height)*HudSettings.inventoryScale()/100;
     }
     static float centerX(int width,int height) {
-        float pad=W*.5f*scale(width,height)+17*EnemyHud.unit(width,height);
+        float pad=W*.5f*scale(width,height)+HudLinks.margin(HudPiece.INVENTORY,17)*EnemyHud.unit(width,height);
         return (float)Math.clamp(HudSettings.inventoryX()*width,pad,width-pad);
     }
     static float centerY(int width,int height) {
-        float pad=H*.5f*scale(width,height)+17*EnemyHud.unit(width,height);
+        float pad=H*.5f*scale(width,height)+HudLinks.margin(HudPiece.INVENTORY,17)*EnemyHud.unit(width,height);
         return (float)Math.clamp(HudSettings.inventoryY()*height,pad,height-pad);
     }
 

@@ -20,6 +20,12 @@ The first page shows a black hole in the accent color with a small planet beside
 - **Particles** adds particles around the player. **Drift** mixes sparks, short trails and crescents. **Rise** lifts lights upward, **Snow** creates a snowfall.
 - **Time & Weather** changes the time of day only on your screen. The weather you choose is what you see and hear, and in a local world it really changes. Choose **Day**, **Sunset**, **Night** or **Custom** with its own slider, and **Clear**, **Rain** or **Thunder**. **Default** keeps what the server sends.
 
+- **Fullbright** lights up dark places. **Gamma** makes everything brighter, **Night vision** has the look of the potion. **Remove darkness effect** keeps the Warden and the bosses from making the screen darker.
+- **Motion Blur** softens fast turns. **Blend** mixes the last pictures, **Velocity** follows the direction of the turn, **Hybrid** does both, and **Radial** follows your own speed.
+- **Spawner Zone** shows where a spawner puts its mobs: the blocks they can appear on and the ones they cannot.
+- **Beacon Range** draws the area of a beacon, also around the beacon in your hand before you place it.
+- **Chunk Animator** lets new chunks **Rise**, **Drop**, **Glide** or **Grow** into their place. **Duration** and **Distance** set the movement.
+
 ## Studio → Trails
 
 Turn on the **Trails** tile, switch to third person (**F5** by default) and start moving. The trail appears behind your character and gradually fades after you stop. It is visible only on your client.
@@ -79,6 +85,19 @@ Turn on **Crosshair** to replace the standard sight with **Cross**, **T-Shape**,
 
 **Custom** opens a second window with a field of 21 by 21 pixels. Draw with the left mouse button in any color and erase with the right one. There are also an eraser, a fill, a color picker for a pixel of the drawing, a mirror that repeats every stroke on the other sides, and undo and redo (**Ctrl + Z** and **Ctrl + Y**). **Size** changes the drawing from 50 to 300%. Black does not invert anything, so black pixels cannot be seen in the game.
 
+## Visuals → First Person → Zoom, Freelook and Custom FOV
+
+- **Zoom** brings the view closer while you hold **C**, and the wheel changes how close. **Toggle mode** keeps it until the next press. **Freelook** turns the camera around you with **Left Alt** while you go on in the same direction. Both keys can be changed.
+- **Custom FOV** sets the angle of the view from 30 to 150° and the one of the hands from 30 to 130°. Speed, a drawn bow and water change the view only if you leave their switches on.
+
+## Visuals → First Person → Hand Highlight
+
+An outline, a glow and a fill around your hands and the item you hold, each with its own switch. Set the width of the outline, the size of the glow, the strength and the color.
+
+## Visuals → First Person → Hands 3D
+
+**Arms hold items** shows your arm under the item, which the game hides. **3D sleeves** gives the second layer of your skin a real thickness. **Height** moves the arm and the item together, **Sleeve depth** sets how far the sleeves stand out. A skin without a second layer on its arms has no sleeves to show.
+
 ## HUD → Inventory
 
 Turn on **Inventory** in the **HUD** tab. The three upper rows repeat the layout of the 27 inventory slots. The lower row shows the 9 hotbar slots. All 36 cells have a background with 4% opacity. The selected slot is highlighted with the accent color. The count is shown for stacks of two or more items.
@@ -114,6 +133,14 @@ A small bar with the logo, title, ping, FPS, player name, coordinates, time and 
 Turn on **Media Player** to see the music that plays on this computer: the cover, the title, the artist, moving bars and the position in the song. The card slides in when music starts and leaves when it stops. Open the chat to unfold it. Then it has buttons for the previous song, pause and the next song, and a bar to seek in the song.
 
 It knows Spotify, YouTube Music, Apple Music and other players, and songs in a browser. Videos that are not music are left out: a browser counts with an album, an official channel of an artist, an "official video" or a title such as "Artist - Song" on the channel of that artist. **Any video** shows everything that a browser plays. **Cover**, **Artist** and **Bars** can be hidden. Windows itself reports what plays (Windows 10 version 1809 or newer), and the mod sends nothing anywhere.
+
+## HUD → Cooldowns
+
+Items that cannot be used yet, such as ender pearls, shields and wind charges, with the time that is left. When one is ready again, it flashes and leaves. The widget can be moved, resized and attached like the others.
+
+## HUD → Enchants
+
+**Numeric levels** writes the levels of enchantments as numbers. **Highlight** colors the enchantments you choose in every tooltip.
 
 ## HUD → Smooth UI
 
@@ -179,7 +206,7 @@ The regular build uses Fabric Loader. The experimental build `./build.ps1 -Stand
 
 - By default, right Shift opens the menu from the title screen, from pause or during the game. Esc or pressing the assigned shortcut again returns to the previous screen.
 - In the world, you can keep walking, jumping, sneaking and sprinting while the menu is open. The mouse belongs to the menu, so the view does not turn. While you type in the search or in a color field, the player stands still.
-- The left mouse button or the ↑ ↓ arrows switch between Home, Player, Visuals, HUD, Combat, Studio and Settings. Visuals has the subtabs World, Players and First Person. Settings is fixed at the bottom of the sidebar above FPS and GPU and stays available during a search.
+- The left mouse button or the ↑ ↓ arrows switch between Home, Player, Visuals, HUD, Combat, Helper, Studio and Settings. Visuals has the subtabs World, Players and First Person. Settings is fixed at the bottom of the sidebar above FPS and GPU and stays available during a search.
 - The tab highlight keeps its width and stretches softly along the vertical. The transition takes 550 ms. When you switch quickly, the motion continues from the current shape. The World and Settings rows appear one after another.
 - In the upper right corner of every tab, the sun turns on the light theme and the moon brings back the dark one. The circular transition takes 550 ms. Clicking again reverses the direction.
 - Move the cursor over a row in World, Appearance or Shortcuts and hold it there for 1.5 seconds. A description appears near the cursor and follows it within the row. When the cursor leaves the row, the hint fades out smoothly.
@@ -218,6 +245,42 @@ Turn on **Pearl Helper** and take an ender pearl in either hand. A line runs fro
 A thrown pearl leaves a trail of light and sparks, and a thin line shows the rest of its path. Where it lands, there is a burst, and a beam in the accent color rises to the sky. It fades smoothly after 2.5 seconds. On the minimap, a line runs from you to the landing place (or from the previous pearl, if you throw several in a row), and the map glides there and zooms in a little, then returns.
 
 The settings have three styles of the line, **Comet**, **Helix** and **Dots**, the accent color, your own one or **RGB**, light split by a prism: a red, a green and a blue ray that weave around each other and shine white where they meet, switches for the beam and the minimap, **Beam on throw**, which raises the beam as soon as the pearl leaves the hand, and sliders for the width and opacity of the line, the glow, the light on blocks, the animation speed and how long the marker lasts. The effect is visible only to you. The game adds a small random deviation to every throw, usually a few tenths of a block, so the line in the hand shows the middle of it. After the throw, the path is exact. Some servers do not allow mods that show a trajectory: check their rules.
+
+## Combat → Prediction
+
+Turn on **Prediction** and draw a bow, hold a loaded crossbow or take a trident, a splash potion, a bottle o' enchanting, a wind charge, a snowball or an egg. A line shows the way it will fly, and a mark lies on the place that it hits. The way counts the power of the bow, gravity, drag, water and your own movement, and a crossbow with Multishot has three lines. **Target box** marks the player or the mob that stands in the way, and **Distance** shows how far it is and how long the flight takes. Ender pearls belong to Pearl Helper and have the line here only while that one is off.
+
+The line is a **Line**, **Dashes** or **Dots** with its own width, opacity and color. The game adds a small random deviation to every shot, so the line shows the middle of it. Some servers do not allow mods that show a trajectory: check their rules.
+
+## Combat → Custom Hitbox
+
+The boxes of players, mobs, items and everything else in your color, as a **Box**, only its **Corners** or a **Soft** light from the edges. **Look line** shows where somebody looks, and **Light up on aim** makes the box under the crosshair brighter. The boxes are exactly as large as in the game: only the look changes, not what you can hit. Nothing is shown through walls or around invisible players.
+
+## Combat → Target ESP
+
+Marks your target with moving light: **Ghosts**, **Circle**, **Square**, **Orbit**, **Rings** or **Ribbons**. The light falls on the blocks around, and **Light on blocks** sets how strongly. **Hit animation** answers every hit with a movement of its own in each style. Without it the effect only swells a little. **Pinned** marks the target of Enemy tracker, **Players** and **All** whoever you aim at.
+
+## Combat → Fake Player and Mace Helper
+
+- **Fake Player** puts a player in front of you that only you can see, to try the effects of a fight alone. Choose the armor and the distance. **Move here** places it anew.
+- **Mace Helper** shows below the crosshair how hard your mace would hit right now, and writes the damage of a smash into the chat if you want.
+
+## Helper
+
+Small helpers for playing on servers. Each one sends only what you have written into its window, with a pause between two commands. Some servers do not allow automatic commands or mods like these: check their rules first.
+
+- **Auto Command** repeats a command or a message by a timer. **Key Command** sends up to four of them by keys.
+- **Auto Fix** sends the repair command when a worn item is almost broken or by a timer. **Auto Heal** sends the healing command at the health you choose. **Auto Sell** sends the command of the buyer when the inventory is full and puts the items you have chosen into its window.
+- **Auto Set Home** sets a home after a teleport, in a new world or by a key.
+- **Auto Sprint** runs without the sprint key on land, in water and in flight.
+- **Coord Dropper** sends your coordinates to the chat or copies them, by a key.
+- **Cart Finder** shows the way to minecarts, chest minecarts and monuments that your game already knows.
+- **Hit Counter** counts your hits in a row and shows the distance of the last one.
+- **Item Radius** draws how far the item in your hand works.
+- **TNT Timer** shows over lit TNT how much time is left. Blocks that lie close together share one card.
+- **PvP Save** keeps you from leaving the server or using the commands you name in the middle of a fight. Do it twice to leave anyway.
+- **Quick Report** adds a button to the death screen that reports your killer.
+- **Region Helper** draws the borders of a region after the server has told them, for example with `/rg info`.
 
 ## Studio
 

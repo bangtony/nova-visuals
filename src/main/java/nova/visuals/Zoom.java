@@ -15,7 +15,8 @@ final class Zoom {
     static final int[] INIT={4,14};
     static final String[] UNITS={"x",""};
 
-    static final int HEIGHT=498, OPT_Y=158, KEY_Y=440;
+    static final MenuIcon[] OPT_ICONS={MenuIcon.SWITCH,MenuIcon.CURSOR,MenuIcon.SPEED};
+    static final int STAGE_H=MiniWorld.H, OPT_Y=Menu.STAGE_Y+STAGE_H+66, KEY_Y=OPT_Y+276, HEIGHT=KEY_Y+60;
     static final int OPT=8100, TRACK=8110, LESS=8120, MORE=8130, KEY=8140;
 
     static volatile boolean enabled;
@@ -26,20 +27,34 @@ final class Zoom {
 
     private static boolean active;
     private static double scrollOffset;
-    private static float current=1f;
-    private static long lastFrame;
+    private static final Lens lens=new Lens();
+
+    /** How much of the usual angle one sees. It runs after the wanted part, in the world and on the stage of the window. */
+    static final class Lens {
+        float part=1;
+        private long last;
+        float follow(double level,long now) {
+            float dt=last==0?0:Math.clamp((now-last)*1e-9f,0f,.1f),to=(float)(1/level);
+            last=now;
+            part+=(to-part)*(float)-Math.expm1(-dt*values[1]);
+            if (Math.abs(to-part)<.0005f) part=to;
+            return part;
+        }
+    }
 
     private Zoom() {}
 
-    static int optX(int i) { return Menu.optionX(i,OPTIONS.length); }
-    static int rowY(int i) { return 272+64*i; }
+    static int rowY(int i) { return OPT_Y+110+64*i; }
     static boolean isTrack(int id) { return id>=TRACK && id<TRACK+LABELS.length; }
-    static boolean zooming() { return enabled && active; }
+
+    /** Every tick. The game does not hear a key that is let go in another window or on a screen. */
+    static void tick(Minecraft game) {
+        if (active && !options[0] && (game.gui.screen()!=null || !game.isWindowActive() || !InputConstants.isKeyDown(keyCode))) active=false;
+    }
 
     static String keyLabel() {
         if (listening) return "Press key...";
-        String name=InputConstants.getKey(new KeyEvent(keyCode,0,0)).getDisplayName().getString();
-        return name==null || name.isBlank()?"C":name;
+        return ShortcutDialog.key(keyCode);
     }
 
     static boolean key(long window,int action,KeyEvent event) {
@@ -85,30 +100,22 @@ final class Zoom {
 
     static float fov(float vanillaFov) {
         if (!enabled) {
-            current=1f;
+            lens.part=1;
             active=false;
             return vanillaFov;
         }
-        long now=System.nanoTime();
-        float dt=lastFrame==0?0f:Math.clamp((now-lastFrame)*1e-9f,0f,.1f);
-        lastFrame=now;
-        double level=Math.max(1.2,values[0]+scrollOffset);
-        float target=active?(float)(1.0/level):1f;
-        float speed=values[1];
-        current+=(target-current)*(float)-Math.expm1(-dt*speed);
-        if (Math.abs(target-current)<0.0005f) current=target;
-        return vanillaFov*current;
+        return vanillaFov*lens.follow(active?Math.max(1.2,values[0]+scrollOffset):1,System.nanoTime());
     }
 
     static float sensitivityScale() {
-        return enabled && options[2] && current<0.99f?Math.max(0.12f,current):1f;
+        return enabled && options[2] && lens.part<.99f?Math.max(.12f,lens.part):1;
     }
 
     static void release() {
         active=false;
         listening=false;
         scrollOffset=0;
-        current=1f;
+        lens.part=1;
     }
 
     static int hit(double x,double y) {

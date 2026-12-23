@@ -55,11 +55,30 @@ final class FrameStats {
         time.update(oldGpu,gpu,progress);
     }
 
+    // Home has the same numbers on a card, so there the readings leave the sidebar one after the other.
+    private static final double COME=.34,LEAVE=.24,STEP=.28;
+    private double shown=-1;
+    private long moved;
+    void show(boolean wanted,long now) {
+        double dt=Math.clamp((now-moved)*1e-9,0,.05);
+        moved=now;
+        shown=shown<0?wanted?1:0:Math.clamp(shown+(wanted?dt/COME:-dt/LEAVE),0,1);
+    }
+    /** Nothing moves and both readings are there. */
+    boolean settled() { return shown==1; }
+
     void draw(PageMotion.Painter out,double x,double y,double zoom,double opacity) {
+        if (shown==0) return;
         double cy=y+CENTER*zoom;
         double left=x+(SIDEBAR_WIDTH-rate.width-READING_GAP-time.width)*zoom/2;
-        rate.draw(out,left,cy,zoom,opacity);
-        time.draw(out,left+(rate.width+READING_GAP)*zoom,cy,zoom,opacity);
+        draw(rate,0,out,left,cy,zoom,opacity);
+        draw(time,STEP,out,left+(rate.width+READING_GAP)*zoom,cy,zoom,opacity);
+    }
+    private void draw(Reading reading,double delay,PageMotion.Painter out,double left,double cy,double zoom,double opacity) {
+        double t=Math.clamp((shown-delay)/(1-STEP),0,1),come=t*t*(3-2*t);
+        if (come==0) return;
+        double size=zoom*(.90+.10*come);
+        reading.draw(out,left+reading.width*(zoom-size)/2,cy+22*zoom*(1-come),size,opacity*come);
     }
 
     // Each glyph is cached once. Fixed digit positions keep the decimal point steady.

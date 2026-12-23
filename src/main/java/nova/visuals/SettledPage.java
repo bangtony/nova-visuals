@@ -45,7 +45,7 @@ final class SettledPage {
             pieces.add(new Piece(surface,sy,h,x,y,z));
             if (surface==PageMotion.Surface.PAGE) card.add(slice(surface,sy,h,x,y,z));
             else if (surface!=PageMotion.Surface.SHELL) body.add(slice(surface,sy,h,x,y,z));
-        },page,1000,1,false,nav);
+        },page,PageMotion.duration(page,false)+1,1,false,nav);
         // Header, card and labels all sample the same atlas, in painter's order.
         body.addFirst(new Group(palette.get(PageMotion.Surface.PAGE).setup(),bounds(Menu.LAYER_X,0,Menu.LAYER_W,Menu.cardBottom(page)+15),
                 card.toArray(BlitRenderState[]::new)));

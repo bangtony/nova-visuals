@@ -191,7 +191,7 @@ public final class EffectPreviews {
         previous=now;
         if(showWings) { renderWings(dt); return; }
         boolean tall=showPerson || showAuras || showPulses || showStars || showGlass || showPearls || showTargetEsp;
-        phase+=dt*(showTargetEsp?1.0:.01*(showPerson?0:showPearls?PearlHelper.Param.SPEED.value:showGlass?Shatter.Param.SPEED.value:showStars?Constellations.Param.SPEED.value:showPulses?JumpPulse.Param.SPEED.value:showAuras?Auras.Param.SPEED.value:Trails.Param.SPEED.get()));
+        phase+=dt*.01*(showPerson?0:showTargetEsp?TargetEsp.values[0]:showPearls?PearlHelper.Param.SPEED.value:showGlass?Shatter.Param.SPEED.value:showStars?Constellations.Param.SPEED.value:showPulses?JumpPulse.Param.SPEED.value:showAuras?Auras.Param.SPEED.value:Trails.Param.SPEED.get());
         var mc=Minecraft.getInstance();
         var skin=mc.player==null?DefaultPlayerSkin.get(mc.getGameProfile()):mc.player.getSkin();
         if(!tall) {
@@ -228,7 +228,7 @@ public final class EffectPreviews {
                 targetViews[i].rotationX(.20f).rotateY(-.36f+.52f*focus[i]);
                 targetOffsets[i].set(0,0,-5).mulTransposeDirection(targetViews[i]).add(0,-.96f,0);
             }
-            TargetEsp.preparePreviews(targetProjs,targetViews,targetOffsets,phase);
+            TargetRenderer.preparePreviews(targetProjs,targetViews,targetOffsets,phase);
         }
         try(var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                 ()->"Nova effect previews",target.getColorTextureView(),TRANSPARENT,
@@ -283,7 +283,6 @@ public final class EffectPreviews {
                     view.set(targetViews[i]);
                     offset.set(targetOffsets[i]);
                     avatar(pass,skin,(float)phase);
-                    TargetEsp.drawPreview(pass,i);
                 } else if(showAuras) {
                     view.rotationX(first+i==2?.40f:hero?.12f:.23f).rotateY(-.44f+.63f*focus[i]);
                     float center=hero?1.22f*Math.max(1f,auraScale):Math.max(1f,auraScale+PlayerAuras.lift(first+i,auraScale));
@@ -296,6 +295,7 @@ public final class EffectPreviews {
                 }
             }
         }
+        if(showTargetEsp) TargetRenderer.drawPreviews(target,cell,height);
         if(showGlass) glass.draw(target,view,offset,clips,projections,phase,CELL,height);
         if(!tall) trails.finish();
         if(showPearls) pearls.finish();
@@ -354,7 +354,7 @@ public final class EffectPreviews {
         if(atlas.stars!=null) atlas.stars.close();
         if(atlas.glass!=null) atlas.glass.close();
         if(atlas.pearls!=null) atlas.pearls.close();
-        TargetEsp.releasePreviews();
+        TargetRenderer.releasePreviews();
         for(var halo:atlas.halos) halo.close();
         atlas.target.destroyBuffers();
         atlas=null;

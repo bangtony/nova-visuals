@@ -54,7 +54,7 @@ final class MenuSearch {
                 "motion blur camera smooth blend моушн блюр размытие розмиття движение плавность",
                 "spawner zone spawnable blocked mob range спавнер зона спавн мобы спавну",
                 "beacon range radius pyramid preview маяк радиус зона превью пирамида"};
-        for(int i=0;i<Menu.WORLD_COUNT;i++)
+        for(int i=0;i<aliases.length;i++)
             index.add(new Hit(Menu.VISUALS,i,Menu.rowName(i),Menu.rowDetail(i)+" "+aliases[i]+" world visuals"));
         index.add(new Hit(Menu.STUDIO,0,"Studio","studio 3d scene preview player model character cosmetics rotate turn pose wardrobe trails auras wings knives background stars mirror reflection color студія студия фон зірки звёзды дзеркало зеркало сцена персонаж гравець модель косметика прев'ю прев’ю превью крутити гардероб"));
         index.add(new Hit(Menu.STUDIO,1,"Trails","studio cosmetics ribbon helix sparks wave rainbow gradient слід сліди шлейф трейли хвіст след трейлы"));
@@ -92,8 +92,19 @@ final class MenuSearch {
         index.add(new Hit(Menu.COMBAT,4,Menu.combatName(4),"combat pvp target esp targetesp ghosts circle square orbit rings ribbons таргет есп призраки круг квадратик орбита кольца ленты примари кільця стрічки"));
         index.add(new Hit(Menu.COMBAT,5,Menu.combatName(5),"combat pvp fake player fakeplayer dummy bot test манекен фейк плеер игрок бот тест"));
         index.add(new Hit(Menu.COMBAT,6,Menu.combatName(6),"combat pvp mace smash damage helper fall charged булава урон хелпер падение"));
-        index.add(new Hit(Menu.COMBAT,7,Menu.combatName(7),"combat enemy tracker scale resize розмір масштаб размер віджет виджет"));
-        index.add(new Hit(Menu.COMBAT,8,Menu.combatName(8),"combat enemy tracker edit layout move position перемістити позиція віджет виджет"));
+        index.add(new Hit(Menu.COMBAT,Menu.rowCount(Menu.COMBAT),"Widget size","combat enemy tracker scale resize розмір масштаб размер віджет виджет"));
+        index.add(new Hit(Menu.COMBAT,Menu.rowCount(Menu.COMBAT)+1,"Widget position","combat enemy tracker edit layout move position перемістити позиція віджет виджет"));
+        for (int page:new int[]{Menu.HUD,Menu.FIRST_PERSON,Menu.COMBAT,Menu.VISUALS,Menu.HELPER}) {
+            var panels=Panels.on(page);
+            String words=switch(page) {
+                case Menu.HUD -> "hud ";
+                case Menu.FIRST_PERSON -> "visuals first person ";
+                case Menu.COMBAT -> "combat pvp ";
+                case Menu.HELPER -> "helper помічник хелпер помощник ";
+                default -> "world visuals ";
+            };
+            for (int i=0;i<panels.length;i++) index.add(new Hit(page,Menu.rowCount(page)-panels.length+i,panels[i].title,words+panels[i].words));
+        }
         return List.copyOf(index);
     }
 

@@ -120,6 +120,15 @@ A window is 760 wide with a header of 92. The content is 696 wide, from x=32 to 
 - A window that needs a lot of room for one thing, such as drawing a crosshair, opens a second one on its right (`CrosshairPad`). The first one glides aside when there is no room, and returns afterwards. Escape closes the second one first.
 - Do not build rows of plain text buttons, and do not invent a new kind of slider, switch or button.
 
+### Windows made of parts
+
+A new feature is a `Panel`: a list of ready parts (`Options`, `Choice`, `Slider`, `Tint`, `Key`, `Text`, `Action`) in the order from above. The window, its height, the search, saving and **Reset** follow from the list. Add the panel to its page in `Panels` and its name to `TrackerDialog.Widget`, and draw nothing by hand.
+
+- A part that has no effect now, such as the depth of sleeves that are switched off, is made with `only(...)`. It is drawn dim and does not answer.
+- A preview in the world is a scene of `MiniWorld`: `HandStage` has the hands of the first person, `ZoneOverlay` faces and volumes. A preview of a helper that sends something is a `HelperStage`.
+- What stands at a place of the world is a `HudTag`, found with `HudSpace`. What belongs to the crosshair is a `HudTag` below it.
+- A key is named with `ShortcutDialog.key`, as it is printed on the keyboard. The game would say a letter of the current layout.
+
 ## Previews
 
 - A preview uses the code that draws the real thing, with the settings of this moment. Not a picture and not a copy.

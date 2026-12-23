@@ -118,7 +118,7 @@ public final class PlayerArrows {
         }
     }
 
-    private static void draw(Matrix3x2f pose,int style,float size,int color,int alpha,
+    static void draw(Matrix3x2f pose,int style,float size,int color,int alpha,
                              double angle,double roll,double pitch,boolean preview,long now) {
         if (alpha<=0) return;
         int radius=ArrowPanel.Param.GLOW_RADIUS.value, exposure=ArrowPanel.Param.EXPOSURE.value;

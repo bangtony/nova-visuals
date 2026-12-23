@@ -29,6 +29,7 @@ final class HomePage {
         static final RenderPipeline CARDS=RenderPipeline.builder()
                 .withLocation(Identifier.fromNamespaceAndPath("nova_visuals","pipeline/home"))
                 .withVertexShader(SHADER).withFragmentShader(SHADER)
+                .withShaderDefine("SHEET_W",Menu.LAYER_W).withShaderDefine("SHEET_H",Menu.LAYER_H)
                 .withBindGroupLayout(BindGroupLayouts.PROJECTION)
                 .withBindGroupLayout(BindGroupLayouts.DYNAMIC_TRANSFORMS)
                 .withBindGroupLayout(BindGroupLayouts.SAMPLER0)
@@ -108,6 +109,8 @@ final class HomePage {
             MIDDLE=new Digits(0,1442,32,56,43,true,false),SMALL=new Digits(430,1442,22,56,29,false,false),
             COUNT=new Digits(730,1442,20,56,25,false,true),DAY=new Digits(1000,1442,20,56,25,true,false);
     static final Digits[] ALL_DIGITS={LARGE,CLOCK,MIDDLE,SMALL,COUNT,DAY};
+    /** Beside the icon of the clock and of the graphics card. */
+    private static final int TEXT=86;
     static final int WORD_Y=1504,WORD_H=44,WORD_W=190,UNIT=0,DAYS=1,YOURS=2,CLEAR=3,RAIN=4,STORM=5;
     static final String[] WORDS={"FPS","Day","Your time","Clear","Rain","Storm"};
     static int wordX(int i) { return 8+i*(WORD_W+10); }
@@ -493,12 +496,12 @@ final class HomePage {
         two(clock/1000);
         write(':');
         two(clock%1000*60/1000);
-        digits(CLOCK,p.x+30,p.y+60,false,1,false);
+        digits(CLOCK,p.x+TEXT,p.y+60,false,1,false);
         if (world.real) {
-            word(DAYS,p.x+30,p.y+112,1);
+            word(DAYS,p.x+TEXT+2,p.y+112,1);
             write(Math.round(day.value(now)));
-            digits(DAY,p.x+84,p.y+112,false,1,false);
-        } else word(YOURS,p.x+30,p.y+112,1);
+            digits(DAY,p.x+TEXT+56,p.y+112,false,1,false);
+        } else word(YOURS,p.x+TEXT+2,p.y+112,1);
         // One word leaves before the next one comes.
         double wet=Math.clamp(6*rain-3,-1.,1.),storm=Math.clamp(6*thunder-3,-1.,1.);
         word(CLEAR,p.x+p.w-76,p.y+46,-wet);
@@ -512,8 +515,9 @@ final class HomePage {
         graph(p,now,ms);
         words(p.x,p.y,p.w,140);
         write(Math.round(fps.value(now)));
-        double wide=digits(LARGE,p.x+28,p.y+62,false,fps.swell(now),true);
-        word(UNIT,p.x+28+wide+12,p.y+73,1);
+        digits(LARGE,p.x+TEXT-2,p.y+60,false,fps.swell(now),true);
+        // Below the number, as the day is below the time. So there is room for four digits.
+        word(UNIT,p.x+TEXT+2,p.y+112,1);
         if (!gpu.empty()) {
             long part=Math.round(gpu.value(now));
             write(part/100);
@@ -615,14 +619,15 @@ final class HomePage {
     }
 
     // ---- The icons ----
-    private static final int SETS=4;
-    private final IconStage.Clock[] clocks={new IconStage.Clock(.35),new IconStage.Clock(.45),new IconStage.Clock(.5),new IconStage.Clock(.6)};
+    private static final int SETS=5;
+    private final IconStage.Clock[] clocks={new IconStage.Clock(.35),new IconStage.Clock(.45),new IconStage.Clock(.5),new IconStage.Clock(.6),new IconStage.Clock(.55)};
     // For the dark theme and then for the light one.
     private final IconLayer.Icon[][] sets=new IconLayer.Icon[2*SETS][];
     private final long[] keys=new long[2*SETS];
     private static IconLayer.Icon icon(MenuIcon symbol,double x,double y,float size,int ink,Place zone) {
         return new IconLayer.Icon(symbol,(float)x,(float)y,size/24,size/24,ink,1,null,zone.x,zone.y,zone.x+zone.w,zone.y+zone.h);
     }
+    private static long state(int rgb) { return 1L<<62|rgb; }
     private static Place heading(int card) { return new Place(CARDS[card].x+20,CARDS[card].y+15,320,60); }
     /** Hands the icons of one theme to the stage. A set is only made anew when a switch or a color has changed. */
     void icons(IconStage stage,Appearance style,double ms,double alpha) {
@@ -651,8 +656,12 @@ final class HomePage {
         int weather=rain<.5?ticks>13000 && ticks<23000?3:0:thunder<.5?1:2;
         if (keys[offset+2]!=weather+1) {
             keys[offset+2]=weather+1;
-            sets[offset+2]=new IconLayer.Icon[]{icon(weather==0?MenuIcon.SUN:weather==1?MenuIcon.RAIN:weather==2?MenuIcon.WEATHER:MenuIcon.NEBULA,
+            sets[offset+2]=new IconLayer.Icon[]{icon(MenuIcon.CLOCK,CARDS[SKY].x+50,CARDS[SKY].y+60,43,0xffffff,CARDS[SKY]),icon(weather==0?MenuIcon.SUN:weather==1?MenuIcon.RAIN:weather==2?MenuIcon.WEATHER:MenuIcon.NEBULA,
                     CARDS[SKY].x+CARDS[SKY].w-46,CARDS[SKY].y+46,36,0xffffff,CARDS[SKY])};
+        }
+        if (keys[offset+4]!=state(on)) {
+            keys[offset+4]=state(on);
+            sets[offset+4]=new IconLayer.Icon[]{icon(MenuIcon.GRAPHICS_CARD,CARDS[SPEED].x+50,CARDS[SPEED].y+61,46,on,CARDS[SPEED])};
         }
         if (sets[offset+3]==null) {
             var next=sets[offset+3]=new IconLayer.Icon[PAGES.length+1];
@@ -676,6 +685,8 @@ final class HomePage {
         }
         enter(SKY,ms,cardHover[SKY]);
         add(stage,2,offset,CARDS[SKY].x,CARDS[SKY].y,CARDS[SKY].w,CARDS[SKY].h);
+        enter(SPEED,ms,0);
+        add(stage,4,offset,CARDS[SPEED].x,CARDS[SPEED].y,CARDS[SPEED].w,140);
         enter(PARTS,ms,0);
         add(stage,3,offset,CARDS[PARTS].x,CARDS[PARTS].y,CARDS[PARTS].w,76);
         cardX=shiftX;

@@ -15,7 +15,10 @@ enum MenuIcon {
     MUSIC, COVER, BARS, VIDEO, LINK, UNLINK,
     ERASER, BUCKET, UNDO, REDO,
     FULLBRIGHT, MOTION_BLUR, TARGET_ESP, ZOOM, FREELOOK, FAKE_PLAYER,
-    SPAWNER, BEACON, MACE, ENCHANT;
+    SPAWNER, BEACON, MACE, ENCHANT, BLOCKED, GEM, GRAPHICS_CARD,
+    HOURGLASS, CHUNKS, ANGLE, HIGHLIGHT, CUBE, ARC, HITBOX, TNT, HELPER,
+    COMMAND, HAMMER, HEAL, COIN, CART, COMBO, RADIUS, LOCK, REPORT, REGION,
+    RISE, DROP, GLIDE, BOW, TRIDENT, MOB, THROW;
 
     private volatile Sketch sketch;
     /** The parts of the symbol. IconMotion moves them in this order. */
@@ -1056,41 +1059,44 @@ enum MenuIcon {
                 g.drawLine(17.1,7.3,22.1,7.3);
             }
             case SPAWNER -> {
-                // Cage bars + inner flame diamond
-                g.drawRoundRect(4,4,16,16,2.5);
+                // The cage, its bars and what turns inside.
+                g.drawRoundRect(3,3,18,18,2.6);
                 g.part();
-                g.drawLine(9.3,4,9.3,20);
-                g.drawLine(14.7,4,14.7,20);
-                g.drawLine(4,12,20,12);
+                for (double at:new double[]{9,15}) {
+                    g.drawLine(at,3,at,5.8);
+                    g.drawLine(at,18.2,at,21);
+                    g.drawLine(3,at,5.8,at);
+                    g.drawLine(18.2,at,21,at);
+                }
                 g.part();
-                g.moveTo(12,8.2);
-                g.lineTo(15.2,12);
-                g.lineTo(12,15.8);
-                g.lineTo(8.8,12);
+                g.moveTo(12,8);
+                g.lineTo(16,12);
+                g.lineTo(12,16);
+                g.lineTo(8,12);
                 g.closePath();
             }
             case BEACON -> {
-                // Pyramid base + crystal + rising light beam
-                g.moveTo(3,20.5); g.lineTo(6.5,14.5); g.lineTo(17.5,14.5); g.lineTo(21,20.5); g.closePath();
+                // The block of glass with its core, and the light above it.
+                g.drawRoundRect(4.4,9.4,15.2,12.6,2.2);
                 g.part();
-                g.drawRoundRect(8.5,8.5,7,6,1.2);
+                g.drawRoundRect(9.2,13.4,5.6,5,1);
                 g.part();
-                g.drawLine(12,2.5,12,8.5);
-                g.drawLine(7.5,5,9.5,7);
-                g.drawLine(16.5,5,14.5,7);
+                g.drawLine(12,1.6,12,6.4);
+                g.part();
+                g.drawLine(7.4,4,7.4,6.4);
+                g.drawLine(16.6,4,16.6,6.4);
             }
             case MACE -> {
-                // Diagonal heavy mace head + handle + impact arc
-                g.drawLine(4.5,19.5,12.5,11.5);
-                g.part();
-                g.moveTo(10.5,9.5);
-                g.lineTo(15,4.2);
-                g.lineTo(19.8,9);
-                g.lineTo(14.5,13.5);
+                // The handle with its knob, then the heavy head with a band around it.
+                g.drawLine(3.4,20.6,11.7,12.3);
+                g.drawLine(2.2,18.2,5.8,21.8);
+                g.moveTo(15.4,2.6);
+                g.lineTo(21.4,8.6);
+                g.lineTo(15.4,14.6);
+                g.lineTo(9.4,8.6);
                 g.closePath();
                 g.part();
-                g.drawLine(6.2,11.2,8.2,13.2);
-                g.drawLine(10.8,15.8,12.8,17.8);
+                g.drawLine(12.4,5.6,18.4,11.6);
             }
             case ENCHANT -> {
                 // Open book + floating sparkle star
@@ -1105,6 +1111,375 @@ enum MenuIcon {
                 g.part();
                 g.drawLine(12,2.2,12,5.6);
                 g.drawLine(10.3,3.9,13.7,3.9);
+            }
+            case HOURGLASS -> {
+                g.drawLine(5,2.5,19,2.5);
+                g.drawLine(5,21.5,19,21.5);
+                g.moveTo(6.8,2.5);
+                g.lineTo(6.8,6);
+                g.quadTo(6.8,8,10.6,12);
+                g.quadTo(6.8,16,6.8,18);
+                g.lineTo(6.8,21.5);
+                g.moveTo(17.2,2.5);
+                g.lineTo(17.2,6);
+                g.quadTo(17.2,8,13.4,12);
+                g.quadTo(17.2,16,17.2,18);
+                g.lineTo(17.2,21.5);
+                g.part();
+                // The sand.
+                g.drawLine(9.6,18.2,14.4,18.2);
+            }
+            case CHUNKS -> {
+                // Three tiles of land, one above the other.
+                for (double y:new double[]{6.8,12,17.2}) {
+                    if (y>7) g.part();
+                    g.moveTo(y<7?12:3,y<7?1.8:y);
+                    if (y<7) {
+                        g.lineTo(21,6.8);
+                        g.lineTo(12,11.8);
+                        g.lineTo(3,6.8);
+                        g.closePath();
+                    } else {
+                        g.lineTo(12,y+5);
+                        g.lineTo(21,y);
+                    }
+                }
+            }
+            case RISE, DROP -> {
+                // A tile of land and the way it takes.
+                double y=this==RISE?0:-11.6;
+                g.moveTo(12,12.6+y);
+                g.lineTo(21,17.2+y);
+                g.lineTo(12,21.8+y);
+                g.lineTo(3,17.2+y);
+                g.closePath();
+                g.part();
+                if (this==RISE) {
+                    g.drawLine(12,9.4,12,2);
+                    g.moveTo(8.4,5.4);
+                    g.lineTo(12,1.8);
+                    g.lineTo(15.6,5.4);
+                } else {
+                    g.drawLine(12,14.4,12,21.8);
+                    g.moveTo(8.4,18.4);
+                    g.lineTo(12,22);
+                    g.lineTo(15.6,18.4);
+                }
+            }
+            case GLIDE -> {
+                g.moveTo(14.4,7.4);
+                g.lineTo(22,12);
+                g.lineTo(14.4,16.6);
+                g.lineTo(6.8,12);
+                g.closePath();
+                g.part();
+                g.drawLine(1.6,8.4,7.4,8.4);
+                g.drawLine(1,12,3.6,12);
+                g.drawLine(1.6,15.6,7.4,15.6);
+            }
+            case BOW -> {
+                g.moveTo(4.6,2.8);
+                g.curveTo(15,2.6,21.4,9,21.2,19.4);
+                g.part();
+                g.moveTo(4.6,2.8);
+                g.lineTo(9.4,14.6);
+                g.lineTo(21.2,19.4);
+                g.part();
+                g.drawLine(3,21,18.2,5.8);
+                g.moveTo(13.6,5.2);
+                g.lineTo(18.8,5.2);
+                g.lineTo(18.8,10.4);
+            }
+            case TRIDENT -> {
+                g.drawLine(3,21,18.6,5.4);
+                g.moveTo(8.6,8);
+                g.quadTo(8.8,15.2,16,15.4);
+                g.moveTo(8.6,8);
+                g.lineTo(12.4,4.2);
+                g.moveTo(16,15.4);
+                g.lineTo(19.8,11.6);
+                g.moveTo(15,5);
+                g.lineTo(20.4,3.6);
+                g.lineTo(19,9);
+            }
+            case MOB -> {
+                g.drawRoundRect(3,3.4,18,17.2,3.2);
+                g.part();
+                g.fillOval(6.8,7.8,3.4);
+                g.fillOval(13.8,7.8,3.4);
+                g.part();
+                g.moveTo(8.2,17.4);
+                g.lineTo(8.2,15);
+                g.lineTo(12,12.6);
+                g.lineTo(15.8,15);
+                g.lineTo(15.8,17.4);
+            }
+            case THROW -> {
+                g.drawOval(12.2,2.4,9.4,9.4);
+                g.part();
+                g.drawLine(9.6,9,3,15.6);
+                g.drawLine(11.4,13.4,5.4,19.4);
+                g.drawLine(15.6,15,11.4,19.2);
+            }
+            case ANGLE -> {
+                // What the eye takes in.
+                g.moveTo(21.4,3.4);
+                g.lineTo(3,12);
+                g.lineTo(21.4,20.6);
+                g.part();
+                g.moveTo(14.2,6.8);
+                g.quadTo(17.4,12,14.2,17.2);
+                g.part();
+                g.fillOval(18.6,10.4,3.2);
+            }
+            case HIGHLIGHT -> {
+                // A sword with light around it.
+                g.drawLine(6.2,17.8,16.6,7.4);
+                g.drawLine(4.2,13.6,10.4,19.8);
+                g.drawLine(3.4,20.6,6.2,17.8);
+                g.part();
+                g.drawLine(12.6,3,11.8,1.4);
+                g.drawLine(17.4,2.6,18.2,1);
+                g.drawLine(21.4,6.6,23,5.8);
+                g.drawLine(21,11.4,22.6,12.2);
+            }
+            case CUBE -> {
+                g.drawRoundRect(2.4,7.6,14,14,2.4);
+                g.part();
+                g.moveTo(3.4,7.8);
+                g.lineTo(8,2.8);
+                g.lineTo(19.6,2.8);
+                g.quadTo(21.4,2.8,21.4,4.6);
+                g.lineTo(21.4,16);
+                g.lineTo(16.4,20.8);
+                g.part();
+                g.drawLine(16,8,21,3.2);
+            }
+            case ARC -> {
+                // The way of an arrow and the place it hits.
+                g.moveTo(1.8,14.4);
+                g.curveTo(5,2.4,13.2,.8,16.4,16.6);
+                g.moveTo(13.2,14);
+                g.lineTo(16.4,17);
+                g.lineTo(19,13.4);
+                g.part();
+                g.moveTo(12.4,14.8);
+                g.curveTo(7.4,16.4,8.6,21.8,16.2,21.8);
+                g.curveTo(23.8,21.8,24.6,16.6,20.4,14.8);
+            }
+            case HITBOX -> {
+                g.drawOval(9.4,4.6,5.2,5.2);
+                g.moveTo(7.8,19.4);
+                g.lineTo(7.8,16);
+                g.quadTo(7.8,12.8,11,12.8);
+                g.lineTo(13,12.8);
+                g.quadTo(16.2,12.8,16.2,16);
+                g.lineTo(16.2,19.4);
+                g.part();
+                for (int i=0;i<4;i++) {
+                    double x=i%2==0?2.4:21.6,y=i<2?2.4:21.6,dx=i%2==0?1:-1,dy=i<2?1:-1;
+                    g.moveTo(x,y+4.6*dy);
+                    g.lineTo(x,y+1.6*dy);
+                    g.quadTo(x,y,x+1.6*dx,y);
+                    g.lineTo(x+4.6*dx,y);
+                }
+            }
+            case TNT -> {
+                g.drawRoundRect(3,8.4,18,13.2,3);
+                g.drawLine(3,12.4,21,12.4);
+                g.drawLine(3,17.6,21,17.6);
+                for (double x:new double[]{9,15}) {
+                    g.drawLine(x,8.4,x,12.4);
+                    g.drawLine(x,17.6,x,21.6);
+                }
+                g.part();
+                g.moveTo(12,8.4);
+                g.quadTo(12,4.8,15.4,4.6);
+                g.part();
+                g.drawLine(18,4.4,20.4,4);
+                g.drawLine(17,2.8,18,1);
+                g.drawLine(17.4,6,19,7);
+            }
+            case HELPER -> {
+                // A magic wand.
+                g.drawLine(3,21,13.4,10.6);
+                g.drawLine(10.8,8,16,13.2);
+                g.part();
+                g.moveTo(18,1.8);
+                g.quadTo(18.4,5.6,22.2,6);
+                g.quadTo(18.4,6.4,18,10.2);
+                g.quadTo(17.6,6.4,13.8,6);
+                g.quadTo(17.6,5.6,18,1.8);
+                g.closePath();
+                g.part();
+                g.drawLine(6.6,3,6.6,6.6);
+                g.drawLine(4.8,4.8,8.4,4.8);
+                g.part();
+                g.drawLine(19.4,15.8,19.4,19.4);
+                g.drawLine(17.6,17.6,21.2,17.6);
+            }
+            case COMMAND -> {
+                g.drawRoundRect(2,3.4,20,17.2,4);
+                g.moveTo(6.4,8.6);
+                g.lineTo(10,12);
+                g.lineTo(6.4,15.4);
+                g.part();
+                g.drawLine(12.6,15.6,17.4,15.6);
+            }
+            case HAMMER -> {
+                g.drawLine(3,21,12.6,11.4);
+                g.moveTo(9.2,7.2);
+                g.lineTo(13,3.4);
+                g.quadTo(14.4,2.2,16,3.2);
+                g.lineTo(18.4,5.2);
+                g.lineTo(18.4,7.4);
+                g.lineTo(21.4,10.2);
+                g.lineTo(17.8,13.8);
+                g.lineTo(15,11);
+                g.lineTo(13,11);
+                g.closePath();
+            }
+            case HEAL -> {
+                g.moveTo(12,21);
+                g.curveTo(4,15.6,1.8,11.8,2,8.4);
+                g.curveTo(2.4,3.2,8.8,1.6,12,6.2);
+                g.curveTo(15.2,1.6,21.6,3.2,22,8.4);
+                g.curveTo(22.2,11.8,20,15.6,12,21);
+                g.closePath();
+                g.part();
+                g.drawLine(12,9,12,14.6);
+                g.drawLine(9.2,11.8,14.8,11.8);
+            }
+            case COIN -> {
+                g.drawOval(2,2,20,20);
+                g.part();
+                g.moveTo(15.4,8.8);
+                g.quadTo(14.4,7.4,12,7.4);
+                g.curveTo(7.8,7.4,8,11.6,12,12);
+                g.curveTo(16.2,12.4,16.2,16.6,12,16.6);
+                g.quadTo(9.6,16.6,8.6,15.2);
+                g.drawLine(12,5.4,12,7.4);
+                g.drawLine(12,16.6,12,18.6);
+            }
+            case CART -> {
+                g.moveTo(2,6);
+                g.lineTo(4.4,15.4);
+                g.quadTo(4.8,16.8,6.2,16.8);
+                g.lineTo(17.8,16.8);
+                g.quadTo(19.2,16.8,19.6,15.4);
+                g.lineTo(22,6);
+                g.part();
+                g.moveTo(6.6,9.6);
+                g.lineTo(9.2,5);
+                g.lineTo(14.8,5);
+                g.lineTo(17.4,9.6);
+                g.closePath();
+                g.part();
+                g.drawOval(5.6,18.2,4,4);
+                g.part();
+                g.drawOval(14.4,18.2,4,4);
+            }
+            case COMBO -> {
+                // Two blows, one after the other.
+                g.moveTo(3.4,12.6);
+                g.lineTo(9.4,3);
+                g.lineTo(9.4,10);
+                g.lineTo(13.4,10);
+                g.lineTo(7.4,19.6);
+                g.lineTo(7.4,12.6);
+                g.closePath();
+                g.part();
+                for (double y:new double[]{8.4,14.2}) {
+                    if (y>9) g.part();
+                    g.moveTo(15.4,y+3);
+                    g.lineTo(18.6,y);
+                    g.lineTo(21.8,y+3);
+                }
+            }
+            case RADIUS -> {
+                g.drawOval(2,2,20,20);
+                g.part();
+                g.fillOval(10.4,10.4,3.2);
+                g.part();
+                g.drawLine(15.6,10,18.6,7.2);
+            }
+            case LOCK -> {
+                g.drawRoundRect(4,10.4,16,11.2,3.6);
+                g.fillOval(10.6,14.4,2.8);
+                g.part();
+                g.moveTo(7.6,10.4);
+                g.lineTo(7.6,7);
+                g.curveTo(7.6,.8,16.4,.8,16.4,7);
+                g.lineTo(16.4,10.4);
+            }
+            case REPORT -> {
+                g.drawLine(4,2.4,4,21.6);
+                g.part();
+                g.moveTo(4,3.6);
+                g.quadTo(8,1.4,12,3.6);
+                g.quadTo(16,5.8,20,3.6);
+                g.lineTo(20,13.6);
+                g.quadTo(16,15.8,12,13.6);
+                g.quadTo(8,11.4,4,13.6);
+            }
+            case REGION -> {
+                g.drawRoundRect(2.6,2.6,18.8,18.8,2.4);
+                g.part();
+                for (int i=0;i<4;i++) {
+                    g.fillOval(1,1,3.2);
+                    g.rotate(Math.PI/2,12,12);
+                }
+                g.part();
+                g.moveTo(12,7);
+                g.lineTo(16.4,8.6);
+                g.quadTo(16.4,14.4,12,16.8);
+                g.quadTo(7.6,14.4,7.6,8.6);
+                g.closePath();
+            }
+            case BLOCKED -> {
+                g.drawOval(2.6,2.6,18.8,18.8);
+                g.part();
+                g.drawLine(5.6,5.6,18.4,18.4);
+            }
+            case GEM -> {
+                g.moveTo(6.8,3.4);
+                g.lineTo(17.2,3.4);
+                g.lineTo(22,9.4);
+                g.lineTo(12,21.2);
+                g.lineTo(2,9.4);
+                g.closePath();
+                g.drawLine(2,9.4,22,9.4);
+                g.part();
+                // The facet in the middle.
+                g.moveTo(12,3.4);
+                g.lineTo(8,9.4);
+                g.lineTo(12,21.2);
+                g.lineTo(16,9.4);
+                g.closePath();
+            }
+            case GRAPHICS_CARD -> {
+                // The metal plate, the board with its cover and the contacts.
+                g.moveTo(.9,2.6);
+                g.lineTo(2.4,2.6);
+                g.lineTo(2.4,21.6);
+                g.moveTo(2.4,4.6);
+                g.lineTo(20.9,4.6);
+                g.quadTo(23.1,4.6,23.1,6.8);
+                g.lineTo(23.1,15.4);
+                g.quadTo(23.1,17.6,20.9,17.6);
+                g.lineTo(2.4,17.6);
+                g.moveTo(6.4,17.6);
+                g.lineTo(6.4,20.6);
+                g.lineTo(14.4,20.6);
+                g.lineTo(14.4,17.6);
+                // Two fans with their blades.
+                for (double x:new double[]{8,17.5}) {
+                    g.part();
+                    g.drawOval(x-3.6,7.5,7.2,7.2);
+                    g.moveTo(x-1.1,9.5);
+                    g.quadTo(x+.7,10.2,x,11.1);
+                    g.quadTo(x-.7,12,x+1.1,12.7);
+                }
             }
         }
     }

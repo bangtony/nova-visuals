@@ -36,17 +36,21 @@ public final class HandLayer {
     private static TextureTarget layer;
     private static GpuTextureView output;
     private static long lastUse;
+    /** Hand Highlight draws the finished layer. */
+    private static boolean light;
     private HandLayer() {}
 
     public static RenderPass begin(CommandEncoder encoder,Supplier<String> name,GpuTextureView color,
             Optional<Vector4fc> clear,GpuTextureView depth,OptionalDouble depthClear) {
         output=null;
-        if (!Hands.pending()) return encoder.createRenderPass(name,color,clear,depth,depthClear);
+        light=Panels.HAND_HIGHLIGHT.enabled;
+        if (!Hands.pending() && !light) return encoder.createRenderPass(name,color,clear,depth,depthClear);
         int w=color.getWidth(0), h=color.getHeight(0);
         // Limit the combined temporary color/depth surfaces to 128 MiB on large displays.
         int limit=RenderSystem.getDevice().getDeviceInfo().limits().maxTextureSize();
         double scale=Math.min(2.0,Math.min((double)limit/Math.max(w,h),Math.sqrt(16777216.0/w/h)));
-        if (scale<=1) return encoder.createRenderPass(name,color,clear,depth,depthClear);
+        if (light) scale=Math.max(1,scale);
+        else if (scale<=1) return encoder.createRenderPass(name,color,clear,depth,depthClear);
         int sw=(int)(w*scale),sh=(int)(h*scale);
         if (layer==null || layer.getColorTextureView().getWidth(0)!=sw || layer.getColorTextureView().getHeight(0)!=sh) {
             release();
@@ -62,6 +66,10 @@ public final class HandLayer {
         if (output==null) return;
         var destination=output;
         output=null;
+        if (light) {
+            Panels.HAND_HIGHLIGHT.finish(layer.getColorTextureView(),destination);
+            return;
+        }
         var transform=RenderSystem.getDynamicUniforms().writeTransform(identity,pixel,zero,identity);
         try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                 ()->"Nova hand antialiasing",destination,Optional.empty())) {

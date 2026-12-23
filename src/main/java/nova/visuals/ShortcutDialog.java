@@ -140,6 +140,14 @@ final class ShortcutDialog {
         return code==SDL_SCANCODE_NUMLOCKCLEAR?"Num Lock":key.text;
     }
 
+    /** The name of one key as it is written on it. The game would say the letter of the current keyboard layout, for which the fonts may have no sign. */
+    static String key(int code) {
+        String name=name(code);
+        if (!name.equals("?")) return name;
+        name=com.mojang.blaze3d.platform.InputConstants.getKey(new net.minecraft.client.input.KeyEvent(code,0,0)).getDisplayName().getString();
+        return name==null || name.isBlank() || Menu.MEDIUM.canDisplayUpTo(name)>=0?"Key "+code:name;
+    }
+
     final LinkedHashSet<Integer> selected=new LinkedHashSet<>();
     private final HashSet<Integer> held=new HashSet<>();
     private boolean replace;

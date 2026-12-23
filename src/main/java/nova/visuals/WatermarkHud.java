@@ -99,11 +99,11 @@ public final class WatermarkHud {
     static int panelWidth() { return width; }
     static float scale(int w,int h) { return EnemyHud.unit(w,h)*size/100f; }
     static float centerX(int w,int h) {
-        float pad=(panelWidth()*.5f+12)*scale(w,h);
+        float pad=(panelWidth()*.5f+HudLinks.margin(HudPiece.WATERMARK,12))*scale(w,h);
         return (float)Math.clamp(x*w,pad,Math.max(pad,w-pad));
     }
     static float centerY(int w,int h) {
-        float pad=(H*.5f+10)*scale(w,h);
+        float pad=(H*.5f+HudLinks.margin(HudPiece.WATERMARK,10))*scale(w,h);
         return (float)Math.clamp(y*h,pad,Math.max(pad,h-pad));
     }
 

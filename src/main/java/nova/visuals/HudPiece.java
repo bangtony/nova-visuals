@@ -39,16 +39,17 @@ abstract class HudPiece {
 
     static final HudPiece MAP=new Card("minimap","Minimap",Widget.MINIMAP),INVENTORY=new Card("inventory","Inventory",Widget.INVENTORY),
             ENEMY=new Card("enemy","Enemy tracker",Widget.ENEMY),WATERMARK=new Card("watermark","Watermark",Widget.WATERMARK),
-            MEDIA=new Card("media","Media Player",Widget.MEDIA),ARMOR=new Stack("armor","Armor info",null),
+            MEDIA=new Card("media","Media Player",Widget.MEDIA),COOLDOWNS=new Card("cooldowns","Cooldowns",Widget.COOLDOWNS),ARMOR=new Stack("armor","Armor info",null),
             /** The first card of the notifications. They come and go, so nothing can hold on to them. */
             TOASTS=new Card("notifications","Notifications",Widget.NOTIFICATIONS);
     /** Without the potions, which can be many. */
-    static final List<HudPiece> FIXED=List.of(MAP,INVENTORY,ARMOR,ENEMY,WATERMARK,MEDIA,TOASTS);
+    static final List<HudPiece> FIXED=List.of(MAP,INVENTORY,ARMOR,ENEMY,WATERMARK,MEDIA,COOLDOWNS,TOASTS);
 
     static HudPiece of(Widget widget) {
         return switch(widget) {
             case WATERMARK -> WATERMARK;
             case MEDIA -> MEDIA;
+            case COOLDOWNS -> COOLDOWNS;
             case NOTIFICATIONS -> TOASTS;
             case MINIMAP -> MAP;
             case INVENTORY -> INVENTORY;
@@ -77,6 +78,7 @@ abstract class HudPiece {
             return switch(widget) {
                 case WATERMARK -> WatermarkHud.enabled;
                 case MEDIA -> MediaHud.present();
+                case COOLDOWNS -> Panels.COOLDOWNS.present();
                 case NOTIFICATIONS -> NotificationsHud.enabled || NotificationsHud.visible();
                 case MINIMAP -> Minimap.enabled;
                 case INVENTORY -> HudSettings.inventory() && InventoryHud.hasItems();
@@ -88,6 +90,7 @@ abstract class HudPiece {
             int size=switch(widget) {
                 case WATERMARK -> WatermarkHud.size;
                 case MEDIA -> MediaHud.size;
+                case COOLDOWNS -> Panels.COOLDOWNS.size.value;
                 case NOTIFICATIONS -> NotificationsHud.values[2];
                 case MINIMAP -> Minimap.size;
                 case INVENTORY -> HudSettings.inventoryScale();
@@ -95,10 +98,10 @@ abstract class HudPiece {
             };
             return unit(w,h)*size/100f;
         }
-        private int body() {
+        private float body() {
             return switch(widget) {
-                case WATERMARK -> WatermarkHud.H;
-                case MEDIA -> MediaHud.panelHeight();
+                case WATERMARK,COOLDOWNS -> WatermarkHud.H;
+                case MEDIA -> MediaHud.exactHeight();
                 case NOTIFICATIONS -> NotificationsHud.CARD_H;
                 case MINIMAP -> Minimap.H;
                 case INVENTORY -> InventoryHud.H;
@@ -110,7 +113,8 @@ abstract class HudPiece {
         @Override float wide(int w,int h) {
             return scale(w,h)*switch(widget) {
                 case WATERMARK -> WatermarkHud.panelWidth();
-                case MEDIA -> MediaHud.panelWidth();
+                case MEDIA -> MediaHud.exactWidth();
+                case COOLDOWNS -> Panels.COOLDOWNS.panelWidth();
                 case NOTIFICATIONS -> NotificationsHud.CARD_W;
                 case MINIMAP -> Minimap.W;
                 case INVENTORY -> InventoryHud.W;
@@ -122,6 +126,7 @@ abstract class HudPiece {
             return switch(widget) {
                 case WATERMARK -> WatermarkHud.centerX(w,h);
                 case MEDIA -> MediaHud.centerX(w,h);
+                case COOLDOWNS -> Panels.COOLDOWNS.centerX(w,h);
                 case NOTIFICATIONS -> NotificationsHud.centerX(w,h);
                 case MINIMAP -> Minimap.centerX(w,h);
                 case INVENTORY -> InventoryHud.centerX(w,h);
@@ -132,6 +137,7 @@ abstract class HudPiece {
             float s=scale(w,h),y=switch(widget) {
                 case WATERMARK -> WatermarkHud.centerY(w,h);
                 case MEDIA -> MediaHud.centerY(w,h);
+                case COOLDOWNS -> Panels.COOLDOWNS.centerY(w,h);
                 case NOTIFICATIONS -> NotificationsHud.centerY(w,h);
                 case MINIMAP -> Minimap.centerY(w,h);
                 case INVENTORY -> InventoryHud.centerY(w,h);
@@ -148,6 +154,7 @@ abstract class HudPiece {
             switch(widget) {
                 case WATERMARK -> WatermarkHud.position(x,y);
                 case MEDIA -> MediaHud.position(x,y,w,h);
+                case COOLDOWNS -> Panels.COOLDOWNS.position(x,y);
                 case NOTIFICATIONS -> NotificationsHud.position(x,y);
                 case MINIMAP -> Minimap.position(x,y);
                 case INVENTORY -> HudSettings.inventoryPosition(x,y);

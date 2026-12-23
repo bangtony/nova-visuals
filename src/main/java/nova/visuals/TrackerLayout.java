@@ -20,6 +20,7 @@ public final class TrackerLayout {
 
     public static TrackerLayout watermark() { return new TrackerLayout(true,Widget.WATERMARK); }
     static TrackerLayout media() { return new TrackerLayout(true,Widget.MEDIA); }
+    static TrackerLayout cooldowns() { return new TrackerLayout(true,Widget.COOLDOWNS); }
     public static TrackerLayout minimap() { return new TrackerLayout(true,Widget.MINIMAP); }
     public TrackerLayout(boolean chat) { this(chat,Widget.ENEMY); }
     public TrackerLayout(boolean chat,boolean inventory) { this(chat,inventory?Widget.INVENTORY:Widget.ENEMY); }
@@ -29,10 +30,10 @@ public final class TrackerLayout {
         panelW=widget==Widget.NOTIFICATIONS?NotificationsHud.CARD_W:widget==Widget.WATERMARK?WatermarkHud.panelWidth():widget==Widget.MINIMAP?Minimap.W:widget==Widget.INVENTORY?InventoryHud.W:EnemyHud.WIDTH;
         tag=widget==Widget.ENEMY?EnemyHud.TAG:0;
     }
-    private int panelWidth() { return widget==Widget.WATERMARK?WatermarkHud.panelWidth():widget==Widget.MEDIA?MediaHud.panelWidth():panelW; }
+    private int panelWidth() { return widget==Widget.COOLDOWNS?Panels.COOLDOWNS.panelWidth():widget==Widget.WATERMARK?WatermarkHud.panelWidth():widget==Widget.MEDIA?MediaHud.panelWidth():panelW; }
     private int panelHeight() {
         return switch(widget) {
-            case WATERMARK -> WatermarkHud.H;
+            case WATERMARK,COOLDOWNS -> WatermarkHud.H;
             case MEDIA -> MediaHud.panelHeight();
             case NOTIFICATIONS -> NotificationsHud.CARD_H;
             case MINIMAP -> Minimap.H;
@@ -41,12 +42,13 @@ public final class TrackerLayout {
         };
     }
     static String title(Widget widget) {
-        return widget==Widget.NOTIFICATIONS?"Notifications":widget==Widget.WATERMARK?"Watermark":widget==Widget.MEDIA?"Media Player":widget==Widget.MINIMAP?"Minimap":widget==Widget.INVENTORY?"Inventory":"Enemy tracker";
+        return widget==Widget.COOLDOWNS?Panels.COOLDOWNS.title:widget==Widget.NOTIFICATIONS?"Notifications":widget==Widget.WATERMARK?"Watermark":widget==Widget.MEDIA?"Media Player":widget==Widget.MINIMAP?"Minimap":widget==Widget.INVENTORY?"Inventory":"Enemy tracker";
     }
     private boolean active() {
         return !chat || switch(widget) {
             case WATERMARK -> WatermarkHud.enabled;
             case MEDIA -> MediaHud.present();
+            case COOLDOWNS -> Panels.COOLDOWNS.present();
             case NOTIFICATIONS -> NotificationsHud.enabled;
             case MINIMAP -> Minimap.enabled;
             case INVENTORY -> HudSettings.inventory() && InventoryHud.hasItems();
@@ -54,10 +56,11 @@ public final class TrackerLayout {
         };
     }
     private int percent() {
-        return widget==Widget.NOTIFICATIONS?NotificationsHud.values[2]:widget==Widget.WATERMARK?WatermarkHud.size:widget==Widget.MEDIA?MediaHud.size:widget==Widget.MINIMAP?Minimap.size:widget==Widget.INVENTORY?HudSettings.inventoryScale():HudSettings.scale();
+        return widget==Widget.COOLDOWNS?Panels.COOLDOWNS.size.value:widget==Widget.NOTIFICATIONS?NotificationsHud.values[2]:widget==Widget.WATERMARK?WatermarkHud.size:widget==Widget.MEDIA?MediaHud.size:widget==Widget.MINIMAP?Minimap.size:widget==Widget.INVENTORY?HudSettings.inventoryScale():HudSettings.scale();
     }
     private void percent(int value) {
-        if (widget==Widget.NOTIFICATIONS) NotificationsHud.set(2,value);
+        if (widget==Widget.COOLDOWNS) Panels.COOLDOWNS.size.set(value);
+        else if (widget==Widget.NOTIFICATIONS) NotificationsHud.set(2,value);
         else if (widget==Widget.WATERMARK) WatermarkHud.size(value);
         else if (widget==Widget.MEDIA) MediaHud.size(value);
         else if (widget==Widget.MINIMAP) Minimap.size(value);
@@ -66,7 +69,8 @@ public final class TrackerLayout {
     }
     /** Where the reset of the editor puts it. */
     private void position(double x,double y) {
-        if (widget==Widget.WATERMARK) WatermarkHud.position(x,y);
+        if (widget==Widget.COOLDOWNS) Panels.COOLDOWNS.position(x,y);
+        else if (widget==Widget.WATERMARK) WatermarkHud.position(x,y);
         else if (widget==Widget.MEDIA) MediaHud.position(x,y,width,height);
         else if (widget==Widget.MINIMAP) Minimap.position(x,y);
         else if (widget==Widget.INVENTORY) HudSettings.inventoryPosition(x,y);
@@ -77,8 +81,8 @@ public final class TrackerLayout {
         return chat?Math.min(0,height-16-panelHeight()*.5f*scale()-17*unit()-centerY()):0;
     }
     private float scale() { return unit()*percent()/100; }
-    private float cx() { return widget==Widget.NOTIFICATIONS?NotificationsHud.centerX(width,height):widget==Widget.WATERMARK?WatermarkHud.centerX(width,height):widget==Widget.MEDIA?MediaHud.centerX(width,height):widget==Widget.MINIMAP?Minimap.centerX(width,height):widget==Widget.INVENTORY?InventoryHud.centerX(width,height):EnemyHud.centerX(width,height); }
-    private float centerY() { return widget==Widget.NOTIFICATIONS?NotificationsHud.centerY(width,height):widget==Widget.WATERMARK?WatermarkHud.centerY(width,height):widget==Widget.MEDIA?MediaHud.centerY(width,height):widget==Widget.MINIMAP?Minimap.centerY(width,height):widget==Widget.INVENTORY?InventoryHud.centerY(width,height):EnemyHud.centerY(width,height); }
+    private float cx() { return widget==Widget.COOLDOWNS?Panels.COOLDOWNS.centerX(width,height):widget==Widget.NOTIFICATIONS?NotificationsHud.centerX(width,height):widget==Widget.WATERMARK?WatermarkHud.centerX(width,height):widget==Widget.MEDIA?MediaHud.centerX(width,height):widget==Widget.MINIMAP?Minimap.centerX(width,height):widget==Widget.INVENTORY?InventoryHud.centerX(width,height):EnemyHud.centerX(width,height); }
+    private float centerY() { return widget==Widget.COOLDOWNS?Panels.COOLDOWNS.centerY(width,height):widget==Widget.NOTIFICATIONS?NotificationsHud.centerY(width,height):widget==Widget.WATERMARK?WatermarkHud.centerY(width,height):widget==Widget.MEDIA?MediaHud.centerY(width,height):widget==Widget.MINIMAP?Minimap.centerY(width,height):widget==Widget.INVENTORY?InventoryHud.centerY(width,height):EnemyHud.centerY(width,height); }
     private float cy() { return centerY()+chatOffset(); }
     private float unit() { return widget==Widget.MINIMAP?Minimap.unit(width,height):EnemyHud.unit(width,height); }
     // The frame encloses both the body and the extended Target tab.
@@ -108,6 +112,7 @@ public final class TrackerLayout {
         if (widget!=Widget.ENEMY) {
             EnemyHud.prepareWidgetEditor(chat,title(widget));
             if (widget==Widget.NOTIFICATIONS) NotificationsHud.layout(g);
+            else if (widget==Widget.COOLDOWNS) Panels.COOLDOWNS.draw(g);
             else if (widget==Widget.WATERMARK) WatermarkHud.draw(g);
             else if (widget==Widget.MEDIA) MediaHud.draw(g);
             else if (widget==Widget.MINIMAP) Minimap.draw(g);
@@ -270,6 +275,7 @@ public final class TrackerLayout {
         if (moving) HudGuides.cancel();
         HudLinks.free(HudPiece.of(widget).id);
         if (widget==Widget.NOTIFICATIONS) NotificationsHud.home();
+        else if (widget==Widget.COOLDOWNS) position(CooldownHud.DEFAULT_X,CooldownHud.DEFAULT_Y);
         else if (widget==Widget.WATERMARK) position(WatermarkHud.DEFAULT_X,WatermarkHud.DEFAULT_Y);
         else if (widget==Widget.MEDIA) MediaHud.home();
         else if (widget==Widget.MINIMAP) position(0,0);

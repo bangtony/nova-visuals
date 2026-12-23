@@ -5,13 +5,13 @@ import java.util.Properties;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.input.KeyEvent;
-import net.minecraft.world.entity.Entity;
 import static org.lwjgl.sdl.SDLScancode.*;
 
 /** Free third-person camera look without rotating the player body. */
 final class Freelook {
     static final String[] OPTIONS={"Toggle mode","Auto F5","Clamp pitch"};
-    static final int HEIGHT=342, OPT_Y=158, KEY_Y=282;
+    static final MenuIcon[] OPT_ICONS={MenuIcon.SWITCH,MenuIcon.PERSON,MenuIcon.EXPAND};
+    static final int STAGE_H=MiniWorld.H, OPT_Y=Menu.STAGE_Y+STAGE_H+66, KEY_Y=OPT_Y+124, HEIGHT=KEY_Y+60;
     static final int OPT=8200, KEY=8210;
 
     static volatile boolean enabled;
@@ -26,12 +26,16 @@ final class Freelook {
     private Freelook() {}
 
     static boolean active() { return enabled && active; }
-    static int optX(int i) { return 148+232*i; }
+
+    /** Every tick. The game does not hear a key that is let go in another window or on a screen. */
+    static void tick(Minecraft game) {
+        if (active && (!enabled || game.player==null || !options[0]
+                && (game.gui.screen()!=null || !game.isWindowActive() || !InputConstants.isKeyDown(keyCode)))) stop(game);
+    }
 
     static String keyLabel() {
         if (listening) return "Press key...";
-        String name=InputConstants.getKey(new KeyEvent(keyCode,0,0)).getDisplayName().getString();
-        return name==null || name.isBlank()?"Left Alt":name;
+        return ShortcutDialog.key(keyCode);
     }
 
     static boolean key(long window,int action,KeyEvent event) {
@@ -82,16 +86,13 @@ final class Freelook {
         savedType=null;
     }
 
-    static boolean turn(Entity entity,double dyaw,double dpitch) {
-        var mc=Minecraft.getInstance();
-        if (mc.player==null || entity!=mc.player) return false;
-        if (active()) {
-            camYaw+=(float)(dyaw*0.15);
-            camPitch+=(float)(dpitch*0.15);
-            if (options[2]) camPitch=Math.clamp(camPitch,-90f,90f);
-            return true;
-        }
-        return false;
+    /** The mouse turns the camera instead of the player. One step of the mouse is as large as in the game. */
+    static boolean turn(double dyaw,double dpitch) {
+        if (!active()) return false;
+        camYaw+=(float)(dyaw*.15);
+        camPitch+=(float)(dpitch*.15);
+        if (options[2]) camPitch=Math.clamp(camPitch,-90f,90f);
+        return true;
     }
 
     static float yaw(float vanillaYaw) {

@@ -63,7 +63,10 @@ final class TrackerDialog {
     int editY() { return sizeY()+EDIT_Y-SIZE_Y; }
     int textureWidth() { return W+columnX(); }
     int textureHeight() { return minimap()?MAP_H:MAX_H; }
-    enum Widget { ENEMY, ARMOR, INVENTORY, POTIONS, SKY, PARTICLES, TRAILS, AURAS, FOG, HANDS, OUTLINE, ARROWS, JUMP_PULSE, MINIMAP, CONSTELLATIONS, SHATTER, PEARL, WATERMARK, TIME_WEATHER, CROSSHAIR, SMOOTH_UI, NOTIFICATIONS, NAMETAG, UI_SOUNDS, WINGS, STUDIO, MEDIA, WIDGETS, FULLBRIGHT, MOTION_BLUR, TARGET_ESP, ZOOM, FREELOOK, FAKE_PLAYER, SPAWNER_ZONE, BEACON_RANGE, MACE_HELPER, ENCHANT_HELPER }
+    enum Widget { ENEMY, ARMOR, INVENTORY, POTIONS, SKY, PARTICLES, TRAILS, AURAS, FOG, HANDS, OUTLINE, ARROWS, JUMP_PULSE, MINIMAP, CONSTELLATIONS, SHATTER, PEARL, WATERMARK, TIME_WEATHER, CROSSHAIR, SMOOTH_UI, NOTIFICATIONS, NAMETAG, UI_SOUNDS, WINGS, STUDIO, MEDIA, WIDGETS, FULLBRIGHT, MOTION_BLUR, TARGET_ESP, ZOOM, FREELOOK, FAKE_PLAYER, SPAWNER_ZONE, BEACON_RANGE, MACE_HELPER, ENCHANT_HELPER,
+        COOLDOWNS, CHUNK_ANIMATOR, CUSTOM_FOV, HAND_HIGHLIGHT, HANDS_3D, PREDICTION, CUSTOM_HITBOX, TNT_TIMER,
+        AUTO_COMMAND, AUTO_FIX, AUTO_HEAL, AUTO_SELL, AUTO_SETHOME, AUTO_SPRINT, CART_FINDER, COORD_DROPPER, HIT_COUNTER,
+        ITEM_RADIUS, KEY_COMMAND, PVP_SAVE, QUICK_REPORT, REGION_HELPER }
     static final int COLOR=40, STARS=41, MODE=42, COLOR_Y=246, MODE_Y=348;
     static final int MAX_H=Math.max(AuroraPanel.HEIGHT,TrailPanel.HEIGHT), AURORA_Y=447, AURORA_SPEED=30, SLOWER=31, FASTER=32, STOP=50;
     static final int PREVIEW=33, EYE_X=626;
@@ -92,9 +95,27 @@ final class TrackerDialog {
     boolean beaconRange() { return widget==Widget.BEACON_RANGE; }
     boolean maceHelper() { return widget==Widget.MACE_HELPER; }
     boolean enchantHelper() { return widget==Widget.ENCHANT_HELPER; }
-    int customColor() { return enchantHelper()?EnchantHelper.custom:beaconRange()?BeaconRange.custom:targetEsp()?TargetEsp.custom:crosshair()?CrosshairHud.custom:arrows()?ArrowPanel.custom:pearl()?PearlHelper.custom:BlockOutline.custom; }
+    /** The parts of this window. Null when it draws itself. */
+    Panel panel() { return Panels.of(widget); }
+    /** The small world on the stage of this window. Null without one. */
+    MiniWorld.Scene scene() {
+        return switch(widget) {
+            case FULLBRIGHT -> MiniWorld.Scene.LIGHT;
+            case MOTION_BLUR -> MiniWorld.Scene.BLUR;
+            case ZOOM -> MiniWorld.Scene.ZOOM;
+            case FREELOOK -> MiniWorld.Scene.FREELOOK;
+            case FAKE_PLAYER -> MiniWorld.Scene.PLAYER;
+            case SPAWNER_ZONE -> MiniWorld.Scene.SPAWNER;
+            case BEACON_RANGE -> MiniWorld.Scene.BEACON;
+            case MACE_HELPER -> MiniWorld.Scene.FALL;
+            default -> panel()==null?null:panel().scene();
+        };
+    }
+    private Panel.Tint tint() { return panel()==null?null:panel().tint(); }
+    int customColor() { return tint()!=null?tint().custom:enchantHelper()?EnchantHelper.custom:beaconRange()?BeaconRange.custom:targetEsp()?TargetEsp.custom:crosshair()?CrosshairHud.custom:arrows()?ArrowPanel.custom:pearl()?PearlHelper.custom:BlockOutline.custom; }
     void customColor(int value) {
-        if (enchantHelper()) EnchantHelper.custom=value;
+        if (tint()!=null) tint().custom=value;
+        else if (enchantHelper()) EnchantHelper.custom=value;
         else if (beaconRange()) BeaconRange.custom=value;
         else if (targetEsp()) TargetEsp.custom=value;
         else if (crosshair()) CrosshairHud.custom=value;
@@ -114,6 +135,7 @@ final class TrackerDialog {
     final Toggle[] smooth={new Toggle(SmoothUi.hotbar),new Toggle(SmoothUi.chat)};
     final Toggle sounds=new Toggle(UiSounds.enabled);
     final Toggle fullbrightDarkness=new Toggle(Fullbright.noDarkness);
+    final Toggle targetHit=new Toggle(TargetEsp.hitAnimation);
     final Toggle smoothFollow=new Toggle(OutlinePanel.smooth);
     WorldEffect effect() {
         return widget==Widget.SKY?WorldEffect.SKY:widget==Widget.PARTICLES?WorldEffect.PARTICLES:null;
@@ -146,7 +168,7 @@ final class TrackerDialog {
     }
     int foldTop() { return hands()?190:100; }
     int height() { return whole()-fold(); }
-    int whole() { return spawnerZone()?SpawnerZone.HEIGHT:beaconRange()?BeaconRange.HEIGHT:maceHelper()?MaceHelper.HEIGHT:enchantHelper()?EnchantHelper.HEIGHT:fakePlayer()?FakePlayer.HEIGHT:targetEsp()?TargetEsp.HEIGHT:zoomWidget()?Zoom.HEIGHT:freelook()?Freelook.HEIGHT:fullbright()?Fullbright.HEIGHT:motionBlur()?MotionBlur.HEIGHT:studio()?StudioPanel.HEIGHT:wings()?Wings.HEIGHT:widgets()?WidgetsPanel.DIALOG_H:uiSounds()?UiSounds.DIALOG_H:nametag()?NameTagHud.DIALOG_H:notifications()?NotificationsHud.DIALOG_H:smoothUi()?SmoothUi.DIALOG_H:crosshair()?CrosshairHud.height():timeWeather()?TimeWeather.DIALOG_H:watermark()?WatermarkHud.DIALOG_H:media()?MediaHud.DIALOG_H:minimap()?MAP_H:arrows()?ArrowPanel.HEIGHT:outline()?OutlinePanel.HEIGHT:hands()?HandsPanel.height(handsTab):fog()?FogPanel.H:constellations()?Constellations.HEIGHT:shatter()?Shatter.HEIGHT:pearl()?PearlHelper.HEIGHT:jumpPulse()?JumpPulse.HEIGHT:auras()?AuraPanel.HEIGHT:trails()?TrailPanel.HEIGHT:aurora()?AuroraPanel.HEIGHT:effect()!=null?412:potions()?preview.height():widget==Widget.ARMOR?ARMOR_H:H; }
+    int whole() { return panel()!=null?panel().height:spawnerZone()?SpawnerZone.HEIGHT:beaconRange()?BeaconRange.HEIGHT:maceHelper()?MaceHelper.HEIGHT:enchantHelper()?EnchantHelper.HEIGHT:fakePlayer()?FakePlayer.HEIGHT:targetEsp()?TargetEsp.HEIGHT:zoomWidget()?Zoom.HEIGHT:freelook()?Freelook.HEIGHT:fullbright()?Fullbright.HEIGHT:motionBlur()?MotionBlur.HEIGHT:studio()?StudioPanel.HEIGHT:wings()?Wings.HEIGHT:widgets()?WidgetsPanel.DIALOG_H:uiSounds()?UiSounds.DIALOG_H:nametag()?NameTagHud.DIALOG_H:notifications()?NotificationsHud.DIALOG_H:smoothUi()?SmoothUi.DIALOG_H:crosshair()?CrosshairHud.height():timeWeather()?TimeWeather.DIALOG_H:watermark()?WatermarkHud.DIALOG_H:media()?MediaHud.DIALOG_H:minimap()?MAP_H:arrows()?ArrowPanel.HEIGHT:outline()?OutlinePanel.HEIGHT:hands()?HandsPanel.height(handsTab):fog()?FogPanel.H:constellations()?Constellations.HEIGHT:shatter()?Shatter.HEIGHT:pearl()?PearlHelper.HEIGHT:jumpPulse()?JumpPulse.HEIGHT:auras()?AuraPanel.HEIGHT:trails()?TrailPanel.HEIGHT:aurora()?AuroraPanel.HEIGHT:effect()!=null?412:potions()?preview.height():widget==Widget.ARMOR?ARMOR_H:H; }
     int scale() {
         return switch(widget) {
             case ENEMY -> HudSettings.scale();
@@ -157,7 +179,7 @@ final class TrackerDialog {
             case MEDIA -> MediaHud.size;
             case POTIONS -> PotionHud.group.size;
             case SKY, PARTICLES -> effect().speed;
-            case TRAILS, AURAS, JUMP_PULSE, CONSTELLATIONS, SHATTER, PEARL, FOG, HANDS, OUTLINE, ARROWS, TIME_WEATHER, CROSSHAIR, SMOOTH_UI, NOTIFICATIONS, NAMETAG, UI_SOUNDS, WIDGETS, WINGS, STUDIO, FULLBRIGHT, MOTION_BLUR, TARGET_ESP, ZOOM, FREELOOK, FAKE_PLAYER, SPAWNER_ZONE, BEACON_RANGE, MACE_HELPER, ENCHANT_HELPER -> 0;
+            default -> 0;
         };
     }
     private void scale(int value) {
@@ -230,7 +252,7 @@ final class TrackerDialog {
         auroraTab=0;
         handsTab=0;
         auraPage=AuraPanel.page(Auras.style);
-        if (widget==Widget.SKY || playerEffect() || fog() || hands() || watermark() || media() || timeWeather() || crosshair() || smoothUi() || notifications() || nametag() || uiSounds() || widgets() || outline() || arrows() || fullbright() || motionBlur() || targetEsp() || zoomWidget() || freelook() || fakePlayer() || spawnerZone() || beaconRange() || maceHelper() || enchantHelper()) worldRevision++;
+        if (widget==Widget.SKY || playerEffect() || fog() || hands() || watermark() || media() || timeWeather() || crosshair() || smoothUi() || notifications() || nametag() || uiSounds() || widgets() || outline() || arrows() || fullbright() || motionBlur() || targetEsp() || zoomWidget() || freelook() || fakePlayer() || spawnerZone() || beaconRange() || maceHelper() || enchantHelper() || panel()!=null) worldRevision++;
         if (potions()) preview.open();
         position(centerX-width()*.5,center-height()*.5);
         open=waiting=true;
@@ -241,6 +263,7 @@ final class TrackerDialog {
     void hide() {
         finish();
         pad.close();
+        Panel.blur();
         Zoom.listening=false;
         Freelook.listening=false;
         if (previewSky) { previewSky=false; worldRevision++; }
@@ -248,8 +271,13 @@ final class TrackerDialog {
         open=false;
         last=System.nanoTime();
     }
+    private int typed;
     void advance(long now,double mx,double my) {
         if (waiting && open) last=now;
+        if (typed!=Panel.revision) {
+            typed=Panel.revision;
+            if (panel()!=null || zoomWidget() || freelook()) worldRevision++;
+        }
         if (potions()) {
             preview.refresh();
             y=bounds.y(y,height());
@@ -265,6 +293,10 @@ final class TrackerDialog {
             if (fullbrightDarkness.isOn()!=Fullbright.noDarkness) fullbrightDarkness.flip();
             if (fullbrightDarkness.advance((now-last)*1e-9,hover==Fullbright.OPT)) worldRevision++;
         }
+        if (targetEsp()) {
+            if (targetHit.isOn()!=TargetEsp.hitAnimation) targetHit.flip();
+            if (targetHit.advance((now-last)*1e-9,hover==TargetEsp.HIT)) worldRevision++;
+        }
         if (smoothUi()) for (int i=0;i<smooth.length;i++) {
             if (smooth[i].isOn()!=SmoothUi.on(i)) smooth[i].flip();
             if (smooth[i].advance((now-last)*1e-9,hover==SmoothUi.CHIP+i)) worldRevision++;
@@ -277,8 +309,9 @@ final class TrackerDialog {
         pad.hover=hover>=CrosshairPad.ID?hover:-1;
         if (hover>=CrosshairPad.ID) hover=-1;
     }
-    private boolean draggingSlider() { return pressed==Menu.SIZE_CONTROL || pressed==TILT || pressed==MAP_ZOOM || pressed==AURORA_SPEED || AuroraPanel.isTrack(pressed) || TrailPanel.isTrack(pressed) || FogPanel.track(pressed) || OutlinePanel.track(pressed) || ArrowPanel.track(pressed) || HandsPanel.isTrack(pressed) || TimeWeather.isTrack(pressed) || CrosshairHud.isTrack(pressed) || SmoothUi.isTrack(pressed) || NotificationsHud.isTrack(pressed) || NameTagHud.isTrack(pressed) || UiSounds.isTrack(pressed) || WidgetsPanel.isTrack(pressed) || pressed==Fullbright.TRACK || MotionBlur.isTrack(pressed) || TargetEsp.isTrack(pressed) || Zoom.isTrack(pressed) || pressed==FakePlayer.TRACK || SpawnerZone.isTrack(pressed) || pressed==BeaconRange.TRACK || pressed==MaceHelper.TRACK; }
+    private boolean draggingSlider() { return panel()!=null && panel().track(pressed)!=null || pressed==Menu.SIZE_CONTROL || pressed==TILT || pressed==MAP_ZOOM || pressed==AURORA_SPEED || AuroraPanel.isTrack(pressed) || TrailPanel.isTrack(pressed) || FogPanel.track(pressed) || OutlinePanel.track(pressed) || ArrowPanel.track(pressed) || HandsPanel.isTrack(pressed) || TimeWeather.isTrack(pressed) || CrosshairHud.isTrack(pressed) || SmoothUi.isTrack(pressed) || NotificationsHud.isTrack(pressed) || NameTagHud.isTrack(pressed) || UiSounds.isTrack(pressed) || WidgetsPanel.isTrack(pressed) || pressed==Fullbright.TRACK || MotionBlur.isTrack(pressed) || TargetEsp.isTrack(pressed) || Zoom.isTrack(pressed) || pressed==FakePlayer.TRACK || SpawnerZone.isTrack(pressed) || pressed==BeaconRange.TRACK || pressed==MaceHelper.TRACK; }
     int activeSliderY() {
+        if (panel()!=null && panel().track(pressed)!=null) return panel().track(pressed).cy;
         if (SpawnerZone.isTrack(pressed)) return SpawnerZone.rowY(pressed-SpawnerZone.TRACK);
         if (pressed==BeaconRange.TRACK) return BeaconRange.OPACITY_Y;
         if (pressed==MaceHelper.TRACK) return MaceHelper.SIZE_Y;
@@ -316,12 +349,13 @@ final class TrackerDialog {
         if (Math.abs(px-closeX())<31 && Math.abs(py-HEADER/2)<31) return CLOSE;
         if (fog() && Math.abs(px-525)<60 && Math.abs(py-HEADER/2)<25) return TrailPanel.RESET;
         if ((aurora() || fog()) && Math.abs(px-EYE_X)<32 && Math.abs(py-HEADER/2)<28) return PREVIEW;
-        if ((playerEffect() || hands() || watermark() || media() || timeWeather() || crosshair() || smoothUi() || notifications() || nametag() || uiSounds() || widgets() || fullbright() || motionBlur() || targetEsp() || zoomWidget() || freelook() || fakePlayer()) && Math.abs(px-TrailPanel.RESET_X)<60 && Math.abs(py-HEADER/2)<25) return TrailPanel.RESET;
+        if ((playerEffect() || hands() || watermark() || media() || timeWeather() || crosshair() || smoothUi() || notifications() || nametag() || uiSounds() || widgets() || fullbright() || motionBlur() || targetEsp() || zoomWidget() || freelook() || fakePlayer() || spawnerZone() || beaconRange() || maceHelper() || enchantHelper() || panel()!=null) && Math.abs(px-TrailPanel.RESET_X)<60 && Math.abs(py-HEADER/2)<25) return TrailPanel.RESET;
         if (py>=foldTop()) py+=fold();
         px-=columnX();
         if ((arrows() || minimap()) && Math.abs(py-HEADER/2)<=27 && px>=MODE_X && px<MODE_X+2*MODE_W)
             return px<MODE_X+MODE_W?FLAT:VOLUME;
         if (py<HEADER) return MOVE;
+        if (panel()!=null) return panel().hit(px,py);
         if (arrows()) return ArrowPanel.hit(px,py);
         if (outline()) return OutlinePanel.hit(px,py);
         if (hands()) return HandsPanel.hit(handsTab,px,py);
@@ -396,9 +430,13 @@ final class TrackerDialog {
         pressed=hit(mx,my);
         pressId=potions()?preview.key(pressed):null;
         if (pressed==CrosshairPad.MOVE) pressed=MOVE;
+        if ((Panel.focused!=null || Panel.listening!=null) && (panel()==null || !panel().keeps(pressed))) Panel.blur();
         if (pressed>=CrosshairPad.ID) { pad.press(pressed,(mx-padLeft())/padZoom(),(my-padTop())/padZoom(),false); return; }
         if (hands() && pressed==KnifeGallery.ROTATE) { grabX=mx; grabY=my; return; }
-        if (pressed==MOVE) {
+        if (panel()!=null && pressed>=Panel.FIRST) {
+            if (draggingSlider()) drag(mx,my);
+            else if (panel().part(pressed) instanceof Panel.Slider) adjustPanel(pressed,pressed%Panel.ROOM==Panel.Slider.MORE?1:-1);
+        } else if (pressed==MOVE) {
             grabX=mx-x;
             grabY=my-y;
         } else if (pressed==Menu.SMALLER || pressed==Menu.LARGER) {
@@ -501,6 +539,11 @@ final class TrackerDialog {
         if (pressed==MOVE) {
             position(mx-grabX,my-grabY);
             placed=fitted;
+        } else if (panel()!=null && panel().track(pressed)!=null) {
+            if (panel().track(pressed).drag((mx-left())/zoom())) {
+                panel().changed();
+                worldRevision++;
+            }
         } else if (ArrowPanel.track(pressed)) {
             if (ArrowPanel.drag(pressed,(mx-left())/zoom())) worldRevision++;
         } else if (OutlinePanel.track(pressed)) {
@@ -565,6 +608,21 @@ final class TrackerDialog {
             pad.release();
             finish();
             return false;
+        }
+        if (panel()!=null && (pressed>=TrailPanel.RESET || pressed==ACCENT || pressed==COLOR)) {
+            boolean layout=false;
+            if (draggingSlider()) drag(mx,my);
+            else if (hit(mx,my)==pressed) {
+                if (pressed==TrailPanel.RESET) panel().reset();
+                else if (pressed==ACCENT) customColor(-1);
+                else if (pressed==COLOR) { colorStop=0; pickColor=true; }
+                else layout=panel().select(pressed);
+                panel().changed();
+                HudSettings.save();
+                worldRevision++;
+            }
+            finish();
+            return layout;
         }
         if (fakePlayer() && pressed>=TrailPanel.RESET) {
             if (pressed==FakePlayer.TRACK) drag(mx,my);
@@ -646,6 +704,7 @@ final class TrackerDialog {
                 if (pressed==TrailPanel.RESET) { TargetEsp.reset(); HudSettings.save(); }
                 else if (pressed>=TargetEsp.MODE && pressed<TargetEsp.MODE+TargetEsp.MODES.length) { TargetEsp.mode=pressed-TargetEsp.MODE; HudSettings.save(); }
                 else if (pressed>=TargetEsp.TARGET && pressed<TargetEsp.TARGET+TargetEsp.TARGETS.length) { TargetEsp.targetMode=pressed-TargetEsp.TARGET; HudSettings.save(); }
+                else if (pressed==TargetEsp.HIT) { TargetEsp.hitAnimation=!TargetEsp.hitAnimation; HudSettings.save(); }
                 else if (pressed==ACCENT) { TargetEsp.custom=-1; HudSettings.save(); }
                 else if (pressed==STOP) { TargetEsp.custom=-2; HudSettings.save(); }
                 else if (pressed==COLOR) { colorStop=0; pickColor=true; }
@@ -658,7 +717,6 @@ final class TrackerDialog {
             if (SpawnerZone.isTrack(pressed)) drag(mx,my);
             else if (hit(mx,my)==pressed) {
                 if (pressed==TrailPanel.RESET) { SpawnerZone.reset(); HudSettings.save(); }
-                else if (pressed>=SpawnerZone.MODE && pressed<SpawnerZone.MODE+SpawnerZone.MODES.length) { SpawnerZone.mode=pressed-SpawnerZone.MODE; HudSettings.save(); }
                 else if (pressed>=SpawnerZone.OPT && pressed<SpawnerZone.OPT+SpawnerZone.OPTIONS.length) { SpawnerZone.options[pressed-SpawnerZone.OPT]=!SpawnerZone.options[pressed-SpawnerZone.OPT]; HudSettings.save(); }
                 worldRevision++;
             }
@@ -669,7 +727,6 @@ final class TrackerDialog {
             if (pressed==BeaconRange.TRACK) drag(mx,my);
             else if (hit(mx,my)==pressed) {
                 if (pressed==TrailPanel.RESET) { BeaconRange.reset(); HudSettings.save(); }
-                else if (pressed>=BeaconRange.MODE && pressed<BeaconRange.MODE+BeaconRange.MODES.length) { BeaconRange.mode=pressed-BeaconRange.MODE; HudSettings.save(); }
                 else if (pressed>=BeaconRange.OPT && pressed<BeaconRange.OPT+BeaconRange.OPTIONS.length) { BeaconRange.options[pressed-BeaconRange.OPT]=!BeaconRange.options[pressed-BeaconRange.OPT]; HudSettings.save(); }
                 else if (pressed==ACCENT) { BeaconRange.custom=-1; HudSettings.save(); }
                 else if (pressed==COLOR) { colorStop=0; pickColor=true; }
@@ -946,6 +1003,12 @@ final class TrackerDialog {
             HudSettings.save();
         }
     }
+    private void adjustPanel(int id,int direction) {
+        if (!panel().adjust(id,direction)) return;
+        panel().changed();
+        worldRevision++;
+        HudSettings.save();
+    }
     private void adjustFakePlayer(int direction) { if (FakePlayer.adjust(direction)) { worldRevision++; HudSettings.save(); } }
     private void adjustFullbright(int direction) { if (Fullbright.adjust(direction)) { worldRevision++; HudSettings.save(); } }
     private void adjustMotionBlur(int id,int direction) { if (MotionBlur.adjust(id,direction)) { worldRevision++; HudSettings.save(); } }
@@ -996,6 +1059,7 @@ final class TrackerDialog {
     }
     boolean fineStep(int direction) {
         if (!open || pressed!=-1) return false;
+        if (panel()!=null) { adjustPanel(hover,direction); return true; }
         if (minimap() && (hover==MAP_ZOOM || hover==ZOOM_LESS || hover==ZOOM_MORE)) {
             adjustZoom(direction);
             return true;

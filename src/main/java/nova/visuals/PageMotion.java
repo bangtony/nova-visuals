@@ -92,8 +92,9 @@ final class PageMotion {
         return 1-r*r*r*(1+3*t);
     }
 
-    private static int rowDelay(boolean world,int index) {
-        return 36+index*(world?39:76);
+    private static int rowDelay(int page,int index) {
+        // The cards of a long page follow closer, otherwise the last ones take too long.
+        return 36+index*(page==Menu.VISUALS || Menu.rowCount(page)>12?39:76);
     }
 
     /** How long a page has been coming in. After the menu has been opened, that begins a little later. */
@@ -104,13 +105,12 @@ final class PageMotion {
 
     static double rowReadyMs(MenuSearch.Hit hit,boolean opening) {
         int index=hit.page()==Menu.SETTINGS?(hit.cell()<0?4:hit.cell()):Math.min(hit.index(),Menu.rowCount(hit.page())-1);
-        return (opening?OPEN_DELAY:0)+rowDelay(hit.world(),index)+ROW_TIME;
+        return (opening?OPEN_DELAY:0)+rowDelay(hit.page(),index)+ROW_TIME;
     }
 
     static int duration(int page,boolean opening) {
-        boolean world=page==Menu.VISUALS;
         int last=Menu.rowCount(page)-1;
-        return (opening?OPEN_DELAY:0)+Math.max(UNFOLD,rowDelay(world,last)+ROW_TIME);
+        return (opening?OPEN_DELAY:0)+Math.max(UNFOLD,rowDelay(page,last)+ROW_TIME);
     }
 
     static void draw(Painter out,int page,double ms,int direction,boolean opening,Navigation nav) {
@@ -154,7 +154,7 @@ final class PageMotion {
         out.slice(Surface.PAGE,split+skip,bottom-split+15,Menu.LAYER_X,split,1,cardAlpha);
 
         if (page==Menu.SETTINGS) {
-            double local=clock-rowDelay(false,4);
+            double local=clock-rowDelay(page,4);
             if (local>0) {
                 double dy=28*(1-glide(time(local,0,ROW_TIME)));
                 shortcutTop=Math.max(Menu.SHORTCUT_TOP+dy,bottom+18);
@@ -162,10 +162,10 @@ final class PageMotion {
                         shortcutTop,1,fade(time(local,0,180)));
             }
         }
-        double arrival=clock-rowDelay(world,0);
+        double arrival=clock-rowDelay(page,0);
         line(out,Menu.ROW_OFFSET+Menu.ROW_TOP,Menu.ROW_TOP,target-Menu.ROW_TOP,arrival,12);
         for (int i=0;i<Menu.rowCount(page);i++) {
-            double local=clock-rowDelay(world,i);
+            double local=clock-rowDelay(page,i);
             if (local<=0) continue;
             double alpha=fade(time(local,0,158));
             double y=Menu.cellY(i)+12*(1-glide(time(local,0,212)));

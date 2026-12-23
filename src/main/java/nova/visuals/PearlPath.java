@@ -83,7 +83,7 @@ final class PearlPath {
         return Math.abs(n-hit.ticks)<1.5 && n>0?n:hit.ticks;
     }
 
-    private static boolean wet(Level level,BlockPos.MutableBlockPos pos,double x,double y,double z) {
+    static boolean wet(Level level,BlockPos.MutableBlockPos pos,double x,double y,double z) {
         pos.set(x,y,z);
         var fluid=level.getFluidState(pos);
         return fluid.is(FluidTags.WATER) && y<pos.getY()+fluid.getHeight(level,pos);
@@ -140,7 +140,7 @@ final class PearlPath {
         return new Hit(start,java.util.Arrays.copyOf(turns,count),LIMIT,false,x,y,z,0,1,0);
     }
     /** Keeps the closest side of a box that the step crosses: its share of the step and its direction. */
-    private static void meet(double[] boxes,int at,double margin,double x,double y,double z,double vx,double vy,double vz,double[] face) {
+    static void meet(double[] boxes,int at,double margin,double x,double y,double z,double vx,double vy,double vz,double[] face) {
         double in=-1e9,out=1e9;
         int side=0;
         for(int axis=0;axis<3;axis++) {

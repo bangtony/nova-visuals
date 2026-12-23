@@ -4,241 +4,256 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
 import java.nio.ByteBuffer;
-import java.nio.ByteOrder;
+import java.util.Arrays;
 import java.util.Optional;
 import java.util.OptionalDouble;
+import java.util.concurrent.Future;
+import java.util.function.Supplier;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
+import org.joml.Vector4f;
 import org.lwjgl.system.MemoryUtil;
 
 /**
- * Shared single-draw translucent 3D box/outline overlay renderer.
- * World geometry is built on background threads relative to an integer origin
- * and uploaded to one GPU vertex buffer; per-frame rendering only updates the
- * 80-byte view+offset uniform and submits one draw call.
+ * Glassy volumes and floor tiles in the world. Every face is one quad that knows its own size, so the shader draws its
+ * even outline and the light that comes in from it. The world is read in the background, a frame only draws.
  */
 final class ZoneOverlay {
-    static final int FLOATS_PER_VERTEX=7; // x,y,z, r,g,b,a
-    static final int BYTES_PER_VERTEX=FLOATS_PER_VERTEX*Float.BYTES;
-    private static final int DATA_BYTES=80; // mat4 ViewMat + vec4 Offset
-
     private static final Identifier SHADER=Identifier.fromNamespaceAndPath("nova_visuals","core/zone_overlay");
     static final RenderPipeline PIPELINE=RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath("nova_visuals","pipeline/zone_overlay"))
             .withVertexShader(SHADER).withFragmentShader(SHADER)
             .withVertexBinding(0,VertexFormat.builder(0)
                     .addAttribute("Position",GpuFormat.RGB32_FLOAT)
-                    .addAttribute("Color",GpuFormat.RGBA32_FLOAT).build())
+                    .addAttribute("Color",GpuFormat.RGBA8_UNORM)
+                    .addAttribute("Face",GpuFormat.RGBA32_FLOAT)
+                    .addAttribute("Look",GpuFormat.RGBA8_UNORM).build())
             .withBindGroupLayout(BindGroupLayout.builder()
                     .withUniform("Projection",UniformType.UNIFORM_BUFFER)
-                    .withUniform("ZoneData",UniformType.UNIFORM_BUFFER).build())
-            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                    .withUniform("DynamicTransforms",UniformType.UNIFORM_BUFFER).build())
+            .withPrimitiveTopology(PrimitiveTopology.QUADS)
             .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL,false))
             .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
             .withCull(false).build();
 
-    private static final Matrix4f proj=new Matrix4f();
-    private static GpuBuffer projBuf, dataBuf;
-    private static final ByteBuffer projBytes=ByteBuffer.allocateDirect(64).order(ByteOrder.nativeOrder());
-    private static final ByteBuffer dataBytes=ByteBuffer.allocateDirect(DATA_BYTES).order(ByteOrder.nativeOrder());
+    private static final Matrix4f projection=new Matrix4f();
+    private static final Vector4f WHITE=new Vector4f(1,1,1,1);
+    private static final Matrix4f NONE=new Matrix4f();
 
     private ZoneOverlay() {}
 
-    /** Immutable mesh snapshot produced off-thread. */
-    static final class Mesh {
-        final double originX,originY,originZ;
-        final float[] vertices;
-        final int vertexCount;
-        Mesh(double ox,double oy,double oz,float[] vertices,int vertexCount) {
-            this.originX=ox;
-            this.originY=oy;
-            this.originZ=oz;
-            this.vertices=vertices;
-            this.vertexCount=vertexCount;
+    static void projection(Matrix4f matrix) { projection.set(matrix); }
+    /** Of the world that is being drawn. */
+    static Matrix4f projection() { return projection; }
+
+    /** What a face looks like, all from 0 to 1. The outline is as wide as this part of a block, but never thinner than a pixel. */
+    record Look(float fill,float edge,float width,float glow) {
+        private int packed() { return part(fill)|part(edge)<<8|part(width)<<16|part(glow)<<24; }
+        private static int part(float value) { return Math.round(255*Math.clamp(value,0f,1f)); }
+    }
+
+    /** Finished faces relative to a whole block. Nobody changes them again. */
+    record Mesh(int x,int y,int z,int[] data,int quads) {
+        private boolean same(Mesh other) {
+            return other!=null && x==other.x && y==other.y && z==other.z && Arrays.equals(data,other.data);
         }
     }
 
-    /** Growable float buffer for off-thread triangle emission. */
+    /** Collects the faces. Any thread. */
     static final class Builder {
-        private float[] data;
-        private int floats;
+        private static final int VERTEX=9;
+        private int[] data=new int[64*4*VERTEX];
+        private int at;
 
-        Builder(int initialQuads) {
-            data=new float[Math.max(64,initialQuads*6*FLOATS_PER_VERTEX)];
+        private void vertex(float x,float y,float z,int color,float u,float v,float w,float h,int look) {
+            data[at++]=Float.floatToRawIntBits(x);
+            data[at++]=Float.floatToRawIntBits(y);
+            data[at++]=Float.floatToRawIntBits(z);
+            data[at++]=color;
+            data[at++]=Float.floatToRawIntBits(u);
+            data[at++]=Float.floatToRawIntBits(v);
+            data[at++]=Float.floatToRawIntBits(w);
+            data[at++]=Float.floatToRawIntBits(h);
+            data[at++]=look;
+        }
+        private static int color(int rgb,float shown) {
+            return rgb>>16&255|rgb&0xff00|(rgb&255)<<16|Math.round(255*shown)<<24;
         }
 
-        private void ensure(int extraFloats) {
-            if (floats+extraFloats<=data.length) return;
-            int next=Math.max(data.length<<1,floats+extraFloats);
-            float[] copy=new float[next];
-            System.arraycopy(data,0,copy,0,floats);
-            data=copy;
+        void floor(float x0,float y,float z0,float x1,float z1,int rgb,Look look) {
+            room();
+            int color=color(rgb,1),packed=look.packed();
+            float w=x1-x0,h=z1-z0;
+            vertex(x0,y,z0,color,0,0,w,h,packed);
+            vertex(x0,y,z1,color,0,h,w,h,packed);
+            vertex(x1,y,z1,color,w,h,w,h,packed);
+            vertex(x1,y,z0,color,w,0,w,h,packed);
         }
-
-        private void vert(float x,float y,float z,float r,float g,float b,float a) {
-            int i=floats;
-            data[i]=x; data[i+1]=y; data[i+2]=z;
-            data[i+3]=r; data[i+4]=g; data[i+5]=b; data[i+6]=a;
-            floats=i+FLOATS_PER_VERTEX;
+        /** Along x or along z, a piece of a face that begins at the ground. An open one has no upper edge, and it is only shown this much there. */
+        void wall(float x0,float z0,float x1,float z1,float y0,float y1,float ground,int rgb,Look look,float below,float above,boolean open) {
+            room();
+            int low=color(rgb,below),high=color(rgb,above),packed=look.packed();
+            float w=Math.max(x1-x0,z1-z0),from=y0-ground,to=y1-ground,whole=open?1e4f:to;
+            vertex(x0,y0,z0,low,0,from,w,whole,packed);
+            vertex(x0,y1,z0,high,0,to,w,whole,packed);
+            vertex(x1,y1,z1,high,w,to,w,whole,packed);
+            vertex(x1,y0,z1,low,w,from,w,whole,packed);
         }
-
-        void quad(float x0,float y0,float z0,float x1,float y1,float z1,
-                  float x2,float y2,float z2,float x3,float y3,float z3,
-                  int rgb,float alpha) {
-            if (alpha<=0.004f) return;
-            float r=(rgb>>16&255)/255f, g=(rgb>>8&255)/255f, b=(rgb&255)/255f;
-            ensure(6*FLOATS_PER_VERTEX);
-            vert(x0,y0,z0,r,g,b,alpha);
-            vert(x1,y1,z1,r,g,b,alpha);
-            vert(x2,y2,z2,r,g,b,alpha);
-            vert(x0,y0,z0,r,g,b,alpha);
-            vert(x2,y2,z2,r,g,b,alpha);
-            vert(x3,y3,z3,r,g,b,alpha);
+        void box(float x0,float y0,float z0,float x1,float y1,float z1,int rgb,Look look) {
+            floor(x0,y0,z0,x1,z1,rgb,look);
+            floor(x0,y1,z0,x1,z1,rgb,look);
+            wall(x0,z0,x1,z0,y0,y1,y0,rgb,look,1,1,false);
+            wall(x0,z1,x1,z1,y0,y1,y0,rgb,look,1,1,false);
+            wall(x0,z0,x0,z1,y0,y1,y0,rgb,look,1,1,false);
+            wall(x1,z0,x1,z1,y0,y1,y0,rgb,look,1,1,false);
         }
-
-        void filledBox(float x0,float y0,float z0,float x1,float y1,float z1,int rgb,float alpha) {
-            if (alpha<=0.004f) return;
-            // Slight inset prevents z-fighting with coplanar faces.
-            quad(x0,y0,z0, x1,y0,z0, x1,y0,z1, x0,y0,z1, rgb,alpha); // bottom
-            quad(x0,y1,z0, x0,y1,z1, x1,y1,z1, x1,y1,z0, rgb,alpha); // top
-            quad(x0,y0,z0, x0,y1,z0, x1,y1,z0, x1,y0,z0, rgb,alpha); // north
-            quad(x0,y0,z1, x1,y0,z1, x1,y1,z1, x0,y1,z1, rgb,alpha); // south
-            quad(x0,y0,z0, x0,y0,z1, x0,y1,z1, x0,y1,z0, rgb,alpha); // west
-            quad(x1,y0,z0, x1,y1,z0, x1,y1,z1, x1,y0,z1, rgb,alpha); // east
+        /** A round field on the ground around 0 with its outline, and a soft wall of light on the outline. */
+        void ring(float y,float r,float up,float down,int rgb,Look field,Look wall) {
+            final int parts=96;
+            float x0=r,z0=0;
+            int color=color(rgb,1),none=color(rgb,0),packed=field.packed(),high=wall.packed();
+            for (int i=1;i<=parts;i++) {
+                double a=Math.TAU*i/parts;
+                float x1=(float)(r*Math.cos(a)),z1=(float)(r*Math.sin(a));
+                // The place on the face is how far the outline is, so the shader draws a round one.
+                room();
+                vertex(0,y,0,color,r,FAR,2*FAR,2*FAR,packed);
+                vertex(x0,y,z0,color,0,FAR,2*FAR,2*FAR,packed);
+                vertex(x1,y,z1,color,0,FAR,2*FAR,2*FAR,packed);
+                vertex(0,y,0,color,r,FAR,2*FAR,2*FAR,packed);
+                shade(x0,z0,x1,z1,y,y+up,color,none,high);
+                if (down>0) shade(x0,z0,x1,z1,y,y-down,color,none,high);
+                x0=x1;
+                z0=z1;
+            }
         }
-
-        void edgeBeam(float x0,float y0,float z0,float x1,float y1,float z1,float halfW,int rgb,float alpha) {
-            // Axis-aligned thin prism so outlines stay sharp on all GPUs/Vulkan/OpenGL.
-            float ax=Math.min(x0,x1)-halfW, bx=Math.max(x0,x1)+halfW;
-            float ay=Math.min(y0,y1)-halfW, by=Math.max(y0,y1)+halfW;
-            float az=Math.min(z0,z1)-halfW, bz=Math.max(z0,z1)+halfW;
-            filledBox(ax,ay,az,bx,by,bz,rgb,alpha);
+        private static final float FAR=1e3f;
+        /** A piece of a wall that begins at an outline and fades away from it. */
+        private void shade(float x0,float z0,float x1,float z1,float from,float to,int strong,int none,int look) {
+            room();
+            float tall=Math.abs(to-from);
+            vertex(x0,from,z0,strong,FAR,0,2*FAR,2*FAR,look);
+            vertex(x0,to,z0,none,FAR,tall,2*FAR,2*FAR,look);
+            vertex(x1,to,z1,none,FAR,tall,2*FAR,2*FAR,look);
+            vertex(x1,from,z1,strong,FAR,0,2*FAR,2*FAR,look);
         }
-
-        void outlineBox(float x0,float y0,float z0,float x1,float y1,float z1,float halfW,int rgb,float alpha) {
-            if (alpha<=0.004f) return;
-            // Bottom 4
-            edgeBeam(x0,y0,z0, x1,y0,z0, halfW, rgb, alpha);
-            edgeBeam(x0,y0,z1, x1,y0,z1, halfW, rgb, alpha);
-            edgeBeam(x0,y0,z0, x0,y0,z1, halfW, rgb, alpha);
-            edgeBeam(x1,y0,z0, x1,y0,z1, halfW, rgb, alpha);
-            // Top 4
-            edgeBeam(x0,y1,z0, x1,y1,z0, halfW, rgb, alpha);
-            edgeBeam(x0,y1,z1, x1,y1,z1, halfW, rgb, alpha);
-            edgeBeam(x0,y1,z0, x0,y1,z1, halfW, rgb, alpha);
-            edgeBeam(x1,y1,z0, x1,y1,z1, halfW, rgb, alpha);
-            // Vertical 4
-            edgeBeam(x0,y0,z0, x0,y1,z0, halfW, rgb, alpha);
-            edgeBeam(x1,y0,z0, x1,y1,z0, halfW, rgb, alpha);
-            edgeBeam(x0,y0,z1, x0,y1,z1, halfW, rgb, alpha);
-            edgeBeam(x1,y0,z1, x1,y1,z1, halfW, rgb, alpha);
-        }
-
-        Mesh build(double ox,double oy,double oz) {
-            int count=floats/FLOATS_PER_VERTEX;
-            if (count==0) return new Mesh(ox,oy,oz,new float[0],0);
-            float[] trimmed=floats==data.length?data:java.util.Arrays.copyOf(data,floats);
-            return new Mesh(ox,oy,oz,trimmed,count);
-        }
+        private void room() { if (at+4*VERTEX>data.length) data=Arrays.copyOf(data,2*data.length); }
+        Mesh build(int x,int y,int z) { return new Mesh(x,y,z,Arrays.copyOf(data,at),at/(4*VERTEX)); }
     }
 
-    /** Owns one GPU vertex buffer representing a single overlay feature. */
-    static final class Layer implements AutoCloseable {
+    /** The faces of one feature on the graphics card. Main thread. */
+    static final class Layer {
+        // The light of a torch and the beam of a beacon change without a change of their chunk.
+        private static final long CHECK=120_000_000L,AGAIN=1_500_000_000L;
         private final String label;
         private GpuBuffer buffer;
-        private int capacityVerts;
-        private int vertexCount;
-        private double originX,originY,originZ;
+        private Mesh mesh;
+        private Future<Mesh> job;
+        private Object wanted;
+        private long checked,read;
+        private float opacity=1;
 
         Layer(String label) { this.label=label; }
 
-        void upload(Mesh mesh) {
-            if (mesh==null || mesh.vertexCount==0) {
-                vertexCount=0;
-                return;
-            }
-            originX=mesh.originX;
-            originY=mesh.originY;
-            originZ=mesh.originZ;
-            int verts=mesh.vertexCount;
-            long byteSize=(long)verts*BYTES_PER_VERTEX;
+        /** Several times in a second it is worth asking whether something has changed. */
+        boolean due(long now) {
+            if (checked!=0 && now-checked<CHECK) return false;
+            checked=now;
+            return true;
+        }
+        /** Reads the world anew when the key differs, or when the last look was some time ago. */
+        void request(Object key,long now,Supplier<Mesh> reader) {
+            if (job!=null || key.equals(wanted) && now-read<AGAIN) return;
+            wanted=key;
+            read=now;
+            job=Workers.POOL.submit(()->{
+                // A chunk can be replaced while it is being read.
+                for (int attempt=0;attempt<3;attempt++) try { return reader.get(); }
+                catch (RuntimeException again) {}
+                return null;
+            });
+        }
+        private void collect() {
+            if (job==null || !job.isDone()) return;
+            Mesh next=null;
+            try { next=job.get(); }
+            catch (Exception ignored) {}
+            job=null;
+            if (next!=null && !next.same(mesh)) upload(next);
+        }
+        void upload(Mesh next) {
+            mesh=next;
+            if (next.data.length==0) return;
+            long size=4L*next.data.length;
             var device=RenderSystem.getDevice();
-            if (buffer==null || verts>capacityVerts) {
+            if (buffer==null || buffer.size()<size) {
                 if (buffer!=null) buffer.close();
-                capacityVerts=Math.max(verts,capacityVerts*2);
-                buffer=device.createBuffer(()->label,GpuBuffer.USAGE_VERTEX|GpuBuffer.USAGE_COPY_DST,
-                        (long)capacityVerts*BYTES_PER_VERTEX);
+                buffer=device.createBuffer(()->label,GpuBuffer.USAGE_VERTEX|GpuBuffer.USAGE_COPY_DST,Math.max(size*3/2/36*36,4*36*32));
             }
-            ByteBuffer tmp=MemoryUtil.memAlloc((int)byteSize);
+            ByteBuffer bytes=MemoryUtil.memAlloc((int)size);
             try {
-                tmp.asFloatBuffer().put(mesh.vertices,0,verts*FLOATS_PER_VERTEX);
-                tmp.position(0).limit((int)byteSize);
-                device.createCommandEncoder().writeToBuffer(buffer.slice(0,byteSize),tmp);
-            } finally {
-                MemoryUtil.memFree(tmp);
-            }
-            vertexCount=verts;
+                bytes.asIntBuffer().put(next.data);
+                device.createCommandEncoder().writeToBuffer(buffer.slice(0,size),bytes);
+            } finally { MemoryUtil.memFree(bytes); }
         }
 
-        boolean hasGeometry() { return buffer!=null && vertexCount>0; }
-
+        boolean empty() { return mesh==null || mesh.quads==0 || buffer==null; }
+        /** Before the pass begins. */
+        void prepare() { if (!empty()) EffectQuads.prepare(6*mesh.quads); }
+        /** The offset is the one of the block to which the faces belong. */
+        void draw(RenderPass pass,GpuBufferSlice projection,Matrix4f view,Vector3f offset) {
+            if (empty()) return;
+            pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
+            pass.setUniform("Projection",projection);
+            pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(view,opacity==1?WHITE:new Vector4f(1,1,1,opacity),offset,NONE));
+            pass.setVertexBuffer(0,buffer.slice());
+            EffectQuads.draw(pass,6*mesh.quads);
+        }
+        private final Vector3f place=new Vector3f();
         void draw(LevelRenderState state,RenderTarget target) {
-            if (!hasGeometry()) return;
-            ZoneOverlay.draw(state,target,buffer,vertexCount,originX,originY,originZ,label);
+            collect();
+            if (!empty()) draw(state,target,mesh.x,mesh.y,mesh.z,1);
+        }
+        /** The faces around a place that moves, and how much of them is shown. */
+        void draw(LevelRenderState state,RenderTarget target,double x,double y,double z,float shown) {
+            collect();
+            if (empty() || shown<=0 || target.getColorTextureView()==null || target.getDepthTextureView()==null) return;
+            var eye=state.cameraRenderState.pos;
+            place.set((float)(x-eye.x),(float)(y-eye.y),(float)(z-eye.z));
+            opacity=shown;
+            prepare();
+            var written=RenderSystem.getDynamicUniforms().writeTransform(projection).slice(0,64);
+            try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->label,target.getColorTextureView(),Optional.empty(),
+                    target.getDepthTextureView(),OptionalDouble.empty())) {
+                draw(pass,written,RenderSystem.getModelViewMatrixCopy(),place);
+            }
         }
 
-        @Override public void close() {
-            if (buffer!=null) { buffer.close(); buffer=null; }
-            capacityVerts=vertexCount=0;
-        }
-    }
-
-    static void projection(Matrix4f matrix) {
-        if (!SpawnerZone.enabled && !BeaconRange.enabled) return;
-        proj.set(matrix);
-    }
-
-    private static void draw(LevelRenderState state,RenderTarget target,GpuBuffer vbuf,int count,
-                             double ox,double oy,double oz,String label) {
-        var colorView=target.getColorTextureView();
-        var depthView=target.getDepthTextureView();
-        if (colorView==null || depthView==null) return;
-        var compiled=RenderSystem.getCompiledPipelineNullable(PIPELINE);
-        if (compiled==null) return;
-        var device=RenderSystem.getDevice();
-        if (projBuf==null) {
-            projBuf=device.createBuffer(()->"Nova ZoneOverlay proj",GpuBuffer.USAGE_UNIFORM|GpuBuffer.USAGE_COPY_DST,64);
-            dataBuf=device.createBuffer(()->"Nova ZoneOverlay data",GpuBuffer.USAGE_UNIFORM|GpuBuffer.USAGE_COPY_DST,DATA_BYTES);
-        }
-        var view=RenderSystem.getModelViewMatrixCopy();
-        var eye=state.cameraRenderState.pos;
-        projBytes.clear();
-        proj.get(projBytes);
-        projBytes.position(0).limit(64);
-        dataBytes.clear();
-        view.get(dataBytes);
-        dataBytes.position(64);
-        dataBytes.putFloat((float)(ox-eye.x)).putFloat((float)(oy-eye.y)).putFloat((float)(oz-eye.z)).putFloat(0f);
-        dataBytes.position(0).limit(DATA_BYTES);
-        var encoder=device.createCommandEncoder();
-        encoder.writeToBuffer(projBuf.slice(0,64),projBytes);
-        encoder.writeToBuffer(dataBuf.slice(0,DATA_BYTES),dataBytes);
-        try (var pass=encoder.createRenderPass(()->label,colorView,Optional.empty(),depthView,OptionalDouble.empty())) {
-            pass.setPipeline(compiled);
-            pass.setUniform("Projection",projBuf.slice(0,64));
-            pass.setUniform("ZoneData",dataBuf.slice(0,DATA_BYTES));
-            pass.setVertexBuffer(0,vbuf.slice());
-            pass.draw(count,1,0,0);
+        void close() {
+            if (job!=null) job.cancel(false);
+            if (buffer!=null) buffer.close();
+            buffer=null;
+            mesh=null;
+            job=null;
+            wanted=null;
+            checked=0;
         }
     }
 
-    static void close() {
-        if (projBuf!=null) projBuf.close();
-        if (dataBuf!=null) dataBuf.close();
-        projBuf=dataBuf=null;
+    /** The changes of all chunks around a place. */
+    static long revision(int x,int z,int range) {
+        long sum=0;
+        for (int cx=x-range>>4;cx<=x+range>>4;cx++) for (int cz=z-range>>4;cz<=z+range>>4;cz++) sum+=TerrainChanges.revision(cx,cz);
+        return sum;
     }
+    /** What a mesh depends on. The settings are the numbers that change its look. */
+    record Key(ClientLevel level,int x,int y,int z,long revision,int rgb,int settings) {}
 }

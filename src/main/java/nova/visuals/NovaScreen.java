@@ -20,10 +20,11 @@ public final class NovaScreen extends Screen {
     private CloseFade closing;
     // The World switches share their animation state across menu sessions.
     private static final Toggle[] toggles = Menu.toggles();
-    private final Toggle[] combatToggles={new Toggle(HudSettings.enabled()),new Toggle(Constellations.enabled),new Toggle(Shatter.enabled),new Toggle(PearlHelper.enabled),new Toggle(TargetEsp.enabled),new Toggle(FakePlayer.enabled),new Toggle(MaceHelper.enabled)};
-    private final Toggle[] playerToggles={new Toggle(NameTagHud.enabled)};
-    private final Toggle[] firstToggles={new Toggle(BlockOutline.enabled),new Toggle(ArrowPanel.enabled),new Toggle(CrosshairHud.enabled),new Toggle(Zoom.enabled),new Toggle(Freelook.enabled)};
-    private final Toggle[] hudToggles={new Toggle(HudSettings.inventory()),new Toggle(HudSettings.armor()),new Toggle(PotionHud.enabled),new Toggle(Minimap.enabled),new Toggle(WatermarkHud.enabled),new Toggle(SmoothUi.enabled),new Toggle(NotificationsHud.enabled),new Toggle(MediaHud.enabled),new Toggle(EnchantHelper.enabled)};
+    private final Toggle[] combatToggles=Menu.toggles(Menu.COMBAT,new Toggle(HudSettings.enabled()),new Toggle(Constellations.enabled),new Toggle(Shatter.enabled),new Toggle(PearlHelper.enabled),new Toggle(TargetEsp.enabled),new Toggle(FakePlayer.enabled),new Toggle(MaceHelper.enabled));
+    private final Toggle[] playerToggles=Menu.toggles(Menu.PLAYERS,new Toggle(NameTagHud.enabled));
+    private final Toggle[] helperToggles=Menu.toggles(Menu.HELPER);
+    private final Toggle[] firstToggles=Menu.toggles(Menu.FIRST_PERSON,new Toggle(BlockOutline.enabled),new Toggle(ArrowPanel.enabled),new Toggle(CrosshairHud.enabled),new Toggle(Zoom.enabled),new Toggle(Freelook.enabled));
+    private final Toggle[] hudToggles=Menu.toggles(Menu.HUD,new Toggle(HudSettings.inventory()),new Toggle(HudSettings.armor()),new Toggle(PotionHud.enabled),new Toggle(Minimap.enabled),new Toggle(WatermarkHud.enabled),new Toggle(SmoothUi.enabled),new Toggle(NotificationsHud.enabled),new Toggle(MediaHud.enabled),new Toggle(EnchantHelper.enabled));
     private final TrackerDialog tracker=new TrackerDialog();
     /** In the order of Studio.NAMES. */
     private final Toggle[] studioToggles={new Toggle(Trails.enabled),new Toggle(Auras.enabled),new Toggle(JumpPulse.enabled),new Toggle(Wings.enabled),new Toggle(Hands.enabled)};
@@ -158,6 +159,7 @@ public final class NovaScreen extends Screen {
         if (!tracker.visible() && page!=Menu.STUDIO) releasePreviews();
         long frame=System.nanoTime();
         stats.frame(frame,minecraft.getFps());
+        stats.show(page!=Menu.HOME,frame);
         textures.beginFrame(openedAt==0);
         double previousSize=scale.value();
         scale.advance(frame);
@@ -183,7 +185,7 @@ public final class NovaScreen extends Screen {
         // The Equip button switches the knife on as well.
         if (page==Menu.STUDIO && studioToggles[Studio.HANDS].isOn()!=Hands.enabled) studioToggles[Studio.HANDS].flip();
         if (page==Menu.STUDIO) advanceStudio(frame,(mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h,covered || picker.open);
-        Toggle[] switches=page==Menu.FIRST_PERSON?firstToggles:page==Menu.PLAYERS?playerToggles:page==Menu.HUD?hudToggles:page==Menu.COMBAT?combatToggles:toggles;
+        Toggle[] switches=Menu.widgetPage(page)?switches(page):toggles;
         double percent=page==Menu.COMBAT?HudSettings.scale():scale.preview();
         if (page==Menu.VISUALS) refreshSwitches(switches,row(mx,my),frame);
         if (Menu.widgetPage(page)) refreshSwitches(switches,Menu.switchIndex(control),frame);
@@ -397,6 +399,11 @@ public final class NovaScreen extends Screen {
             EffectPreviews.person(g,380,Menu.STAGE_Y+NameTagHud.STAGE_H,(int)Math.round(255*t));
             NameTagHud.preview(g,t);
         }
+        var scene=tracker.scene();
+        if (scene!=null) MiniWorld.preview(g,scene,t,style);
+        if (tracker.panel()!=null) tracker.panel().preview(g,t,style);
+        if (tracker.maceHelper()) MaceHelper.preview(g,t,style);
+        if (tracker.enchantHelper()) EnchantHelper.preview(g,tracker.hover,t);
         if (tracker.outline()) OutlinePanel.previews(g,(int)Math.round(255*t),BlockOutline.custom<0?style.accent():BlockOutline.custom);
         if (tracker.wings()) EffectPreviews.wings(g,tracker.hover-TrailPanel.STYLE,(int)Math.round(255*t),style.light());
         else if ((tracker.playerEffect() && !tracker.studio()) || tracker.targetEsp()) EffectPreviews.submit(g,tracker,textures.trackerTab(),(int)Math.round(255*t),style.light());
@@ -436,6 +443,7 @@ public final class NovaScreen extends Screen {
             case Menu.FIRST_PERSON -> firstToggles;
             case Menu.PLAYERS -> playerToggles;
             case Menu.HUD -> hudToggles;
+            case Menu.HELPER -> helperToggles;
             case Menu.COMBAT -> combatToggles;
             case Menu.STUDIO -> studioToggles;
             default -> toggles;
@@ -626,6 +634,8 @@ public final class NovaScreen extends Screen {
         NotificationsHud.releasePreview();
         NameTagHud.releasePreview();
         MediaHud.releasePreview();
+        MaceHelper.releasePreview();
+        for (int page=0;page<Menu.LINK_COUNT;page++) for (var panel:Panels.on(page)) panel.previewClosed();
         if (!WatermarkHud.enabled) WatermarkHud.resetRender();
     }
 
@@ -860,7 +870,7 @@ public final class NovaScreen extends Screen {
     private void drawPage(GuiGraphicsExtractor graphics,MenuTextures.Palette palette,double ms) {
         var pose=graphics.pose();
         if (ms>=PageMotion.duration(page,opening) && PageMotion.list(page)
-                && !scale.moving() && transition==null) {
+                && !scale.moving() && transition==null && stats.settled()) {
             motion.settled(page);
             var backdrop=TrackerGlass.menu(pose,palette.background.slot.setup());
             if (settled==null || !settled.matches(page,palette,pose,backdrop))
@@ -975,7 +985,7 @@ public final class NovaScreen extends Screen {
                 return true;
             }
         }
-        if (tracker.visible() && (tracker.minimap() || tracker.aurora() || tracker.playerEffect() || tracker.fog() || tracker.outline() || tracker.arrows() || tracker.uiSounds() || tracker.widgets() || tracker.nametag() || tracker.targetEsp() || tracker.zoomWidget() || tracker.fullbright() || tracker.motionBlur() || tracker.fakePlayer())) {
+        if (tracker.visible() && (tracker.minimap() || tracker.aurora() || tracker.playerEffect() || tracker.fog() || tracker.outline() || tracker.arrows() || tracker.uiSounds() || tracker.widgets() || tracker.nametag() || tracker.targetEsp() || tracker.zoomWidget() || tracker.fullbright() || tracker.motionBlur() || tracker.fakePlayer() || tracker.spawnerZone() || tracker.beaconRange() || tracker.maceHelper() || tracker.panel()!=null)) {
             if (!picker.open && vertical!=0) tracker.fineStep(vertical>0?1:-1);
             return true;
         }
@@ -1165,7 +1175,7 @@ public final class NovaScreen extends Screen {
     }
 
     private void applyPickedColor() {
-        if (picker.panelColor() && (tracker.outline() || tracker.arrows() || tracker.pearl() || tracker.crosshair() || tracker.targetEsp() || tracker.beaconRange() || tracker.enchantHelper())) {
+        if (picker.panelColor() && (tracker.outline() || tracker.arrows() || tracker.pearl() || tracker.crosshair() || tracker.targetEsp() || tracker.beaconRange() || tracker.enchantHelper() || tracker.panel()!=null)) {
             int value=picker.rgb==picker.original?picker.originalCustom:picker.rgb;
             if (tracker.customColor()!=value) {
                 tracker.customColor(value);
@@ -1325,7 +1335,7 @@ public final class NovaScreen extends Screen {
                 minecraft.gui.setScreen(new EnemyEditor(this,tracker.widget()));
             } else if (tracker.pickColor) {
                 tracker.pickColor=false;
-                if (tracker.outline() || tracker.arrows() || tracker.crosshair() || tracker.targetEsp() || tracker.beaconRange() || tracker.enchantHelper()) HudSettings.style(style);
+                if (tracker.outline() || tracker.arrows() || tracker.crosshair() || tracker.targetEsp() || tracker.beaconRange() || tracker.enchantHelper() || tracker.panel()!=null) HudSettings.style(style);
                 picker.showFor(tracker,tracker.colorStop);
                 if (page==Menu.STUDIO) picker.over(tracker);
             }
@@ -1349,6 +1359,12 @@ public final class NovaScreen extends Screen {
             pressed=-1;
             return true;
         }
+        if (page==Menu.VISUALS && Menu.gearIndex(pressed)>Menu.BEACON_ROW) {
+            int row=Menu.gearIndex(pressed),action=pressed;
+            pressed=-1;
+            if (action==controlAt((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h)) tracker.show(Panels.on(page)[row-Menu.BEACON_ROW-1].widget);
+            return true;
+        }
         if (page==Menu.HOME) {
             int action=pressed;
             pressed=-1;
@@ -1363,7 +1379,7 @@ public final class NovaScreen extends Screen {
             if (index>=0) switchFeature(page,index);
             else {
                 index=Menu.gearIndex(action);
-                if (index>=0) tracker.show(settings(page)[index]);
+                if (index>=0) tracker.show(settings(page,index));
             }
             return true;
         }
@@ -1377,7 +1393,12 @@ public final class NovaScreen extends Screen {
         var toggle=switches(page)[index];
         toggle.flip();
         boolean on=toggle.isOn();
-        switch(page) {
+        var panels=Panels.on(page);
+        int own=index-(Menu.rowCount(page)-panels.length);
+        if (own>=0) {
+            panels[own].enabled=on;
+            panels[own].switched();
+        } else switch(page) {
             case Menu.FIRST_PERSON -> {
                 switch(index) {
                     case 1 -> ArrowPanel.enabled=on;
@@ -1420,14 +1441,17 @@ public final class NovaScreen extends Screen {
     }
 
     /** The windows behind the gears of a page, in the order of its cards. */
-    private static TrackerDialog.Widget[] settings(int page) {
-        return switch(page) {
+    private static TrackerDialog.Widget settings(int page,int index) {
+        var panels=Panels.on(page);
+        int own=index-(Menu.rowCount(page)-panels.length);
+        if (own>=0) return panels[own].widget;
+        return (switch(page) {
             case Menu.PLAYERS -> new TrackerDialog.Widget[]{TrackerDialog.Widget.NAMETAG};
             case Menu.FIRST_PERSON -> new TrackerDialog.Widget[]{TrackerDialog.Widget.OUTLINE,TrackerDialog.Widget.ARROWS,TrackerDialog.Widget.CROSSHAIR,TrackerDialog.Widget.ZOOM,TrackerDialog.Widget.FREELOOK};
             case Menu.COMBAT -> new TrackerDialog.Widget[]{TrackerDialog.Widget.ENEMY,TrackerDialog.Widget.CONSTELLATIONS,TrackerDialog.Widget.SHATTER,TrackerDialog.Widget.PEARL,TrackerDialog.Widget.TARGET_ESP,TrackerDialog.Widget.FAKE_PLAYER,TrackerDialog.Widget.MACE_HELPER};
             default -> new TrackerDialog.Widget[]{TrackerDialog.Widget.INVENTORY,TrackerDialog.Widget.ARMOR,TrackerDialog.Widget.POTIONS,TrackerDialog.Widget.MINIMAP,
                     TrackerDialog.Widget.WATERMARK,TrackerDialog.Widget.SMOOTH_UI,TrackerDialog.Widget.NOTIFICATIONS,TrackerDialog.Widget.MEDIA,TrackerDialog.Widget.ENCHANT_HELPER};
-        };
+        })[index];
     }
 
     private void select(int next) {
@@ -1458,6 +1482,7 @@ public final class NovaScreen extends Screen {
         textures.invalidateSwitches();
         for (Toggle widget:combatToggles) widget.settle();
         for(var toggle:playerToggles) toggle.settle();
+        for(var toggle:helperToggles) toggle.settle();
         for(var toggle:firstToggles) toggle.settle();
         for(var toggle:studioToggles) toggle.settle();
         for (Toggle widget:hudToggles) widget.settle();
@@ -1508,7 +1533,7 @@ public final class NovaScreen extends Screen {
     }
 
     boolean blocksShortcut(int key) {
-        return closing!=null || search.focused || picker.open && picker.field>=0 && MenuKey.isColorInput(key);
+        return Panel.focused!=null || Panel.listening!=null || closing!=null || search.focused || picker.open && picker.field>=0 && MenuKey.isColorInput(key);
     }
 
     boolean captureShortcut(int key,int action) {
@@ -1538,6 +1563,10 @@ public final class NovaScreen extends Screen {
     @Override public boolean charTyped(CharacterEvent event) {
         if (closing!=null || keyboard.visible()) return true;
         if (typing() && walk.held()) return true;
+        if (Panel.focused!=null) {
+            if (event.isAllowedChatCharacter()) Panel.type(event.codepointAsString());
+            return true;
+        }
         if (search.focused) {
             String value=event.codepointAsString();
             boolean skip=openingSlash && value.equals("/");
@@ -1554,12 +1583,20 @@ public final class NovaScreen extends Screen {
     /** Whether the keys lead the model of the studio and not the player. */
     private boolean leading() { return page==Menu.STUDIO && Studio.pose==Studio.CONTROL; }
     /** Whether the letters go into the menu and not to the player. */
-    private boolean typing() { return search.focused || keyboard.visible() || picker.open && picker.field>=0; }
+    private boolean typing() { return Panel.focused!=null || Panel.listening!=null || search.focused || keyboard.visible() || picker.open && picker.field>=0; }
 
     @Override public boolean keyPressed(KeyEvent key) {
         if (closing!=null) return true;
         if (!typing() && walk.takes(minecraft,key,leading())) return true;
+        if (Panel.focused!=null) {
+            Panel.key(key);
+            return true;
+        }
         if (tracker.visible() && !picker.open && !search.focused) {
+            if (Panel.listening!=null) {
+                Panels.key(0,InputConstants.PRESS,key);
+                return true;
+            }
             if (Zoom.listening) {
                 Zoom.key(minecraft.getWindow().handle(),InputConstants.PRESS,key);
                 tracker.worldRevision++;
@@ -1705,6 +1742,7 @@ public final class NovaScreen extends Screen {
         if (picker.field>=0) focusPicker(-1);
         for (Toggle widget:combatToggles) widget.settle();
         for(var toggle:playerToggles) toggle.settle();
+        for(var toggle:helperToggles) toggle.settle();
         for(var toggle:firstToggles) toggle.settle();
         for(var toggle:studioToggles) toggle.settle();
         for (Toggle widget:hudToggles) widget.settle();

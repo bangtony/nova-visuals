@@ -38,11 +38,11 @@ public final class EnemyHud {
     }
     static float scale(int width,int height) { return unit(width,height)*HudSettings.scale()/100; }
     static float centerX(int width,int height) {
-        float pad=WIDTH*.5f*scale(width,height)+17*unit(width,height);
+        float pad=WIDTH*.5f*scale(width,height)+HudLinks.margin(HudPiece.ENEMY,17)*unit(width,height);
         return (float)Math.clamp(HudSettings.x()*width,pad,width-pad);
     }
     static float centerY(int width,int height) {
-        float s=scale(width,height), pad=HEIGHT*.5f*s+17*unit(width,height);
+        float s=scale(width,height), pad=HEIGHT*.5f*s+HudLinks.margin(HudPiece.ENEMY,17)*unit(width,height);
         return (float)Math.clamp(HudSettings.y()*height,pad+TAG*s,height-pad);
     }
 

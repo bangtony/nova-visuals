@@ -8,11 +8,7 @@ import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
-import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
-import org.joml.Vector4f;
 
 /** Frosted-glass nametag rendered over the player in F5 (third person) and optionally over other players. */
 public final class NameTagHud {
@@ -34,9 +30,7 @@ public final class NameTagHud {
 
     private static final int H=40, MAX_W=420, MAX_SLOTS=8;
 
-    private static final Matrix4f proj=new Matrix4f(), clip=new Matrix4f(), bob=new Matrix4f();
-    private static final Vector4f tmp=new Vector4f();
-    private static boolean hasMatrix;
+    private static final HudSpace.Spot spot=new HudSpace.Spot();
 
     /** Everything that affects the pixels. */
     private record Look(String name,int health,int absorption,boolean light,int accent,boolean showLogo,boolean showHealth) {}
@@ -64,38 +58,21 @@ public final class NameTagHud {
         return chips[1] && !state.isDiscrete;
     }
 
-    public static void projection(Matrix4f matrix) {
-        if (!enabled) return;
-        proj.set(matrix);
-    }
-
-    public static void captureView(LevelRenderState state) {
-        if (!enabled) { hasMatrix=false; return; }
-        // The bobbing alone. It is added while the world is drawn, after the HUD of the same frame.
-        state.cameraRenderState.projectionMatrix.invert(bob).mul(proj);
-        hasMatrix=true;
-    }
-
     public static void render(GuiGraphicsExtractor g,DeltaTracker delta) {
         if (!enabled) {
             if (!tags.isEmpty()) resetRender();
             return;
         }
-        if (!hasMatrix) return;
         var mc=Minecraft.getInstance();
         if (mc.level==null || mc.player==null || mc.gameRenderer.gameRenderState().guiRenderState.isHudHidden
                 || mc.gui.screen() instanceof NovaScreen || mc.gui.screen() instanceof EnemyEditor) return;
 
-        // The camera of this very frame. With the previous one the tag would trail behind the head on every turn.
-        var camera=mc.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
-        if (!camera.initialized) return;
-        clip.set(camera.projectionMatrix).mul(bob).mul(camera.viewRotationMatrix);
-        var cameraPos=camera.pos;
+        int gw=g.guiWidth(), gh=g.guiHeight();
+        if (!HudSpace.begin(gw,gh)) return;
         float partial=delta.getGameTimeDeltaPartialTick(false);
         boolean thirdPerson=!mc.options.getCameraType().isFirstPerson();
         float heightOffset=values[1]*0.01f;
         double maxDistSq=(double)values[2]*values[2];
-        int gw=g.guiWidth(), gh=g.guiHeight();
         float baseScale=EnemyHud.unit(gw,gh)*values[0]/100f;
 
         var style=HudSettings.style();
@@ -115,19 +92,9 @@ public final class NameTagHud {
                         || player.isDiscrete()) continue;
             }
             var pos=player.getPosition(partial);
-            double wx=pos.x, wy=pos.y+player.getBbHeight()+heightOffset, wz=pos.z;
-            double dx=wx-cameraPos.x, dy=wy-cameraPos.y, dz=wz-cameraPos.z;
-            double distSq=dx*dx+dy*dy+dz*dz;
-            if (!self && distSq>maxDistSq) continue;
-
-            tmp.set((float)dx,(float)dy,(float)dz,1f).mul(clip);
-            if (tmp.w<=0.08f) continue;
-            float ndcX=tmp.x/tmp.w, ndcY=tmp.y/tmp.w;
-            if (Math.abs(ndcX)>1.25f || Math.abs(ndcY)>1.25f) continue;
-
-            float sx=(ndcX*0.5f+0.5f)*gw;
-            float sy=(0.5f-ndcY*0.5f)*gh;
-            float dist=(float)Math.sqrt(distSq);
+            boolean seen=HudSpace.at(pos.x,pos.y+player.getBbHeight()+heightOffset,pos.z,1.25f,spot);
+            if (!self && spot.far*spot.far>maxDistSq || !seen) continue;
+            float sx=spot.x, sy=spot.y, dist=(float)spot.far;
             float distScale=self?1f:Math.clamp(4.2f/Math.max(dist,3.5f),0.58f,1.05f);
             float alpha=self?1f:Math.clamp((values[2]-dist)/6f,0f,1f);
             if (alpha<=0.02f) continue;
@@ -219,7 +186,6 @@ public final class NameTagHud {
     }
 
     public static void resetRender() {
-        hasMatrix=false;
         releasePreview();
         for (var tag:tags) tag.picture.release();
         tags.clear();
