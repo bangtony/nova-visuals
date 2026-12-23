@@ -545,10 +545,11 @@ public final class NovaScreen extends Screen {
         var shell=motion.shell();
         pose.translate(shell.x(),shell.y()).scale(shell.zoom(),shell.zoom());
         pose.translate((float)studio.dockX(),(float)(studio.dockY()+16*(1-opacity))).scale((float)studio.dockSize());
-        g.blit(RenderPipelines.GUI_TEXTURED,controls,0,0,0f,0f,Studio.DOCK_W,Studio.DOCK_H,Studio.DOCK_W,Studio.DOCK_H,
-                Studio.DOCK_W,Studio.DOCK_H,alpha<<24|0xffffff);
+        pose.translate(-Studio.PAD,-Studio.PAD);
+        g.blit(RenderPipelines.GUI_TEXTURED,controls,0,0,0f,0f,Studio.ART_W,Studio.ART_H,Studio.ART_W,Studio.ART_H,
+                Studio.ART_W,Studio.ART_H,alpha<<24|0xffffff);
         aim(pose,free);
-        drawIcons(pose,icons.dock,textures.studioIcons(),Studio.DOCK_W,Studio.DOCK_H,alpha);
+        drawIcons(pose,icons.dock,textures.studioIcons(),Studio.ART_W,Studio.ART_H,alpha);
         pose.popMatrix();
     }
 

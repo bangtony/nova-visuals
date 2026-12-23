@@ -590,7 +590,7 @@ public final class MenuTextures implements AutoCloseable {
     private Canvas studioCanvas;
     /** The controls of the studio. Null until painted. */
     Identifier studio(Menu.StudioLook look,Toggle[] switches) {
-        if (studioCanvas==null) studioCanvas=canvas("studio_controls",Studio.DOCK_W,Studio.DOCK_H);
+        if (studioCanvas==null) studioCanvas=canvas("studio_controls",Studio.ART_W,Studio.ART_H);
         // The springs keep moving, so their positions are read here.
         boolean ready=studioCanvas.update(new StudioKey(look,switchRevision),
                 ()->PaintTape.record(()->Menu.paintStudio(studioCanvas.image,switches,look)));

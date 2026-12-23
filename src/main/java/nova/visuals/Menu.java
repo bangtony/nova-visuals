@@ -1753,7 +1753,9 @@ final class Menu {
     record StudioLook(int hover,int open,boolean setup,int pose,boolean spin,Appearance style) {}
     /** The controls of the studio: poses and the camera, then a tile with a switch for every cosmetic. */
     static void paintStudio(BufferedImage image,Toggle[] switches,StudioLook look) {
-        render(image,Studio.DOCK_W,Studio.DOCK_H,look.style,m -> {
+        render(image,Studio.ART_W,Studio.ART_H,look.style,m -> {
+            m.g.translate(Studio.PAD,Studio.PAD);
+            m.g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_PURE);
             int over=look.hover;
             m.segments(0,34,Studio.SEGMENTS_W,Studio.POSE_ENDS,Studio.POSES,null,22,look.pose,over>=Studio.POSE && over<Studio.SPIN?over-Studio.POSE:-1);
             MenuIcon[] icons={MenuIcon.TURNTABLE,MenuIcon.FLIP,MenuIcon.RESET,MenuIcon.SLIDERS};

@@ -104,7 +104,22 @@ final class MediaHud {
     // The card on the screen.
 
     private static Card live,sample;
+    // Only the outermost card draws shoulders against the screen. The player
+    // below it inherits the expanded layout, but keeps the normal glass joint.
     static boolean docked() { return chips[NOTCH] && HudPiece.MEDIA.atTop(); }
+    static boolean inTopStack() {
+        if (!chips[NOTCH]) return false;
+        var piece=HudPiece.MEDIA;
+        while (!piece.atTop()) {
+            var link=HudLinks.of(piece.id);
+            if (link==null || link.now!=HudLinks.Side.BELOW) return false;
+            piece=HudPiece.shown(link.parent);
+            if (piece==null) return false;
+            // Watermarks placed in 0.2.1 kept only their position, without a screen pin.
+            if (piece==HudPiece.WATERMARK && WatermarkHud.y<=WatermarkHud.DEFAULT_Y) return true;
+        }
+        return true;
+    }
     private static final TimedLyrics.Song DEMO=new TimedLyrics.Song(new TimedLyrics.Line[]{
         new TimedLyrics.Line(0,"City lights are fading"),
         new TimedLyrics.Line(2.6,"We follow the moon"),
@@ -137,7 +152,7 @@ final class MediaHud {
             played=now-REST;
         }
         if (track!=null && track.session().playing()) played=now;
-        live.show(track!=null && (chat || docked() || now-played<REST)?track:null);
+        live.show(track!=null && (chat || now-played<REST || inTopStack())?track:null);
         if (screen instanceof NovaScreen || screen instanceof EnemyEditor) return;
         live.advance(anchorY(w,h),chat,h);
         live.advanced=true;
@@ -479,14 +494,15 @@ final class MediaHud {
             // Down from the upper half of the screen, up from the lower one.
             way=screen==0 || cy<screen*.5f?1:-1;
             int grows=screen==0?way:HudLinks.grows(HudPiece.MEDIA.id,way);
-            notch=screen==0?chips[NOTCH]:docked();
-            if (begin || notch || screen!=0 && (HudPiece.MEDIA.pins&(HudPiece.TOP|HudPiece.BOTTOM))!=0) side.set(grows);
+            boolean topLayout=screen==0?chips[NOTCH]:inTopStack();
+            notch=topLayout && (screen==0 || HudPiece.MEDIA.atTop());
+            if (begin || topLayout || screen!=0 && (HudPiece.MEDIA.pins&(HudPiece.TOP|HudPiece.BOTTOM))!=0) side.set(grows);
             side.go(grows,dt,14);
             shown.go(track!=null && ready?1:0,dt,screen==0?40:13);
             // A compact pin still opens its controls in chat. Keep the preview in the selected mode.
-            boolean expanded=notch && !chips[COMPACT];
+            boolean expanded=topLayout && !chips[COMPACT];
             if (expanded) open.set(1);
-            else open.go((screen!=0 || !notch) && unfold && track!=null && shown.at>.5?1:0,dt,13);
+            else open.go((screen!=0 || !topLayout) && unfold && track!=null && shown.at>.5?1:0,dt,13);
             if (!ready) return;
             float e=(float)Math.clamp(open.at,0,1);
             wanted=Math.min((front.text.result()&0xffff)*.95,TEXT_ROOM);

@@ -23,6 +23,8 @@ final class Studio {
     static final int OVER=32;
     static final int TILES=5,TILE_W=146,TILE_H=136,TILE_GAP=12,BUTTON=68,BUTTON_GAP=12;
     static final int DOCK_W=TILES*TILE_W+(TILES-1)*TILE_GAP, BUTTONS=4, SEGMENTS_W=DOCK_W-BUTTONS*(BUTTON+BUTTON_GAP), TILES_Y=BUTTON+14, DOCK_H=TILES_Y+TILE_H;
+    // Leave room for the antialiased outlines at the texture edges, outside the hit boxes.
+    static final int PAD=4, ART_W=DOCK_W+2*PAD, ART_H=DOCK_H+2*PAD;
     private static final int BELOW=26,DOCK_Y=Y+H-BELOW-DOCK_H;
     /** The right ends of the poses. Longer words get more room. */
     static final int[] POSE_ENDS={94,180,256,344,SEGMENTS_W};

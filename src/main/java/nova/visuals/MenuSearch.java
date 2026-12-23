@@ -24,6 +24,7 @@ final class MenuSearch {
 
     private static final Pattern SEPARATORS=Pattern.compile("[\\s_-]+");
     private static final List<Hit> index=buildIndex();
+    private static final String[] names=index.stream().map(hit->normalize(hit.name)).toArray(String[]::new);
     /** More results than this are reached by scrolling. */
     static final int SHOWN=10;
     /** The picture of the list has room for every feature. */
@@ -233,13 +234,15 @@ final class MenuSearch {
         select(-1);
         String key=normalize(query);
         if (key.isEmpty()) { showing=false; return; }
+        String alternate=englishKeys(key,false);
         var matches=new ArrayList<Hit>();
-        for (var hit:index)
-            if (normalize(hit.name).startsWith(key)) matches.add(hit);
-        for (var hit:index)
-            if (!matches.contains(hit) && normalize(hit.name).contains(key)) matches.add(hit);
+        matchNames(matches,key,alternate);
+        // A visually typed Cyrillic а can stand for Latin a instead of the physical F key.
+        if (matches.isEmpty() && key.length()>=2 && key.indexOf('а')>=0)
+            matchNames(matches,englishKeys(key,true),null);
         if (key.length()>=2) for (var hit:index)
-            if (!matches.contains(hit) && hit.keywords.contains(key)) matches.add(hit);
+            if ((hit.keywords.contains(key) || alternate!=null && hit.keywords.contains(alternate)) && !matches.contains(hit))
+                matches.add(hit);
         if (!showing || !matches.equals(results)) {
             entered=now;
             results=matches;
@@ -249,6 +252,32 @@ final class MenuSearch {
         }
         showing=true;
     }
+    private void matchNames(ArrayList<Hit> matches,String key,String alternate) {
+        for (int i=0;i<names.length;i++)
+            if (names[i].startsWith(key) || alternate!=null && names[i].startsWith(alternate)) matches.add(index.get(i));
+        for (int i=0;i<names.length;i++)
+            if ((names[i].contains(key) || alternate!=null && names[i].contains(alternate)) && !matches.contains(index.get(i)))
+                matches.add(index.get(i));
+    }
+    // Physical QWERTY positions on Ukrainian and Russian keyboards. Keep the original
+    // text for native keywords, the caret and selections, even if layouts are mixed.
+    private static String englishKeys(String key,boolean visualA) {
+        StringBuilder result=null;
+        for (int i=0;i<key.length();i++) {
+            char c=key.charAt(i);
+            int at="йцукенгшщзхїфівапролджєячсмитьбю".indexOf(switch (c) {
+                case 'ы' -> 'і';
+                case 'ъ' -> 'ї';
+                case 'э' -> 'є';
+                default -> c;
+            });
+            if (at<0) continue;
+            if (result==null) result=new StringBuilder(key);
+            result.setCharAt(i,visualA && c=='а'?'a':"qwertyuiop[]asdfghjkl;'zxcvbnm,.".charAt(at));
+        }
+        return result==null?null:result.toString();
+    }
+
     private static String normalize(String s) {
         return SEPARATORS.matcher(s.toLowerCase(Locale.ROOT)).replaceAll("");
     }
