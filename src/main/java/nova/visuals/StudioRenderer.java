@@ -253,7 +253,8 @@ public final class StudioRenderer {
             for(int i=0;i<seen.length;i++) seen[i]=looks[i].ground;
             trail.prepare(s,seen);
         }
-        boolean wings=s.shows(Studio.WINGS) && WingRenderer.preparePreview(),knife=s.shows(Studio.HANDS) && Hands.prepare(Hands.style==0);
+        boolean wings=s.shows(Studio.WINGS) && WingRenderer.preparePreview(),knife=s.shows(Studio.HANDS) && Hands.prepare(Hands.style==0),capes=s.shows(Studio.CAPES) && CapeRenderer.logoReady();
+        if(capes) CapeRenderer.tick(seconds);
         if(wings) {
             WingRenderer.tick(seconds,Wings.style);
             for(int i=0;i<halos.length;i++)
@@ -266,13 +267,13 @@ public final class StudioRenderer {
 
         try(var pass=encoder.createRenderPass(()->"Nova studio floor",mirror.getColorTextureView(),TRANSPARENT,
                 mirror.getDepthTextureView(),OptionalDouble.of(0.))) {
-            if(inFloor>0) draw(pass,FLOOR,s,skinView,wings,false,false,trails,aura);
+            if(inFloor>0) draw(pass,FLOOR,s,skinView,wings,false,false,trails,aura,capes);
         }
         try(var pass=encoder.createRenderPass(()->"Nova studio wall",back.getColorTextureView(),TRANSPARENT,
                 back.getDepthTextureView(),OptionalDouble.of(0.))) {
             if(inWall>0) {
-                standing(pass,WALL_FLOOR,s,skinView,wings,trails,aura,inFloor);
-                draw(pass,WALL,s,skinView,wings,false,pulse,trails,aura);
+                standing(pass,WALL_FLOOR,s,skinView,wings,trails,aura,capes,inFloor);
+                draw(pass,WALL,s,skinView,wings,false,pulse,trails,aura,capes);
             }
         }
         try(var pass=encoder.createRenderPass(()->"Nova studio",target.getColorTextureView(),Optional.empty(),
@@ -285,18 +286,18 @@ public final class StudioRenderer {
             pass.setUniform("Mirror",mirror.getColorTextureView(),linear);
             pass.setUniform("Back",back.getColorTextureView(),linear);
             pass.draw(3,1,0,0);
-            draw(pass,FRONT,s,skinView,wings,knife,pulse,trails,aura);
+            draw(pass,FRONT,s,skinView,wings,knife,pulse,trails,aura,capes);
         }
         if(trails) trail.finish();
     }
 
     /** The wall shows the floor as well, and in it once more the player who stands on it. */
     private void standing(RenderPass pass,int index,Studio s,com.mojang.renderpearl.api.textures.GpuTextureView skin,
-                          boolean wings,boolean trails,boolean aura,float share) {
+                          boolean wings,boolean trails,boolean aura,boolean capes,float share) {
         if(share<=0) return;
         int count=stars;
         stars=0;
-        draw(pass,index,s,skin,wings,false,false,trails,aura);
+        draw(pass,index,s,skin,wings,false,false,trails,aura,capes);
         stars=count;
         pass.setPipeline(RenderSystem.getCompiledPipeline(FADE));
         pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(identity,
@@ -338,13 +339,14 @@ public final class StudioRenderer {
     }
 
     private void draw(RenderPass pass,int index,Studio s,com.mojang.renderpearl.api.textures.GpuTextureView skin,
-                      boolean wings,boolean knife,boolean pulse,boolean trails,boolean aura) {
+                      boolean wings,boolean knife,boolean pulse,boolean trails,boolean aura,boolean capes) {
         var look=looks[index];
         var uniforms=RenderSystem.getDynamicUniforms();
         pass.setUniform("Projection",uniforms.writeTransform(look.projection).slice(0,64));
         if(wings && index<halos.length) halos[index].draw(pass);
         avatar(pass,look.player,look.feet,skin);
         if(knife) knife(pass,look.player,look.feet,s.limbs,limbs.m21()>0);
+        if(capes) CapeRenderer.preview(pass,upper(blade,look.player,look.feet,s.limbs),zero,s.walking());
         if(wings) WingRenderer.preview(pass,upper(blade,look.player,look.feet,s.limbs),zero,Wings.style);
         if(stars>0) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(STARS));

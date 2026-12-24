@@ -1260,6 +1260,7 @@ final class Menu {
         else if (dialog.uiSounds()) MenuIcon.SPEAKER.draw(g,50,cy,39,gearColor(false));
         else if (dialog.widgets()) MenuIcon.HUD.draw(g,50,cy,39,gearColor(false));
         else if (dialog.wings()) MenuIcon.WINGS.draw(g,50,cy,39,gearColor(false));
+        else if (dialog.capes()) MenuIcon.WINGS.draw(g,50,cy,39,gearColor(false));
         else if (dialog.studio()) MenuIcon.STUDIO.draw(g,50,cy,39,gearColor(false));
         else if (dialog.nametag()) MenuIcon.NAMETAG.draw(g,50,cy,39,gearColor(false));
         else if (dialog.notifications()) MenuIcon.BELL.draw(g,50,cy,39,gearColor(false));
@@ -1287,7 +1288,7 @@ final class Menu {
         else if (dialog.maceHelper()) MenuIcon.MACE.draw(g,50,cy,39,gearColor(false));
         else if (dialog.enchantHelper()) MenuIcon.ENCHANT.draw(g,50,cy,39,gearColor(false));
         else navIcon(SETTINGS,50,cy,38,gearColor(false));
-        label(dialog.panel()!=null?dialog.panel().title:dialog.spawnerZone()?"Spawner Zone":dialog.beaconRange()?"Beacon Range":dialog.maceHelper()?"Mace Helper":dialog.enchantHelper()?"Enchants":dialog.fakePlayer()?"Fake Player":dialog.fullbright()?"Fullbright":dialog.motionBlur()?"Motion Blur":dialog.targetEsp()?"Target ESP":dialog.zoomWidget()?"Zoom":dialog.freelook()?"Freelook":dialog.widgets()?"Widgets":dialog.uiSounds()?"UI sounds":dialog.wings()?"Wings":dialog.studio()?"Studio":dialog.nametag()?"NameTag":dialog.notifications()?"Notifications":dialog.smoothUi()?"Smooth UI":dialog.crosshair()?"Crosshair":dialog.timeWeather()?"Time & Weather":dialog.watermark()?"Watermark":dialog.media()?"Media Player":dialog.arrows()?"Player Arrows":dialog.outline()?"Block Outline":dialog.hands()?"Hands":dialog.fog()?"Fog":dialog.jumpPulse()?"Jump Pulse":dialog.constellations()?"Constellations":dialog.shatter()?"Shatter":dialog.pearl()?"Pearl Helper":dialog.auras()?"Auras":dialog.trails()?"Trails":dialog.effect()!=null?dialog.effect().title:widget==TrackerDialog.Widget.ENEMY?combatName(0):hudName(widget==TrackerDialog.Widget.MINIMAP?3:dialog.potions()?2:single?1:0),85,cy,33,SEMIBOLD,text);
+        label(dialog.panel()!=null?dialog.panel().title:dialog.spawnerZone()?"Spawner Zone":dialog.beaconRange()?"Beacon Range":dialog.maceHelper()?"Mace Helper":dialog.enchantHelper()?"Enchants":dialog.fakePlayer()?"Fake Player":dialog.fullbright()?"Fullbright":dialog.motionBlur()?"Motion Blur":dialog.targetEsp()?"Target ESP":dialog.zoomWidget()?"Zoom":dialog.freelook()?"Freelook":dialog.widgets()?"Widgets":dialog.uiSounds()?"UI sounds":dialog.wings()?"Wings":dialog.capes()?"Capes":dialog.studio()?"Studio":dialog.nametag()?"NameTag":dialog.notifications()?"Notifications":dialog.smoothUi()?"Smooth UI":dialog.crosshair()?"Crosshair":dialog.timeWeather()?"Time & Weather":dialog.watermark()?"Watermark":dialog.media()?"Media Player":dialog.arrows()?"Player Arrows":dialog.outline()?"Block Outline":dialog.hands()?"Hands":dialog.fog()?"Fog":dialog.jumpPulse()?"Jump Pulse":dialog.constellations()?"Constellations":dialog.shatter()?"Shatter":dialog.pearl()?"Pearl Helper":dialog.auras()?"Auras":dialog.trails()?"Trails":dialog.effect()!=null?dialog.effect().title:widget==TrackerDialog.Widget.ENEMY?combatName(0):hudName(widget==TrackerDialog.Widget.MINIMAP?3:dialog.potions()?2:single?1:0),85,cy,33,SEMIBOLD,text);
         // The longest title reaches the middle.
         int grip=dialog.timeWeather()?w/2+58:w/2;
         if (dialog.panel()!=null) grip=Math.max(grip,85+g.getFontMetrics(SEMIBOLD.deriveFont(33f)).stringWidth(dialog.panel().title)+52);
@@ -1344,6 +1345,7 @@ final class Menu {
         if (dialog.jumpPulse() || dialog.constellations() || dialog.shatter()) { effectControls(hover,dialog.jumpPulse(),dialog.constellations(),dialog.shatter()); return; }
         if (dialog.pearl()) { pearlControls(dialog); return; }
         if (dialog.wings()) { wingControls(dialog.hover); return; }
+        if (dialog.capes()) { capeControls(dialog.hover); return; }
         if (dialog.studio()) { studioControls(dialog.hover); return; }
         if (dialog.trails()) { trailControls(hover); return; }
         if (dialog.effect()!=null) { worldControls(dialog); return; }
@@ -2472,6 +2474,130 @@ final class Menu {
             var p=PearlHelper.PARAMS[i];
             parameterSlider(p.label,p.display(),p.value,p.min,p.max,PearlHelper.rowY(i),hover-TrailPanel.TRACK-i,hot,accent);
         }
+    }
+
+    private void capeControls(int hover) {
+        int accent=style.visibleAccent();
+        effectReset(hover,hotTile(),tile());
+        for (int i=0;i<Capes.STYLES.length;i++)
+            capeTile(i,i==Capes.style,hover==TrailPanel.STYLE+i);
+        var ready=Capes.PALETTES[Capes.palette];
+        colorChoices(Capes.MODE_Y,Capes.MODES,Capes.mode,hover-TrailPanel.MODE,
+                new int[]{ready[1],ready[2]},new int[]{style.accent()&0xffffff},
+                new int[]{Capes.color(0),Capes.color(1)},new int[]{WHEEL});
+        int cy=Capes.COLORS;
+        if (Capes.mode==Capes.CUSTOM) colorStops(cy,hover,Capes.STOPS,Capes.color(0),Capes.color(1));
+        else if (Capes.mode==Capes.PALETTE) {
+            for (int i=0;i<Capes.PALETTES.length;i++) {
+                var colors=Capes.PALETTES[i];
+                paletteChip(i,cy,i==Capes.palette,hover==Capes.PALETTE_ID+i,new float[]{0,.5f,1},
+                        Capes.chip(colors[0]),Capes.chip(colors[1]),Capes.chip(colors[2]));
+            }
+        } else {
+            if (Capes.mode==Capes.RGB) g.setPaint(TrailPanel.spectrum(37,723));
+            else g.setPaint(new LinearGradientPaint(37,0,723,0,new float[]{0,1},new Color[]{new Color(Capes.shade(0)),new Color(Capes.shade(2))}));
+            g.fillRoundRect(37,cy-9,686,18,18,18);
+        }
+        separator(cy+48);
+        int py=Capes.PHYSICS_Y, pw=342;
+        for (int i=0;i<Capes.MOTION.length;i++) {
+            int px=32+i*(pw+12);
+            boolean active=(Capes.physics?0:1)==i, hot=hover==Capes.PHYSICS_ID+i;
+            box(px,py-26,pw,52,16,hot?hotTile():tile());
+            if (active) outline(px,py-26,pw,52,16);
+            centeredControl(Capes.MOTION[i],px+pw/2,py,22,active?text:secondary);
+        }
+        for (int i=0;i<Capes.PARAMS.length;i++) {
+            var p=Capes.PARAMS[i];
+            parameterSlider(p.label,p.value+"%",p.value,p.min,p.max,Capes.rowY(i),hover-TrailPanel.TRACK-i,hotTile(),accent);
+        }
+    }
+
+    private void capeTile(int i,boolean active,boolean hot) {
+        int w=Capes.TILE_W,h=Capes.TILE_H,x=Capes.tileX(i)-w/2,y=Capes.tileY(i)-h/2;
+        int base=Capes.shade(0),prim=Capes.shade(1),high=Capes.shade(2);
+        box(x,y,w,h,20,hot?hotTile():tile());
+        var oldClip=g.getClip();
+        g.clip(new java.awt.geom.RoundRectangle2D.Double(x,y,w,h,20,20));
+        // Soft colored ambient glow behind the miniature cape.
+        g.setPaint(new RadialGradientPaint(x+76,y+h*0.52f,98f,new float[]{0f,1f},
+                new Color[]{alpha(prim,active?78:48),alpha(prim,0)}));
+        g.fillRect(x,y,w,h);
+        // Subtle tilted miniature cape card with 3D edge & drop shadow.
+        var saved=g.getTransform();
+        g.translate(x+74,y+h/2.0+2);
+        g.rotate(-0.10);
+        int cw=60,ch=96,cx=-cw/2,cy=-ch/2;
+        g.setColor(alpha(0x000000,light?50:115));
+        g.fillRoundRect(cx+5,cy+7,cw,ch,8,8);
+        // 3D thickness side strip.
+        g.setColor(new Color(Wings.mix(base,0x000000,0.45)));
+        g.fillRoundRect(cx+3,cy,cw,ch,7,7);
+        var capeClip=g.getClip();
+        var capeShape=new java.awt.geom.RoundRectangle2D.Double(cx,cy,cw,ch,7,7);
+        g.clip(capeShape);
+        if (Capes.mode==Capes.RGB) g.setPaint(TrailPanel.spectrum(cx,cx+cw));
+        else g.setColor(new Color(base));
+        g.fillRect(cx,cy,cw,ch);
+        if (i==Capes.SILK) {
+            g.setPaint(new LinearGradientPaint(0,cy,0,cy+ch,new float[]{0f,1f},
+                    new Color[]{new Color(base),new Color(prim)}));
+            g.fillRect(cx,cy,cw,ch);
+            g.setPaint(new LinearGradientPaint(cx,cy,cx+cw,cy+ch,new float[]{0.32f,0.52f,0.72f},
+                    new Color[]{alpha(high,0),alpha(high,120),alpha(high,0)}));
+            g.fillRect(cx,cy,cw,ch);
+        } else if (i==Capes.NOVA) {
+            g.setPaint(new RadialGradientPaint(0,-6,44f,new float[]{0f,1f},
+                    new Color[]{alpha(prim,130),alpha(prim,0)}));
+            g.fillRect(cx,cy,cw,ch);
+            NovaMark.fill(g,0,-4,cw*0.80,new LinearGradientPaint(0,-24,0,20,new float[]{0f,1f},
+                    new Color[]{new Color(high),new Color(prim)}));
+            g.setColor(alpha(high,150));
+            g.fillOval(-18,-34,2,2);
+            g.fillOval(16,-28,2,2);
+            g.fillOval(-12,26,2,2);
+            g.fillOval(19,20,2,2);
+        } else if (i==Capes.ANGEL) {
+            g.setPaint(new LinearGradientPaint(0,cy,0,cy+ch,new float[]{0f,1f},
+                    new Color[]{new Color(base),alpha(prim,120)}));
+            g.fillRect(cx,cy,cw,ch);
+            g.setColor(new Color(high));
+            g.setStroke(new BasicStroke(2.2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+            g.drawOval(-10,-32,20,20);
+            g.setStroke(new BasicStroke(3.2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+            for (int side=-1;side<=1;side+=2) {
+                g.drawLine(0,-2,side*21,-20);
+                g.drawLine(0,4,side*19,-8);
+                g.drawLine(0,10,side*16,4);
+                g.drawLine(0,16,side*12,15);
+            }
+            g.fillRoundRect(-2,-14,4,40,4,4);
+        } else {
+            g.setPaint(new LinearGradientPaint(0,cy+18,0,cy+ch,new float[]{0f,0.55f,1f},
+                    new Color[]{alpha(prim,0),new Color(prim),new Color(high)}));
+            g.fillRect(cx,cy,cw,ch);
+            g.setColor(new Color(high));
+            int[] fx={-24,-16,-8,0,9,17,25};
+            int[] fh={14,4,20,-6,12,2,18};
+            var flame=new java.awt.geom.Path2D.Double();
+            flame.moveTo(cx,cy+ch);
+            for (int k=0;k<fx.length;k++) flame.lineTo(fx[k],fh[k]);
+            flame.lineTo(cx+cw,cy+ch);
+            flame.closePath();
+            g.setPaint(new LinearGradientPaint(0,-6,0,cy+ch,new float[]{0f,0.65f,1f},
+                    new Color[]{alpha(prim,190),new Color(high),new Color(high)}));
+            g.fill(flame);
+        }
+        g.setClip(capeClip);
+        g.setStroke(new BasicStroke(1.2f));
+        g.setColor(alpha(high,110));
+        g.draw(capeShape);
+        g.setTransform(saved);
+        g.setClip(oldClip);
+        if (active) outline(x,y,w,h,20);
+        // Style label on the right half of the card.
+        label(Capes.STYLES[i],x+134,y+h/2,26,SEMIBOLD,active?text:secondary);
+        zone(x,y,w,h);
     }
 
     private void wingControls(int hover) {

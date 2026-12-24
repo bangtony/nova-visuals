@@ -253,6 +253,13 @@ final class Patches {
         return Panels.QUICK_REPORT.enabled && Panels.QUICK_REPORT.click(screen,event.x(),event.y())?Boolean.TRUE:null;
     }
 
+    /** Hide the vanilla cape on the local player while a custom Studio cape is enabled. */
+    @Patch(in="net.minecraft.client.renderer.entity.layers.CapeLayer",
+           method="submit(Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;ILnet/minecraft/client/renderer/entity/state/AvatarRenderState;FF)V")
+    static boolean cape(Object layer,PoseStack poses,SubmitNodeCollector collector,int light,AvatarRenderState state,float yRot,float xRot) {
+        return Capes.hidesVanilla(state);
+    }
+
     /** Levels as digits and the color of chosen enchantments. */
     @Patch(in="net.minecraft.world.item.enchantment.Enchantment",method="getFullname",at=Patch.At.RETURN)
     static Component enchantmentName(Component result) {

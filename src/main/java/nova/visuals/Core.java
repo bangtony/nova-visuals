@@ -109,6 +109,7 @@ public final class Core implements Hooks {
                 TargetRenderer.PIPELINE,TargetRenderer.LIGHTS,MotionBlur.CAPTURE,MotionBlur.PIPELINE,ZoneOverlay.PIPELINE,MiniWorld.PIPELINE,MiniWorld.PLAYER,HandStage.PIPELINE,HandHighlight.BLUR,HandHighlight.PIPELINE,Prediction.SHOWN,Prediction.HIDDEN,CustomHitbox.PIPELINE,
                 ShatterRenderer.CRACKS,ShatterRenderer.PIECES,ShatterRenderer.LIGHTS,
                 WingRenderer.PIPELINE,WingRenderer.PREVIEW,WingRenderer.DEMON,WingRenderer.DEMON_PREVIEW,WingHalo.BLUR,WingHalo.STAGE,WingHalo.WORLD,
+                CapeRenderer.PIPELINE,CapeRenderer.PREVIEW,
                 StudioRenderer.ROOM,StudioRenderer.AVATAR,StudioRenderer.STARS,StudioRenderer.FADE,TrackerPipelines.studio,
                 PearlRenderer.SHOWN,PearlRenderer.HIDDEN,PearlRenderer.LIGHTS,PearlMap.PIPELINE,
                 JumpPulseRenderer.PIPELINE,BlockOutline.FILL,BlockOutline.PREVIEW,
@@ -144,6 +145,7 @@ public final class Core implements Hooks {
         ShatterRenderer.prepare(state);
         PearlRenderer.prepare(state);
         WingRenderer.prepare(state);
+        CapeRenderer.prepare(state);
         TargetEsp.prepare(state);
     }
     @Override public boolean sky(RenderTarget target,GpuBufferSlice fog,SkyRenderState state) {
@@ -154,6 +156,7 @@ public final class Core implements Hooks {
     @Override public void solid(LevelRenderState state,RenderPass pass) {
         var world=world();
         WingRenderer.draw(pass);
+        CapeRenderer.draw(pass);
         world.pulses.draw(state,pass);
         AmbientParticles.draw(state,pass);
         world.trails.draw(pass,true);
@@ -210,6 +213,7 @@ public final class Core implements Hooks {
         ShatterRenderer.close();
         PearlRenderer.close();
         TargetEsp.close();
+        CapeRenderer.close();
         MotionBlur.close();
         SpawnerZone.close();
         BeaconRange.close();
@@ -233,6 +237,7 @@ public final class Core implements Hooks {
     @Override public void model(LivingEntityRenderState state,EntityModel<?> model,PoseStack poses) {
         ShatterRenderer.capture(state,model,poses.last().pose());
         WingRenderer.capture(state,model,poses);
+        CapeRenderer.capture(state,model,poses);
     }
     @Override public void damage(ClientboundDamageEventPacket packet) {
         EnemyTracker.damage(packet);
@@ -412,6 +417,7 @@ public final class Core implements Hooks {
         Zoom.release();
         Freelook.release();
         TargetEsp.close();
+        CapeRenderer.close();
         MotionBlur.close();
         SpawnerZone.close();
         BeaconRange.close();

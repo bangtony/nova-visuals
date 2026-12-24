@@ -7,11 +7,11 @@ import java.util.Properties;
  * chosen one beside it. This class holds the camera, the movement of the model and the controls. StudioRenderer draws it.
  */
 final class Studio {
-    static final int TRAILS=0,AURAS=1,JUMP_PULSE=2,WINGS=3,HANDS=4;
-    static final String[] NAMES={"Trails","Auras","Jump Pulse","Wings","Hands"};
-    static final MenuIcon[] ICONS={MenuIcon.TRAILS,MenuIcon.AURAS,MenuIcon.JUMP_PULSE,MenuIcon.WINGS,MenuIcon.HANDS};
+    static final int TRAILS=0,AURAS=1,JUMP_PULSE=2,WINGS=3,HANDS=4,CAPES=5;
+    static final String[] NAMES={"Trails","Auras","Jump Pulse","Wings","Hands","Capes"};
+    static final MenuIcon[] ICONS={MenuIcon.TRAILS,MenuIcon.AURAS,MenuIcon.JUMP_PULSE,MenuIcon.WINGS,MenuIcon.HANDS,MenuIcon.WINGS};
     static final TrackerDialog.Widget[] WIDGETS={TrackerDialog.Widget.TRAILS,TrackerDialog.Widget.AURAS,
-            TrackerDialog.Widget.JUMP_PULSE,TrackerDialog.Widget.WINGS,TrackerDialog.Widget.HANDS};
+            TrackerDialog.Widget.JUMP_PULSE,TrackerDialog.Widget.WINGS,TrackerDialog.Widget.HANDS,TrackerDialog.Widget.CAPES};
     /** With the last one the player walks through the room with the keys of the game. */
     static final String[] POSES={"Stand","Walk","Run","Jump","Control"};
     static final int STAND=0,WALK=1,RUN=2,JUMP=3,CONTROL=4;
@@ -21,7 +21,7 @@ final class Studio {
     static final int X=530,Y=115,W=1605,H=1269,RADIUS=26;
     /** How far the frame of the stage goes on behind the header, so that only the lower corners are round. */
     static final int OVER=32;
-    static final int TILES=5,TILE_W=146,TILE_H=136,TILE_GAP=12,BUTTON=68,BUTTON_GAP=12;
+    static final int TILES=6,TILE_W=128,TILE_H=136,TILE_GAP=10,BUTTON=68,BUTTON_GAP=12;
     static final int DOCK_W=TILES*TILE_W+(TILES-1)*TILE_GAP, BUTTONS=4, SEGMENTS_W=DOCK_W-BUTTONS*(BUTTON+BUTTON_GAP), TILES_Y=BUTTON+14, DOCK_H=TILES_Y+TILE_H;
     // Leave room for the antialiased outlines at the texture edges, outside the hit boxes.
     static final int PAD=4, ART_W=DOCK_W+2*PAD, ART_H=DOCK_H+2*PAD;
@@ -91,6 +91,7 @@ final class Studio {
             case AURAS -> look(-.46,.24,Math.clamp(1.32/(Auras.Param.RADIUS.value*.01),.72,1),.92);
             case JUMP_PULSE -> look(-.5,.44,Math.clamp(4.2/JumpPulse.Param.RADIUS.value,.66,1),.62);
             case WINGS -> look(Math.PI-.45,.12,.96,1.02);
+            case CAPES -> look(Math.PI-.35,.10,1.08,.96);
             case HANDS -> look(1.02,.12,1.9,1.12);
             default -> front();
         }
@@ -122,6 +123,7 @@ final class Studio {
             case AURAS -> Auras.enabled;
             case JUMP_PULSE -> JumpPulse.enabled;
             case WINGS -> Wings.enabled;
+            case CAPES -> Capes.enabled;
             default -> Hands.enabled;
         };
     }

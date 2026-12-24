@@ -62,7 +62,8 @@ final class MenuSearch {
         index.add(new Hit(Menu.STUDIO,2,"Auras","studio cosmetics eclipse inferno sanctum tempest sakura aegis nocturne bat bats creature swarm кажан кажани миші fire lightning shield aura аура аури ауры полум’я блискавки сакура щит"));
         index.add(new Hit(Menu.STUDIO,3,"Jump Pulse","studio cosmetics ripple mosaic solar vortex lotus runes jump landing circle wave blocks стрибок стрибки приземлення хвиля пульс коло прыжок приземление волна"));
         index.add(new Hit(Menu.PLAYERS,0,"NameTag","visuals players nametag nick name tag f5 third person blur health ник неймтег имя над головой ф5"));
-        index.add(new Hit(Menu.STUDIO,4,"Wings","studio cosmetics angel demon devil dragon bat wings feathers cosmetic cape back fly flap крила ангел демон диявол дракон пір'я пір’я крыла крылья дьявол перья"));
+        index.add(new Hit(Menu.STUDIO,Studio.WINGS,"Wings","studio cosmetics angel demon devil dragon bat wings feathers cosmetic back fly flap крила ангел демон диявол дракон пір'я пір’я крыла крылья дьявол перья"));
+        index.add(new Hit(Menu.STUDIO,Studio.CAPES,"Capes","studio cosmetics cape cloak cloth physics silk nova logo angel flame wave wind flutter плащ лого нова физика фізика тканина развиваться ветер вітер кастомный"));
         index.add(new Hit(Menu.FIRST_PERSON,2,"Crosshair","visuals first person sight dot reticle dynamic target прицел приціл перекрестие точка"));
         index.add(new Hit(Menu.FIRST_PERSON,1,"Player Arrows","visuals first person direction indicator pointer smooth follow стрілки напрямок гравці стрелки игроки"));
         index.add(new Hit(Menu.FIRST_PERSON,0,"Block Outline","visuals first person block highlight glow обводка блока контур підсвічування подсветка"));

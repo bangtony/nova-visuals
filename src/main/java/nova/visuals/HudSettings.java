@@ -48,6 +48,7 @@ final class HudSettings {
                 Shatter.load(values);
                 PearlHelper.load(values);
                 Wings.load(values);
+                Capes.load(values);
                 Studio.load(values);
                 StudioPanel.load(values);
                 Hands.load(values);
@@ -177,6 +178,7 @@ final class HudSettings {
         Shatter.save(values);
         PearlHelper.save(values);
         Wings.save(values);
+        Capes.save(values);
         Studio.save(values);
         StudioPanel.save(values);
         Hands.save(values);

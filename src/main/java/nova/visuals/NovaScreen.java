@@ -27,7 +27,7 @@ public final class NovaScreen extends Screen {
     private final Toggle[] hudToggles=Menu.toggles(Menu.HUD,new Toggle(HudSettings.inventory()),new Toggle(HudSettings.armor()),new Toggle(PotionHud.enabled),new Toggle(Minimap.enabled),new Toggle(WatermarkHud.enabled),new Toggle(SmoothUi.enabled),new Toggle(NotificationsHud.enabled),new Toggle(MediaHud.enabled),new Toggle(EnchantHelper.enabled));
     private final TrackerDialog tracker=new TrackerDialog();
     /** In the order of Studio.NAMES. */
-    private final Toggle[] studioToggles={new Toggle(Trails.enabled),new Toggle(Auras.enabled),new Toggle(JumpPulse.enabled),new Toggle(Wings.enabled),new Toggle(Hands.enabled)};
+    private final Toggle[] studioToggles={new Toggle(Trails.enabled),new Toggle(Auras.enabled),new Toggle(JumpPulse.enabled),new Toggle(Wings.enabled),new Toggle(Hands.enabled),new Toggle(Capes.enabled)};
     private Studio studio;
     private HomePage home;
     /** The settings that open in the studio as soon as the previous ones have closed. */
@@ -405,7 +405,7 @@ public final class NovaScreen extends Screen {
         if (tracker.enchantHelper()) EnchantHelper.preview(g,tracker.hover,t);
         if (tracker.outline()) OutlinePanel.previews(g,(int)Math.round(255*t),BlockOutline.custom<0?style.accent():BlockOutline.custom);
         if (tracker.wings()) EffectPreviews.wings(g,tracker.hover-TrailPanel.STYLE,(int)Math.round(255*t),style.light());
-        else if ((tracker.playerEffect() && !tracker.studio()) || tracker.targetEsp()) EffectPreviews.submit(g,tracker,textures.trackerTab(),(int)Math.round(255*t),style.light());
+        else if ((tracker.playerEffect() && !tracker.studio() && !tracker.capes()) || tracker.targetEsp()) EffectPreviews.submit(g,tracker,textures.trackerTab(),(int)Math.round(255*t),style.light());
         if (highlighted!=null && t==1) drawResultHighlight(g,now);
         pose.popMatrix();
         if (tracker.pad.visible()) drawPad(g,t);
@@ -622,6 +622,7 @@ public final class NovaScreen extends Screen {
             case Studio.AURAS -> Auras.enabled=on;
             case Studio.JUMP_PULSE -> JumpPulse.enabled=on;
             case Studio.WINGS -> Wings.enabled=on;
+            case Studio.CAPES -> Capes.enabled=on;
             default -> Hands.enabled=on;
         }
         NotificationsHud.module(Studio.NAMES[i],on);
@@ -1259,6 +1260,12 @@ public final class NovaScreen extends Screen {
             if (Shatter.color(picker.stop)!=picker.rgb) {
                 Shatter.color(picker.stop,picker.rgb);
                 tracker.worldRevision++;
+            }
+        } else if (picker.panelColor() && tracker.capes()) {
+            if (Capes.color(picker.stop)!=picker.rgb) {
+                Capes.color(picker.stop,picker.rgb);
+                tracker.worldRevision++;
+                HudSettings.save();
             }
         } else if (picker.panelColor() && tracker.wings()) {
             if (Wings.color(picker.stop)!=picker.rgb) {
