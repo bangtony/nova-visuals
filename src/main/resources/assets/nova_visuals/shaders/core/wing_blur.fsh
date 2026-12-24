@@ -3,23 +3,33 @@
 layout(std140) uniform DynamicTransforms {
     mat4 ModelViewMat;
     mat4 TextureMat;
-    vec4 ColorModulator; // x: how far the light reaches, in parts of the picture
+    vec4 ColorModulator; // xy: one texel along this pass, z: reach in texels
     vec3 ModelOffset;
 };
 uniform sampler2D InSampler;
 layout(location=0) in vec2 texCoord;
 layout(location=0) out vec4 fragColor;
-const int TAPS=72;
+// The same broad and narrow falloffs as the trail halo, normalized so the
+// wing color is preserved. The fourth power gives exp2(-36*r*r).
+vec2 weights(vec2 r) {
+    vec2 wide=exp2(-9.*r*r);
+    vec2 narrow=wide*wide;
+    return (.34*wide+.24*narrow*narrow)*(1.-smoothstep(.72,1.,r));
+}
 void main() {
-    // A spiral that is denser in the middle: a narrow bright light and a wide faint one.
-    vec4 sum=vec4(0.);
-    float all=0.;
-    for(int i=0;i<TAPS;i++) {
-        float t=(float(i)+.5)/float(TAPS),r=pow(t,.8),a=2.39996323*float(i);
-        float w=pow(t,.6)*(exp(-r*r*22.)*2.4+exp(-r*r*4.2)*(1.-r));
-        vec4 c=texture(InSampler,texCoord+ColorModulator.x*r*vec2(cos(a),sin(a)));
-        sum+=w*vec4(c.rgb*c.a,c.a);
-        all+=w;
+    vec2 stepUV=ColorModulator.xy;
+    float reach=max(ColorModulator.z,1.);
+    // Wing fragments are opaque and the clear color is transparent black.
+    // Sample neighboring texels as a weighted pair in one bilinear fetch.
+    vec4 sum=.58*texture(InSampler,texCoord);
+    float total=.58;
+    for(float i=1.;i<reach;i+=2.) {
+        vec2 w=weights(vec2(i,i+1.)/reach);
+        float pair=w.x+w.y;
+        if(pair<.0001) break;
+        vec2 offset=stepUV*(i+w.y/pair);
+        sum+=pair*(texture(InSampler,texCoord-offset)+texture(InSampler,texCoord+offset));
+        total+=2.*pair;
     }
-    fragColor=sum/all;
+    fragColor=sum/total;
 }

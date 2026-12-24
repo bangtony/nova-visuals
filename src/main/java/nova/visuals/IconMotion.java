@@ -63,7 +63,7 @@ final class IconMotion {
     /** The length of one round in seconds. */
     static double seconds(MenuIcon icon) {
         return switch(icon) {
-            case SEND,SIGN_IN -> 3.1;
+            case SEND,SIGN_IN,SCOREBOARD -> 3.1;
             case HEART,BELL,HANDS,BARS,GRAPHICS_CARD -> 1.9;
             case GLOBE,WORLD,WINGS,DEMON_WINGS,BAT,PIN,EXPAND,CURSOR,CROSS,COPY,SWAP -> 2.4;
             case CLOCK -> 8;
@@ -78,6 +78,9 @@ final class IconMotion {
     static void pose(MenuIcon icon,int part,double t,Pose p) {
         p.rest();
         switch (icon) {
+            case SCOREBOARD -> {
+                if (part>0) p.grow(1-.16*arch(t,.16*(part-1),.16*(part-1)+.53),1,6,12);
+            }
             case HOME -> { if (part==1) p.grow(1-.64*arch(t),1,9,21.5); }
             case EYE -> {
                 double lid=1-.9*arch(t,.39,.61);

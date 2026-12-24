@@ -80,6 +80,7 @@ public final class Core implements Hooks {
         Updater.tick(game);
         Friends.tick();
         TimeWeather.tick(game);
+        WatermarkPing.tick(game);
         HomePage.Speed.sample(game.getFps());
         Panels.tick(game);
     }
@@ -138,6 +139,7 @@ public final class Core implements Hooks {
         world.trails.prepare(state);
         world.pulses.prepare(state);
         world.auras.prepare(state);
+        CombatTarget.frame();
         ConstellationRenderer.prepare(state);
         ShatterRenderer.prepare(state);
         PearlRenderer.prepare(state);
@@ -234,8 +236,7 @@ public final class Core implements Hooks {
     }
     @Override public void damage(ClientboundDamageEventPacket packet) {
         EnemyTracker.damage(packet);
-        ConstellationRenderer.damage(packet);
-        ShatterRenderer.damage(packet);
+        CombatTarget.damage(packet);
         Panels.damaged(packet);
     }
     @Override public boolean attack(Player attacker,Entity target) {

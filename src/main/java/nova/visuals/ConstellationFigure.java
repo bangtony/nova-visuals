@@ -30,6 +30,22 @@ final class ConstellationFigure {
 
     ConstellationFigure(long seed) { random=new Random(seed); }
 
+    // One strong hit can light several stars. Keep the ripple short even at the largest setting.
+    void fill(int count,float now) {
+        float gap=Math.min(.045f,.22f/Math.max(1,count-alive));
+        for(int i=1;alive<count;i++) {
+            if(alive<stars) revive(now);
+            else add((stars&1)==0?.22f:-.22f,((stars*.618034f+.2f)%1-.45f)*1.4f,.2f,now+i*gap);
+        }
+    }
+
+    // Even a one-shot kill needs a complete figure before the lines break into sparks.
+    void complete(int count,float now) {
+        fill(Math.max(count,stars),now);
+        for(int i=0;i<stars;i++) birth[i]=Math.min(birth[i],now-FLIGHT);
+        for(int i=0;i<links;i++) linkBirth[i]=Math.min(linkBirth[i],now-GROW);
+    }
+
     /** Adds a star that leaves the body at the given point. Returns its number. */
     int add(float hx,float hy,float hz,float now) {
         int id=stars;

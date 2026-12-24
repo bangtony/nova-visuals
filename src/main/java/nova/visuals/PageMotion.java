@@ -49,7 +49,8 @@ final class PageMotion {
     private Shell shell=Shell.REST;
     Shell shell() { return shell; }
 
-    private static final int OPEN_DELAY=62, UNFOLD=324, ROW_TIME=244;
+    private static final int OPEN_DELAY=62, TITLE_TIME=218, ROW_TIME=160;
+    private static final int ROW_STEP=20, MAX_STAGGER=64;
     private static final int START_BOTTOM=400;
     private int startBottom=START_BOTTOM, bottom=START_BOTTOM;
     private double startAlpha, cardAlpha;
@@ -93,8 +94,10 @@ final class PageMotion {
     }
 
     private static int rowDelay(int page,int index) {
-        // The cards of a long page follow closer, otherwise the last ones take too long.
-        return 36+index*(page==Menu.VISUALS || Menu.rowCount(page)>12?39:76);
+        // Stagger whole rows within a fixed window, even as the grid grows.
+        int lastRow=(Menu.rowCount(page)-1)/Menu.COLUMNS;
+        int spread=Math.min(lastRow*ROW_STEP,MAX_STAGGER);
+        return 12+(index/Menu.COLUMNS)*spread/Math.max(1,lastRow);
     }
 
     /** How long a page has been coming in. After the menu has been opened, that begins a little later. */
@@ -104,13 +107,14 @@ final class PageMotion {
     static double stageOpacity(double ms,boolean opening) { return fade(time(ms-(opening?OPEN_DELAY:0),0,240)); }
 
     static double rowReadyMs(MenuSearch.Hit hit,boolean opening) {
-        int index=hit.page()==Menu.SETTINGS?(hit.cell()<0?4:hit.cell()):Math.min(hit.index(),Menu.rowCount(hit.page())-1);
+        int last=Menu.rowCount(hit.page())-1;
+        int index=hit.cell()<0?last:Math.min(hit.cell(),last);
         return (opening?OPEN_DELAY:0)+rowDelay(hit.page(),index)+ROW_TIME;
     }
 
     static int duration(int page,boolean opening) {
-        int last=Menu.rowCount(page)-1;
-        return (opening?OPEN_DELAY:0)+Math.max(UNFOLD,rowDelay(page,last)+ROW_TIME);
+        int end=list(page)?Math.max(TITLE_TIME,rowDelay(page,Menu.rowCount(page)-1)+ROW_TIME):324;
+        return (opening?OPEN_DELAY:0)+end;
     }
 
     static void draw(Painter out,int page,double ms,int direction,boolean opening,Navigation nav) {
@@ -123,8 +127,8 @@ final class PageMotion {
         nav.draw(out,shell.x,shell.y,shell.zoom,shell.opacity);
         if (stats!=null) stats.draw(out,shell.x,shell.y,shell.zoom,shell.opacity);
 
-        double clock=ms-(opening?OPEN_DELAY:0);
-        double title=glide(time(clock,0,218));
+        double clock=clock(ms,opening);
+        double title=glide(time(clock,0,TITLE_TIME));
         out.slice(Surface.PAGE,0,120,Menu.LAYER_X+direction*24*(1-title),0,1,fade(time(clock,0,165)));
         if (Menu.hasBack(page)) back(out,direction*24*(1-title),fade(time(clock,0,165)));
         // HomePage and the Studio draw the rest themselves.
@@ -135,11 +139,11 @@ final class PageMotion {
             return;
         }
 
-        boolean world=page==Menu.VISUALS;
+        int count=Menu.rowCount(page);
         int target=Menu.cardBottom(page);
-        // A short Settings card opened from Home must clear its second
-        // control before that control fades in. Shrinking keeps the long ease.
-        int unfold=!world && startBottom<target?208:UNFOLD;
+        int lastDelay=rowDelay(page,count-1);
+        // Expand just ahead of the arriving rows. A shrinking panel has more time.
+        int unfold=startBottom<target?lastDelay:TITLE_TIME;
         double progress=glide(time(clock,0,unfold));
         bottom=startBottom+(int)Math.round((target-startBottom)*progress);
         cardAlpha=startAlpha+(1-startAlpha)*fade(time(clock,0,128));
@@ -154,28 +158,36 @@ final class PageMotion {
         out.slice(Surface.PAGE,split+skip,bottom-split+15,Menu.LAYER_X,split,1,cardAlpha);
 
         if (page==Menu.SETTINGS) {
-            double local=clock-rowDelay(page,4);
+            double local=clock-lastDelay;
             if (local>0) {
-                double dy=28*(1-glide(time(local,0,ROW_TIME)));
+                double dy=10*(1-glide(time(local,0,ROW_TIME)));
                 shortcutTop=Math.max(Menu.SHORTCUT_TOP+dy,bottom+18);
                 out.slice(Surface.SHORTCUT,0,Menu.SHORTCUT_H,Menu.LAYER_X,
-                        shortcutTop,1,fade(time(local,0,180)));
+                        shortcutTop,1,fade(time(local,0,130)));
             }
         }
-        double arrival=clock-rowDelay(page,0);
-        line(out,Menu.ROW_OFFSET+Menu.ROW_TOP,Menu.ROW_TOP,target-Menu.ROW_TOP,arrival,12);
-        for (int i=0;i<Menu.rowCount(page);i++) {
-            double local=clock-rowDelay(page,i);
-            if (local<=0) continue;
-            double alpha=fade(time(local,0,158));
-            double y=Menu.cellY(i)+12*(1-glide(time(local,0,212)));
-            int h=Menu.CONTROLS_H/2;
-            if (page==Menu.SETTINGS) {
-                out.slice(i>=2?Surface.BLUR:Surface.CONTROLS,(i>=2?i-2:i)*h,h,Menu.actionX(i),y+Menu.ACTION_Y-h/2,1,alpha);
-            } else {
-                out.slice(Surface.SWITCHES,i*Menu.ROW_H,Menu.ROW_H,Menu.switchX(i)-Menu.STRIP_W/2,y+Menu.SWITCH_Y-Menu.ROW_H/2,1,alpha);
-                int gearH=Menu.GEAR_H;
-                out.slice(Surface.GEARS,i*gearH,gearH,Menu.actionX(i),y+Menu.ACTION_Y-gearH/2,1,alpha);
+        // The page texture holds the card faces. Give their live controls the
+        // same translation and opacity, then batch the faces again at rest.
+        boolean settled=clock>=lastDelay+ROW_TIME;
+        if (settled) out.slice(Surface.PAGE,Menu.ROW_OFFSET+Menu.ROW_TOP,
+                target-Menu.ROW_TOP,Menu.LAYER_X,Menu.ROW_TOP,1,1);
+        for (int first=0;first<count;first+=Menu.COLUMNS) {
+            double local=clock-rowDelay(page,first);
+            if (local<=0) break;
+            int top=Menu.cellY(first);
+            double alpha=fade(time(local,0,130));
+            double y=top+10*(1-glide(time(local,0,ROW_TIME)));
+            if (!settled) out.slice(Surface.PAGE,Menu.ROW_OFFSET+top,Menu.CELL_H,Menu.LAYER_X,y,1,alpha);
+            int limit=Math.min(first+Menu.COLUMNS,count);
+            for (int i=first;i<limit;i++) {
+                if (page==Menu.SETTINGS) {
+                    int h=Menu.CONTROLS_H/2;
+                    out.slice(i>=2?Surface.BLUR:Surface.CONTROLS,(i>=2?i-2:i)*h,h,Menu.actionX(i),y+Menu.ACTION_Y-h/2,1,alpha);
+                } else {
+                    out.slice(Surface.SWITCHES,i*Menu.ROW_H,Menu.ROW_H,Menu.switchX(i)-Menu.STRIP_W/2,y+Menu.SWITCH_Y-Menu.ROW_H/2,1,alpha);
+                    int gearH=Menu.GEAR_H;
+                    out.slice(Surface.GEARS,i*gearH,gearH,Menu.actionX(i),y+Menu.ACTION_Y-gearH/2,1,alpha);
+                }
             }
         }
     }
@@ -200,11 +212,5 @@ final class PageMotion {
     private static void row(Painter out,int row,double dx,double zoom,double opacity) {
         out.slice(Surface.BACK,row*Menu.BACK_ROW,Menu.BACK_ROW,Menu.BACK_X+dx-Menu.BACK_W*.5*zoom,
                 Menu.BACK_Y-Menu.BACK_ROW*.5*zoom,zoom,opacity);
-    }
-
-    private static void line(Painter out,int source,int y,int height,double ms,int travel) {
-        if (ms<=0) return;
-        double shift=travel*(1-glide(time(ms,0,212)));
-        out.slice(Surface.PAGE,source,height,Menu.LAYER_X,y+shift,1,fade(time(ms,0,156)));
     }
 }

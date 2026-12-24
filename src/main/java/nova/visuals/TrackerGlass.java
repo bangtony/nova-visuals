@@ -138,6 +138,28 @@ public final class TrackerGlass {
         draw(pose,0,alpha,12|16,-3,-3,Minimap.W+3,height+3,-1,pins);
     }
 
+    /** The GUI rounds its width up. Fit the glass to the framebuffer before the rounded edge is rasterized. */
+    static void fitSidebar(Matrix3x2f glass,int width,int scale,int framebufferWidth) {
+        float room=framebufferWidth/(float)scale-glass.m20();
+        if (room>0 && room<width*glass.m00()) glass.m00=room/width;
+    }
+
+    /** Normalized UVs leave both dimensions free for the native sidebar, even with wide resource-pack fonts. */
+    static void scoreboard(Matrix3x2f pose,int w,int h,int radius,double visibility) {
+        var mc=Minecraft.getInstance();
+        var window=mc.getWindow();
+        var place=new Matrix3x2f(pose);
+        fitSidebar(place,w,window.getGuiScale(),window.getWidth());
+        int parity=prepare(place,0,0,w,h);
+        if (parity<0) return;
+        outline();
+        int pixels=Math.clamp(Math.round(radius*pose.m00()*window.getGuiScale()),0,255);
+        // Native white glyphs have no shadow. Keep dark glass for contrast in both menu themes.
+        int tint=((int)Math.round(visibility*255)<<24)|(pixels<<16)|((12|32|parity)<<8)|strength;
+        mc.gameRenderer.gameRenderState().guiRenderState.addGuiElement(new BlitRenderState(
+                TrackerPipelines.glass,glass,place,0,0,w,h,0,1,0,1,tint,null));
+    }
+
     static void inventory(Matrix3x2f pose) {
         var place=whole(pose,InventoryHud.W,InventoryHud.H);
         if (HudMerge.take(HudPiece.INVENTORY,place,InventoryHud.W,InventoryHud.H,14,1)==null)

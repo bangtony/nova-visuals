@@ -198,8 +198,9 @@ public final class WatermarkHud {
         var mc=Minecraft.getInstance();
         var self=mc.player;
         if (chips[2]) {
-            var info=self==null || mc.getConnection()==null?null:mc.getConnection().getPlayerInfo(self.getUUID());
-            PING.show(info==null?0:info.getLatency());
+            var connection=mc.getConnection();
+            var info=self==null || connection==null?null:connection.getPlayerInfo(self.getUUID());
+            PING.show(WatermarkPing.value(connection,net.minecraft.util.Util.getMillis(),info==null?0:info.getLatency()));
         } else PING.hide();
         if (chips[3]) FPS.show(mc.getFps());
         else FPS.hide();
@@ -222,6 +223,8 @@ public final class WatermarkHud {
     }
 
     public static void resetRender() {
+        WatermarkPing.reset();
+        PING.hide();
         if (texture!=null) {
             texture.release();
             title.release();

@@ -136,6 +136,8 @@ The scale can be changed from 50% to 200%. Drag a corner of the frame, scroll th
 
 A small bar with the logo, title, ping, FPS, player name, coordinates, time and speed. It is made of the same frosted glass as the other widgets and follows **Widget blur**. The logo, the title and the icons move and have the accent color, and the numbers count smoothly to their new values. The settings show the bar itself, and each part has its own button. Drag it in the chat or in **Edit layout**, and change its size with the wheel.
 
+On multiplayer servers, **Ping** measures round-trip time every half second. It uses the player list value until the server replies and falls back to it if replies stop.
+
 ## HUD → Media Player
 
 Turn on **Media Player** to see the music that plays on this computer: the cover, the title, the artist, moving bars and the position in the song. The card slides in when music starts and leaves when it stops. Open the chat to unfold it. Then it has buttons for the previous song, pause and the next song, and a bar to seek in the song.
@@ -145,6 +147,10 @@ It knows Spotify, YouTube Music, Apple Music and other players, and songs in a b
 Drag the player to the top edge or attach it below a widget pinned there for **Top notch**. The player stays expanded during playback and pauses, whether it sits above or below the watermark. Open chat to use the buttons or scrub. Enable **Compact** for a single row with controls that unfold in chat. Switch **Top notch** off to keep the regular player at the same anchor. The expanded player's width follows the visible lyrics. Other pinned widgets also curve into the screen edge.
 
 For synchronized lines on the right, place a UTF-8 file named `Artist - Title.lrc` in the game's `config/lyrics/` folder. Use the names reported by Windows and replace characters forbidden in filenames with underscores. Each line starts with a timestamp such as `[00:12.50]`. With **Online · LRCLIB** enabled, the player can send the artist and track title to [LRCLIB](https://lrclib.net/docs) when no local file exists. The player uses the narrower layout when no matching timed text is available. The whole line glides into focus at the timestamp, even when the file contains enhanced LRC word tags. Wrapped lines move together. **Lyrics delay** offsets the text for all tracks in 50 ms steps from −5 to +5 seconds. Move it left if lyrics arrive late or right if they appear too early. The playback position is unchanged.
+
+## HUD → Scoreboard
+
+Replaces the two sidebar backgrounds with one frosted glass panel. Minecraft still draws the title, rows and scores in their original positions using the server's colors and fonts. Adjust **Padding** and **Corner radius** in the live preview. The glass stays dark in both themes for contrast with Minecraft's white text and follows **Widget blur**.
 
 ## HUD → Cooldowns
 
@@ -160,7 +166,7 @@ Items that cannot be used yet, such as ender pearls, shields and wind charges, w
 
 ## HUD → NameTag
 
-A glass tag above your character in third person and above other players, with the logo, the name and the health. Choose in the settings whose tag is shown, and change the scale, the height and the distance. Other players have no tag while they sneak.
+A glass tag above your character in third person and above other players, with the logo, the name and the health. Choose in the settings whose tag is shown, and change the scale, the height and the distance. The tracker uses the server player list or a chat session to distinguish players from shop NPCs. It skips formatting-only profiles and sneaking players. Nearby server labels that repeat the player's name are hidden while the glass tag is visible.
 
 ## HUD → Notifications
 
@@ -228,7 +234,7 @@ The regular build uses Fabric Loader. The experimental build `./build.ps1 -Stand
 
 ## Combat → Enemy tracker
 
-Turn on Enemy tracker and aim at another player. The card shows their skin, name, HP, armor and the items in their hands. The health bar has moving diagonal stripes in the accent color. Extra health from absorption is shown in gold near the name. The accuracy of HP depends on the data the server sends to the client.
+Turn on Enemy tracker and aim at another player. The card shows their skin, name, HP, armor and the items in their hands. The health bar has moving diagonal stripes in the accent color. When the player gains absorption, a gold segment appears ahead of their HP. As they heal, the accent color fills it in. The gold number near their name shows how much absorption remains, even at full health. The accuracy of HP depends on the data the server sends to the client.
 
 When the server confirms the damage you dealt, a Target label slides out above the card. The target stays pinned for 60 seconds after the last hit. Hitting another player changes the target. When the time is up, the label hides, and the card fades out smoothly if you have already aimed away. If the player dies or disappears from the client world, the pin ends earlier.
 
@@ -242,7 +248,7 @@ Press the gear of **Enemy tracker**. The settings window can be dragged by its t
 
 ## Combat → Constellations
 
-Turn on **Constellations** and hit an enemy. Each hit lights a star around them, and streams of light join the stars into a figure. Every star follows the enemy on its own: the figure stretches while they run and gathers again when they slow down. If the enemy regains health, the stars return to them one by one. A kill sets the figure off in a burst of light.
+Turn on **Constellations** and hit an enemy. A strong hit can light several stars at once as the enemy loses health. If the server hides health, each confirmed hit still adds a star until the figure is full. Streams of light join the stars as they follow the enemy, stretching out when they run and gathering again when they slow down. Healing draws the stars back one by one. A kill completes the figure and sets it off in a burst of light, even after a single hit.
 
 **Settings** has three styles, **Astral**, **Nebula** and **Zodiac**, each with its own pair of colors. The sliders control size, number of stars, lifetime, speed, glow, light on blocks and opacity. **Light on blocks** sets how strongly the stars light the blocks nearby. The light is stronger at night and weaker by day.
 

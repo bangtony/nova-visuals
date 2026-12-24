@@ -17,9 +17,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.MappableRingBuffer;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.entity.player.Player;
@@ -74,11 +72,13 @@ public final class ConstellationRenderer {
         int lit;
         float now,idle,fade=1,waveStart,finale=Float.NaN;
         boolean dirty,leaving;
+        final CombatTarget combat;
         // Where the body really is, and how bright it is there. Both only matter to the light.
         double bodyX,bodyY,bodyZ;
         float ambient=-1;
         Figure(LivingEntity target,float scale) {
             this.target=target;
+            combat=CombatTarget.watch(target);
             this.scale=scale;
             long seed=System.nanoTime()^target.getId()*0x9E3779B97F4A7C15L;
             shape=new ConstellationFigure(seed);
@@ -102,14 +102,6 @@ public final class ConstellationRenderer {
 
     private ConstellationRenderer() {}
 
-    public static void damage(ClientboundDamageEventPacket packet) {
-        if(!Constellations.enabled) return;
-        var mc=Minecraft.getInstance();
-        if(mc.player==null || mc.level==null || packet.sourceCauseId()!=mc.player.getId()
-                || packet.sourceType().is(DamageTypes.THORNS)) return;
-        if(mc.level.getEntity(packet.entityId()) instanceof LivingEntity target) hit(target);
-    }
-
     static void hit(LivingEntity target) {
         var mc=Minecraft.getInstance();
         if(!Constellations.enabled || OPACITY.value==0 || mc.player==null || target==mc.player || target instanceof ArmorStand
@@ -119,8 +111,7 @@ public final class ConstellationRenderer {
             level=mc.level;
         }
         Figure figure=null;
-        for(var f:figures) if(f.target==target && !f.leaving) figure=f;
-        if(figure!=null && figure.ended()) return;
+        for(var f:figures) if(f.target==target && !f.leaving && !f.ended()) figure=f;
         Vec3 eye=mc.player.getEyePosition();
         if(figure==null) figure=begin(target,eye);
         var box=target.getBoundingBox();
@@ -132,8 +123,8 @@ public final class ConstellationRenderer {
         light(figure,(float)((dx*cos-dz*sin)/figure.scale),(float)(dy/figure.scale),
                 (float)((dx*sin+dz*cos)/figure.scale),figure.now);
         figure.idle=0;
-        figure.low=figure.health=target.getHealth();
-        figure.lit=figure.shape.alive;
+        figure.combat.hit();
+        wound(figure,target.getHealth(),target.getMaxHealth());
     }
     private static double shotHeight(Figure figure) { return (figure.shape.stars*.618034)%1; }
 
@@ -145,7 +136,11 @@ public final class ConstellationRenderer {
             active++;
         }
         if(active==SLOTS-1) oldest.leaving=true;
-        if(figures.size()==SLOTS) figures.remove(oldest!=null?oldest:figures.getFirst());
+        if(figures.size()==SLOTS) {
+            var evicted=oldest!=null?oldest:figures.getFirst();
+            evicted.combat.release();
+            figures.remove(evicted);
+        }
         float scale=Math.clamp(Math.max(target.getBbHeight()/1.8f,target.getBbWidth()/1.2f),.55f,2.6f);
         var figure=new Figure(target,scale);
         int used=0;
@@ -171,13 +166,10 @@ public final class ConstellationRenderer {
         figure.dirty|=!full;
     }
 
-    /** The burst starts in the frame that shows the death. A quick kill still blows up a
-     * whole figure, not one lonely star, so the missing stars are already in place. */
+    /** Freeze at the fight, even when the server has already moved the player back to spawn. */
     private static void finish(Figure figure) {
-        var shape=figure.shape;
-        while(shape.alive<shape.stars) shape.revive(figure.now);
-        for(int i=0;shape.stars<5;i++)
-            light(figure,(i%2==0?.22f:-.22f),(float)((i*.618034+.2)%1-.45)*1.4f,.2f,figure.now-2.4f);
+        figure.shape.complete(STARS.value,figure.now);
+        figure.fade=1;
         figure.dirty=true;
         figure.finale=figure.now;
         figure.waveStart=-10;
@@ -204,7 +196,7 @@ public final class ConstellationRenderer {
             follow(f,state.worldPartialTicks,eye,dt);
             if(LIGHT.value>0) surroundings(f,state,dt);
             if(f.ended()?f.now-f.finale>FINALE:f.fade<=0 || f.shape.stars==0) {
-                figures.remove(i);
+                figures.remove(i).combat.release();
                 continue;
             }
             if(f.dirty) {
@@ -233,14 +225,25 @@ public final class ConstellationRenderer {
         flight.rotate();
     }
 
+    // Damage and health arrive independently. Keep at least one star per hit on servers
+    // that mask HP, and catch up to the visible wound whenever health is available.
+    private static void wound(Figure f,float health,float max) {
+        f.health=f.low=health;
+        if(max>0 && health>0 && health<max) {
+            int count=(int)Math.ceil(STARS.value*(1.0-health/(double)max)-.00001);
+            if(count>f.shape.alive) {
+                f.shape.fill(count,f.now);
+                f.dirty=true;
+            }
+        }
+        f.lit=f.shape.alive;
+    }
+
     /** Regained health calls the stars back one at a time, the newest first. At full health none is left. */
     private static void heal(Figure f) {
         var shape=f.shape;
         float health=f.target.getHealth(),max=f.target.getMaxHealth();
-        if(health<f.health-.01f) {
-            f.low=health;
-            f.lit=shape.alive;
-        }
+        if(health<f.health-.01f) wound(f,health,max);
         f.health=health;
         // Some servers hide health. Without a visible wound there is nothing to heal.
         if(f.low<max-.01f && health>f.low) {
@@ -258,7 +261,7 @@ public final class ConstellationRenderer {
     private static void follow(Figure f,float partial,Vec3 eye,float dt) {
         var target=f.target;
         if(f.ended()) return;
-        if(target.isDeadOrDying()) {
+        if(f.combat.dead()) {
             finish(f);
             return;
         }
@@ -445,6 +448,7 @@ public final class ConstellationRenderer {
     }
 
     public static void clear() {
+        for(var f:figures) f.combat.release();
         figures.clear();
         level=null;
     }

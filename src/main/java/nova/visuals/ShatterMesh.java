@@ -113,12 +113,11 @@ final class ShatterMesh implements AutoCloseable {
             store(i,m,rows,p.skipDraw);
         }
     }
-    /** The pose of a standing model, for the settings panel. */
-    void stand(Matrix4f base,float[] rows,float armAngle) {
-        var all=new Matrix4f[parts.length];
+    /** A standing pose for previews and players removed before their first rendered hit. */
+    void stand(Matrix4f base,Matrix4f[] all,float[] rows,float armAngle) {
         for(int i=0;i<parts.length;i++) {
             var p=parts[i].getInitialPose();
-            var m=all[i]=new Matrix4f(parent[i]<0?base:all[parent[i]]).translate(p.x()/16,p.y()/16,p.z()/16)
+            var m=all[i].set(parent[i]<0?base:all[parent[i]]).translate(p.x()/16,p.y()/16,p.z()/16)
                     .rotateZYX(p.zRot(),p.yRot(),p.xRot()).scale(p.xScale(),p.yScale(),p.zScale());
             if(area[i]==ARMS) m.rotateZ(p.x()<0?armAngle:-armAngle);
             store(i,m,rows,false);

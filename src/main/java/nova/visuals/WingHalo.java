@@ -22,7 +22,7 @@ import org.joml.Vector4fc;
  * distance is, and it is blurred there. So the glow costs the same everywhere and is as wide as the wings need.
  */
 final class WingHalo {
-    private static final int SHARP=144,SOFT=96;
+    private static final int SIZE=192;
     /** How far the light reaches, in blocks. */
     private static final float REACH=.62f;
     private static final Optional<Vector4fc> EMPTY=Optional.of(new Vector4f(0,0,0,0));
@@ -57,12 +57,12 @@ final class WingHalo {
     private static Identifier id(String path) { return Identifier.fromNamespaceAndPath("nova_visuals",path); }
 
     private TextureTarget sharp;
-    private GpuTexture soft;
-    private GpuTextureView view;
+    private GpuTexture horizontal,soft;
+    private GpuTextureView horizontalView,view;
     private boolean ready;
-    private final Matrix4f crop=new Matrix4f(),identity=new Matrix4f();
+    private final Matrix4f crop=new Matrix4f(),identity=new Matrix4f(),toBody=new Matrix4f();
     private final Vector3f middle=new Vector3f();
-    private final Vector4f shape=new Vector4f(),wide=new Vector4f();
+    private final Vector4f shape=new Vector4f(),across=new Vector4f(),down=new Vector4f();
 
     /** Outside of a pass. The wings have been set up in WingRenderer with this matrix, from their model to the eye. */
     void prepare(Matrix4f wings,int style,float size,boolean perspective) {
@@ -81,9 +81,10 @@ final class WingHalo {
         } else crop.m00(1/half).m11(1/half).m30(-middle.x/half).m31(-middle.y/half).m33(1);
         var device=RenderSystem.getDevice();
         if(sharp==null) {
-            sharp=new TextureTarget("Nova wing glow",SHARP,SHARP,GpuFormat.RGBA8_UNORM,GpuFormat.D32_FLOAT);
-            soft=device.createTexture("Nova wing glow",GpuTexture.USAGE_RENDER_ATTACHMENT|GpuTexture.USAGE_TEXTURE_BINDING,
-                    GpuFormat.RGBA16_FLOAT,SOFT,SOFT,1,1);
+            sharp=new TextureTarget("Nova wing glow",SIZE,SIZE,GpuFormat.RGBA8_UNORM,GpuFormat.D32_FLOAT);
+            horizontal=blurTarget("Nova wings horizontal");
+            horizontalView=device.createTextureView(horizontal);
+            soft=blurTarget("Nova wing glow");
             view=device.createTextureView(soft);
         }
         var uniforms=RenderSystem.getDynamicUniforms();
@@ -93,15 +94,26 @@ final class WingHalo {
             pass.setUniform("Projection",uniforms.writeTransform(crop).slice(0,64));
             WingRenderer.shape(pass,style);
         }
-        wide.set(REACH/(2*half),0,0,0);
-        try(var pass=encoder.createRenderPass(()->"Nova wing blur",view,Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(BLUR));
-            pass.setUniform("DynamicTransforms",uniforms.writeTransform(identity,wide));
-            pass.setUniform("InSampler",sharp.getColorTextureView(),RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-            pass.draw(3,1,0,0);
-        }
+        float reach=REACH*SIZE/(2*half);
+        // DynamicUniforms can retain the last vector for equality checks between passes.
+        blur(sharp.getColorTextureView(),horizontalView,across.set(1f/SIZE,0,reach,0));
+        blur(horizontalView,view,down.set(0,1f/SIZE,reach,0));
+        if(perspective) wings.invertAffine(toBody);
         shape.set(half,half,Wings.Param.GLOW.value*.01f,RenderSystem.getDevice().getDeviceInfo().isZZeroToOne()?1:2);
         ready=true;
+    }
+
+    private static GpuTexture blurTarget(String name) {
+        return RenderSystem.getDevice().createTexture(name,GpuTexture.USAGE_RENDER_ATTACHMENT|GpuTexture.USAGE_TEXTURE_BINDING,
+                GpuFormat.RGBA16_FLOAT,SIZE,SIZE,1,1);
+    }
+    private void blur(GpuTextureView from,GpuTextureView to,Vector4f direction) {
+        try(var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova wing blur",to,Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(BLUR));
+            pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(identity,direction));
+            pass.setUniform("InSampler",from,RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            pass.draw(3,1,0,0);
+        }
     }
 
     /** First in the pass of a preview, whose projection is already set. */
@@ -124,7 +136,7 @@ final class WingHalo {
     }
     private void submit(RenderPass pass) {
         pass.setUniform("Halo",view,RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-        pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(identity,shape,middle,identity));
+        pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(identity,shape,middle,toBody));
         pass.draw(6,1,0,0);
     }
 
@@ -132,6 +144,10 @@ final class WingHalo {
         ready=false;
         if(sharp==null) return;
         sharp.destroyBuffers();
+        horizontalView.close();
+        horizontal.close();
+        horizontalView=null;
+        horizontal=null;
         view.close();
         soft.close();
         sharp=null;

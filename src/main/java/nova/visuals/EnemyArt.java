@@ -120,6 +120,8 @@ final class EnemyArt extends DynamicTexture {
         g.fillRect(0,162,16,16);
         g.setColor(new Color(light?0x32242b48:0x36ffffff,true));
         g.fillRect(16,162,16,16);
+        g.setColor(new Color(light?0xdf900c:0xffbc24));
+        g.fillRect(128,162,16,16);
         g.setColor(panel);
         g.fillRoundRect(36,160,84,28,16,16);
 

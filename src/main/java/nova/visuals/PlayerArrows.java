@@ -16,11 +16,12 @@ import org.joml.Matrix3x2f;
 public final class PlayerArrows {
     private static final class Marker {
         final ArrowMotion motion=new ArrowMotion();
-        double bearing,angle,offset,elevation,range,alpha;
+        final ArrowLayout.Position position=new ArrowLayout.Position();
+        double bearing,angle,elevation,range,alpha;
         long seen;
-        int lane;
     }
     private static final LinkedHashMap<UUID,Marker> markers=new LinkedHashMap<>();
+    private static final ArrowLayout layout=new ArrowLayout();
     private static ClientLevel level;
     private static long last;
     private PlayerArrows() {}
@@ -77,10 +78,11 @@ public final class PlayerArrows {
             marker.seen=now;
         }
 
+        if (markers.isEmpty()) return;
         float w=g.guiWidth(),h=g.guiHeight(),unit=Math.min(w,h);
         float radius=unit*.25f*ArrowPanel.Param.RADIUS.value/100;
-        float spacing=unit*.026f*ArrowPanel.Param.SIZE.value/100;
-        float size=volume?spacing*(.034f/.026f):spacing;
+        float size=unit*(volume?.034f:.026f)*ArrowPanel.Param.SIZE.value/100;
+        layout.begin(unit,radius,size,dt);
         int color=ArrowPanel.color(HudSettings.style().accent());
         var iterator=markers.values().iterator();
         while (iterator.hasNext()) {
@@ -89,21 +91,10 @@ public final class PlayerArrows {
             if (fade==0 && marker.seen!=now) { iterator.remove(); continue; }
             double targetAngle=Math.IEEEremainder(marker.bearing-Math.toRadians(camera.yRot()),Math.TAU);
             marker.angle=marker.motion.follow(targetAngle,dt,ArrowPanel.Param.FOLLOW.value);
-            // Separate players on the same bearing without changing their direction.
-            int occupied=0;
-            for (Marker other:markers.values()) {
-                if (other==marker) break;
-                if (Math.abs(Math.IEEEremainder(marker.angle-other.angle,Math.TAU))*radius<spacing*1.1)
-                    occupied|=1<<other.lane;
-            }
-            marker.lane=Math.min(2,Integer.numberOfTrailingZeros(~occupied));
-            double target=marker.lane==0?0:marker.lane==1?spacing*1.18:-spacing*1.18;
-            marker.offset+=(target-marker.offset)*(1-Math.exp(-18*dt));
-            // Both modes use the same centre, bearing, radius and lane. Only
-            // the local model rotates in depth, never its position on the HUD.
-            double r=radius+marker.offset;
-            var pose=new Matrix3x2f(g.pose()).translate(w/2+(float)(Math.sin(marker.angle)*r),
-                    h/2-(float)(Math.cos(marker.angle)*r));
+            layout.place(marker.position,marker.angle);
+            double r=marker.position.radius,position=marker.angle+marker.position.shift;
+            var pose=new Matrix3x2f(g.pose()).translate(w/2+(float)(Math.sin(position)*r),
+                    h/2-(float)(Math.cos(position)*r));
             float span=size*(float)(.8+.2*fade);
             int alpha=(int)Math.round(255*fade);
             if (volume) {

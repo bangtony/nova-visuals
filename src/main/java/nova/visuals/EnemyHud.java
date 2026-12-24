@@ -19,7 +19,8 @@ public final class EnemyHud {
     private static EnemyArt art;
     private static int lastId,displayed=-1;
     private static String reading="";
-    private static double fraction;
+    private static double fraction, gold;
+    private static float previousHp, previousShield, remaining;
     private static long updated;
     private static final EquipmentSlot[] SLOTS={EquipmentSlot.MAINHAND,EquipmentSlot.HEAD,
             EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET,EquipmentSlot.OFFHAND};
@@ -96,11 +97,9 @@ public final class EnemyHud {
         String name=preview?mc.getUser().getName():player.getGameProfile().name();
         float hp=preview?17.5f:player.getHealth();
         float max=preview?20:player.getMaxHealth();
-        int bonus=preview?0:Math.round(player.getAbsorptionAmount()*10);
-        art.prepare(name,HudSettings.style(),bonus);
-        double ratio=max>0?Math.clamp(hp/max,0f,1f):0;
-        if (preview || updated==0 || player.getId()!=lastId) fraction=ratio;
-        else fraction+=(ratio-fraction)*(1-Math.exp(-(now-updated)/92_000_000.0));
+        float shield=preview?0:player.getAbsorptionAmount();
+        art.prepare(name,HudSettings.style(),Math.round(shield*10));
+        health(hp,max,shield,preview || updated==0 || player.getId()!=lastId,now);
         updated=preview?0:now;
         if (!preview) lastId=player.getId();
         int tenths=hp>0?Math.max(1,Math.round(hp*10)):0;
@@ -145,7 +144,9 @@ public final class EnemyHud {
         int fill=(int)Math.round(65535*fraction);
         int phase=(int)Math.round(Math.floorMod(now,1_650_000_000L)*255.0/1_650_000_000L);
         int barData=(tint&0xff000000) | (fill<<8) | phase;
-        g.blit(TrackerPipelines.health,EnemyArt.ID,110,84,-2f,-2f,238,18,238,18,1,1,barData);
+        // The local V range is -2..16. Its 32-unit band carries the extra width in 1/4096ths.
+        float band=32f*Math.round(gold*4096);
+        g.blit(TrackerPipelines.health,EnemyArt.ID,110,84,-2f,band-2f,238,18,238,18,1,1,barData);
         int x=124;
         for (int i=0;i<SLOTS.length;i++) {
             ItemStack stack=preview?Example.gear[i]:player.getItemBySlot(SLOTS[i]);
@@ -158,6 +159,24 @@ public final class EnemyHud {
             x+=Math.min(27,(right-114)/6);
         }
         pose.popMatrix();
+    }
+
+    private static void health(float hp,float max,float shield,boolean reset,long now) {
+        double ratio=max>0?Math.clamp(hp/max,0f,1f):0;
+        double step=reset?1:1-Math.exp(-(now-updated)/92_000_000.0);
+        fraction+=(ratio-fraction)*step;
+
+        // Absorption opens the gold segment immediately. Only actual healing spends it.
+        // The two edges use the same easing so their sum stays still while HP fills in.
+        boolean gained=reset || shield>previousShield;
+        if (gained) remaining=shield;
+        if (!reset) remaining-=Math.max(0,hp-previousHp);
+        remaining=hp>0?Math.clamp(remaining,0f,shield):0;
+        double extra=max>0?Math.min(remaining/max,1-ratio):0;
+        if (gained) gold=reset?extra:Math.max(0,ratio+extra-fraction);
+        else gold+=(extra-gold)*step;
+        previousShield=shield;
+        previousHp=hp;
     }
 
     static String value(int tenths) {

@@ -37,7 +37,15 @@ void main() {
     float k=clamp(1.0-abs(body-tag)/7.0,0.0,1.0);
     float joined=min(body,tag)-1.75*k*k;
     float edge=mix(body,joined,smoothstep(0.0,0.28,vertexColor.r));
-    if (shape>2.5 && mod(packedStyle,64.0)>=16.0) {
+    bool sidebar=shape>2.5 && mod(packedStyle,64.0)>=32.0;
+    if (sidebar) {
+        // The scoreboard quad spans 0..1 and matches Minecraft's exact background bounds.
+        extent=1.0/max(fwidth(texCoord0),vec2(0.000001));
+        p=texCoord0*extent;
+        panelHeight=extent.y;
+        radius=min(round(vertexColor.r*255.0),0.5*min(extent.x,extent.y));
+        edge=roundedBox(p-extent*.5,extent*.5,radius);
+    } else if (shape>2.5 && mod(packedStyle,64.0)>=16.0) {
         panelHeight=268.0;
         extent=vec2(268.0,pin.y>0.0?304.0:268.0);
         radius=15.0;
@@ -85,7 +93,8 @@ void main() {
         if (pin.y!=0.0 && depth.y<radius) edge=shoulder(side.x,depth.y,radius);
         if (pin.x!=0.0 && depth.x<radius) edge=shoulder(side.y,depth.x,radius);
     }
-    float aa=max(fwidth(edge),0.001);
+    // Sidebar distances are already in framebuffer pixels. Avoid differentiating fwidth again.
+    float aa=sidebar?1.0:max(fwidth(edge),0.001);
     float coverage=clamp(0.5-edge/aa,0.0,1.0);
     if (coverage<=0.0) discard;
 

@@ -32,6 +32,12 @@ void main() {
     vec3 c=(own-vec3(0.,LIFT,0.))/SCALE,mid=c-vec3(0.,.7,0.);
     float edge=1.-dot(mid,mid)/(REACH*REACH);
     if(edge<=0.) discard;
+    // Wing lamps illuminate the surroundings, never the wearer. Keep the
+    // floor below the feet and the normal tint of the other aura styles.
+    if(TextureMat[0].w==7. && own.y>.015 && own.y<2.15) {
+        edge*=smoothstep(.62,.78,length(own.xz));
+        if(edge<=0.) discard;
+    }
     edge*=edge;
     // All lamps together are never brighter than this. The sky and far walls leave here.
     float near=max(length(mid)-1.5,0.);

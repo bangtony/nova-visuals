@@ -1,9 +1,13 @@
 package nova.visuals;
 
-import com.mojang.blaze3d.systems.RenderSystem;
 import java.awt.Graphics2D;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.Properties;
+import java.util.UUID;
+import java.util.function.ToIntFunction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.DeltaTracker;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -28,41 +32,83 @@ public final class NameTagHud {
     static final boolean[] chips={true,true,true,true}; // 0=self F5, 1=other players, 2=logo, 3=health
     static final int[] values=INIT.clone();
 
-    private static final int H=40, MAX_W=420, MAX_SLOTS=8;
+    private static final int H=40, MAX_W=420;
 
     private static final HudSpace.Spot spot=new HudSpace.Spot();
 
     /** Everything that affects the pixels. */
-    private record Look(String name,int health,int absorption,boolean light,int accent,boolean showLogo,boolean showHealth) {}
+    private record Look(String name,int health,int absorption,boolean light,int accent,boolean showLogo,boolean showHealth) implements ToIntFunction<Graphics2D> {
+        @Override public int applyAsInt(Graphics2D g) { return paint(g,this); }
+    }
     /** One tag with its own picture. It follows its player until that one is out of sight for a while. */
     private static final class Tag {
-        int owner;
-        PaintedTexture picture;
+        final PaintedTexture picture=new PaintedTexture("nametag",MAX_W,H);
+        double worldX,worldY,worldZ;
         Look look;
         long seen;
         float x,y,scale,alpha;
     }
     private static final long KEEP=5_000_000_000L;
-    private static final ArrayList<Tag> tags=new ArrayList<>(MAX_SLOTS);
+    private static final HashMap<UUID,Tag> tags=new HashMap<>();
+    private static final ArrayList<Tag> visible=new ArrayList<>();
 
     private NameTagHud() {}
 
     static int rowY(int i) { return 532+64*i; }
     static boolean isTrack(int id) { return id>=TRACK && id<TRACK+LABELS.length; }
 
-    static boolean hidesVanilla(AvatarRenderState state) {
-        if (!enabled || state==null) return false;
-        var mc=Minecraft.getInstance();
-        if (mc.player==null) return false;
-        if (state.id==mc.player.getId()) return chips[0];
-        return chips[1] && !state.isDiscrete;
+    private static boolean participant(Minecraft mc,Player player) {
+        // A server can spawn a player model for a shop, then remove its temporary tab entry.
+        String name=player.getGameProfile().name();
+        if (name.isBlank() || name.indexOf('\u00a7')>=0) return false;
+        var connection=mc.getConnection();
+        if (connection==null) return false;
+        var info=connection.getPlayerInfo(player.getUUID());
+        return info!=null && (connection.getListedOnlinePlayers().contains(info) || info.getChatSession()!=null);
     }
+
+    static boolean hidesVanilla(AvatarRenderState state) {
+        var mc=Minecraft.getInstance();
+        if (mc.level==null || mc.player==null) return false;
+        if (state.id==mc.player.getId()) return chips[0];
+        if (!chips[1] || state.isDiscrete || !(mc.level.getEntity(state.id) instanceof Player player)) return false;
+        // Suppress the server's formatting-only placeholders, but leave named NPCs alone.
+        if (player.getGameProfile().name().indexOf('\u00a7')>=0) return true;
+        return participant(mc,player);
+    }
+
+    // Some servers attach a second, independent text display or invisible armour stand.
+    // Require both the head location and the complete username, never just proximity.
+    static boolean duplicate(EntityRenderState state,Component text) {
+        if (text==null || visible.isEmpty()) return false;
+        String label=null;
+        for (int i=0;i<visible.size();i++) {
+            var tag=visible.get(i);
+            double dx=state.x-tag.worldX, dz=state.z-tag.worldZ, dy=state.y-tag.worldY;
+            if (dx*dx+dz*dz>.36 || dy<-.25 || dy>3.5) continue;
+            if (label==null) label=net.minecraft.util.StringUtil.stripColor(text.getString());
+            if (containsName(label,tag.look.name)) return true;
+        }
+        return false;
+    }
+
+    private static boolean containsName(String text,String name) {
+        if (name.isEmpty()) return false;
+        for (int i=text.indexOf(name);i>=0;i=text.indexOf(name,i+1)) {
+            int end=i+name.length();
+            if ((i==0 || !nameChar(text.charAt(i-1))) && (end==text.length() || !nameChar(text.charAt(end)))) return true;
+        }
+        return false;
+    }
+
+    private static boolean nameChar(char c) { return c=='_' || Character.isLetterOrDigit(c); }
 
     public static void render(GuiGraphicsExtractor g,DeltaTracker delta) {
         if (!enabled) {
             if (!tags.isEmpty()) resetRender();
             return;
         }
+        visible.clear();
         var mc=Minecraft.getInstance();
         if (mc.level==null || mc.player==null || mc.gameRenderer.gameRenderState().guiRenderState.isHudHidden
                 || mc.gui.screen() instanceof NovaScreen || mc.gui.screen() instanceof EnemyEditor) return;
@@ -79,9 +125,9 @@ public final class NameTagHud {
         boolean light=style.light();
         int accent=style.visibleAccent();
         long now=System.nanoTime();
-        int count=0;
+        // Bound texture creation per frame, not the number of players that can have a tag.
+        int creations=2;
         for (Player player:mc.level.players()) {
-            if (count>=MAX_SLOTS) break;
             boolean self=player==mc.player;
             if (self) {
                 if (!chips[0] || !thirdPerson) continue;
@@ -99,12 +145,21 @@ public final class NameTagHud {
             float alpha=self?1f:Math.clamp((values[2]-dist)/6f,0f,1f);
             if (alpha<=0.02f) continue;
 
-            int hp=Math.round(player.getHealth()*10f);
-            int abs=Math.round(player.getAbsorptionAmount()*10f);
-            var tag=tag(player.getId(),now);
-            if (tag==null) break;
-            count++;
-            String name=player.getName().getString();
+            if (!self && !participant(mc,player)) continue;
+            var id=player.getUUID();
+            var tag=tags.get(id);
+            if (tag==null) {
+                if (creations==0) continue;
+                creations--;
+                tags.put(id,tag=new Tag());
+            }
+            tag.seen=now;
+            tag.worldX=pos.x;
+            tag.worldY=pos.y;
+            tag.worldZ=pos.z;
+            int hp=chips[3]?Math.round(player.getHealth()*10f):0;
+            int abs=chips[3]?Math.round(player.getAbsorptionAmount()*10f):0;
+            String name=player.getGameProfile().name();
             var look=tag.look;
             if (look==null || look.health!=hp || look.absorption!=abs || look.light!=light || look.accent!=accent
                     || look.showLogo!=chips[2] || look.showHealth!=chips[3] || !look.name.equals(name))
@@ -115,18 +170,22 @@ public final class NameTagHud {
             tag.alpha=alpha;
         }
 
-        for (int i=tags.size()-1;i>=0;i--) {
-            var tag=tags.get(i);
+        boolean released=false;
+        var iterator=tags.values().iterator();
+        while (iterator.hasNext()) {
+            var tag=iterator.next();
             if (tag.seen!=now) {
-                if (now-tag.seen>KEEP) {
+                if (!released && now-tag.seen>KEEP) {
                     tag.picture.release();
-                    tags.remove(i);
+                    iterator.remove();
+                    released=true;
                 }
                 continue;
             }
             var look=tag.look;
-            tag.picture.request(look,paper->paint(paper,look));
+            tag.picture.request(look,look);
             if (!tag.picture.ready()) continue;
+            visible.add(tag);
             int w=tag.picture.result();
             card(g,tag.picture,w,tag.x,tag.y,tag.scale,tag.alpha);
         }
@@ -149,7 +208,7 @@ public final class NameTagHud {
         if (sample==null) sample=new PaintedTexture("nametag",MAX_W,H);
         var style=HudSettings.style();
         var look=new Look(Minecraft.getInstance().getUser().getName(),200,0,style.light(),style.visibleAccent(),chips[2],chips[3]);
-        sample.request(look,paper->paint(paper,look));
+        sample.request(look,look);
         if (!sample.ready()) return;
         float s=1.15f*values[0]/100f;
         float bottom=Math.max(HEAD_Y-values[1]*.65f,Menu.STAGE_Y+8+H*s);
@@ -162,32 +221,10 @@ public final class NameTagHud {
     /** The top of the head of the model on the stage, see EffectPreviews.person. */
     static final int HEAD_Y=Menu.STAGE_Y+STAGE_H-150;
 
-    /** The tag of this player. A new one replaces the tag of somebody who is not on the screen. */
-    private static Tag tag(int owner,long now) {
-        Tag free=null;
-        for (int i=0;i<tags.size();i++) {
-            var tag=tags.get(i);
-            if (tag.owner==owner) {
-                tag.seen=now;
-                return tag;
-            }
-            if (tag.seen!=now && (free==null || tag.seen<free.seen)) free=tag;
-        }
-        if (tags.size()<MAX_SLOTS) {
-            free=new Tag();
-            tags.add(free);
-        } else if (free==null) return null;
-        else free.picture.release();
-        free.picture=new PaintedTexture("nametag",MAX_W,H);
-        free.owner=owner;
-        free.look=null;
-        free.seen=now;
-        return free;
-    }
-
     public static void resetRender() {
         releasePreview();
-        for (var tag:tags) tag.picture.release();
+        visible.clear();
+        for (var tag:tags.values()) tag.picture.release();
         tags.clear();
     }
 

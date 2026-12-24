@@ -33,14 +33,18 @@ import net.minecraft.client.renderer.chunk.SectionRenderDispatcher;
 import net.minecraft.client.renderer.oit.OitPipelineSet;
 import net.minecraft.client.renderer.oit.OitStage;
 import net.minecraft.client.renderer.Lightmap;
-import net.minecraft.client.renderer.SubmitNodeCollector;
-import net.minecraft.client.renderer.entity.player.AvatarRenderer;
+import net.minecraft.client.renderer.entity.EntityRenderer;
+import net.minecraft.client.renderer.entity.state.ArmorStandRenderState;
 import net.minecraft.client.renderer.entity.state.AvatarRenderState;
+import net.minecraft.client.renderer.entity.state.EntityRenderState;
+import net.minecraft.client.renderer.entity.state.TextDisplayEntityRenderState;
 import net.minecraft.client.renderer.state.LightmapRenderState;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.network.protocol.ping.ClientboundPongResponsePacket;
 
 /**
  * New places where the mod connects to the game. The mixins stay in the game until it closes, and a change to them needs
@@ -59,6 +63,18 @@ final class Patches {
     }
 
     private Patches() {}
+
+    @Patch(in="net.minecraft.client.gui.Hud",method="displayScoreboardSidebar",at=Patch.At.REPLACE,
+            call="net.minecraft.client.gui.GuiGraphicsExtractor.fill(IIIII)V")
+    static void scoreboard(net.minecraft.client.gui.Hud hud,GuiGraphicsExtractor graphics,int left,int top,int right,int bottom,int color) {
+        if (!Panels.SCOREBOARD.enabled) {
+            graphics.fill(left,top,right,bottom,color);
+            return;
+        }
+        // The header is one line high. The body is n lines plus one pixel, even for an empty objective.
+        int line=Minecraft.getInstance().font.lineHeight;
+        if (bottom-top!=line) Panels.SCOREBOARD.background(graphics,left,top-line,right,bottom,1);
+    }
 
     /** Rain and thunder that one does not see. */
     @Patch(in="net.minecraft.client.sounds.SoundEngine",method="play")
@@ -129,7 +145,24 @@ final class Patches {
            method="submitNameDisplay(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V")
     static boolean hidePlayerNameTag(AvatarRenderer<?> renderer,AvatarRenderState state,PoseStack poses,
                                      SubmitNodeCollector collector,CameraRenderState camera) {
+        if (!NameTagHud.enabled) return false;
         return NameTagHud.hidesVanilla(state);
+    }
+
+    @Patch(in="net.minecraft.client.renderer.entity.EntityRenderer",
+           method="submitNameDisplay(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;I)V")
+    static boolean hideStandLabel(EntityRenderer<?,?> renderer,EntityRenderState state,PoseStack poses,
+                                  SubmitNodeCollector collector,CameraRenderState camera,int offset) {
+        if (!NameTagHud.enabled) return false;
+        return state instanceof ArmorStandRenderState && state.isInvisible && NameTagHud.duplicate(state,state.nameTag);
+    }
+
+    @Patch(in="net.minecraft.client.renderer.entity.DisplayRenderer$TextDisplayRenderer",
+           method="submitInner(Lnet/minecraft/client/renderer/entity/state/TextDisplayEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;IF)V")
+    static boolean hideDisplayLabel(Object renderer,TextDisplayEntityRenderState state,PoseStack poses,
+                                    SubmitNodeCollector collector,int light,float partial) {
+        if (!NameTagHud.enabled) return false;
+        return state.textRenderState!=null && NameTagHud.duplicate(state,state.textRenderState.text());
     }
 
     /** Freelook has its own angles for the camera. */
@@ -150,6 +183,26 @@ final class Patches {
     @Patch(in="net.minecraft.client.player.KeyboardInput",method="tick",at=Patch.At.RETURN)
     static void input(KeyboardInput input) {
         if (Panels.AUTO_SPRINT.enabled) Panels.AUTO_SPRINT.press(input);
+    }
+
+    @Patch(in="net.minecraft.client.multiplayer.ClientPacketListener",method="handlePongResponse")
+    static void pingResponse(ClientPacketListener connection,ClientboundPongResponsePacket packet) {
+        if (!WatermarkPing.active()) return;
+        WatermarkPing.pong(connection,packet.time(),net.minecraft.util.Util.getMillis());
+    }
+
+    @Patch(in="net.minecraft.client.multiplayer.ClientPacketListener",method="handleEntityEvent")
+    static void combatEvent(ClientPacketListener connection,ClientboundEntityEventPacket packet) {
+        if (!CombatTarget.enabled()) return;
+        // HEAD can run on the network thread before vanilla queues the packet for the client.
+        var mc=Minecraft.getInstance();
+        if (mc.isSameThread() && connection==mc.getConnection()) CombatTarget.event(packet);
+    }
+
+    @Patch(in="net.minecraft.client.multiplayer.ClientPacketListener",method="handleSetEntityData",at=Patch.At.RETURN)
+    static void combatHealth(ClientPacketListener connection) {
+        if (!CombatTarget.enabled()) return;
+        CombatTarget.captureDeaths();
     }
 
     /** PvP Save asks once more before a command or a button takes the player out of a fight. */

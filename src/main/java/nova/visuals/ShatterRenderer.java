@@ -27,11 +27,9 @@ import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.core.BlockPos;
-import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.decoration.ArmorStand;
@@ -157,6 +155,8 @@ public final class ShatterRenderer {
 
     private static final class Body {
         final LivingEntity target;
+        final CombatTarget combat;
+        Vec3 position;
         final Glass glass=new Glass();
         int slot;
         ShatterMesh mesh;
@@ -171,16 +171,19 @@ public final class ShatterRenderer {
         final Vector3f[] marks=new Vector3f[IMPACTS];
         ByteBuffer path;
         float[] places;
-        boolean posed,dying,leaving,visible;
+        boolean posed,leaving,visible;
         float idle,waited;
         GpuTexture picture;
         GpuTextureView pictureView;
         CompletableFuture<ByteBuffer> plan;
         Body(LivingEntity target) {
             this.target=target;
+            combat=CombatTarget.watch(target);
+            position=target.position();
             glass.bright=-1;
         }
         void close() {
+            combat.release();
             if(picture==null) return;
             pictureView.close();
             picture.close();
@@ -203,13 +206,6 @@ public final class ShatterRenderer {
 
     private ShatterRenderer() {}
 
-    public static void damage(ClientboundDamageEventPacket packet) {
-        if(!Shatter.enabled) return;
-        var mc=Minecraft.getInstance();
-        if(mc.player==null || mc.level==null || packet.sourceCauseId()!=mc.player.getId()
-                || packet.sourceType().is(DamageTypes.THORNS)) return;
-        if(mc.level.getEntity(packet.entityId()) instanceof LivingEntity target) hit(target);
-    }
     /** Loads the classes in the background, so that neither the first blow nor the first kill waits for the disk. */
     static void warmUp() {
         var loader=ShatterRenderer.class.getClassLoader();
@@ -228,9 +224,9 @@ public final class ShatterRenderer {
             level=mc.level;
         }
         Body body=null;
-        for(var b:bodies) if(b.target==target && !b.leaving) body=b;
-        if(body!=null && body.glass.broken()) return;
+        for(var b:bodies) if(b.target==target && !b.leaving && !b.combat.dead()) body=b;
         if(body==null) body=begin(target);
+        body.combat.hit();
         body.idle=0;
         // The pose is only known once this frame is drawn. Until then remember where the blow came from.
         body.eye=mc.player.getEyePosition();
@@ -285,9 +281,8 @@ public final class ShatterRenderer {
         if(bodies.isEmpty()) return;
         for(var b:bodies) if(b.target==entity && !b.glass.broken()) {
             b.state=state;
-            if(b.target.isDeadOrDying() && state instanceof LivingEntityRenderState living) {
+            if(b.combat.dying() && state instanceof LivingEntityRenderState living) {
                 // The last picture of the enemy: standing, without the red flash.
-                b.dying=true;
                 living.deathTime=0;
                 living.hasRedOverlay=false;
             }
@@ -296,7 +291,7 @@ public final class ShatterRenderer {
     /** The shards took the place of this body. It comes back as soon as it lives again. */
     public static boolean hides(Entity entity) {
         if(bodies.isEmpty()) return false;
-        for(var b:bodies) if(b.target==entity && b.glass.broken() && b.target.isDeadOrDying()) return true;
+        for(var b:bodies) if(b.target==entity && b.glass.broken() && b.combat.dying()) return true;
         return false;
     }
     public static void projection(Matrix4f matrix) { if(!bodies.isEmpty()) projection=matrix; }
@@ -304,7 +299,12 @@ public final class ShatterRenderer {
     /** Runs inside the drawing of a living entity, with its model in place. */
     public static void capture(LivingEntityRenderState state,EntityModel<?> model,Matrix4f base) {
         if(bodies.isEmpty()) return;
-        for(var b:bodies) if(b.state==state && !b.glass.broken()) pose(b,state,model,base);
+        for(var b:bodies) if(b.state==state && !b.glass.broken()) {
+            // Do not capture a teleport to spawn as the final pose of the victim.
+            if(b.combat.dead() && (b.target.isRemoved() || b.target.isInvisible()
+                    || b.position.distanceToSqr(b.target.position())>64)) continue;
+            pose(b,state,model,base);
+        }
     }
     @SuppressWarnings({"unchecked","rawtypes"})
     private static void pose(Body b,LivingEntityRenderState state,EntityModel model,Matrix4f base) {
@@ -321,6 +321,7 @@ public final class ShatterRenderer {
                 !human.feetEquipment.isEmpty()?3.14f:human.legsEquipment.isEmpty()?.40f:.64f,.40f);
         else mesh.grow(b.glass.grow,.30f,.30f,.30f,.30f,.30f);
         b.anchor=Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState.pos;
+        b.position=b.target.position();
         b.posed=true;
         if(b.eye!=null) strike(b);
     }
@@ -422,14 +423,14 @@ public final class ShatterRenderer {
             g.dead=b.plan==null?g.dead+step:Math.min(g.dead+step,FREEZE);
             b.waited+=dt;
             // The dead body can stay in the world a little longer than its shards. It must not come back.
-            return g.dead<ending() || b.target.isDeadOrDying() && !b.target.isRemoved() && b.waited<90;
+            return g.dead<ending() || b.combat.dying() && !b.target.isRemoved() && b.waited<90;
         }
         for(int i=0;i<g.count;i++) g.impacts[4*i+3]+=step;
-        if(b.target.isDeadOrDying()) {
+        if(b.combat.dead()) {
+            // The player can be gone already. Wait for the mesh, never for another entity frame.
             b.waited+=dt;
-            return b.waited<.4f && !b.target.isRemoved();
+            return b.waited<1.5f;
         }
-        b.dying=false;
         b.waited=0;
         b.idle+=dt;
         float health=b.target.getHealth(),max=Math.max(1,b.target.getMaxHealth()),wound=Math.clamp(1-health/max,0f,1f);
@@ -443,7 +444,8 @@ public final class ShatterRenderer {
     /** The glass is lit like the place around it, and glints in the sun or the moon. */
     private static void surroundings(Body b,LevelRenderState state,float dt) {
         var g=b.glass;
-        spot.set(b.target.getX(),b.target.getY()+b.target.getBbHeight()*.6,b.target.getZ());
+        var pos=b.combat.dead()?b.position:b.target.position();
+        spot.set(pos.x,pos.y+b.target.getBbHeight()*.6,pos.z);
         var sky=state.skyRenderState;
         float open=level.getBrightness(LightLayer.SKY,spot)/15f,day=0;
         g.sun=0;
@@ -468,8 +470,21 @@ public final class ShatterRenderer {
         return buffer;
     }
 
-    /** The moment of death. Takes the picture that the shards will carry, before any crack is drawn over it. */
-    private static void shatter(Body b,RenderTarget target,Matrix4f view) {
+    /** A lethal first hit can arrive in the same packet batch as removal. */
+    private static void standingPlayer(Body b) {
+        if(!(b.target instanceof Player player) || !(Minecraft.getInstance().getEntityRenderDispatcher()
+                .getRenderer(player) instanceof LivingEntityRenderer<?,?,?> renderer)) return;
+        b.mesh=mesh(renderer.getModel());
+        b.pose=b.mesh.matrices();
+        b.anchor=b.position;
+        var base=new Matrix4f().rotationY((float)Math.toRadians(-player.getYRot()))
+                .translate(0,1.5f,0).scale(1,-1,-1);
+        b.mesh.stand(base,b.pose,b.glass.rows,.085f);
+        b.mesh.grow(b.glass.grow,.64f,.40f,.40f,.40f,.40f);
+    }
+
+    /** Only photograph a body actually drawn in this frame. */
+    private static void photograph(Body b,RenderTarget target,Matrix4f view) {
         var g=b.glass;
         var source=target.getColorTexture();
         int w=source.getWidth(0),h=source.getHeight(0);
@@ -495,7 +510,12 @@ public final class ShatterRenderer {
         b.pictureView=device.createTextureView(b.picture);
         device.createCommandEncoder().copyTextureToTexture(source,b.picture,0,0,0,0,0,width,height);
         remember(g.memory,clip,w,h,width,height);
+    }
 
+    private static void shatter(Body b,RenderTarget target,Matrix4f view) {
+        var g=b.glass;
+        if(b.posed && projection!=null) photograph(b,target,view);
+        else g.memory.zero(); // No frozen UVs. Use the shader's tinted glass instead of the empty background.
         var geometry=b.mesh.geometry();
         float[] places=new float[geometry.centre().length],normals=new float[places.length];
         var p=new Vector3f();
@@ -507,11 +527,11 @@ public final class ShatterRenderer {
         }
         if(b.struck>=0) b.mesh.matrix(b.pose,b.struck).transformPosition(p.set(b.mark));
         else load(p,places,0);
-        var body=b.target.position();
+        var body=b.position;
         var push=new Vec3(b.look.x,0,b.look.z);
         push=push.lengthSqr()<1e-4?Vec3.ZERO:push.normalize().add(0,.12,0);
         var speed=new Vec3(body.x-b.target.xo,body.y-b.target.yo,body.z-b.target.zo).scale(20);
-        if(speed.lengthSqr()>100) speed=Vec3.ZERO;
+        if(!b.posed || speed.lengthSqr()>100) speed=Vec3.ZERO;
         var plan=new ShatterFlight.Break(level,b.anchor,(float)(body.y-b.anchor.y),places,normals,p.x,p.y,p.z,push,speed,
                 FORCE.value*.01f,System.nanoTime());
         b.plan=CompletableFuture.supplyAsync(()->ShatterFlight.plan(plan),Workers.POOL);
@@ -593,13 +613,15 @@ public final class ShatterRenderer {
         for(var b:bodies) {
             var g=b.glass;
             if(g.broken()) b.visible=g.dead<ending();
-            else {
-                b.visible=b.posed && b.mesh.ready() && g.count>0;
-                if(b.visible && b.dying && projection!=null) {
+            else if(b.combat.dead()) {
+                if(b.pose==null) standingPlayer(b);
+                b.visible=b.mesh!=null && b.mesh.ready();
+                if(b.visible) {
+                    if(b.eye!=null) strike(b);
                     shatter(b,target,view);
-                    g.flash=.6f;
+                    if(b.posed) g.flash=.6f;
                 }
-            }
+            } else b.visible=b.posed && b.mesh.ready() && g.count>0;
             b.visible&=!blind;
             any|=b.visible;
         }
@@ -651,7 +673,7 @@ public final class ShatterRenderer {
         pass.setUniform("Scene",scene,sampler);
         if(pieces) {
             pass.setUniform("Flight",flight);
-            pass.setUniform("Frozen",picture,sampler);
+            pass.setUniform("Frozen",picture!=null?picture:scene,sampler);
         }
         mesh.draw(pass,pieces);
     }
@@ -726,7 +748,7 @@ public final class ShatterRenderer {
             var falls=new ShatterFlight.Break[TILES];
             for(int i=0;i<TILES;i++) {
                 var g=glass[i]=new Glass();
-                mesh.stand(base,g.rows,.085f);
+                mesh.stand(base,mesh.matrices(),g.rows,.085f);
                 mesh.grow(g.grow,.64f,.40f,.40f,.40f,.40f);
                 float[] places=new float[geometry.centre().length],normals=new float[places.length];
                 var p=new Vector3f();
