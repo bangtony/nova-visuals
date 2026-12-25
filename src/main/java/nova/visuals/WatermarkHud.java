@@ -200,11 +200,18 @@ public final class WatermarkHud {
         if (chips[2]) {
             var connection=mc.getConnection();
             var info=self==null || connection==null?null:connection.getPlayerInfo(self.getUUID());
-            PING.show(WatermarkPing.value(connection,net.minecraft.util.Util.getMillis(),info==null?0:info.getLatency()));
-        } else PING.hide();
+            var s=WatermarkPing.stats(connection,net.minecraft.util.Util.getMillis(),info==null?0:info.getLatency());
+            PING.show(s.rtt());
+            JITTER.show(s.jitter());
+            LOSS.show(s.loss());
+        } else {
+            PING.hide();
+            JITTER.hide();
+            LOSS.hide();
+        }
         if (chips[3]) FPS.show(mc.getFps());
         else FPS.hide();
-        if (chips[4]) player=self!=null?self.getName().getString():mc.getUser().getName();
+        if (chips[4]) player=Panels.NAME_PROTECT.protectHud(self!=null?self.getName().getString():mc.getUser().getName());
         if (chips[5]) {
             EAST.show(self==null?0:(int)Math.floor(self.getX()));
             UP.show(self==null?64:(int)Math.floor(self.getY()));
@@ -225,6 +232,8 @@ public final class WatermarkHud {
     public static void resetRender() {
         WatermarkPing.reset();
         PING.hide();
+        JITTER.hide();
+        LOSS.hide();
         if (texture!=null) {
             texture.release();
             title.release();
@@ -234,14 +243,14 @@ public final class WatermarkHud {
     }
 
     static final int LOGO_GAP=12;
-    private static final int PAD=17,GAP=14,UNIT_GAP=5;
+    private static final int PAD=17,GAP=14,UNIT_GAP=5,NET_GAP=8;
     private static final float NAME_SIZE=18.5f,ICON=20.5f,ICON_GAP=7;
     private static final String NAME="Nova Visuals";
 
     // The picture: every glyph once, side by side.
     private static final int SHEET_W=640,REACH=15;
     private static final String SIGNS="0123456789.:-,";
-    private static final int COMMA=13,MS=14,FRAMES=15,BLOCKS=16,SLASH=17,PLAYER=18,CELLS=19;
+    private static final int COMMA=13,MS=14,FRAMES=15,BLOCKS=16,PM=17,PCT=18,SLASH=19,PLAYER=20,CELLS=21;
     private static Sheet wanted,composed;
 
     /** The glyphs for one theme and one player. The artwork thread fills it in before the picture appears. */
@@ -266,6 +275,8 @@ public final class WatermarkHud {
             cell(g,MS,small,"ms",dim,.6);
             cell(g,FRAMES,small,"FPS",dim,.6);
             cell(g,BLOCKS,small,"b/s",dim,.6);
+            cell(g,PM,small,"±",dim,.6);
+            cell(g,PCT,small,"%",dim,.6);
             HudPaint.slash(g,light,end+4,H*.5,11);
             put(SLASH,8);
             if (!player.isEmpty()) cell(g,PLAYER,HudPaint.font(Menu.SEMIBOLD,17,player),player,ink,0);
@@ -364,9 +375,10 @@ public final class WatermarkHud {
             return at+(float)room;
         }
     }
-    private static final Count PING=new Count(Count.PLAIN),FPS=new Count(Count.PLAIN),EAST=new Count(Count.PLAIN),UP=new Count(Count.PLAIN),
+    private static final Count PING=new Count(Count.PLAIN),JITTER=new Count(Count.PLAIN),LOSS=new Count(Count.PLAIN),
+            FPS=new Count(Count.PLAIN),EAST=new Count(Count.PLAIN),UP=new Count(Count.PLAIN),
             SOUTH=new Count(Count.PLAIN),TIME=new Count(Count.CLOCK),SPEED=new Count(Count.TENTHS);
-    private static final Count[] COUNTS={PING,FPS,EAST,UP,SOUTH,TIME,SPEED};
+    private static final Count[] COUNTS={PING,JITTER,LOSS,FPS,EAST,UP,SOUTH,TIME,SPEED};
 
     // The line, put together anew only when something in it has changed. It begins at 0 and stands around 0.
     private static final Quads pen=new Quads();
@@ -393,7 +405,12 @@ public final class WatermarkHud {
             }
             at=switch(i) {
                 case 1 -> at+sheet.name;
-                case 2 -> unit(sheet,MS,PING.draw(sheet,at));
+                case 2 -> {
+                    at=unit(sheet,MS,PING.draw(sheet,at));
+                    at=glyph(sheet,PM,at+NET_GAP,1,1);
+                    at=JITTER.draw(sheet,at+1);
+                    yield glyph(sheet,PCT,LOSS.draw(sheet,at+NET_GAP)+1,1,1);
+                }
                 case 3 -> unit(sheet,FRAMES,FPS.draw(sheet,at));
                 case 4 -> glyph(sheet,PLAYER,at,1,1);
                 case 5 -> {

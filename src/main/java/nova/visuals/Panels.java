@@ -19,6 +19,7 @@ import nova.visuals.TrackerDialog.Widget;
 /** All features whose windows are made of ready parts, in the order of their cards, after the other cards of the page. */
 final class Panels {
     static final ScoreboardHud SCOREBOARD=new ScoreboardHud();
+    static final NameProtect NAME_PROTECT=new NameProtect();
     static final CooldownHud COOLDOWNS=new CooldownHud();
     static final ChunkAnimator CHUNK_ANIMATOR=new ChunkAnimator();
     static final CustomFov CUSTOM_FOV=new CustomFov();
@@ -34,7 +35,7 @@ final class Panels {
     static final RegionHelper REGION_HELPER=new RegionHelper();
     static final TntTimer TNT_TIMER=new TntTimer();
 
-    private static final Panel[] NONE={},HUD={COOLDOWNS,SCOREBOARD},WORLD={CHUNK_ANIMATOR},FIRST={CUSTOM_FOV,HAND_HIGHLIGHT,HANDS_3D},COMBAT={PREDICTION,CUSTOM_HITBOX},
+    private static final Panel[] NONE={},HUD={COOLDOWNS,SCOREBOARD,NAME_PROTECT},WORLD={CHUNK_ANIMATOR},FIRST={CUSTOM_FOV,HAND_HIGHLIGHT,HANDS_3D},COMBAT={PREDICTION,CUSTOM_HITBOX},
             HELPER={new AutoCommand(),new AutoFix(),new AutoHeal(),new AutoSell(),new AutoSetHome(),AUTO_SPRINT,new KeyCommand(),new CoordDropper(),
                     CART_FINDER,new HitCounter(),ITEM_RADIUS,TNT_TIMER,PVP_SAVE,QUICK_REPORT,REGION_HELPER};
     private static final Panel[][] PAGES={HUD,WORLD,FIRST,COMBAT,HELPER};

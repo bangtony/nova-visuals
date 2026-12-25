@@ -44,6 +44,7 @@ public final class NameTagHud {
     private static final class Tag {
         final PaintedTexture picture=new PaintedTexture("nametag",MAX_W,H);
         double worldX,worldY,worldZ;
+        String rawName;
         Look look;
         long seen;
         float x,y,scale,alpha;
@@ -87,7 +88,7 @@ public final class NameTagHud {
             double dx=state.x-tag.worldX, dz=state.z-tag.worldZ, dy=state.y-tag.worldY;
             if (dx*dx+dz*dz>.36 || dy<-.25 || dy>3.5) continue;
             if (label==null) label=net.minecraft.util.StringUtil.stripColor(text.getString());
-            if (containsName(label,tag.look.name)) return true;
+            if (containsName(label,tag.look.name) || (tag.rawName!=null && containsName(label,tag.rawName))) return true;
         }
         return false;
     }
@@ -159,7 +160,9 @@ public final class NameTagHud {
             tag.worldZ=pos.z;
             int hp=chips[3]?Math.round(player.getHealth()*10f):0;
             int abs=chips[3]?Math.round(player.getAbsorptionAmount()*10f):0;
-            String name=player.getGameProfile().name();
+            String raw=player.getGameProfile().name();
+            tag.rawName=raw;
+            String name=self?Panels.NAME_PROTECT.protectNametag(raw):raw;
             var look=tag.look;
             if (look==null || look.health!=hp || look.absorption!=abs || look.light!=light || look.accent!=accent
                     || look.showLogo!=chips[2] || look.showHealth!=chips[3] || !look.name.equals(name))

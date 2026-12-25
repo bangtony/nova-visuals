@@ -11,8 +11,15 @@ import java.lang.invoke.MethodType;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.gui.components.PlayerTabOverlay;
+import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.util.FormattedCharSequence;
+import java.util.List;
 import net.minecraft.client.input.MouseButtonEvent;
 import net.minecraft.client.multiplayer.ClientPacketListener;
 import net.minecraft.client.multiplayer.chat.ChatListener;
@@ -148,16 +155,29 @@ final class Patches {
            method="submitNameDisplay(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V")
     static boolean hidePlayerNameTag(AvatarRenderer<?> renderer,AvatarRenderState state,PoseStack poses,
                                      SubmitNodeCollector collector,CameraRenderState camera) {
-        if (!NameTagHud.enabled) return false;
-        return NameTagHud.hidesVanilla(state);
+        if (NameTagHud.enabled && NameTagHud.hidesVanilla(state)) return true;
+        if (Panels.NAME_PROTECT.enabled) Panels.NAME_PROTECT.applyAvatar(state);
+        return false;
     }
 
     @Patch(in="net.minecraft.client.renderer.entity.EntityRenderer",
            method="submitNameDisplay(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;I)V")
     static boolean hideStandLabel(EntityRenderer<?,?> renderer,EntityRenderState state,PoseStack poses,
                                   SubmitNodeCollector collector,CameraRenderState camera,int offset) {
-        if (!NameTagHud.enabled) return false;
-        return state instanceof ArmorStandRenderState && state.isInvisible && NameTagHud.duplicate(state,state.nameTag);
+        if (NameTagHud.enabled && state instanceof ArmorStandRenderState && state.isInvisible && NameTagHud.duplicate(state,state.nameTag)) return true;
+        if (Panels.NAME_PROTECT.enabled) Panels.NAME_PROTECT.applyEntity(state);
+        return false;
+    }
+
+    @Patch(in="net.minecraft.client.gui.components.PlayerTabOverlay",method="getNameForDisplay",at=Patch.At.RETURN)
+    static Component tabName(PlayerTabOverlay tab,Component result) {
+        return Panels.NAME_PROTECT.enabled?Panels.NAME_PROTECT.replaceTab(result):result;
+    }
+
+    @Patch(in="net.minecraft.client.gui.components.ChatComponent",method="addMessageToDisplayQueue",at=Patch.At.REPLACE,
+           call="net.minecraft.client.multiplayer.chat.GuiMessage.splitLines")
+    static List<FormattedCharSequence> chatLines(ChatComponent chat,GuiMessage message,Font font,int width) {
+        return Panels.NAME_PROTECT.enabled?Panels.NAME_PROTECT.chatLines(message,font,width):message.splitLines(font,width);
     }
 
     @Patch(in="net.minecraft.client.renderer.entity.DisplayRenderer$TextDisplayRenderer",
