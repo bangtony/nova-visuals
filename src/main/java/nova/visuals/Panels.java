@@ -27,6 +27,8 @@ final class Panels {
     static final Hands3d HANDS_3D=new Hands3d();
     static final Prediction PREDICTION=new Prediction();
     static final CustomHitbox CUSTOM_HITBOX=new CustomHitbox();
+    static final ChorusPreview CHORUS_PREVIEW=new ChorusPreview();
+    static final ClickPearl CLICK_PEARL=new ClickPearl();
     static final AutoSprint AUTO_SPRINT=new AutoSprint();
     static final CartFinder CART_FINDER=new CartFinder();
     static final ItemRadius ITEM_RADIUS=new ItemRadius();
@@ -35,7 +37,7 @@ final class Panels {
     static final RegionHelper REGION_HELPER=new RegionHelper();
     static final TntTimer TNT_TIMER=new TntTimer();
 
-    private static final Panel[] NONE={},HUD={COOLDOWNS,SCOREBOARD,NAME_PROTECT},WORLD={CHUNK_ANIMATOR},FIRST={CUSTOM_FOV,HAND_HIGHLIGHT,HANDS_3D},COMBAT={PREDICTION,CUSTOM_HITBOX},
+    private static final Panel[] NONE={},HUD={COOLDOWNS,SCOREBOARD,NAME_PROTECT},WORLD={CHUNK_ANIMATOR},FIRST={CUSTOM_FOV,HAND_HIGHLIGHT,HANDS_3D},COMBAT={PREDICTION,CUSTOM_HITBOX,CHORUS_PREVIEW,CLICK_PEARL},
             HELPER={new AutoCommand(),new AutoFix(),new AutoHeal(),new AutoSell(),new AutoSetHome(),AUTO_SPRINT,new KeyCommand(),new CoordDropper(),
                     CART_FINDER,new HitCounter(),ITEM_RADIUS,TNT_TIMER,PVP_SAVE,QUICK_REPORT,REGION_HELPER};
     private static final Panel[][] PAGES={HUD,WORLD,FIRST,COMBAT,HELPER};

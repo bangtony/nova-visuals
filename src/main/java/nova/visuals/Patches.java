@@ -50,6 +50,7 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.login.ServerboundHelloPacket;
 import net.minecraft.network.protocol.ping.ClientboundPongResponsePacket;
@@ -172,6 +173,11 @@ final class Patches {
     @Patch(in="net.minecraft.client.gui.components.PlayerTabOverlay",method="getNameForDisplay",at=Patch.At.RETURN)
     static Component tabName(PlayerTabOverlay tab,Component result) {
         return Panels.NAME_PROTECT.enabled?Panels.NAME_PROTECT.replaceTab(result):result;
+    }
+
+    @Patch(in="net.minecraft.world.scores.PlayerTeam",method="formatNameForTeam",at=Patch.At.RETURN)
+    static MutableComponent scoreboardName(MutableComponent result) {
+        return Panels.NAME_PROTECT.enabled?Panels.NAME_PROTECT.replaceScoreboard(result):result;
     }
 
     @Patch(in="net.minecraft.client.gui.components.ChatComponent",method="addMessageToDisplayQueue",at=Patch.At.REPLACE,

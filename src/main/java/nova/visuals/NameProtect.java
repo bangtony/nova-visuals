@@ -88,6 +88,7 @@ final class NameProtect extends Panel {
     String protectHud(String raw) { return active(HUD)?protectText(raw,ownName(),alias()):raw; }
 
     Component replaceTab(Component input) { return active(TAB)?protectComponent(input,ownName(),alias()):input; }
+    MutableComponent replaceScoreboard(MutableComponent input) { return active(HUD)?(MutableComponent)protectComponent(input,ownName(),alias()):input; }
 
     void applyEntity(EntityRenderState state) {
         if (!active(NAMETAGS) || state==null) return;
@@ -185,18 +186,23 @@ final class NameProtect extends Panel {
         String tabName=where.on(TAB)?alias():own;
         int alpha=(int)Math.round(opacity*255)<<24;
         int bright=alpha|0xffffff,dim=alpha|0xa8b0c2,accent=alpha|(style.visibleAccent()&0xffffff);
-        int w=240,h=68,x=(TrackerDialog.W-w)/2,y=Menu.STAGE_Y+(STAGE_H-h)/2;
+        int line=font.lineHeight,gap=5,padX=10,padY=8;
+        int labelW=Math.max(font.width("Tag: "),Math.max(font.width("Chat: "),font.width("Tab: ")));
+        int textW=Math.max(font.width(tagName),Math.max(font.width("<"+chatName+"> gg"),font.width(tabName)));
+        int w=labelW+textW+padX*2;
+        int h=3*line+2*gap+padY*2;
+        float s=Math.min((STAGE_H-28f)/h,520f/w);
         var pose=g.pose();
         pose.pushMatrix();
-        pose.translate(x,y);
-        TrackerGlass.scoreboard(pose,w,h,10,opacity);
-        pose.popMatrix();
+        pose.translate((TrackerDialog.W-w*s)*.5f,Menu.STAGE_Y+(STAGE_H-h*s)*.5f).scale(s,s);
+        TrackerGlass.scoreboard(pose,w,h,8,opacity);
         g.nextStratum();
-        g.text(font,"Tag: ",x+12,y+10,dim,false);
-        g.text(font,tagName,x+12+font.width("Tag: "),y+10,accent,false);
-        g.text(font,"Chat: ",x+12,y+29,dim,false);
-        g.text(font,"<"+chatName+"> gg",x+12+font.width("Chat: "),y+29,bright,false);
-        g.text(font,"Tab: ",x+12,y+48,dim,false);
-        g.text(font,tabName,x+12+font.width("Tab: "),y+48,bright,false);
+        g.text(font,"Tag: ",padX,padY,dim,false);
+        g.text(font,tagName,padX+labelW,padY,accent,false);
+        g.text(font,"Chat: ",padX,padY+line+gap,dim,false);
+        g.text(font,"<"+chatName+"> gg",padX+labelW,padY+line+gap,bright,false);
+        g.text(font,"Tab: ",padX,padY+2*(line+gap),dim,false);
+        g.text(font,tabName,padX+labelW,padY+2*(line+gap),bright,false);
+        pose.popMatrix();
     }
 }
