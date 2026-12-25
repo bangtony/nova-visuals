@@ -16,12 +16,13 @@ GAME = dict(kind="world", title="Моя хата", address="", version="26.3", p
 
 class Side:
     """One game, with the smallest WebSocket that does the job."""
-    def __init__(self, ticket):
+    def __init__(self, ticket, extra=""):
         self.wire = socket.create_connection(("127.0.0.1", worlds.PORT), 5)
         self.wire.sendall((f"GET /world HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n"
-                           f"Sec-WebSocket-Version: 13\r\nAuthorization: Bearer {ticket}\r\n\r\n").encode())
+                           f"Sec-WebSocket-Version: 13\r\n{extra}Authorization: Bearer {ticket}\r\n\r\n").encode())
         self.file = self.wire.makefile("rb")
         self.code = int(self.file.readline().split()[1])
+        self.pings = 0
         self.head = b""
         while (line := self.file.readline()) != b"\r\n":
             self.head += line
@@ -37,10 +38,14 @@ class Side:
         first, size = self.file.read(2)
         if size > 125:
             size = int.from_bytes(self.file.read(2 if size == 126 else 8), "big")
+        if first & 15 == 9:
+            self.pings += 1
+            return self.read()
         return first & 15, self.file.read(size)
 
 
 def relay_check():
+    worlds.BEAT = .2
     worlds.start()
     time.sleep(.3)
     host, guest = worlds.door()
@@ -57,6 +62,11 @@ def relay_check():
         assert a.read() == (2, data)
     a.send(b"hi", 9)
     assert a.read() == (10, b"hi")
+    # Neither side is silent for long, even when the games have nothing to say.
+    time.sleep(worlds.BEAT*4)
+    a.send(b"still here")
+    b.send(b"me too")
+    assert b.read() == (2, b"still here") and a.read() == (2, b"me too") and a.pings > 2 and b.pings > 2
     # Much at once in both directions, with a reader that is slow.
     total, block = 24 << 20, os.urandom(1 << 16)
     got = [0, 0]
@@ -95,6 +105,140 @@ def relay_check():
         assert worlds.door()
     worlds.doors.clear()
     print(f"PASS relay, {2*total/(time.monotonic()-begin)/1e6:.0f} MB/s")
+
+
+class Lasting:
+    """A game that comes back. Loses its connection whenever it is told to."""
+    def __init__(self, ticket):
+        self.ticket, self.out, self.done, self.got, self.lock = ticket, b"", 0, b"", threading.Lock()
+        self.side, self.over, self.times = None, False, 0
+        self.dial()
+
+    def dial(self):
+        side = Side(self.ticket, "Sec-WebSocket-Protocol: nova.2\r\n")
+        assert side.code == 101 and b"nova.2" in side.head
+        self.times += 1
+        side.send(b"\2"+len(self.got).to_bytes(8, "big"))
+        threading.Thread(target=self.listen, args=(side,), daemon=True).start()
+
+    def listen(self, side):
+        try:
+            while True:
+                code, data = side.read()
+                if code == 8:
+                    self.over = True
+                    return
+                with self.lock:
+                    if data[0] == 0:
+                        self.got += data[1:]
+                        side.send(b"\1"+len(self.got).to_bytes(8, "big"))
+                    elif data[0] == 1:
+                        self.done = max(self.done, int.from_bytes(data[1:], "big"))
+                    else:
+                        there = int.from_bytes(data[1:], "big")
+                        assert self.done <= there <= len(self.out)
+                        self.side = side
+                        for i in range(there, len(self.out), 60000):
+                            side.send(b"\0"+self.out[i:i+60000])
+        except (OSError, ValueError, TypeError):
+            pass
+
+    def put(self, data):
+        while len(self.out)-self.done > worlds.WINDOW//2:
+            time.sleep(.005)
+        with self.lock:
+            self.out += data
+            try:
+                self.side and self.side.send(b"\0"+data)
+            except OSError:
+                pass
+
+    def cut(self):
+        with self.lock:
+            side, self.side = self.side, None
+        side.wire.shutdown(socket.SHUT_RDWR)
+        self.dial()
+
+
+def until(what, limit=20):
+    end = time.monotonic()+limit
+    while not what():
+        assert time.monotonic() < end, "too late"
+        time.sleep(.01)
+
+
+def return_check():
+    host, guest = worlds.door()
+    a, b = Lasting(host), Lasting(guest)
+    until(lambda: a.side and b.side)
+    parts = [[os.urandom(1+i*733 % 50000) for i in range(150)] for _ in range(2)]
+    def fill(game, mine):
+        for i, part in enumerate(parts[mine]):
+            game.put(part)
+            if i % 40 == 20+mine*7:
+                game.cut()
+    writers = [threading.Thread(target=fill, args=(g, i)) for i, g in enumerate((a, b))]
+    for t in writers:
+        t.start()
+    for t in writers:
+        t.join(40)
+    want = [b"".join(p) for p in parts]
+    until(lambda: a.done == len(want[0]) and b.done == len(want[1]))
+    assert a.got == want[1] and b.got == want[0] and a.times > 3 and b.times > 3
+    # Goodbye ends the visit at once, and the tickets with it.
+    a.side.send(b"", 8)
+    until(lambda: b.over)
+    assert not worlds.living and Side(host, "Sec-WebSocket-Protocol: nova.2\r\n").code == 403
+    # A game that does not come back.
+    with patch("worlds.GRACE", .5):
+        host, guest = worlds.door()
+        a, b = Lasting(host), Lasting(guest)
+        until(lambda: a.side and b.side)
+        a.side.wire.shutdown(socket.SHUT_RDWR)
+        until(lambda: b.over, 3)
+    # The wait for the first loss does not end a visit during the second one.
+    with patch("worlds.GRACE", 1):
+        host, guest = worlds.door()
+        a, b = Lasting(host), Lasting(guest)
+        until(lambda: a.side and b.side)
+        a.cut()
+        time.sleep(.7)
+        a.side.wire.shutdown(socket.SHUT_RDWR)
+        time.sleep(.6)
+        a.dial()
+        a.put(b"twice")
+        until(lambda: b.got == b"twice")
+        a.side.send(b"", 8)
+        until(lambda: b.over)
+    # One that is silent, as if the network had swallowed the connection, may come back too.
+    with patch("worlds.LOST", .5):
+        host, guest = worlds.door()
+        a, b = Lasting(host), Lasting(guest)
+        until(lambda: a.side and b.side)
+        time.sleep(1.2)
+        a.cut()
+        b.cut()
+        until(lambda: a.side and b.side)
+        a.put(b"back")
+        until(lambda: b.got == b"back")
+        a.side.send(b"", 8)
+        until(lambda: b.over)
+    # Together with a game from before.
+    host, guest = worlds.door()
+    a, b = Lasting(host), Side(guest)
+    until(lambda: a.side)
+    a.put(b"one")
+    a.cut()
+    until(lambda: a.side)
+    a.put(b"two")
+    assert b.read()[1]+b.read()[1] == b"onetwo"
+    b.send(b"three")
+    until(lambda: a.got == b"three")
+    b.send(b"last words")
+    b.send(b"", 8)
+    until(lambda: a.over)
+    assert a.got == b"threelast words" and not worlds.living
+    print("PASS coming back")
 
 
 def lobby_check():
@@ -140,3 +284,4 @@ if __name__ == "__main__":
     lobby_check()
     worlds.doors.clear()
     relay_check()
+    return_check()

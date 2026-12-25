@@ -87,6 +87,24 @@ final class Patches {
         if (bottom-top!=line) Panels.SCOREBOARD.background(graphics,left,top-line,right,bottom,1);
     }
 
+    /** The hotbar on glass. The hearts, the food and the experience go up together with it. */
+    @Patch(in="net.minecraft.client.gui.Hud",method="extractHotbarAndDecorations")
+    static void liftHotbar(net.minecraft.client.gui.Hud hud,GuiGraphicsExtractor graphics) {
+        if (Panels.HOTBAR.enabled) Panels.HOTBAR.lift(graphics);
+    }
+    @Patch(in="net.minecraft.client.gui.Hud",method="extractHotbarAndDecorations",at=Patch.At.RETURN)
+    static void lowerHotbar(net.minecraft.client.gui.Hud hud) { Panels.HOTBAR.lower(); }
+    @Patch(in="net.minecraft.client.gui.Hud",method="extractItemHotbar")
+    static boolean hotbar(net.minecraft.client.gui.Hud hud,GuiGraphicsExtractor graphics,net.minecraft.client.DeltaTracker delta) {
+        return Panels.HOTBAR.enabled && Panels.HOTBAR.show(graphics,delta);
+    }
+    /** The players on glass, while the key is held. */
+    @Patch(in="net.minecraft.client.gui.components.PlayerTabOverlay",method="extractRenderState")
+    static boolean players(net.minecraft.client.gui.components.PlayerTabOverlay list,GuiGraphicsExtractor graphics,int width,
+            net.minecraft.world.scores.Scoreboard scoreboard,net.minecraft.world.scores.Objective objective) {
+        return Panels.PLAYER_LIST.enabled && Panels.PLAYER_LIST.show(list,graphics,scoreboard,objective);
+    }
+
     /** Rain and thunder that one does not see. */
     @Patch(in="net.minecraft.client.sounds.SoundEngine",method="play")
     static Object sound(SoundEngine engine,SoundInstance sound) {

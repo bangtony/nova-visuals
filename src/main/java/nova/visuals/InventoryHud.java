@@ -100,7 +100,27 @@ public final class InventoryHud {
 
     private static final HudItems items=new HudItems(36);
     /** Background thread. */
-    static void warmUp() { Labels.Painted.RGBA.clone(); }
+    static void warmUp() {
+        Labels.Painted.RGBA.clone();
+        HudPaint.ink(false);
+        painted=true;
+    }
+    private static volatile boolean painted;
+    private static boolean asked;
+    /** Whether the numbers can be drawn. They are painted in the background when somebody asks for the first time. */
+    static boolean numbers() {
+        if (labels!=null) return true;
+        if (!painted) {
+            if (!asked) Workers.ART.execute(InventoryHud::warmUp);
+            asked=true;
+            return false;
+        }
+        // The upload has a frame of its own.
+        labels=new Labels();
+        return false;
+    }
+    /** The number of items in the corner of a slot of the game, whose middle is at 0. Only after numbers(). */
+    static void number(GuiGraphicsExtractor g,int n,int alpha) { labels.count(g,0,0,n,19,alpha<<24|0xffffff); }
     public static void reset() {
         items.clear();
         if (labels!=null) Minecraft.getInstance().getTextureManager().release(ID);
@@ -144,17 +164,18 @@ public final class InventoryHud {
             for (int i=0;i<pixels.length;i++) pixels[i]=Integer.rotateLeft(pixels[i],8);
             return pixels;
         }
-        void count(GuiGraphicsExtractor g,int x,int y,int n,int height) {
+        void count(GuiGraphicsExtractor g,int x,int y,int n,int height) { count(g,x,y,n,height,-1); }
+        void count(GuiGraphicsExtractor g,int x,int y,int n,int height,int color) {
             if (n>=100) {
                 // Servers with larger stacks can exceed the vanilla two-digit range.
                 var font=Minecraft.getInstance().font;
                 String value=Integer.toString(n);
-                g.text(font,value,x+14-font.width(value),y+5,-1,true);
+                g.text(font,value,x+14-font.width(value),y+5,color,true);
                 return;
             }
             int width=Math.min(34,Math.round(height*1.5f));
             g.blit(TrackerPipelines.text,ID,x+17-width,y+17-height,n%10*CELL,n/10*ROW,
-                    width,height,CELL,ROW,WIDTH,HEIGHT,-1);
+                    width,height,CELL,ROW,WIDTH,HEIGHT,color);
         }
     }
 }

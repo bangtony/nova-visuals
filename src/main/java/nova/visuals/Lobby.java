@@ -341,6 +341,7 @@ final class Lobby {
                 String address="127.0.0.1:"+tunnel.port(),name="World of "+peer;
                 // This may be in the middle of a frame of the menu, which has to end before its screen goes.
                 game.schedule(()->{
+                    Worlds.leave(tunnel);
                     if (!Friends.connect(address,new ServerData(name,address,ServerData.Type.LAN),game)) tunnel.close();
                 });
             } catch (RuntimeException e) { turn(State.FAILED,"This world did not open"); }
@@ -449,7 +450,10 @@ final class Lobby {
             if (e==null) {
                 Worlds.keep(tunnel);
                 NotificationsHud.friend(MenuIcon.SIGN_IN,name,"Is on the way to you");
-            } else NotificationsHud.friend(MenuIcon.SIGN_IN,name,"Could not come in");
+            } else {
+                System.err.println("[Nova Visuals] A guest could not come in: "+(e.getCause()==null?e:e.getCause()));
+                NotificationsHud.friend(MenuIcon.SIGN_IN,name,"Could not come in");
+            }
         },game);
     }
 

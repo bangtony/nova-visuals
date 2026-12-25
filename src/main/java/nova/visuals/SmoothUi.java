@@ -37,18 +37,20 @@ public final class SmoothUi {
     public static boolean hotbarActive() { return enabled && hotbar; }
     public static boolean chatActive() { return enabled && chat; }
 
-    public static int smoothHotbarX(int baseLeft,int targetSlot) {
+    public static int smoothHotbarX(int baseLeft,int targetSlot) { return baseLeft+Math.round(place(targetSlot,values[0])*20f); }
+    /** Where the choice of the hotbar is on its way to this slot, in slots. */
+    static float place(int targetSlot,int speed) {
         long now=System.nanoTime();
         if (hotbarSlot<0f || lastHotbar==0 || now-lastHotbar>1_000_000_000L) {
             hotbarSlot=targetSlot;
         } else {
             float dt=Math.clamp((now-lastHotbar)*1e-9f,0f,.1f);
-            float alpha=(float)-Math.expm1(-dt*values[0]);
+            float alpha=(float)-Math.expm1(-dt*speed);
             hotbarSlot+=(targetSlot-hotbarSlot)*alpha;
             if (Math.abs(targetSlot-hotbarSlot)<0.002f) hotbarSlot=targetSlot;
         }
         lastHotbar=now;
-        return baseLeft+Math.round(hotbarSlot*20f);
+        return hotbarSlot;
     }
 
     public static void onChatMessage() {

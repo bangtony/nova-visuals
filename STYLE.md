@@ -166,6 +166,7 @@ A new feature is a `Panel`: a list of ready parts (`Options`, `Choice`, `Slider`
 - Attached widgets become one piece of glass with round inner corners (`HudMerge`). The content of a widget must still be easy to read there: on light glass the text is dark and has no dark outline.
 - A new widget is a `HudPiece`, so that it has the lines, the snapping and the attaching of the others.
 - A widget has a size, can be moved in the layout editor and stays on the screen.
+- The hotbar, the player list and the scoreboard are parts of the game: they stay where Minecraft has them and keep its font. They use `TrackerGlass.sheet` for the glass and `TrackerGlass.tile` for rounded slots and rows.
 - Notifications have an icon tile, a title, one short line, and the state on the right (a switch or a number). The same event updates the card that is already shown, it does not add another one.
 
 ## Motion

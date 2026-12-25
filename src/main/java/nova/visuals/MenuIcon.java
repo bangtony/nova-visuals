@@ -18,7 +18,7 @@ enum MenuIcon {
     SPAWNER, BEACON, MACE, ENCHANT, BLOCKED, GEM, GRAPHICS_CARD,
     HOURGLASS, CHUNKS, ANGLE, HIGHLIGHT, CUBE, ARC, HITBOX, TNT, HELPER,
     COMMAND, HAMMER, HEAL, COIN, CART, COMBO, RADIUS, LOCK, REPORT, REGION,
-    RISE, DROP, GLIDE, BOW, TRIDENT, MOB, THROW, SEND, SIGN_IN, SCOREBOARD, ADD_FRIEND, CHECK, BACK, DOWN, STAR;
+    RISE, DROP, GLIDE, BOW, TRIDENT, MOB, THROW, SEND, SIGN_IN, SCOREBOARD, PLAYER_LIST, ADD_FRIEND, CHECK, BACK, DOWN, STAR;
 
     private volatile Sketch sketch;
     /** The parts of the symbol. IconMotion moves them in this order. */
@@ -163,6 +163,15 @@ enum MenuIcon {
                     g.part();
                     g.drawLine(6,y,y==12?11:13,y);
                     g.drawLine(17,y,18,y);
+                }
+            }
+            // Three players: a head and a name in every row.
+            case PLAYER_LIST -> {
+                g.drawRoundRect(2,3,20,18,4);
+                for (int y=8;y<=16;y+=4) {
+                    g.part();
+                    g.drawOval(5.7,y-1.1,2.2,2.2);
+                    g.drawLine(11,y,y==12?15:18,y);
                 }
             }
             case BOARD -> {

@@ -13,7 +13,7 @@ import net.minecraft.client.renderer.item.TrackingItemStackRenderState;
 
 /** Native 26.3 GUI format. Pipelines shared by the HUD widgets. */
 public final class TrackerPipelines {
-    public static RenderPipeline arrows,face,health,gear,glass,merged,menuGlass,window,capture,blur,grid,text,potion,trailPreview,minimap,studio;
+    public static RenderPipeline arrows,face,health,gear,glass,merged,menuGlass,window,capture,blur,grid,tile,text,potion,trailPreview,minimap,studio;
     private TrackerPipelines() {}
 
     public static void init(RenderPipeline.Snippet gui) {
@@ -32,6 +32,7 @@ public final class TrackerPipelines {
         potion=build(gui,"potion_icon",false);
         minimap=build(gui,"minimap",false);
         grid=build(gui,"inventory_grid",false);
+        tile=build(gui,"tile",false);
         text=build(gui,"widget_text",true);
         trailPreview=build(gui,"trail_preview",true);
         glass=twoPictures(gui,"tracker_glass");

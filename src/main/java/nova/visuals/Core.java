@@ -117,7 +117,7 @@ public final class Core implements Hooks {
                 EffectPreviews.AVATAR,Hands.PIPELINE,HandLayer.RESOLVE,
                 TrackerPipelines.capture,TrackerPipelines.blur,TrackerPipelines.glass,TrackerPipelines.merged,TrackerPipelines.arrows,
                 TrackerPipelines.menuGlass,TrackerPipelines.window,Minimap.TERRAIN,Minimap.MARKER,TrackerPipelines.minimap,
-                TrackerPipelines.grid,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,SkyTile.PIPELINE,IconLayer.PIPELINE,TitleMark.PIPELINE,HomePage.Pipeline.CARDS,FriendsPage.Pipeline.CARDS,LobbyStage.BODY,LobbyScene.SOLID,LobbyScene.GLOW,LobbyScene.SNOW,
+                TrackerPipelines.grid,TrackerPipelines.tile,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,SkyTile.PIPELINE,IconLayer.PIPELINE,TitleMark.PIPELINE,HomePage.Pipeline.CARDS,FriendsPage.Pipeline.CARDS,LobbyStage.BODY,LobbyScene.SOLID,LobbyScene.GLOW,LobbyScene.SNOW,
                 TrackerPipelines.face,TrackerPipelines.health,TrackerPipelines.gear));
         all.addAll(ChunkAnimator.Pipelines.OURS.values());
         return all;
@@ -396,7 +396,7 @@ public final class Core implements Hooks {
         UiSounds.warmUp();
         Menu.SEMIBOLD.getSize();
         if (HudSettings.armor()) ArmorHud.warmUp();
-        if (HudSettings.inventory()) InventoryHud.warmUp();
+        if (HudSettings.inventory() || Panels.HOTBAR.enabled) InventoryHud.warmUp();
         if (PotionHud.enabled) PotionArt.warmUp();
         if (Wings.enabled) WingRenderer.warmUp();
         Weaver.weave(Patches.class,false);

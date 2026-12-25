@@ -10,7 +10,7 @@ Install the Python dependencies in `/opt/nova-friends/venv`, put `app.py`, `lobb
 
 - A session lasts 180 days from its last use, and an account keeps its ten newest ones.
 - `lobby.py` knows where a friend plays (`place`, `lobby`) and carries the question of a guest to the host (`knock`, `visit`, `reply`, `leave`). Only friends see a place, and only while **Share game** is on.
-- `worlds.py` joins the two connections of an approved visit. Both sides show a ticket that is valid once and for a short time. It passes the bytes of the game on and stores nothing.
+- `worlds.py` joins the two connections of an approved visit. Both sides show a ticket, which is valid for a short time and then as long as the visit lasts. It passes the bytes of the game on and stores nothing on the disk. Every second it sends a ping to both sides, so that no network takes the connection for a dead one. A game that speaks `nova.2` calls again when its connection is lost, and both sides repeat what has not arrived; the service waits 45 seconds for it. Older games keep one connection for the whole visit.
 - An older game works with this version of the service, and a newer game with an older service hides what it does not offer.
 
 To update, replace the three files and `location.conf`, then restart `nova-friends` and reload nginx. The database gets its new columns by itself.

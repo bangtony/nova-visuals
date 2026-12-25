@@ -146,6 +146,11 @@ public final class TrackerGlass {
 
     /** Normalized UVs leave both dimensions free for the native sidebar, even with wide resource-pack fonts. */
     static void scoreboard(Matrix3x2f pose,int w,int h,int radius,double visibility) {
+        // Native white glyphs have no shadow. Keep dark glass for contrast in both menu themes.
+        sheet(pose,w,h,radius,visibility,false);
+    }
+    /** Glass of any size, in the pixels of the game. */
+    static void sheet(Matrix3x2f pose,int w,int h,int radius,double visibility,boolean light) {
         var mc=Minecraft.getInstance();
         var window=mc.getWindow();
         var place=new Matrix3x2f(pose);
@@ -154,10 +159,17 @@ public final class TrackerGlass {
         if (parity<0) return;
         outline();
         int pixels=Math.clamp(Math.round(radius*pose.m00()*window.getGuiScale()),0,255);
-        // Native white glyphs have no shadow. Keep dark glass for contrast in both menu themes.
-        int tint=((int)Math.round(visibility*255)<<24)|(pixels<<16)|((12|32|parity)<<8)|strength;
+        int tint=((int)Math.round(visibility*255)<<24)|(pixels<<16)|((12|32|parity|(light?128:0))<<8)|strength;
         mc.gameRenderer.gameRenderState().guiRenderState.addGuiElement(new BlitRenderState(
                 TrackerPipelines.glass,glass,place,0,0,w,h,0,1,0,1,tint,null));
+    }
+
+    /** A rounded tile on glass that has been drawn in this frame. A chosen one has an outline. */
+    static void tile(Matrix3x2f pose,int x,int y,int w,int h,boolean chosen,int color) {
+        if (vertical==null) return;
+        float v=chosen?2:0;
+        Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState.addGuiElement(new BlitRenderState(
+                TrackerPipelines.tile,vertical.setup,new Matrix3x2f(pose),x,y,x+w,y+h,0,1,v,v+1,color,null));
     }
 
     static void inventory(Matrix3x2f pose) {
