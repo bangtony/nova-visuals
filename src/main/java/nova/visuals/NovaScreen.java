@@ -59,7 +59,8 @@ public final class NovaScreen extends Screen {
     private final ColorPicker picker=new ColorPicker();
     private final ShortcutDialog keyboard=new ShortcutDialog();
     private final MenuSearch search=new MenuSearch();
-    private FriendsArt.Hit friendsInput;
+    private FriendsPage friendsPage;
+    private HomePage.Place friendsInput;
     private final IconStage icons=new IconStage();
     private final org.joml.Vector2f cursor=new org.joml.Vector2f();
     private final Matrix3x2f back=new Matrix3x2f();
@@ -158,7 +159,7 @@ public final class NovaScreen extends Screen {
         long frame=System.nanoTime();
         stats.frame(frame,minecraft.getFps());
         stats.show(page!=Menu.HOME,frame);
-        textures.beginFrame(openedAt==0 || page==Menu.FRIENDS);
+        textures.beginFrame(openedAt==0);
         double previousSize=scale.value();
         scale.advance(frame);
         if (previousSize!=scale.value()) layoutMenu();
@@ -238,12 +239,14 @@ public final class NovaScreen extends Screen {
             pose.translate((float)x,(float)y).scale((float)w/Menu.WIDTH,(float)h/Menu.HEIGHT);
             double pageMs=openedAt==0?0:(now-openedAt)*1e-6;
             if (page==Menu.HOME) advanceHome(now,free,pageMs);
+            if (page==Menu.FRIENDS) advanceFriends(now,free,pageMs);
             if (transition==null) {
                 if (!tracker.previewing()) {
                     aim(pose,free);
                     drawPage(graphics,selected,pageMs);
                     if (page==Menu.HOME) drawHome(graphics,selected,style,pageMs,0,1);
-                    if (page==Menu.FRIENDS) drawFriends(graphics,pageMs,free);
+                    if (page==Menu.FRIENDS) drawFriends(graphics,style,free,0);
+                    else drawFriendsDot(graphics,pageMs);
                     if (highlighted!=null && !tracker.visible()) drawResultHighlight(graphics,now);
                     if (search.visible()) drawSearch(graphics,now);
                     if (scale.opacity()>0) {
@@ -276,6 +279,7 @@ public final class NovaScreen extends Screen {
                 aim(pose,false);
                 drawPage(graphics,textures.palette(transition.startedLight),pageMs);
                 if (page==Menu.HOME) drawHome(graphics,textures.palette(transition.startedLight),style.withLight(transition.startedLight),pageMs,0,1);
+                if (page==Menu.FRIENDS) drawFriends(graphics,style.withLight(transition.startedLight),false,0);
                 var target=textures.palette(!transition.startedLight);
                 var bounds=new ScreenRectangle((int)x,(int)y,(int)Math.ceil(x+w)-(int)x,(int)Math.ceil(y+h)-(int)y);
                 var transform=new Matrix3x2f(pose);
@@ -293,7 +297,7 @@ public final class NovaScreen extends Screen {
                 },page,pageMs,direction,opening,navigation,stats);
                 icons.submit(pose,Menu.WIDTH,Menu.HEIGHT);
                 if (page==Menu.HOME) drawHome(graphics,target,style.withLight(!transition.startedLight),pageMs,Math.max(1e-3,radius),1);
-                if (page==Menu.FRIENDS) drawFriends(graphics,pageMs,false);
+                if (page==Menu.FRIENDS) drawFriends(graphics,style.withLight(!transition.startedLight),false,Math.max(1e-3,radius));
                 drawIcon(graphics,0xffffffff);
                 if (page==Menu.STUDIO) {
                     drawStudio(graphics,pageMs);
@@ -868,48 +872,43 @@ public final class NovaScreen extends Screen {
         pose.popMatrix();
     }
 
-    private void drawFriends(GuiGraphicsExtractor g,double ms,boolean free) {
-        var friends=Friends.get();
-        var view=friends.view(style);
-        // A login response can open the nickname editor without a mouse click.
-        syncFriendsInput(friends);
-        var art=textures.friends(view);
-        if (art==null) return;
-        var layout=textures.friendsLayout();
-        var visible=layout.view();
-        var shell=motion.shell();
-        double fade=Math.clamp(ms/175,0,1);
-        int alpha=(int)Math.round(255*fade*shell.opacity());
+    private void advanceFriends(long now,boolean free,double ms) {
+        var atlas=textures.friendsAtlas();
+        if (friendsPage==null || friendsPage.atlas!=atlas) friendsPage=new FriendsPage(atlas);
+        if (PageMotion.clock(ms,opening)<=0) return;
+        friendsPage.advance(now,free?(mouseX-x)*Menu.WIDTH/w:HomePage.AWAY,free?(mouseY-y)*Menu.HEIGHT/h:HomePage.AWAY);
+        // A sign-in can open the line for the nickname without a click.
+        syncFriendsInput();
+    }
+    /** The cards of one theme, all of them or only inside the circle around the button of the theme. */
+    private void drawFriends(GuiGraphicsExtractor g,Appearance look,boolean free,double circle) {
+        if (friendsPage==null || !friendsPage.ready()) return;
         var pose=g.pose();
-        g.nextStratum();
+        var shell=motion.shell();
         pose.pushMatrix();
         pose.translate(shell.x(),shell.y()).scale(shell.zoom(),shell.zoom());
-        pose.translate(Friends.X,Friends.Y+(float)(19*(1-fade)*(1-fade)));
-        double px=free?(mouseX-x)*Menu.WIDTH/w-Friends.X:HomePage.AWAY;
-        double py=free?(mouseY-y)*Menu.HEIGHT/h-Friends.Y:HomePage.AWAY;
-        var cards=home();
-        var pictures=HomeStage.setup(art);
+        double unit=pose.m00()*minecraft.getWindow().getGuiScale();
         minecraft.gameRenderer.gameRenderState().guiRenderState.addGuiElement(
-                cards.friends(pose,pictures,layout,px,py,alpha/255.,HomePage.World.now(minecraft)));
+                friendsPage.draw(pose,friendsPage.pictures(style,unit),look,circle,shell.opacity(),unit));
         aim(pose,free);
-        drawIcons(pose,icons.friends,textures.friendsIcons(),Friends.W,Friends.H,alpha);
-        var field=FriendsArt.field(view.page());
-        if (field!=null && visible.page()==view.page() && java.util.Objects.equals(visible.other(),view.other())) {
-            var input=textures.friendsField(friends.editor());
-            if (input!=null) {
-                g.blit(RenderPipelines.GUI_TEXTURED,input,field.x(),field.y(),0f,0f,
-                        FriendsArt.FIELD_W,FriendsArt.FIELD_H,FriendsArt.FIELD_W,FriendsArt.FIELD_H,
-                        FriendsArt.FIELD_W,FriendsArt.FIELD_H,alpha<<24|0xffffff);
-                var badges=textures.friendsFieldIcons();
-                if (badges.length>0) {
-                    pose.pushMatrix();
-                    pose.translate(field.x(),field.y());
-                    aim(pose,free);
-                    drawIcons(pose,icons.friendsField,badges,FriendsArt.FIELD_W,FriendsArt.FIELD_H,alpha);
-                    pose.popMatrix();
-                }
-            }
-        }
+        if (circle>0) icons.circle(circle);
+        friendsPage.icons(icons);
+        icons.submit(pose,Menu.WIDTH,Menu.HEIGHT);
+        pose.popMatrix();
+    }
+    /** A dot beside Friends in the sidebar while a message or a request waits there. */
+    private void drawFriendsDot(GuiGraphicsExtractor g,double ms) {
+        if (Friends.waitingFor()==0) return;
+        var dot=textures.dot();
+        if (dot==null) return;
+        var shell=motion.shell();
+        int alpha=(int)Math.round(255*shell.opacity()*Math.clamp((PageMotion.clock(ms,opening)-120)/200,0.,1.));
+        if (alpha<=0) return;
+        var link=Menu.linkBounds(Menu.FRIENDS);
+        var pose=g.pose();
+        pose.pushMatrix();
+        pose.translate(shell.x(),shell.y()).scale(shell.zoom(),shell.zoom());
+        g.blit(RenderPipelines.GUI_TEXTURED,dot,link.x+link.width-40,link.y+link.height/2-7,0f,0f,14,14,14,14,alpha<<24|style.visibleAccent());
         pose.popMatrix();
     }
 
@@ -1024,8 +1023,8 @@ public final class NovaScreen extends Screen {
             search.wheel(vertical);
             return true;
         }
-        if (page==Menu.FRIENDS && closing==null && textures.friendsLayout()!=null) {
-            Friends.get().wheel((mx-x)*Menu.WIDTH/w-Friends.X,vertical,textures.friendsLayout().limit());
+        if (page==Menu.FRIENDS && closing==null && friendsPage!=null) {
+            friendsPage.wheel((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h,vertical);
             return true;
         }
         if (page==Menu.STUDIO && studio!=null && closing==null && !keyboard.visible()) {
@@ -1088,16 +1087,9 @@ public final class NovaScreen extends Screen {
             return true;
         }
         blurSearch();
-        if (page==Menu.FRIENDS && px>=Friends.X && py>=Friends.Y) {
-            var art=textures.friendsLayout();
-            var friends=Friends.get();
-            if (art!=null && art.view().equals(friends.view(style))) {
-                double fx=px-Friends.X,fy=py-Friends.Y;
-                if (art.view().name().isEmpty() && fx>=Friends.MAIN+Friends.GAP && fx<Friends.W
-                        && fy>=Friends.LOWER && fy<Friends.H) home().stoke();
-                else friends.click(art.hit(fx,fy),minecraft);
-                syncFriendsInput(friends);
-            }
+        if (page==Menu.FRIENDS && px>=Studio.X && py>=Studio.Y) {
+            if (friendsPage!=null && transition==null) friendsPage.press(px,py,doubleClick);
+            syncFriendsInput();
             return true;
         }
         if (page==Menu.STUDIO && studio!=null && studio.press(px,py)) {
@@ -1365,6 +1357,7 @@ public final class NovaScreen extends Screen {
             dragGlass((event.x()-x)*Menu.WIDTH/w);
             return true;
         }
+        if (page==Menu.FRIENDS && friendsPage!=null) friendsPage.drag((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
         if (!scale.dragging()) return false;
         scale.drag((event.x()-x)*Menu.WIDTH/w,System.nanoTime());
         return true;
@@ -1417,6 +1410,10 @@ public final class NovaScreen extends Screen {
             scale.drag(px,System.nanoTime());
             finishResize();
             return true;
+        }
+        if (page==Menu.FRIENDS && friendsPage!=null) {
+            friendsPage.release((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h,minecraft);
+            syncFriendsInput();
         }
         if (pressed<0) return false;
         int action=pressed;
@@ -1507,9 +1504,11 @@ public final class NovaScreen extends Screen {
         transition = null;
         pressed = -1;
         page = next;
-        syncFriendsInput(page==Menu.FRIENDS?Friends.get():null);
+        if (page!=Menu.FRIENDS) Friends.get().blur();
+        friendsPage=null;
+        syncFriendsInput();
         // Its cards come in anew every time.
-        if (page==Menu.HOME || page==Menu.FRIENDS) home=null;
+        if (page==Menu.HOME) home=null;
         navigation.select(page);
         hint.clear();
         lastFrame = 0;
@@ -1544,28 +1543,28 @@ public final class NovaScreen extends Screen {
         transition=null;
         pressed=-1;
         if (!search.focused) {
-            syncFriendsInput(null);
+            Friends.get().blur();
+            syncFriendsInput();
             updateSearchArea();
             minecraft.onTextInputFocusChange(this,true);
         }
         search.focus(now);
     }
 
-    private void syncFriendsInput(Friends friends) {
-        var field=friends!=null && friends.typing() && page==Menu.FRIENDS && closing==null
-                && !search.focused && !picker.open && !keyboard.visible() && !tracker.visible()
-                ?FriendsArt.field(friends.page()):null;
-        if (friendsInput==field) return;
+    private void syncFriendsInput() {
+        var field=friendsPage!=null && page==Menu.FRIENDS && closing==null && !search.focused && !picker.open && !keyboard.visible() && !tracker.visible()
+                ?friendsPage.typing():null;
+        if (java.util.Objects.equals(friendsInput,field)) return;
+        boolean before=friendsInput!=null;
         friendsInput=field;
         if (field!=null) updateFriendsArea();
-        minecraft.onTextInputFocusChange(this,field!=null);
+        if (before!=(field!=null)) minecraft.onTextInputFocusChange(this,field!=null);
     }
 
     private void updateFriendsArea() {
-        int left=Friends.X+friendsInput.x(),top=Friends.Y+friendsInput.y();
-        minecraft.textInputManager().setTextInputArea((int)(x+left*w/Menu.WIDTH),(int)(y+top*h/Menu.HEIGHT),
-                (int)Math.ceil(x+(left+friendsInput.w())*w/Menu.WIDTH),
-                (int)Math.ceil(y+(top+friendsInput.h())*h/Menu.HEIGHT));
+        minecraft.textInputManager().setTextInputArea((int)(x+friendsInput.x()*w/Menu.WIDTH),(int)(y+friendsInput.y()*h/Menu.HEIGHT),
+                (int)Math.ceil(x+(friendsInput.x()+friendsInput.w())*w/Menu.WIDTH),
+                (int)Math.ceil(y+(friendsInput.y()+friendsInput.h())*h/Menu.HEIGHT));
     }
 
     private void updateSearchArea() {
@@ -1718,7 +1717,7 @@ public final class NovaScreen extends Screen {
         }
         if (page==Menu.FRIENDS && Friends.get().typing()) {
             Friends.get().key(key,minecraft);
-            syncFriendsInput(Friends.get());
+            syncFriendsInput();
             return true;
         }
         if (!picker.open && !draggingGlass && !scale.dragging() && key.key()==InputConstants.KEY_SLASH) {
@@ -1748,6 +1747,7 @@ public final class NovaScreen extends Screen {
             return true;
         }
         if ((draggingGlass || scale.dragging()) && (key.key()==InputConstants.KEY_UP || key.key()==InputConstants.KEY_DOWN)) return true;
+        if (page==Menu.FRIENDS && key.key()==InputConstants.KEY_ESCAPE && friendsPage!=null && transition==null && friendsPage.close(minecraft)) return true;
         switch (key.key()) {
             case InputConstants.KEY_UP -> select(Menu.adjacentPage(page,-1));
             case InputConstants.KEY_DOWN -> select(Menu.adjacentPage(page,1));
@@ -1759,7 +1759,8 @@ public final class NovaScreen extends Screen {
     @Override public void onClose() {
         if (closing!=null) return;
         UiSounds.play(UiSounds.Kind.CLOSE);
-        syncFriendsInput(null);
+        Friends.get().blur();
+        syncFriendsInput();
         blurSearch();
         finishResize();
         if (openedAt!=0) closing=CloseFade.capture(minecraft);
@@ -1795,7 +1796,8 @@ public final class NovaScreen extends Screen {
     }
 
     @Override public void removed() {
-        syncFriendsInput(null);
+        Friends.get().blur();
+        syncFriendsInput();
         if (closing!=null) {
             closing.close();
             closing=null;

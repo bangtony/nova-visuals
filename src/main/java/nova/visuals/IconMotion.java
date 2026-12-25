@@ -78,6 +78,18 @@ final class IconMotion {
     static void pose(MenuIcon icon,int part,double t,Pose p) {
         p.rest();
         switch (icon) {
+            // Checks stay still.
+            case CHECK -> p.grow(1+.12*arch(t),12,12);
+            case BACK -> p.move(-1.5*arch(t),0);
+            case DOWN -> p.move(0,1.5*arch(t));
+            case STAR -> {
+                p.grow(1+.12*arch(t),12,12.8);
+                p.turn(.30*sway(t),12,12.8);
+            }
+            case ADD_FRIEND -> {
+                if (part==0) p.move(0,-.5*arch(t));
+                else if (part==2) p.turn(Math.PI/2*roll(t),19,8.6).grow(1+.12*arch(t),19,8.6);
+            }
             case SCOREBOARD -> {
                 if (part>0) p.grow(1-.16*arch(t,.16*(part-1),.16*(part-1)+.53),1,6,12);
             }

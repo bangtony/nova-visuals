@@ -15,6 +15,9 @@ import jwt
 import requests
 from flask import Flask, jsonify, request
 
+import lobby
+import worlds
+
 app = Flask(__name__)
 app.config["MAX_CONTENT_LENGTH"] = 8192
 DB = Path(os.environ.get("STATE_DIRECTORY", ".")) / "friends.sqlite3"
@@ -28,6 +31,10 @@ KEYS = {
 }
 flows = {}
 lock = threading.Lock()
+# A sign-in ends after half a year without the game. Every day of use begins the count anew.
+DAY = 86400
+LIFE = 180*DAY
+SESSIONS = 10
 
 
 def init():
@@ -49,9 +56,15 @@ def init():
         CREATE INDEX IF NOT EXISTS thread ON messages(a,b,id);
         CREATE INDEX IF NOT EXISTS unread ON messages(a,b,sender) WHERE received=0;
         """)
+        # A database of an older version gets the new columns and keeps everything else.
+        known = {row[1] for row in db.execute("PRAGMA table_info(profiles)")}
+        if "active" not in known:
+            db.execute("ALTER TABLE profiles ADD COLUMN active INTEGER DEFAULT 0")
+        db.commit()
 
 
 init()
+worlds.start()
 
 
 def fail(message, code=400):
@@ -132,7 +145,11 @@ def login(data, op, now):
         session = secrets.token_urlsafe(40)
         with closing(sqlite3.connect(DB)) as db, db:
             db.execute("DELETE FROM sessions WHERE expires<=?", (now,))
-            db.execute("INSERT INTO sessions VALUES(?,?,?)", (digest(session), subject, now+86400))
+            db.execute("INSERT INTO sessions VALUES(?,?,?)", (digest(session), subject, now+LIFE))
+            # Sign-ins that nobody uses any more make room for new ones.
+            db.execute("""DELETE FROM sessions WHERE subject=? AND digest NOT IN
+                          (SELECT digest FROM sessions WHERE subject=? ORDER BY expires DESC LIMIT ?)""",
+                       (subject, subject, SESSIONS))
         return jsonify(session=session)
     ticket = secrets.token_urlsafe(36)
     with lock:
@@ -146,16 +163,67 @@ def clean(value, limit):
     return value.strip()
 
 
+def play(run, me, data, op, now):
+    """The lobby: what friends play, and the way to them."""
+    uid = me["id"]
+    if op == "place":
+        mark = lobby.place(uid, data)
+        return jsonify(ok=True, mark=mark) if mark else fail("Invalid place")
+    if op == "visit":
+        return jsonify(visit=lobby.visit(data.get("id"), uid))
+    if op == "leave":
+        lobby.leave(data.get("id"), uid)
+        return jsonify(ok=True)
+    if op == "reply":
+        address = clean(data.get("address", ""), 64)
+        return fail("Invalid address") if address is None else \
+            jsonify(visit=lobby.reply(data.get("id"), uid, data.get("yes") is True, address))
+    # Everything below looks at somebody else, and only a friend may do that.
+    peer = clean(data.get("peer"), 20)
+    other = run("""SELECT p.* FROM profiles p JOIN links l ON l.a=min(p.id,?) AND l.b=max(p.id,?)
+                WHERE p.name=? AND l.accepted=1""", (uid, uid, peer)).fetchone()
+    if not other:
+        return fail("You are no longer friends")
+    here = now-other["seen"]<70 and other["status"]!="Invisible"
+    if op == "knock":
+        if not here:
+            return fail(other["name"] + " is offline now")
+        if other["status"] == "Busy":
+            return fail(other["name"] + " is busy right now")
+        answer = lobby.knock(other["id"], uid, me["name"], data)
+        return fail(answer) if isinstance(answer, str) else jsonify(visit=answer)
+    game = lobby.game(other["id"]) if here else None
+    if not game:
+        return jsonify(lobby=dict(peer=other["name"], mark="", kind=""))
+    if game["mark"] == data.get("mark"):
+        return jsonify(lobby=dict(peer=other["name"], mark=game["mark"], same=True))
+    return jsonify(lobby=dict(peer=other["name"], mark=game["mark"], **game["shown"]))
+
+
+def fresh(run, uid):
+    """Changes with every new message and request, so that a game in play asks for the whole list only when it has to."""
+    return run("""SELECT ifnull(sum(l.accepted=0 AND l.sender!=?),0)||'.'||count(*)||'.'||
+               ifnull(max((SELECT max(id) FROM messages WHERE a=l.a AND b=l.b AND sender!=?)),0)
+               FROM links l WHERE l.a=? OR l.b=?""", (uid,)*4).fetchone()[0]
+
+
 def social(db, data, op, now, session):
     db.row_factory = sqlite3.Row
     run = db.execute
-    db.execute("BEGIN IMMEDIATE")
-    auth = run("SELECT subject FROM sessions WHERE digest=? AND expires>?", (session, now)).fetchone()
+    light = op in ("ping", "place", "lobby", "knock", "visit", "leave", "reply")
+    if not light:
+        db.execute("BEGIN IMMEDIATE")
+    auth = run("SELECT subject,expires FROM sessions WHERE digest=? AND expires>?", (session, now)).fetchone()
     if not auth:
         return fail("Please sign in again", 401)
+    if auth["expires"] < now+LIFE-DAY:
+        run("UPDATE sessions SET expires=? WHERE digest=?", (now+LIFE, session))
     subject = auth["subject"]
     if op == "logout":
         run("DELETE FROM sessions WHERE digest=?", (session,))
+        me = run("SELECT id FROM profiles WHERE subject=?", (subject,)).fetchone()
+        if me:
+            lobby.forget(me["id"])
         if not run("SELECT 1 FROM sessions WHERE subject=? AND expires>?", (subject, now)).fetchone():
             run("UPDATE profiles SET seen=0 WHERE subject=?", (subject,))
         return jsonify(ok=True)
@@ -173,9 +241,14 @@ def social(db, data, op, now, session):
         return jsonify(register=True)
     uid = me["id"]
     if now-me["seen"] >= 12:
-        run("UPDATE profiles SET seen=? WHERE id=?", (now, uid))
+        # Friends see "active". It stands still while somebody is invisible, or it would give them away.
+        run("UPDATE profiles SET seen=?,active=CASE status WHEN 'Invisible' THEN active ELSE ? END WHERE id=?", (now, now, uid))
+    # The mark tells a game whether the service still knows what it plays.
+    mark = lobby.mark(uid)
     if op == "ping":
-        return jsonify(ok=True)
+        return jsonify(ok=True, mark=mark, knocks=lobby.knocks(uid), fresh=fresh(run, uid))
+    if light:
+        return play(run, me, data, op, now)
     if op == "status":
         status, note = data.get("status"), clean(data.get("note", ""), 48)
         if status not in ("Online", "Away", "Busy", "Invisible") or note is None:
@@ -238,17 +311,26 @@ def social(db, data, op, now, session):
 
     contacts = []
     for r in run("""SELECT p.*,l.sender,l.accepted,
+                m.id AS last,m.text AS last_text,m.sender AS last_sender,m.stamp AS last_stamp,m.received AS last_read,
                 (SELECT count(*) FROM messages WHERE a=l.a AND b=l.b AND sender=p.id AND received=0) AS unread
                 FROM links l JOIN profiles p ON p.id=CASE WHEN l.a=? THEN l.b ELSE l.a END
+                LEFT JOIN messages m ON m.id=(SELECT max(id) FROM messages WHERE a=l.a AND b=l.b)
                 WHERE l.a=? OR l.b=? ORDER BY p.name""", (uid,uid,uid)):
         kind = "friends" if r["accepted"] else "sent" if r["sender"]==uid else "requests"
         active = r["accepted"] and now-r["seen"]<70 and r["status"]!="Invisible"
-        contacts.append(dict(name=r["name"], kind=kind, status=r["status"] if active else "Offline",
-                             note=r["note"] if r["accepted"] else "", unread=r["unread"] if r["accepted"] else 0))
+        contact = dict(name=r["name"], kind=kind, status=r["status"] if active else "Offline",
+                       note=r["note"] if r["accepted"] else "", unread=r["unread"] if r["accepted"] else 0)
+        if r["accepted"]:
+            kind, place = lobby.summary(r["id"]) if active else ("", "")
+            contact.update(seen=r["active"], place=place, game=kind)
+            if r["last"]:
+                contact["last"] = dict(id=r["last"], text=r["last_text"][:80], mine=r["last_sender"]==uid,
+                                       stamp=r["last_stamp"], read=bool(r["last_read"]))
+        contacts.append(contact)
     for r in run("SELECT name FROM blocks JOIN profiles ON peer=id WHERE owner=? ORDER BY name", (uid,)):
         contacts.append(dict(name=r["name"],kind="blocked",status="Offline",note="",unread=0))
     return jsonify(name=me["name"], status=me["status"], note=me["note"], contacts=contacts,
-                   peer=thread, messages=messages, older=older)
+                   peer=thread, messages=messages, older=older, mark=mark, knocks=lobby.knocks(uid), fresh=fresh(run, uid))
 
 
 @app.post("/")

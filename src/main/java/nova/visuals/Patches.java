@@ -44,7 +44,10 @@ import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
+import net.minecraft.network.protocol.login.ServerboundHelloPacket;
 import net.minecraft.network.protocol.ping.ClientboundPongResponsePacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.network.ServerLoginPacketListenerImpl;
 
 /**
  * New places where the mod connects to the game. The mixins stay in the game until it closes, and a change to them needs
@@ -264,5 +267,16 @@ final class Patches {
     @Patch(in="net.minecraft.world.item.enchantment.Enchantment",method="getFullname",at=Patch.At.RETURN)
     static Component enchantmentName(Component result) {
         return EnchantHelper.format(result);
+    }
+
+    /** A friend comes into the own world: only the player whom the owner has approved, and only through that one connection. */
+    @Patch(in="net.minecraft.server.network.ServerLoginPacketListenerImpl",method="handleHello")
+    static boolean guest(ServerLoginPacketListenerImpl login,ServerboundHelloPacket hello) {
+        return Worlds.refuses(login,hello);
+    }
+    @Patch(in="net.minecraft.server.network.ServerLoginPacketListenerImpl",method="handleHello",at=Patch.At.REPLACE,
+            call="net.minecraft.server.MinecraftServer.usesAuthentication")
+    static boolean guestLicence(ServerLoginPacketListenerImpl login,MinecraftServer server) {
+        return Worlds.authenticates(login,server);
     }
 }

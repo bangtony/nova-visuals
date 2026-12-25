@@ -74,6 +74,7 @@ public final class MenuTextures implements AutoCloseable {
             Menu.paintThemeButton(size.image(80,80),style.light()?1:0);
             prepared=new SoftReference<>(new Opening(size,style.light(),PixelPatch.argb(shell),shellIcons.icons(),
                     key,PixelPatch.argb(page),pageIcons.icons(),labels));
+            FriendsAtlas.warmUp();
             MapLabels.warmUp();
             ShatterRenderer.warmUp();
             PearlRenderer.warmUp();
@@ -587,44 +588,11 @@ public final class MenuTextures implements AutoCloseable {
     IconLayer.Icon[] trackerIcons() { return dialogCanvas.icons; }
 
     private record StudioKey(Menu.StudioLook look,int revision) {}
-    private Canvas friendsField;
-    private FriendsSheet friendsShown,friendsNext;
-    private BufferedImage friendsImage;
-    private final class FriendsSheet {
-        final Sheet page;
-        FriendsArt.Layout layout;
-        FriendsSheet(String name) { page=new Sheet(name,Friends.W,Friends.H); }
-        Painted paint(Friends.View view) {
-            if (friendsImage==null) friendsImage=image(Friends.W,Friends.H);
-            var places=new IconLayer.Places(friendsImage);
-            places.run(()->layout=FriendsArt.paint(friendsImage,view));
-            int w=friendsImage.getWidth(),h=friendsImage.getHeight();
-            return new Painted(PixelPatch.pack(PixelPatch.argb(friendsImage),w,0,0,w,h),places.icons());
-        }
-    }
-    FriendsArt.Layout friendsLayout() {
-        return friendsShown==null?null:friendsShown.layout;
-    }
-    TextureSetup friends(Friends.View view) {
-        if (friendsShown==null || !friendsShown.page.holds(view)) {
-            if (friendsNext==null) friendsNext=new FriendsSheet(friendsShown==null?"friends":"friends_alt");
-            var target=friendsNext;
-            target.page.request(view,()->target.paint(view));
-            target.page.advance(false);
-            if (target.page.holds(view) && target.page.job==null) {
-                friendsNext=friendsShown;
-                friendsShown=target;
-            }
-        }
-        return friendsShown!=null && friendsLayout().view().name().equals(view.name())?friendsShown.page.slot.setup():null;
-    }
-    IconLayer.Icon[] friendsIcons() { return friendsShown.page.icons; }
-    IconLayer.Icon[] friendsFieldIcons() { return friendsField.icons; }
-    Identifier friendsField(Friends.Editor editor) {
-        if (friendsField==null) friendsField=canvas("friends_input",FriendsArt.FIELD_W,FriendsArt.FIELD_H);
-        var field=friendsField;
-        boolean ready=field.update(editor,()->()->FriendsArt.input(field.image,editor));
-        return ready && ((Friends.Editor)field.shown).page()==editor.page()?field.slot.id:null;
+    private FriendsAtlas friendsAtlas;
+    /** The words and pictures of Friends. It stays as long as the menu is open. */
+    FriendsAtlas friendsAtlas() {
+        if (friendsAtlas==null) friendsAtlas=new FriendsAtlas((double)size.pw()/Menu.WIDTH);
+        return friendsAtlas;
     }
     private Canvas studioCanvas;
     /** The controls of the studio. Null until painted. */
@@ -804,9 +772,8 @@ public final class MenuTextures implements AutoCloseable {
 
     @Override public void close() {
         for (var canvas:new Canvas[]{titleCanvas,badgeCanvas,glintCanvas,frameCanvas,inputCanvas,cursorCanvas,resultCanvas,starCanvas,dotCanvas,hintCanvas,
-                padCanvas,pickerCanvas,keyboardCanvas,dialogCanvas,morphCanvas,iconCanvas,studioCanvas,friendsField}) if (canvas!=null) canvas.release();
-        if (friendsShown!=null) friendsShown.page.release();
-        if (friendsNext!=null) friendsNext.page.release();
+                padCanvas,pickerCanvas,keyboardCanvas,dialogCanvas,morphCanvas,iconCanvas,studioCanvas}) if (canvas!=null) canvas.release();
+        if (friendsAtlas!=null) friendsAtlas.close();
         highlights.values().forEach(Canvas::release);
         if (keyHighlight!=null) keyHighlight.release();
         if (dark!=null) dark.release();

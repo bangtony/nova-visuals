@@ -194,6 +194,8 @@ public final class EffectPreviews {
         phase+=dt*.01*(showPerson?0:showTargetEsp?TargetEsp.values[0]:showPearls?PearlHelper.Param.SPEED.value:showGlass?Shatter.Param.SPEED.value:showStars?Constellations.Param.SPEED.value:showPulses?JumpPulse.Param.SPEED.value:showAuras?Auras.Param.SPEED.value:Trails.Param.SPEED.get());
         var mc=Minecraft.getInstance();
         var skin=mc.player==null?DefaultPlayerSkin.get(mc.getGameProfile()):mc.player.getSkin();
+        // It cannot load any more once the pass is open.
+        mc.getTextureManager().getTexture(skin.body().texturePath());
         if(!tall) {
             if(trails==null) trails=new PlayerTrails.Gallery();
             trails.prepare(phase);
@@ -304,6 +306,8 @@ public final class EffectPreviews {
         phase+=dt;
         var mc=Minecraft.getInstance();
         var skin=mc.player==null?DefaultPlayerSkin.get(mc.getGameProfile()):mc.player.getSkin();
+        // It cannot load any more once the pass is open.
+        mc.getTextureManager().getTexture(skin.body().texturePath());
         EffectQuads.prepare(6*6*6*2);
         WingRenderer.tick(dt,Wings.style);
         for(int i=0;i<halos.length;i++) {

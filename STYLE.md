@@ -148,6 +148,16 @@ A new feature is a `Panel`: a list of ready parts (`Options`, `Choice`, `Slider`
 - A ribbon has no cut ends and does not fold, whichever way the camera looks.
 - The search shows a feature of the Studio as a small stage (`Menu.studioResult`), all other results stay plain. A click lets this stage grow into the Studio.
 
+## Friends
+
+- The winter clearing (`LobbyScene`) fills the whole page below the line of the header, up to the outline of the pane, like the stage of the Studio. No contours show around it.
+- The page opens in the lobby and nothing covers it. Cards come only after their button, one at a time, and slide in from the right side. The players walk aside, so they are never behind a card.
+- It is a dusk in both themes, with white words and dark glass on it. The cards that slide in follow the theme.
+- It is made of the textures of the game and keeps their pixels. Everything in it moves: snow, lamps, cloth, smoke, the ghast. The parallax comes from the camera, never from shifted pictures.
+- The players keep their places whatever the camera does, and their names stay below them. Nothing bright lies behind words.
+- The accent has the signs of the banners, the rings on the snow and the northern lights. The lamps of the tree keep their own colors.
+- Whoever is offline is a projection of light, not a missing figure.
+- What looks like a button is one. Decoration never answers to the cursor.
 ## HUD widgets and notifications
 
 - The background is the frosted glass of `TrackerGlass`. It follows the common `Widget blur`, the theme and the light from above. No own backgrounds, no own blur, no own opacity slider.

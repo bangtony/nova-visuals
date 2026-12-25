@@ -557,7 +557,8 @@ final class Menu {
         g.setColor(new Color(light?0xffffff:0x060606));
         g.fill(pane);
         g.setClip(pane);
-        g.drawImage(light?LightBackground.CONTOURS:CONTOURS,530,115,null);
+        // Friends has its own scene behind everything.
+        if (page!=FRIENDS) g.drawImage(light?LightBackground.CONTOURS:CONTOURS,530,115,null);
         g.setClip(null);
     }
 

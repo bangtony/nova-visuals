@@ -18,7 +18,7 @@ enum MenuIcon {
     SPAWNER, BEACON, MACE, ENCHANT, BLOCKED, GEM, GRAPHICS_CARD,
     HOURGLASS, CHUNKS, ANGLE, HIGHLIGHT, CUBE, ARC, HITBOX, TNT, HELPER,
     COMMAND, HAMMER, HEAL, COIN, CART, COMBO, RADIUS, LOCK, REPORT, REGION,
-    RISE, DROP, GLIDE, BOW, TRIDENT, MOB, THROW, SEND, SIGN_IN, SCOREBOARD;
+    RISE, DROP, GLIDE, BOW, TRIDENT, MOB, THROW, SEND, SIGN_IN, SCOREBOARD, ADD_FRIEND, CHECK, BACK, DOWN, STAR;
 
     private volatile Sketch sketch;
     /** The parts of the symbol. IconMotion moves them in this order. */
@@ -632,6 +632,41 @@ enum MenuIcon {
                 g.moveTo(3.8,21.4);
                 g.curveTo(3.8,16.4,7,14.2,12,14.2);
                 g.curveTo(17,14.2,20.2,16.4,20.2,21.4);
+            }
+            case ADD_FRIEND -> {
+                g.drawOval(5,3,8,8);
+                g.part();
+                g.moveTo(1.8,20.5);
+                g.curveTo(1.8,16.2,4.2,14.4,9,14.4);
+                g.curveTo(13.8,14.4,16.2,16.2,16.2,20.5);
+                g.part();
+                g.drawLine(19,5.4,19,11.8);
+                g.drawLine(15.8,8.6,22.2,8.6);
+            }
+            case CHECK -> {
+                g.moveTo(4.4,12.8);
+                g.lineTo(9.6,18);
+                g.lineTo(19.8,6.6);
+            }
+            case DOWN -> {
+                g.drawLine(12,3.6,12,20.2);
+                g.moveTo(5.2,13.4);
+                g.lineTo(12,20.2);
+                g.lineTo(18.8,13.4);
+            }
+            case STAR -> {
+                for (int i=0;i<10;i++) {
+                    double r=i%2==0?10:4.6,a=Math.PI*(i*.2-.5),x=12+r*Math.cos(a),y=12.8+r*Math.sin(a);
+                    if (i==0) g.moveTo(x,y);
+                    else g.lineTo(x,y);
+                }
+                g.closePath();
+            }
+            case BACK -> {
+                g.drawLine(20.6,12,3.8,12);
+                g.moveTo(10.6,5.2);
+                g.lineTo(3.8,12);
+                g.lineTo(10.6,18.8);
             }
             case PLAYERS -> {
                 g.drawOval(5,3,8,8);

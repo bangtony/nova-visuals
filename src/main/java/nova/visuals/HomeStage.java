@@ -24,6 +24,8 @@ final class HomeStage {
         private double time,yaw,pitch,wave=WAVE,turn=TURN,calm,size=1;
         private boolean over;
 
+        /** With wings the player is smaller, so that they have room. */
+        double size() { return size; }
         void turn() { turn=turn<TURN*.6?turn:0; }
         private static double follow(double from,double to,double dt,double rate) { return to+(from-to)*Math.exp(-dt*rate); }
         private static double smooth(double t) {
@@ -141,6 +143,8 @@ final class HomeStage {
         lastUse=now;
         var game=Minecraft.getInstance();
         var skin=game.player==null?DefaultPlayerSkin.get(game.getGameProfile()):game.player.getSkin();
+        // On the title screen nobody has shown this skin yet. It loads here, because a pass that is open does not allow it.
+        var body=game.getTextureManager().getTexture(skin.body().texturePath()).getTextureView();
         boolean wings=Wings.enabled && WingRenderer.preparePreview(),aura=Auras.enabled && Auras.Param.OPACITY.value>0;
         EffectQuads.prepare(6*2048);
         float hop=figure.hop(),scale=(float)(BLOCK*figure.size),lens=2*scale*DISTANCE;
@@ -169,8 +173,7 @@ final class HomeStage {
             halo.draw(pass);
             pass.setPipeline(RenderSystem.getCompiledPipeline(StudioRenderer.AVATAR));
             pass.setUniform("DynamicTransforms",uniforms.writeTransform(view,accent,offset,limbs));
-            pass.setUniform("Skin",game.getTextureManager().getTexture(skin.body().texturePath()).getTextureView(),
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            pass.setUniform("Skin",body,RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             EffectQuads.draw(pass,6*6*6*2);
             if (wings) WingRenderer.preview(pass,blade,NONE,Wings.style);
             if (aura) auras.drawStyle(pass,Auras.style,phase,view,offset);

@@ -82,10 +82,12 @@ final class UpdateCard {
         age=0;
         last=turned=System.nanoTime();
     }
+    /** So much of the corner belongs to this window, for the card below it. */
+    static double room() { return page==null?0:(H+14)*visible; }
     /** The bar on the screen has reached its end. */
     static boolean full() { return page!=Page.WORK || fill>.995; }
 
-    private static double size(int height) { return Math.clamp(height/1080.0,.75,3); }
+    static double size(int height) { return Math.clamp(height/1080.0,.75,3); }
 
     private static void turn(Page next) {
         before=page;
@@ -287,7 +289,7 @@ final class UpdateCard {
     }
 
     // Pictures. All of them are painted in the background.
-    private record Look(int accent,boolean light,double scale) {
+    record Look(int accent,boolean light,double scale) {
         Color panelTop() { return new Color(light?0xffffff:0x1d1d22); }
         Color panelBottom() { return new Color(light?0xf3f3f8:0x131316); }
         Color text() { return new Color(light?0x1f1f2b:0xfafafa); }
@@ -310,12 +312,12 @@ final class UpdateCard {
         var style=HudSettings.style();
         var look=new Look(style.visibleAccent(),style.light(),scale);
         if(shell==null) {
-            shell=new Art("update_shell",px(W+MARGIN*2),px(H+MARGIN*2));
+            shell=new Art("update_shell",px(W+MARGIN*2),px(H+MARGIN*2),scale);
             shell.request("",g->paintShell(g,look));
-            parts=new Art("update_parts",px(PARTS_W),px(PARTS_H));
+            parts=new Art("update_parts",px(PARTS_W),px(PARTS_H),scale);
             parts.request("",g->paintParts(g,look));
         }
-        if(pages[0]==null) pages[0]=new Art("update_page",px(W),px(H));
+        if(pages[0]==null) pages[0]=new Art("update_page",px(W),px(H),scale);
         var release=Updater.release;
         String version=page==Page.DONE?current:release==null?Boot.version():release.version(),problem=Updater.problem,previous=page==Page.DONE?old:Boot.version();
         var notes=release==null?List.<String>of():release.notes();
@@ -329,8 +331,8 @@ final class UpdateCard {
         return shell.ready() & parts.ready() & pages[0].ready();
     }
 
-    private static Font font(Font base,double size) { return base.deriveFont((float)size); }
-    private static void text(Graphics2D g,Font font,Color color,String text,double x,double y,double width) {
+    static Font font(Font base,double size) { return base.deriveFont((float)size); }
+    static void text(Graphics2D g,Font font,Color color,String text,double x,double y,double width) {
         // The fonts of the menu have Latin letters only.
         if(font.canDisplayUpTo(text)>=0) font=new Font(Font.SANS_SERIF,Font.PLAIN,1).deriveFont(font.getSize2D());
         g.setFont(font);
@@ -343,8 +345,8 @@ final class UpdateCard {
         }
         g.drawString(text,(float)x,(float)y);
     }
-    private static double width(Graphics2D g,Font font,String text) { return font.getStringBounds(text,g.getFontRenderContext()).getWidth(); }
-    private static RoundRectangle2D round(double x,double y,double w,double h,double r) { return new RoundRectangle2D.Double(x,y,w,h,r*2,r*2); }
+    static double width(Graphics2D g,Font font,String text) { return font.getStringBounds(text,g.getFontRenderContext()).getWidth(); }
+    static RoundRectangle2D round(double x,double y,double w,double h,double r) { return new RoundRectangle2D.Double(x,y,w,h,r*2,r*2); }
 
     private static void paintShell(Graphics2D g,Look look) {
         g.translate(MARGIN,MARGIN);
@@ -519,17 +521,19 @@ final class UpdateCard {
     }
 
     /** A texture that is painted in the background. Only its changed part is copied. */
-    private static final class Art extends AbstractTexture {
+    static final class Art extends AbstractTexture {
         private static int count;
         final int width,height;
         private final Identifier id;
+        private final double scale;
         // Both belong to the artwork thread.
         private final BufferedImage image;
         private final PixelPatch.Tracker pixels=new PixelPatch.Tracker();
         private Future<PixelPatch> job;
         private Object next,shown;
 
-        Art(String name,int width,int height) {
+        Art(String name,int width,int height,double scale) {
+            this.scale=scale;
             this.width=width;
             this.height=height;
             var device=RenderSystem.getDevice();

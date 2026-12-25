@@ -79,6 +79,7 @@ public final class Core implements Hooks {
         Freelook.tick(game);
         Updater.tick(game);
         Friends.tick();
+        Worlds.tick(game);
         TimeWeather.tick(game);
         WatermarkPing.tick(game);
         HomePage.Speed.sample(game.getFps());
@@ -91,7 +92,7 @@ public final class Core implements Hooks {
     }
     @Override public boolean key(long window,int action,KeyEvent event) {
         if (Minecraft.getInstance().gui!=null && Minecraft.getInstance().gui.screen() instanceof NovaScreen menu) menu.walk.event(action,event);
-        return UpdateCard.key(window,action,event) || MenuKey.handle(window,action,event)
+        return KnockHud.key(action,event) || UpdateCard.key(window,action,event) || MenuKey.handle(window,action,event)
                 || Hands.key(window,action,event) || Minimap.key(window,action,event)
                 || Zoom.key(window,action,event) || Freelook.key(window,action,event) || Panels.key(window,action,event);
     }
@@ -116,7 +117,7 @@ public final class Core implements Hooks {
                 EffectPreviews.AVATAR,Hands.PIPELINE,HandLayer.RESOLVE,
                 TrackerPipelines.capture,TrackerPipelines.blur,TrackerPipelines.glass,TrackerPipelines.merged,TrackerPipelines.arrows,
                 TrackerPipelines.menuGlass,TrackerPipelines.window,Minimap.TERRAIN,Minimap.MARKER,TrackerPipelines.minimap,
-                TrackerPipelines.grid,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,SkyTile.PIPELINE,IconLayer.PIPELINE,TitleMark.PIPELINE,HomePage.Pipeline.CARDS,
+                TrackerPipelines.grid,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,SkyTile.PIPELINE,IconLayer.PIPELINE,TitleMark.PIPELINE,HomePage.Pipeline.CARDS,FriendsPage.Pipeline.CARDS,LobbyStage.BODY,LobbyScene.SOLID,LobbyScene.GLOW,LobbyScene.SNOW,
                 TrackerPipelines.face,TrackerPipelines.health,TrackerPipelines.gear));
         all.addAll(ChunkAnimator.Pipelines.OURS.values());
         return all;
@@ -335,6 +336,7 @@ public final class Core implements Hooks {
         EffectPreviews.renderPending();
         StudioRenderer.renderPending();
         HomeStage.renderPending();
+        LobbyStage.renderPending();
         MiniWorld.renderPending();
         Hands.renderPending();
     }
@@ -352,10 +354,12 @@ public final class Core implements Hooks {
         EffectPreviews.release();
         StudioRenderer.release();
         HomeStage.close();
+        LobbyStage.release();
         MiniWorld.release();
         WingRenderer.close();
         Hands.release();
         UpdateCard.release();
+        KnockHud.release();
         UiSounds.release();
         IconLayer.release();
     }
@@ -382,8 +386,9 @@ public final class Core implements Hooks {
             NotificationsHud.render(graphics);
         }
         UpdateCard.render(game,gui);
+        KnockHud.render(game,gui);
     }
-    @Override public boolean mouse(long window,MouseButtonInfo button,int action) { return UpdateCard.mouse(window,button,action); }
+    @Override public boolean mouse(long window,MouseButtonInfo button,int action) { return UpdateCard.mouse(window,button,action) || KnockHud.mouse(button,action); }
 
     @Override public void prepare() {
         // Reads the settings. They are read again after the old version has saved them.
@@ -400,6 +405,7 @@ public final class Core implements Hooks {
     }
     @Override public void arrive(String from,String to) {
         UpdateCard.arrive(from,to);
+        Friends.inherit(nova.boot.Boot.mod);
         MenuTextures.warmUp(Minecraft.getInstance());
     }
     @Override public boolean leave(Minecraft game) {

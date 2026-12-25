@@ -160,6 +160,23 @@ public final class NotificationsHud {
         if (enabled) push(new Toast(Menu.iconOf(title),title,subtitle,null,null,values[0]*1_000_000_000L));
     }
 
+    /** News from Friends. That page has its own switches, so the cards come also while this feature is off. */
+    static void friend(MenuIcon icon,String title,String subtitle) {
+        long now=System.nanoTime(),duration=(values[0]+1)*1_000_000_000L;
+        // A long message is cut, or its letters would get too narrow to read.
+        if (subtitle.codePointCount(0,subtitle.length())>34) subtitle=subtitle.substring(0,subtitle.offsetByCodePoints(0,32)).stripTrailing()+"…";
+        // Another message of the same friend changes the card that is still there.
+        for (var t:live.active) {
+            if (t.icon!=icon || t.toggle!=null || !t.title.equals(title)) continue;
+            t.subtitle=subtitle;
+            if (t.startNs!=0) t.startNs=Math.max(t.startNs,now-IN);
+            t.look=null;
+            UiSounds.play(UiSounds.Kind.NOTIFY);
+            return;
+        }
+        push(new Toast(icon,title,subtitle,null,null,duration));
+    }
+
     /** Works also while the feature is off, so that one can look at it first. */
     static void testToast() {
         push(new Toast(MenuIcon.BELL,"Notifications","This is where they appear",null,null,values[0]*1_000_000_000L));

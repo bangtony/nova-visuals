@@ -106,8 +106,6 @@ final class IconStage {
 
     private final Clock[] surfaces=new Clock[PageMotion.Surface.values().length];
     final Clock window=new Clock(.16),dock=new Clock(.3),results=new Clock(.25),field=new Clock(.2),hint=new Clock(.1),picker=new Clock(.15),pad=new Clock(.2),board=new Clock(.3);
-    final Clock friends=new Clock(.24);
-    final Clock friendsField=new Clock(.24);
     private final Clock theme=new Clock(.8);
     /** The button of the theme is a picture of its own, only its motion comes from here. */
     private static final IconLayer.Icon[] THEME={new IconLayer.Icon(MenuIcon.SUN,Menu.THEME_X,Menu.THEME_Y,1,1,0,1,null,
