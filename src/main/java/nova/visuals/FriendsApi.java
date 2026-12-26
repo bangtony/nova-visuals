@@ -19,17 +19,19 @@ final class FriendsApi {
     static URI worlds() { return URI.create("ws"+ROOT.toString().substring(4)+"world"); }
     static final String MICROSOFT="https://www.microsoft.com/link";
     private static final Gson JSON=new Gson();
-    /** An older service does not send the last four. */
-    record Contact(String name,String kind,String status,String note,int unread,long seen,String place,String game,Message last) {
+    /** An older service does not send the last five. The title is the name of the world. */
+    record Contact(String name,String kind,String status,String note,int unread,long seen,String place,String game,String title,Message last) {
         boolean friend() { return kind.equals("friends"); }
         boolean online() { return friend() && !status.equals("Offline"); }
         String server() { return place==null?"":place; }
         boolean world() { return "world".equals(game); }
+        /** In a world or on a server that friends may see. */
+        boolean plays() { return online() && (world() || !server().isEmpty()); }
     }
     record Message(long id,String text,boolean mine,long stamp,boolean read) {}
-    /** What a friend plays. With the same mark as before only the mark comes. The picture is a small JPEG in Base64. */
+    /** What a friend plays. With the same mark as before only the mark comes. The picture is a small JPEG or PNG in Base64. */
     record Place(String peer,String mark,boolean same,String kind,String title,String address,String icon,String player,String skin,boolean slim,
-                 String version,int count,int most) {
+                 String version,int count,int most,String look,boolean full) {
         Place {
             kind=text(kind);
             title=text(title);
@@ -38,6 +40,7 @@ final class FriendsApi {
             player=text(player);
             skin=text(skin);
             version=text(version);
+            look=text(look);
         }
     }
     private static String text(String value) { return value==null?"":value; }
@@ -45,27 +48,48 @@ final class FriendsApi {
     record Visit(String id,String state,String ticket,String address) {}
     /** Somebody who wants to come here. */
     record Knock(String id,String name,String player,boolean offline,String skin,boolean slim,int left) {}
+    /** A friend who asks the player into the own lobby, where so many already stand. */
+    record Call(String id,String name,String player,String skin,boolean slim,int count,int left) {}
+    /** What a friend wears, see Outfit. The player is the name in the game. */
+    record Worn(String player,String look) {}
+    /** Somebody who stands in the same lobby. */
+    record Mate(String name,String status,String player,String skin,boolean slim,String look) {}
     record Response(String error,String ticket,String state,String url,String userCode,@com.google.gson.annotations.SerializedName("wait") int delay,
                     String session,boolean register,String name,String status,String note,List<Contact> contacts,
                     String peer,List<Message> messages,boolean older,
-                    String mark,String fresh,List<Knock> knocks,Place lobby,Visit visit) {}
+                    String mark,String fresh,List<Knock> knocks,Place lobby,Visit visit,String worn,List<Worn> looks,String party,List<Mate> crew,
+                    List<Call> calls,Map<String,String> called,int picture,int capes,String art,String data,List<Worn> near,Scene scene) {}
+    /** The background of a lobby, see LobbyStage, and whether this player is its host. */
+    record Scene(int id,boolean own) {}
     static final class Failure extends IOException {
         final boolean expired;
         Failure(String message,boolean expired) { super(message); this.expired=expired; }
     }
 
+    /** Short questions that can be asked twice without harm. */
+    private static final java.util.Set<String> AGAIN=java.util.Set.of("ping","sync","place","lobby","looks","crew","out","visit","knock","leave","send","status","peek","call","uncall","answer","art","scene");
+    /**
+     * Some networks swallow a connection after a few seconds, and nobody hears of it. So every question has a connection of its own, and
+     * a short one that stays without an answer is asked once more.
+     */
     static Response post(String session,Map<String,?> fields) throws IOException {
+        if (!AGAIN.contains(String.valueOf(fields.get("op")))) return send(session,fields,5500,22000);
+        try { return send(session,fields,3500,5000); }
+        catch (Failure e) { throw e; }
+        catch (IOException e) { return send(session,fields,5000,8000); }
+    }
+    private static Response send(String session,Map<String,?> fields,int connect,int read) throws IOException {
         var http=(HttpURLConnection)ROOT.toURL().openConnection();
         http.setInstanceFollowRedirects(false);
-        http.setConnectTimeout(5500);
-        http.setReadTimeout(22000);
+        http.setConnectTimeout(connect);
+        http.setReadTimeout(read);
+        http.setRequestProperty("Connection","close");
         http.setUseCaches(false);
         http.setRequestMethod("POST");
         http.setRequestProperty("User-Agent","NovaVisuals/1.0");
         http.setRequestProperty("Content-Type","application/json; charset=utf-8");
         if (session!=null) http.setRequestProperty("Authorization","Bearer "+session);
         http.setDoOutput(true);
-        boolean done=false;
         try {
             byte[] body=JSON.toJson(fields).getBytes(UTF_8);
             http.setFixedLengthStreamingMode(body.length);
@@ -76,7 +100,6 @@ final class FriendsApi {
             try (var in=code==200?http.getInputStream():http.getErrorStream()) {
                 if (in==null) throw new IOException();
                 byte[] text=in.readNBytes(1024*1024);
-                done=text.length<1024*1024;
                 var reply=JSON.fromJson(new String(text,UTF_8),Response.class);
                 if (reply==null) throw new IOException();
                 if (code!=200 || reply.error()!=null)
@@ -84,10 +107,7 @@ final class FriendsApi {
                 return reply;
             }
         } catch (com.google.gson.JsonParseException e) { throw new IOException(e);
-        } finally {
-            // After a whole answer Java keeps the connection for the next question a few seconds later.
-            if (!done) http.disconnect();
-        }
+        } finally { http.disconnect(); }
     }
 
     static void open(String address) throws IOException {

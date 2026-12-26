@@ -79,6 +79,7 @@ public final class Core implements Hooks {
         Freelook.tick(game);
         Updater.tick(game);
         Friends.tick();
+        FriendLooks.tick(game);
         Worlds.tick(game);
         TimeWeather.tick(game);
         WatermarkPing.tick(game);
@@ -107,7 +108,7 @@ public final class Core implements Hooks {
                 AmbientParticles.PIPELINE,AtmosphericFog.PIPELINE,PlayerTrails.PIPELINE,PlayerTrails.MODELS,
                 PlayerAuras.PIPELINE,PlayerAuras.LIGHTS,PlayerAuras.BATS,PlayerAuras.BATS_DEPTH,PlayerAuras.BATS_GLOW,
                 ConstellationRenderer.PIPELINE,ConstellationRenderer.LIGHT_PIPELINE,
-                TargetRenderer.PIPELINE,TargetRenderer.LIGHTS,MotionBlur.CAPTURE,MotionBlur.PIPELINE,ZoneOverlay.PIPELINE,MiniWorld.PIPELINE,MiniWorld.PLAYER,HandStage.PIPELINE,HandHighlight.BLUR,HandHighlight.PIPELINE,Prediction.SHOWN,Prediction.HIDDEN,CustomHitbox.PIPELINE,
+                TargetRenderer.PIPELINE,TargetRenderer.LIGHTS,MotionBlur.CAPTURE,MotionBlur.PIPELINE,ZoneOverlay.PIPELINE,ChorusZone.PIPELINE,MiniWorld.PIPELINE,MiniWorld.PLAYER,HandStage.PIPELINE,HandHighlight.BLUR,HandHighlight.PIPELINE,Prediction.SHOWN,Prediction.HIDDEN,CustomHitbox.PIPELINE,
                 ShatterRenderer.CRACKS,ShatterRenderer.PIECES,ShatterRenderer.LIGHTS,
                 WingRenderer.PIPELINE,WingRenderer.PREVIEW,WingRenderer.DEMON,WingRenderer.DEMON_PREVIEW,WingHalo.BLUR,WingHalo.STAGE,WingHalo.WORLD,
                 CapeRenderer.PIPELINE,CapeRenderer.PREVIEW,
@@ -117,8 +118,10 @@ public final class Core implements Hooks {
                 EffectPreviews.AVATAR,Hands.PIPELINE,HandLayer.RESOLVE,
                 TrackerPipelines.capture,TrackerPipelines.blur,TrackerPipelines.glass,TrackerPipelines.merged,TrackerPipelines.arrows,
                 TrackerPipelines.menuGlass,TrackerPipelines.window,Minimap.TERRAIN,Minimap.MARKER,TrackerPipelines.minimap,
-                TrackerPipelines.grid,TrackerPipelines.tile,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,SkyTile.PIPELINE,IconLayer.PIPELINE,TitleMark.PIPELINE,HomePage.Pipeline.CARDS,FriendsPage.Pipeline.CARDS,LobbyStage.BODY,LobbyScene.SOLID,LobbyScene.GLOW,LobbyScene.SNOW,
+                TrackerPipelines.grid,TrackerPipelines.tile,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,SkyTile.PIPELINE,IconLayer.PIPELINE,TitleMark.PIPELINE,HomePage.Pipeline.CARDS,FriendsPage.Pipeline.CARDS,LobbyStage.BODY,LobbyScene.SOLID,LobbyScene.GLOW,LobbyScene.SNOW,GlassAbove.PIPELINE,TitleStage.CLOUDS,TitleStage.SKY,WinterScene.SOLID,WinterScene.GLOW,WinterScene.AIR,WinterScene.CRACKS,WinterScene.FRAME,BeachScene.CLOUDS,WinterScene.CAST,LobbyScene.CAST,SceneLight.FAR,SceneLight.BOUNCE,SceneLight.RAYS,SceneLight.CALM,SceneLight.STILL,SceneLight.MIST,SceneLight.FLARE,SceneLight.LESS,SceneLight.MORE,SceneLight.POUR,LobbyStage.SUNNY,LobbyStage.SUNSET,
                 TrackerPipelines.face,TrackerPipelines.health,TrackerPipelines.gear));
+        for (var p:List.of(BeachScene.TITLE,BeachScene.BAY)) all.addAll(List.of(p.solid,p.glow,p.air,p.cast));
+        for (var p:List.of(SpaceScene.TITLE,SpaceScene.CAMP,SpaceScene.MIRAGE)) all.addAll(List.of(p.solid,p.glow,p.air,p.galaxy,p.deep,p.cast));
         all.addAll(ChunkAnimator.Pipelines.OURS.values());
         return all;
     }
@@ -147,6 +150,7 @@ public final class Core implements Hooks {
         PearlRenderer.prepare(state);
         WingRenderer.prepare(state);
         CapeRenderer.prepare(state);
+        FriendLooks.frame(state);
         TargetEsp.prepare(state);
     }
     @Override public boolean sky(RenderTarget target,GpuBufferSlice fog,SkyRenderState state) {
@@ -158,6 +162,7 @@ public final class Core implements Hooks {
         var world=world();
         WingRenderer.draw(pass);
         CapeRenderer.draw(pass);
+        FriendLooks.solid(pass);
         world.pulses.draw(state,pass);
         AmbientParticles.draw(state,pass);
         world.trails.draw(pass,true);
@@ -165,6 +170,7 @@ public final class Core implements Hooks {
     @Override public void translucent(LevelRenderState state,RenderPass pass) {
         world().trails.draw(pass,false);
         world().auras.draw(state,pass);
+        FriendLooks.translucent(state,pass);
         ConstellationRenderer.defer();
         ShatterRenderer.defer();
         PearlRenderer.defer();
@@ -173,8 +179,9 @@ public final class Core implements Hooks {
     @Override public void surfaces(LevelRenderState state,RenderTarget target) {
         HudSpace.capture(state);
         ConstellationRenderer.lightBlocks(state,target);
-        PlayerAuras.lightBlocks(state,target);
+        world().auras.lightBlocks(state,target);
         WingRenderer.glow(state,target);
+        FriendLooks.lightBlocks(state,target);
         PearlRenderer.lightBlocks(state,target);
         TargetEsp.lightBlocks(state,target);
         var fog=world().fog;
@@ -192,6 +199,7 @@ public final class Core implements Hooks {
     @Override public void afterOit(LevelRenderState state,RenderTarget target) {
         world().trails.drawAfterOit(target);
         world().auras.drawAfterOit(state,target);
+        FriendLooks.afterOit(state,target);
         ShatterRenderer.drawAfterOit(state,target);
         ConstellationRenderer.drawAfterOit(state,target);
         PearlRenderer.drawAfterOit(state,target);
@@ -199,12 +207,14 @@ public final class Core implements Hooks {
     }
     @Override public void frameEnd() {
         world().trails.finish();
+        FriendLooks.frameEnd();
         ConstellationRenderer.finishFrame();
         ShatterRenderer.finishFrame();
         PearlRenderer.finishFrame();
     }
     @Override public void worldClosed() {
         WingRenderer.close();
+        FriendLooks.close();
         if (world==null) return;
         world.trails.close();
         world.pulses.close();
@@ -233,12 +243,16 @@ public final class Core implements Hooks {
         return outline.draw(level,poses,collector,type,target,width,translucent);
     }
     @Override public void added(Entity entity) { PearlRenderer.added(entity); }
-    @Override public void extracted(Entity entity,EntityRenderState state) { ShatterRenderer.extracted(entity,state); }
+    @Override public void extracted(Entity entity,EntityRenderState state) {
+        ShatterRenderer.extracted(entity,state);
+        FriendLooks.extracted(entity,state);
+    }
     @Override public boolean hides(Entity entity) { return ShatterRenderer.hides(entity); }
     @Override public void model(LivingEntityRenderState state,EntityModel<?> model,PoseStack poses) {
         ShatterRenderer.capture(state,model,poses.last().pose());
         WingRenderer.capture(state,model,poses);
         CapeRenderer.capture(state,model,poses);
+        FriendLooks.capture(state,model,poses);
     }
     @Override public void damage(ClientboundDamageEventPacket packet) {
         EnemyTracker.damage(packet);
@@ -329,7 +343,10 @@ public final class Core implements Hooks {
         HudText.release();
     }
     @Override public void guiStart() {
+        WorldShot.frame();
+        CapeArt.frame();
         MotionBlur.draw(Minecraft.getInstance().gameRenderer.mainRenderTarget());
+        TitleStage.renderPending();
         HudMerge.finish();
         TrackerGlass.capture();
         Minimap.renderPending();
@@ -340,11 +357,15 @@ public final class Core implements Hooks {
         MiniWorld.renderPending();
         Hands.renderPending();
     }
-    @Override public void guiEnd() { gear.endFrame(); }
+    @Override public void guiEnd() {
+        gear.endFrame();
+        GlassAbove.draw();
+    }
     @Override public void guiReload() {
         gear.clear();
         // The blocks have other places in the new atlas.
         MiniWorld.release();
+        TitleStage.release();
     }
     @Override public void guiClosed() {
         gear.clear();
@@ -355,6 +376,8 @@ public final class Core implements Hooks {
         StudioRenderer.release();
         HomeStage.close();
         LobbyStage.release();
+        TitleStage.release();
+        WorldShot.release();
         MiniWorld.release();
         WingRenderer.close();
         Hands.release();
@@ -362,6 +385,7 @@ public final class Core implements Hooks {
         KnockHud.release();
         UiSounds.release();
         IconLayer.release();
+        CapeArt.close();
     }
     @Override public boolean guiItem(GuiRenderState gui,FeatureRenderDispatcher features,GuiItemRenderState item) {
         return gear.draw(gui,features,item);
@@ -388,7 +412,7 @@ public final class Core implements Hooks {
         UpdateCard.render(game,gui);
         KnockHud.render(game,gui);
     }
-    @Override public boolean mouse(long window,MouseButtonInfo button,int action) { return UpdateCard.mouse(window,button,action) || KnockHud.mouse(button,action); }
+    @Override public boolean mouse(long window,MouseButtonInfo button,int action) { return KnockHud.mouse(button,action) || UpdateCard.mouse(window,button,action) || NotificationsHud.mouse(button,action); }
 
     @Override public void prepare() {
         // Reads the settings. They are read again after the old version has saved them.
@@ -412,6 +436,7 @@ public final class Core implements Hooks {
         Friends.close();
         boolean menu=game.gui.screen() instanceof NovaScreen;
         if (menu) ((NovaScreen)game.gui.screen()).leave();
+        TitleMenu.leave(game);
         chatClosed(null);
         PvpArena.close();
         disconnected();
@@ -428,6 +453,7 @@ public final class Core implements Hooks {
         SpawnerZone.close();
         BeaconRange.close();
         FakePlayer.remove();
+        CapeArt.leave();
         SettingsFile.close();
         return menu;
     }

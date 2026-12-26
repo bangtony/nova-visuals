@@ -196,6 +196,7 @@ public final class StudioRenderer {
         scene.render(studio);
     }
     static void release() {
+        CapeRenderer.rest();
         if(scene==null) return;
         if(scene.trail!=null) scene.trail.close();
         scene.pulses.releasePreview();
@@ -254,7 +255,7 @@ public final class StudioRenderer {
             trail.prepare(s,seen);
         }
         boolean wings=s.shows(Studio.WINGS) && WingRenderer.preparePreview(),knife=s.shows(Studio.HANDS) && Hands.prepare(Hands.style==0),capes=s.shows(Studio.CAPES) && CapeRenderer.logoReady();
-        if(capes) CapeRenderer.tick(seconds);
+        if(capes) CapeRenderer.tick(seconds,turn,hop,s.ahead(),s.aside(),pose);
         if(wings) {
             WingRenderer.tick(seconds,Wings.style);
             for(int i=0;i<halos.length;i++)
@@ -346,7 +347,7 @@ public final class StudioRenderer {
         if(wings && index<halos.length) halos[index].draw(pass);
         avatar(pass,look.player,look.feet,skin);
         if(knife) knife(pass,look.player,look.feet,s.limbs,limbs.m21()>0);
-        if(capes) CapeRenderer.preview(pass,upper(blade,look.player,look.feet,s.limbs),zero,s.walking());
+        if(capes) CapeRenderer.preview(pass,upper(blade,look.player,look.feet,s.limbs),zero);
         if(wings) WingRenderer.preview(pass,upper(blade,look.player,look.feet,s.limbs),zero,Wings.style);
         if(stars>0) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(STARS));

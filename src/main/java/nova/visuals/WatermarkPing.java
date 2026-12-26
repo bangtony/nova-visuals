@@ -31,7 +31,7 @@ final class WatermarkPing {
     static void reset() { current=null; }
 
     static void tick(Minecraft mc) {
-        if(!WatermarkHud.enabled || !WatermarkHud.chips[2]) {
+        if(!WatermarkHud.enabled || !WatermarkHud.network()) {
             if(current!=null) reset();
             return;
         }

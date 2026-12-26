@@ -8,7 +8,17 @@ final class Navigation {
     static final int W=480;
     static final int PAD=16, MASK_W=W+2*PAD;
     private static final Rectangle FIRST=Menu.linkBounds(Menu.HOME), WORLD=Menu.linkBounds(Menu.WORLD);
-    static final int MASK_H=Menu.SETTINGS_Y+FIRST.height-FIRST.y+2*PAD;
+    /** The picture and the list on the screen begin here, with the heading above the first link. */
+    static final int TOP=FIRST.y-58;
+    static final int MASK_H=Menu.linkBounds(Menu.SETTINGS).y+FIRST.height+PAD-TOP;
+    /** On the picture the links that stay begin here. */
+    private static final int CUT=Menu.linkBounds(Menu.FRIENDS).y-18;
+    static final int SOFT=24, BAR_END=521;
+    private static final int BAR_W=6, BAR_WIDE=10;
+    /** On the screen the links that scroll end here. */
+    private static int view=CUT-Menu.OVERFLOW;
+    private double scroll, wanted, barTime, grip=-1;
+    private long scrollFrame;
     private double startY, endY, startSub, endSub;
     private long since;
     private boolean pending;
@@ -36,6 +46,7 @@ final class Navigation {
         boolean child=Menu.subLink(link);
         double target=Menu.linkBounds(child?Menu.VISUALS:page).y;
         double nextSub=child?Menu.linkBounds(link).y:subTarget;
+        reveal(link);
         if (endY==target && subTarget==nextSub) return;
         startY=y;
         startSub=sub;
@@ -65,6 +76,81 @@ final class Navigation {
         return p*p*(3-2*p);
     }
 
+    // ---- The links that do not fit are reached by scrolling, and the heading goes with them ----
+    // It rests only where a whole link is the first one, or half a word would stand below the search.
+    private static int rest(int link) { return link==Menu.HOME?0:Menu.linkBounds(link).y-TOP-4; }
+    private static final int[] STOPS=java.util.stream.IntStream.range(0,Menu.LINK_COUNT).filter(i->!Menu.pinned(i)).map(Navigation::rest).sorted().toArray();
+    private double steps;
+    private static int stop(double from) {
+        int i=0;
+        while (i<STOPS.length-1 && STOPS[i]<from) i++;
+        return i;
+    }
+    /** How far the list can be scrolled, 0 when everything fits. */
+    static int range() { return CUT<=view?0:STOPS[stop(CUT-view)]; }
+    private int offset() { return (int)Math.round(scroll); }
+    void wheel(double by) {
+        // A touchpad sends small parts of a step.
+        steps+=by;
+        int whole=(int)steps;
+        steps-=whole;
+        if (whole!=0) wanted=Math.min(range(),STOPS[Math.clamp(stop(wanted-.5)-whole,0,STOPS.length-1)]);
+    }
+    private void reveal(int link) {
+        if (range()==0 || Menu.pinned(link)) return;
+        var r=Menu.linkBounds(link);
+        if (rest(link)<wanted) wanted=rest(link);
+        // One that is seen already stays where it is.
+        else if (r.y+r.height-view>wanted) wanted=Math.min(range(),STOPS[stop(r.y+r.height+SOFT-view)]);
+    }
+    /** The pointer is in the units of the menu. */
+    void scroll(long now,double x,double y) {
+        double dt=scrollFrame==0?0:Math.clamp((now-scrollFrame)*1e-9,0,.1);
+        scrollFrame=now;
+        if (range()==0) return;
+        scroll=wanted+(scroll-wanted)*Math.exp(-dt*1000*(grip>=0?.045:.016));
+        if (Math.abs(scroll-wanted)<.1) scroll=wanted;
+        barTime=Math.clamp(barTime+dt*1000/(grip>=0 || overBar(x,y)?200:-260),0.0,1.0);
+    }
+    static boolean over(double x,double y) { return range()>0 && x>=0 && x<=530 && y>=TOP && y<view; }
+    int linkAt(double x,double y) {
+        if (y>=CUT-Menu.OVERFLOW) {
+            int link=Menu.linkAt(x,y+Menu.OVERFLOW);
+            return link>=0 && Menu.pinned(link)?link:-1;
+        }
+        int link=y<TOP || y>=view?-1:Menu.linkAt(x,y+offset());
+        return link<0 || Menu.pinned(link)?-1:link;
+    }
+    /** Where a link stands on the screen of the menu. */
+    int top(int link) { return Menu.linkBounds(link).y-(Menu.pinned(link)?Menu.OVERFLOW:offset()); }
+    static int listTop() { return TOP; }
+    static int listBottom() { return view; }
+    int scrolled() { return offset(); }
+    /** How much of the first link is already gone, from 0 to 1 and back at the next one. A whole one does not fade. */
+    double between() {
+        int after=stop(scroll),before=Math.max(0,after-1);
+        return Math.min(Math.abs(STOPS[after]-scroll),Math.abs(scroll-STOPS[before]))/70;
+    }
+    double barTop() { return TOP+10; }
+    double barHeight() { return view-barTop(); }
+    double thumbHeight() { return Math.max(60,barHeight()*barHeight()/(barHeight()+range())); }
+    double thumbTop() { return barTop()+(barHeight()-thumbHeight())*scroll/Math.max(1,range()); }
+    double barHeat() { return barTime*barTime*(3-2*barTime); }
+    double barWidth() { return BAR_W+(BAR_WIDE-BAR_W)*barHeat(); }
+    boolean overBar(double x,double y) { return range()>0 && x>=507 && x<530 && y>=barTop() && y<barTop()+barHeight(); }
+    boolean grabbed() { return grip>=0; }
+    void grab(double y) {
+        double top=thumbTop(),height=thumbHeight();
+        grip=y>=top && y<top+height?y-top:height*.5;
+        drag(y);
+    }
+    void drag(double y) { wanted=Math.clamp((y-grip-barTop())/Math.max(1,barHeight()-thumbHeight()),0.0,1.0)*range(); }
+    void letGo() {
+        grip=-1;
+        int after=stop(wanted),before=Math.max(0,after-1);
+        wanted=Math.min(range(),wanted-STOPS[before]<STOPS[after]-wanted?STOPS[before]:STOPS[after]);
+    }
+
     void advance(long now) {
         if (pending) { since=now; pending=false; }
         if (!moving) return;
@@ -86,11 +172,11 @@ final class Navigation {
     boolean moving() { return moving; }
     long revision() { return revision; }
     RoundRectangle2D subOutline() {
-        return new RoundRectangle2D.Double(WORLD.x-FIRST.x+PAD,subShape.top-FIRST.y+PAD,
+        return new RoundRectangle2D.Double(WORLD.x-FIRST.x+PAD,subShape.top-TOP,
                 WORLD.width,subShape.bottom-subShape.top,40,40);
     }
     RoundRectangle2D outline() {
-        return new RoundRectangle2D.Double(PAD,shape.top-FIRST.y+PAD,
+        return new RoundRectangle2D.Double(PAD,shape.top-TOP,
                 FIRST.width,shape.bottom-shape.top,40,40);
     }
 
@@ -110,7 +196,12 @@ final class Navigation {
     }
 
     void draw(PageMotion.Painter out,double x0,double y0,double scale,double opacity) {
-        out.slice(PageMotion.Surface.NAV,0,MASK_H,x0+(FIRST.x-PAD)*scale,
-                y0+(FIRST.y-PAD)*scale,scale,opacity);
+        double left=x0+(FIRST.x-PAD)*scale;
+        if (range()==0) {
+            out.slice(PageMotion.Surface.NAV,0,MASK_H,left,y0+TOP*scale,scale,opacity);
+            return;
+        }
+        out.slice(PageMotion.Surface.NAV,offset(),Math.min(view-TOP,CUT-TOP-offset()),left,y0+TOP*scale,scale,opacity);
+        out.slice(PageMotion.Surface.NAV,CUT-TOP,MASK_H-(CUT-TOP),left,y0+(CUT-Menu.OVERFLOW)*scale,scale,opacity);
     }
 }

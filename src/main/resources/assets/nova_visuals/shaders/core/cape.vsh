@@ -14,136 +14,117 @@ layout(location=1) out vec3 seen;
 layout(location=2) out vec3 normalView;
 layout(location=3) flat out float faceSide;
 layout(location=4) out vec2 lamp;
+layout(location=5) out float ridge;  // 0 in the depth of a fold, 1 on its back
 
-// Ribbon grid: 5 columns x 15 rows = 75 vertices.
-// Faces: 70 outer + 70 inner + 28 side edges + 10 top/bottom edges = 178?
-// Exact counts: cols=5 (4 quads wide), rows=15 (14 quads tall)
-//  0..55   : outer (back) face   (4*14 = 56 quads)
-// 56..111  : inner (front) face  (4*14 = 56 quads)
-// 112..125 : left edge           (14 quads)
-// 126..139 : right edge          (14 quads)
-// 140..143 : top edge            (4 quads)
-// 144..147 : bottom edge         (4 quads)
-// Total = 148 quads (888 indices).
-const int NX=5, NY=15;
-const int Q_SIDE=(NX-1)*(NY-1); // 56
-const float WIDTH=10., HEIGHT=16., THICK=0.85;
+// The points of the cloth in rows from the shoulders down, see Cloth.java.
+const int CX=9, CY=11;
+layout(std140) uniform Cloth { vec4 node[CX*CY]; };
+
+// The mesh through them is 48 quads wide and 36 quads tall, on both sides and with its edges. Quads next to each other share their
+// corners, see CapeRenderer.mesh: the outer side row by row, the inner one, then pairs from the inner to the outer side along the left,
+// the right, the upper and the lower edge.
+const int NX=49, NY=37;
+const int SIDE=NX*NY;
+// Real cloth is thin. The fragment shader shows each side only from its own side, so the two never fight.
+const float THICK=0.07;
 
 // TextureMat[0] = (base.rgb, style)
 // TextureMat[1] = (primary.rgb, glow)
 // TextureMat[2] = (highlight.rgb, hue_or_neg1)
 // TextureMat[3] = (shine, hurt, light_packed, time)
-// ColorModulator = (lean, lag, sway, twist)
-// ModelOffset    = (scale, wind, flutter)
+// ColorModulator.x = how deep the folds are
 
-vec3 deform(float u, float v) {
-    float scale=ModelOffset.x;
-    float wind=ModelOffset.y;
-    float flutter=ModelOffset.z;
-    float time=TextureMat[3].w;
+// A curve through four points, and its direction.
+vec4 curve(float t) { return 0.5*vec4(t*(-1.+t*(2.-t)), 2.+t*t*(3.*t-5.), t*(1.+t*(4.-3.*t)), t*t*(t-1.)); }
+vec4 slope(float t) { return 0.5*vec4(-1.+t*(4.-3.*t), t*(9.*t-10.), 1.+t*(8.-9.*t), t*(3.*t-2.)); }
 
-    float lean=ColorModulator.x;
-    float lag=ColorModulator.y;
-    float sway=ColorModulator.z;
-    float twist=ColorModulator.w;
-
-    // Vanilla mode (wind < 0): exact rigid PlayerCapeModel.setupAnim rotation about shoulder (0, 24, 2).
-    if (wind<0.0) {
-        float lx=(u-0.5)*WIDTH*scale;
-        float ly=-v*HEIGHT*scale;
-        float lz=0.0;
-        // rotateX(lean): swings cape backward (+Z) as lean grows.
-        float cx=cos(lean), sx=sin(lean);
-        float y1=ly*cx + lz*sx;
-        float z1=-ly*sx + lz*cx;
-        // rotateZ(sway)
-        float cz=cos(sway), sz=sin(sway);
-        float x2=lx*cz - y1*sz;
-        float y2=lx*sz + y1*cz;
-        // rotateY(-sway)
-        float cy=cos(-sway), sy=sin(-sway);
-        float x3=x2*cy + z1*sy;
-        float z3=-x2*sy + z1*cy;
-        return vec3(x3, 24.0+y2, 2.0+z3);
+// Beyond an edge the cloth goes on straight.
+vec3 row(int x, int y) {
+    if (x<0) return 2.*node[y*CX].xyz-node[y*CX+1].xyz;
+    if (x>=CX) return 2.*node[y*CX+CX-1].xyz-node[y*CX+CX-2].xyz;
+    return node[y*CX+x].xyz;
+}
+vec3 point(int x, int y) {
+    if (y<0) return 2.*row(x,0)-row(x,1);
+    if (y>=CY) return 2.*row(x,CY-1)-row(x,CY-2);
+    return row(x,y);
+}
+// The folds between the points of the net. Each one has its own place, width and way: some begin at the shoulders and run out, others only
+// open towards the hem. In the middle they are flat, so that the picture can be read.
+float ridgeAt(float u, float at, float width) { float d=(u-at)/width; return exp(-d*d); }
+float fold(float u, float v) {
+    float time=TextureMat[3].w*0.30, sway=0.012*sin(v*3.4+time)+0.007*sin(v*7.3-time*1.7);
+    float x=u+sway, open=smoothstep(0.05,0.95,v), top=1.-smoothstep(0.15,0.85,v);
+    float f=0.95*ridgeAt(x,0.055+0.020*v,0.040+0.020*v)*(0.55+0.45*open);
+    f+=0.80*ridgeAt(x,0.215-0.045*v,0.036+0.026*v)*(0.40+0.60*open);
+    f+=0.50*ridgeAt(x,0.330-0.070*v,0.030)*top;
+    f+=0.42*ridgeAt(x,0.395+0.015*v,0.034+0.030*v)*open*open;
+    f+=0.34*ridgeAt(x,0.545+0.060*v,0.026+0.020*v)*top;
+    f+=0.46*ridgeAt(x,0.640+0.030*v,0.036+0.030*v)*open;
+    f+=0.88*ridgeAt(x,0.795+0.035*v,0.034+0.024*v)*(0.35+0.65*open);
+    f+=0.60*ridgeAt(x,0.890-0.030*v,0.024)*top;
+    f+=0.92*ridgeAt(x,0.950-0.010*v,0.036+0.018*v)*(0.60+0.40*open);
+    return min(f,1.25);
+}void cloth(float u, float v, out vec3 p, out vec3 n) {
+    float gx=u*float(CX-1), gy=v*float(CY-1);
+    int ix=min(int(gx),CX-2), iy=min(int(gy),CY-2);
+    vec4 wx=curve(gx-float(ix)), wy=curve(gy-float(iy)), dx=slope(gx-float(ix)), dy=slope(gy-float(iy));
+    vec3 pu=vec3(0.), pv=vec3(0.);
+    p=vec3(0.);
+    for (int j=0;j<4;j++) {
+        vec3 along=vec3(0.), turn=vec3(0.);
+        for (int i=0;i<4;i++) {
+            vec3 at=point(ix+i-1,iy+j-1);
+            along+=at*wx[i];
+            turn+=at*dx[i];
+        }
+        p+=along*wy[j];
+        pu+=turn*wy[j];
+        pv+=along*dy[j];
     }
-
-    // Normalized distance from pinned shoulder edge (0 = top, 1 = hem).
-    float t=v;
-    float t2=t*t;
-    float x0=(u-0.5)*WIDTH*scale;
-    float y0=-t*HEIGHT*scale;
-
-    // Smooth travelling wave ripples across both length and width.
-    float w1=sin(time*3.8 - t*4.2 + (u-0.5)*2.4);
-    float w2=sin(time*6.3 - t*6.8 - (u-0.5)*3.2)*0.42;
-    float w3=cos(time*2.1 - t*2.5)*0.35;
-    float ripple=(w1+w2)*flutter*t2*(0.38+wind*0.48) + w3*wind*t2*0.62;
-
-    // Smooth damped pendulum + S-curve whip angle along the cape spine.
-    float angle=clamp(lean*t + lag*sin(t*3.14159)*0.55 + twist*(u-0.5)*t, 0.04, 1.48);
-    // Subtle vertical shortening as the cloth swings back.
-    float drop=cos(angle)*y0;
-    float back=sin(angle)*(-y0) + ripple*scale;
-    // Lateral sway from turning and gentle air drift.
-    float side=(sway*t2 + sin(time*2.3-t*3.0)*wind*0.24*t2)*scale;
-
-    // Slight inward/outward cup along edges so the cloth feels alive even when standing.
-    float edgeWave=sin(time*4.5-t*5.0+(u-0.5)*4.0)*0.12*flutter*t;
-
-    // Shoulder anchor: x=0, y=24, z=2.0 (right behind torso).
-    return vec3(x0+side, 24.0+drop, 2.0+max(0.0, back)+edgeWave);
-}
-
-vec3 clothNormal(float u, float v) {
-    float du=0.06, dv=0.04;
-    vec3 pu=deform(clamp(u+du,0.,1.), v)-deform(clamp(u-du,0.,1.), v);
-    vec3 pv=deform(u, clamp(v+dv,0.,1.))-deform(u, clamp(v-dv,0.,1.));
     // pu (+x right) x pv (-y down) points toward +z (away from back).
-    vec3 n=cross(pv, pu);
+    n=cross(pv,pu);
     float l=length(n);
-    return l<1e-5?vec3(0.,0.,1.):n/l;
+    n=l<1e-5?vec3(0.,0.,1.):n/l;
+    ridge=fold(u,v);
+    float size=ColorModulator.x, deep=size*(0.42+0.62*v);
+    if (deep>0.) {
+        // The derivatives above are per point of the net, these are per width and per length.
+        float du=(fold(u+0.004,v)-fold(u-0.004,v))/0.008*deep/float(CX-1);
+        float dv=((fold(u,v+0.004)-fold(u,v-0.004))/0.008*deep+size*0.62*ridge)/float(CY-1);
+        p+=n*(ridge*deep);
+        vec3 bent=cross(pv+n*dv,pu+n*du);
+        l=length(bent);
+        if (l>1e-5) n=bent/l;
+    }
 }
-
 vec2 lightAt(float both) { return vec2(floor(both/4096.), mod(both,4096.))/16.; }
 
 void main() {
-    int q=gl_VertexIndex/4;
-    int c=gl_VertexIndex%4;
-    // Quad corner order: 0=(0,0), 1=(1,0), 2=(1,1), 3=(0,1).
-    vec2 k=vec2(c==1||c==2?1.:0., c>=2?1.:0.);
-
-    float u, v, side=0., layer=1.;
-    if (q<Q_SIDE) {
-        int r=q/(NX-1), col=q%(NX-1);
-        u=(float(col)+k.x)/float(NX-1);
-        v=(float(r)+k.y)/float(NY-1);
-        side=1.; layer=1.;
-    } else if (q<Q_SIDE*2) {
-        int qq=q-Q_SIDE;
-        int r=qq/(NX-1), col=qq%(NX-1);
-        u=(float(col)+k.x)/float(NX-1);
-        v=(float(r)+k.y)/float(NY-1);
-        side=-1.; layer=0.;
-    } else if (q<Q_SIDE*2+(NY-1)) {
-        int r=q-Q_SIDE*2;
-        u=0.; v=(float(r)+k.y)/float(NY-1);
-        layer=k.x; side=0.;
-    } else if (q<Q_SIDE*2+(NY-1)*2) {
-        int r=q-Q_SIDE*2-(NY-1);
-        u=1.; v=(float(r)+k.y)/float(NY-1);
-        layer=1.-k.x; side=0.;
-    } else if (q<Q_SIDE*2+(NY-1)*2+(NX-1)) {
-        int col=q-Q_SIDE*2-(NY-1)*2;
-        u=(float(col)+k.x)/float(NX-1); v=0.;
-        layer=k.y; side=0.;
+    int i=gl_VertexIndex;
+    float u, v, side=0., layer;
+    if (i<SIDE*2) {
+        int at=i%SIDE;
+        u=float(at%NX)/float(NX-1);
+        v=float(at/NX)/float(NY-1);
+        layer=i<SIDE?1.:0.;
+        side=i<SIDE?1.:-1.;
     } else {
-        int col=q-Q_SIDE*2-(NY-1)*2-(NX-1);
-        u=(float(col)+k.x)/float(NX-1); v=1.;
-        layer=1.-k.y; side=0.;
+        i-=SIDE*2;
+        layer=float(i%2);
+        i/=2;
+        if (i<NY*2) {
+            u=i<NY?0.:1.;
+            v=float(i%NY)/float(NY-1);
+        } else {
+            i-=NY*2;
+            u=float(i%NX)/float(NX-1);
+            v=i<NX?0.:1.;
+        }
     }
 
-    vec3 p=deform(u, v);
-    vec3 n=clothNormal(u, v);
+    vec3 p, n;
+    cloth(u, v, p, n);
     // Offset inner surface toward player's back.
     if (layer<0.5) p-=n*THICK;
 

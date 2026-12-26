@@ -94,6 +94,9 @@ public final class TrackerGlass {
         }
     }
 
+    /** What capture has blurred last. */
+    static GpuTextureView scene() { return vertical==null?null:vertical.view; }
+
     /** The scene behind a group of widgets that flow together, and the picture with their shapes. */
     static TextureSetup merged(GpuTextureView shapes) {
         return TextureSetup.doubleTexture(vertical.view,vertical.setup.sampler0(),shapes,RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
@@ -161,15 +164,17 @@ public final class TrackerGlass {
         int pixels=Math.clamp(Math.round(radius*pose.m00()*window.getGuiScale()),0,255);
         int tint=((int)Math.round(visibility*255)<<24)|(pixels<<16)|((12|32|parity|(light?128:0))<<8)|strength;
         mc.gameRenderer.gameRenderState().guiRenderState.addGuiElement(new BlitRenderState(
-                TrackerPipelines.glass,glass,place,0,0,w,h,0,1,0,1,tint,null));
+                // One step of room on each side, so that the soft edge is not cut off between two pixels.
+                TrackerPipelines.glass,glass,place,-1,-1,w+1,h+1,-1f/w,1+1f/w,-1f/h,1+1f/h,tint,null));
     }
 
     /** A rounded tile on glass that has been drawn in this frame. A chosen one has an outline. */
     static void tile(Matrix3x2f pose,int x,int y,int w,int h,boolean chosen,int color) {
         if (vertical==null) return;
-        float v=chosen?2:0;
+        // One step of room on each side, so that the soft edge is never cut off.
+        float v=chosen?2:0,du=1f/w,dv=1f/h;
         Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState.addGuiElement(new BlitRenderState(
-                TrackerPipelines.tile,vertical.setup,new Matrix3x2f(pose),x,y,x+w,y+h,0,1,v,v+1,color,null));
+                TrackerPipelines.tile,vertical.setup,new Matrix3x2f(pose),x-1,y-1,x+w+1,y+h+1,-du,1+du,v-dv,v+1+dv,color,null));
     }
 
     static void inventory(Matrix3x2f pose) {

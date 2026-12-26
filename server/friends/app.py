@@ -15,11 +15,14 @@ import jwt
 import requests
 from flask import Flask, jsonify, request
 
+import capes
 import lobby
 import worlds
 
 app = Flask(__name__)
-app.config["MAX_CONTENT_LENGTH"] = 8192
+# Only the picture of a cape may be longer than SMALL, and only from somebody who is signed in.
+SMALL = 32768
+app.config["MAX_CONTENT_LENGTH"] = 720000
 DB = Path(os.environ.get("STATE_DIRECTORY", ".")) / "friends.sqlite3"
 GOOGLE = os.environ["GOOGLE_ID"]
 MS = os.environ["MICROSOFT_ID"]
@@ -54,6 +57,8 @@ def init():
           id INTEGER PRIMARY KEY, a INTEGER, b INTEGER, sender INTEGER, text TEXT, stamp INTEGER,
           received INTEGER DEFAULT 0, nonce TEXT, UNIQUE(sender,nonce));
         CREATE INDEX IF NOT EXISTS thread ON messages(a,b,id);
+        CREATE TABLE IF NOT EXISTS capes(owner INTEGER, art TEXT, stamp INTEGER, PRIMARY KEY(owner,art));
+        CREATE INDEX IF NOT EXISTS capes_art ON capes(art);
         CREATE INDEX IF NOT EXISTS unread ON messages(a,b,sender) WHERE received=0;
         """)
         # A database of an older version gets the new columns and keeps everything else.
@@ -171,6 +176,25 @@ def play(run, me, data, op, now):
         return jsonify(ok=True, mark=mark) if mark else fail("Invalid place")
     if op == "visit":
         return jsonify(visit=lobby.visit(data.get("id"), uid))
+    if op == "looks":
+        worn, looks = lobby.looks(around(run, uid, now))
+        return jsonify(ok=True, worn=worn, looks=looks, near=near(run, uid, now, data))
+    if op == "art":
+        return jsonify(ok=True, data=capes.read(DB.parent, data.get("id")))
+    if op == "crew":
+        party, people = lobby.crew(crew(run, uid, now))
+        return jsonify(ok=True, party=party, crew=people)
+    if op == "scene":
+        lobby.dress(uid, data.get("scene"))
+        return jsonify(ok=True)
+    if op == "out":
+        lobby.out(uid)
+        return jsonify(ok=True)
+    if op == "answer":
+        return jsonify(ok=lobby.answer(data.get("id"), uid, data.get("yes") is True))
+    if op == "uncall":
+        lobby.uncall(uid, clean(data.get("peer"), 20))
+        return jsonify(ok=True)
     if op == "leave":
         lobby.leave(data.get("id"), uid)
         return jsonify(ok=True)
@@ -192,12 +216,57 @@ def play(run, me, data, op, now):
             return fail(other["name"] + " is busy right now")
         answer = lobby.knock(other["id"], uid, me["name"], data)
         return fail(answer) if isinstance(answer, str) else jsonify(visit=answer)
+    if op == "call":
+        if not here:
+            return fail(other["name"] + " is offline now")
+        if other["status"] == "Busy":
+            return fail(other["name"] + " is busy right now")
+        if me["status"] == "Invisible":
+            return fail("You are invisible now")
+        problem = lobby.call(uid, me["name"], other["id"], other["name"])
+        return fail(problem) if problem else jsonify(ok=True)
+    # Whoever looks at a lobby stands in it, but an invisible player is seen by nobody. A short look at the game is no visit.
+    if op == "peek":
+        full = False
+    elif here and me["status"] != "Invisible":
+        full = not lobby.enter(uid, other["id"])
+    else:
+        lobby.out(uid)
+        full = False
     game = lobby.game(other["id"]) if here else None
     if not game:
         return jsonify(lobby=dict(peer=other["name"], mark="", kind=""))
+    scene = None if op == "peek" else lobby.scene(uid, other["id"])
     if game["mark"] == data.get("mark"):
-        return jsonify(lobby=dict(peer=other["name"], mark=game["mark"], same=True))
-    return jsonify(lobby=dict(peer=other["name"], mark=game["mark"], **game["shown"]))
+        return jsonify(lobby=dict(peer=other["name"], mark=game["mark"], same=True, full=full), scene=scene)
+    return jsonify(lobby=dict(peer=other["name"], mark=game["mark"], full=full, **game["shown"]), scene=scene)
+
+
+def around(run, uid, now):
+    """The friends who are here and do not hide."""
+    return [r["id"] for r in run("""SELECT p.id FROM links l JOIN profiles p ON p.id=CASE WHEN l.a=? THEN l.b ELSE l.a END
+            WHERE (l.a=? OR l.b=?) AND l.accepted=1 AND p.seen>? AND p.status!='Invisible'""", (uid, uid, uid, now-70))]
+
+
+def near(run, uid, now, data):
+    """The capes of the players whom this one sees on the same server: nobody who hides, and nobody who is blocked by one side."""
+    found = lobby.near(uid, data.get("room"), data.get("near"))
+    if not found:
+        return []
+    known = {r["id"] for r in run(f"""SELECT id FROM profiles p WHERE id IN ({",".join("?"*len(found))}) AND seen>? AND status!='Invisible'
+             AND NOT EXISTS(SELECT 1 FROM blocks WHERE owner=p.id AND peer=? OR owner=? AND peer=p.id)""", (*found, now-70, uid, uid))}
+    return [dict(player=player, look=look) for one, (player, look) in found.items() if one in known]
+
+
+def crew(run, uid, now):
+    """Who stands in the same lobby: no one who hides, and no one who is blocked by this player or has blocked them."""
+    others = lobby.party(uid)
+    if not others:
+        return []
+    known = {r["id"]: r for r in run(f"""SELECT id,name,status FROM profiles p WHERE id IN ({",".join("?"*len(others))})
+             AND seen>? AND status!='Invisible' AND NOT EXISTS(SELECT 1 FROM blocks WHERE owner=p.id AND peer=? OR owner=? AND peer=p.id)""",
+             (*others, now-70, uid, uid))}
+    return [(one, known[one]["name"], known[one]["status"]) for one in others if one in known]
 
 
 def fresh(run, uid):
@@ -207,10 +276,17 @@ def fresh(run, uid):
                FROM links l WHERE l.a=? OR l.b=?""", (uid,)*4).fetchone()[0]
 
 
+def pulse(run, uid, now):
+    """What every short question of a game brings back, too."""
+    calls, called = lobby.invitations(uid)
+    return dict(knocks=lobby.knocks(uid), fresh=fresh(run, uid), worn=lobby.looks(around(run, uid, now))[0], calls=calls, called=called, picture=lobby.ICON,
+                capes=capes.MOST)
+
+
 def social(db, data, op, now, session):
     db.row_factory = sqlite3.Row
     run = db.execute
-    light = op in ("ping", "place", "lobby", "knock", "visit", "leave", "reply")
+    light = op in ("ping", "place", "lobby", "looks", "crew", "out", "knock", "visit", "leave", "reply", "peek", "call", "uncall", "answer", "art", "scene")
     if not light:
         db.execute("BEGIN IMMEDIATE")
     auth = run("SELECT subject,expires FROM sessions WHERE digest=? AND expires>?", (session, now)).fetchone()
@@ -246,9 +322,12 @@ def social(db, data, op, now, session):
     # The mark tells a game whether the service still knows what it plays.
     mark = lobby.mark(uid)
     if op == "ping":
-        return jsonify(ok=True, mark=mark, knocks=lobby.knocks(uid), fresh=fresh(run, uid))
+        return jsonify(ok=True, mark=mark, **pulse(run, uid, now))
     if light:
         return play(run, me, data, op, now)
+    if op == "cape":
+        art, problem = capes.keep(run, DB.parent, uid, data, now)
+        return fail(problem) if problem else jsonify(ok=True, art=art)
     if op == "status":
         status, note = data.get("status"), clean(data.get("note", ""), 48)
         if status not in ("Online", "Away", "Busy", "Invisible") or note is None:
@@ -321,8 +400,8 @@ def social(db, data, op, now, session):
         contact = dict(name=r["name"], kind=kind, status=r["status"] if active else "Offline",
                        note=r["note"] if r["accepted"] else "", unread=r["unread"] if r["accepted"] else 0)
         if r["accepted"]:
-            kind, place = lobby.summary(r["id"]) if active else ("", "")
-            contact.update(seen=r["active"], place=place, game=kind)
+            kind, place, title = lobby.summary(r["id"]) if active else ("", "", "")
+            contact.update(seen=r["active"], place=place, game=kind, title=title)
             if r["last"]:
                 contact["last"] = dict(id=r["last"], text=r["last_text"][:80], mine=r["last_sender"]==uid,
                                        stamp=r["last_stamp"], read=bool(r["last_read"]))
@@ -330,21 +409,29 @@ def social(db, data, op, now, session):
     for r in run("SELECT name FROM blocks JOIN profiles ON peer=id WHERE owner=? ORDER BY name", (uid,)):
         contacts.append(dict(name=r["name"],kind="blocked",status="Offline",note="",unread=0))
     return jsonify(name=me["name"], status=me["status"], note=me["note"], contacts=contacts,
-                   peer=thread, messages=messages, older=older, mark=mark, knocks=lobby.knocks(uid), fresh=fresh(run, uid))
+                   peer=thread, messages=messages, older=older, mark=mark, party=lobby.crew(crew(run, uid, now))[0],
+                   **pulse(run, uid, now))
 
 
 @app.post("/")
 def api():
+    header = request.headers.get("Authorization", "")
+    if (request.content_length or SMALL+1) > SMALL:
+        # Before anything so long is read.
+        with closing(sqlite3.connect(DB)) as db:
+            if not db.execute("SELECT 1 FROM sessions WHERE digest=? AND expires>?", (digest(header[7:]), int(time.time()))).fetchone():
+                return fail("Please sign in", 401)
     data = request.get_json()
     if not isinstance(data, dict):
         return fail("Invalid input")
     op = data.get("op")
+    if op != "cape" and (request.content_length or 0) > SMALL:
+        return fail("Invalid input", 413)
     if op in ("google", "microsoft", "finish"):
         try:
             return login(data, op, int(time.time()))
         except (requests.RequestException, jwt.PyJWTError, ValueError, KeyError):
             return fail("Could not verify sign-in", 503)
-    header = request.headers.get("Authorization", "")
     if not header.startswith("Bearer "):
         return fail("Please sign in", 401)
     with closing(sqlite3.connect(DB)) as db, db:

@@ -3,13 +3,16 @@ package nova.visuals;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.textures.FilterMode;
+import java.nio.ByteBuffer;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.DynamicGpuData;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.resources.Identifier;
@@ -19,6 +22,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.joml.Vector4fc;
+import org.lwjgl.BufferUtils;
 
 /** One depth-tested atlas for the visible gallery. No readback or world camera changes. */
 public final class EffectPreviews {
@@ -59,7 +63,7 @@ public final class EffectPreviews {
     private final Vector3f[] targetOffsets={new Vector3f(),new Vector3f(),new Vector3f(),new Vector3f(),new Vector3f(),new Vector3f()};
     private final com.mojang.renderpearl.api.buffers.GpuBufferSlice[] projections=new com.mojang.renderpearl.api.buffers.GpuBufferSlice[3];
     private PlayerTrails.Gallery trails;
-    private boolean pending,showAuras,showPulses,showStars,showGlass,showPearls,showTargetEsp,showPerson,showWings;
+    private boolean pending,showAuras,showPulses,showStars,showGlass,showPearls,showTargetEsp,showPerson,showWings,showCapes;
     private long previous;
     private double phase;
     private long lastUse;
@@ -83,7 +87,7 @@ public final class EffectPreviews {
         atlas.showGlass=panel.shatter();
         atlas.showPearls=panel.pearl();
         atlas.showTargetEsp=panel.targetEsp();
-        atlas.showPerson=atlas.showWings=false;
+        atlas.showPerson=atlas.showWings=atlas.showCapes=false;
         boolean tall=atlas.showAuras || atlas.showPulses || atlas.showStars || atlas.showGlass || atlas.showPearls || atlas.showTargetEsp;
         atlas.hover=atlas.showTargetEsp?panel.hover-TargetEsp.MODE:panel.hover-TrailPanel.STYLE;
         atlas.pending=true;
@@ -143,7 +147,7 @@ public final class EffectPreviews {
         if(atlas==null) atlas=new EffectPreviews();
         atlas.showAuras=atlas.showPulses=atlas.showStars=atlas.showGlass=atlas.showPearls=atlas.showTargetEsp=false;
         atlas.showPerson=true;
-        atlas.showWings=false;
+        atlas.showWings=atlas.showCapes=false;
         atlas.hover=-1;
         atlas.pending=true;
         Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState.addGuiElement(
@@ -157,6 +161,7 @@ public final class EffectPreviews {
         if(atlas==null) atlas=new EffectPreviews();
         atlas.showAuras=atlas.showPulses=atlas.showStars=atlas.showGlass=atlas.showPearls=atlas.showTargetEsp=atlas.showPerson=false;
         atlas.showWings=true;
+        atlas.showCapes=false;
         atlas.pending=true;
         atlas.hover=over;
         var gui=Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState;
@@ -166,6 +171,54 @@ public final class EffectPreviews {
             atlas.blit(gui,TrackerPipelines.text,pose,x-WINGS_W/2,y,x+WINGS_W/2,y+WINGS_H,
                     (i*WINGS_CELL+.5f)/W,((i+1)*WINGS_CELL-.5f)/W,(WINGS_ROWS-.5f)/H,.5f/H,alpha,light,x,Wings.TILE_Y,Wings.TILE_W,Wings.TILE_H,Wings.LABEL_Y);
         }
+    }
+
+    /** Your own model from behind with every cape, in the tiles of their window. */
+    static void capes(GuiGraphicsExtractor g,int over,int alpha,boolean light) {
+        if(atlas==null) atlas=new EffectPreviews();
+        atlas.showAuras=atlas.showPulses=atlas.showStars=atlas.showGlass=atlas.showPearls=atlas.showTargetEsp=atlas.showPerson=atlas.showWings=false;
+        atlas.showCapes=true;
+        atlas.pending=true;
+        atlas.hover=over;
+        if(atlas.capeShape==null || atlas.capeLight!=light) atlas.layCapes(light);
+        int left=Capes.tileX(0)-Capes.TILE_W/2,top=Capes.tileY(0)-Capes.TILE_H/2,last=Capes.STYLES.length-1;
+        Quads.draw(atlas.capeShape,atlas.texture,g.pose(),left,top,Capes.tileX(3)+Capes.TILE_W/2-left,Capes.tileY(last)+Capes.TILE_H/2-top,alpha/255.);
+    }
+    /** The same pieces in every frame, so they are cut only once for a theme and go to the screen together. */
+    private Quads.Shape capeShape;
+    private boolean capeLight;
+    private void layCapes(boolean light) {
+        capeLight=light;
+        var out=new Quads();
+        for(int i=0;i<Capes.STYLES.length;i++) {
+            int x=Capes.tileX(i),middle=Capes.tileY(i),y=middle-117;
+            // The legs go out softly above the name, so that the cape itself can be large.
+            int half=CAPE_W/2,end=light?Math.min(y+AURA_H,middle+Capes.LABEL-Menu.SCREEN_END):y+AURA_H,solid=end-FADE*STRIP;
+            for(int k=0;k<=FADE;k++) {
+                int from=k==0?y:solid+(k-1)*STRIP,to=solid+k*STRIP;
+                float left=1-k/(FADE+1f);
+                int x0=x-half,x1=x+half;
+                float u0=(i%4)/4f+.5f/W,u1=(i%4+1)/4f-.5f/W;
+                if(light) {
+                    // Nothing may leave the screen of the tile, see blit.
+                    float du=(u1-u0)/(x1-x0);
+                    int l=Math.max(x0,x-Capes.TILE_W/2+Menu.SCREEN),r=Math.min(x1,x+Capes.TILE_W/2-Menu.SCREEN);
+                    from=Math.max(from,middle-Capes.TILE_H/2+Menu.SCREEN);
+                    u1=u0+du*(r-x0);
+                    u0+=du*(l-x0);
+                    x0=l;
+                    x1=r;
+                }
+                out.add(x0,from,x1,to,u0,row(i,from-y),u1,row(i,to-y),Quads.fade(0xffffff,left*left*(3-2*left)));
+            }
+        }
+        capeShape=out.shape();
+    }
+    private static final int FADE=11,STRIP=2,CAPE_W=157,CAPE_CELL=W/4;
+    /** Where this line of a tile is in the atlas. */
+    private static float row(int tile,int y) {
+        float v=(tile/4)/2f;
+        return Math.clamp(v+.5f*(1-(float)y/AURA_H),v+.5f/H,v+.5f-.5f/H);
     }
 
     public static void renderPending() {
@@ -190,6 +243,7 @@ public final class EffectPreviews {
         double dt=Math.clamp((now-previous)*1e-9,0.,.075);
         previous=now;
         if(showWings) { renderWings(dt); return; }
+        if(showCapes) { renderCapes(dt); return; }
         boolean tall=showPerson || showAuras || showPulses || showStars || showGlass || showPearls || showTargetEsp;
         phase+=dt*.01*(showPerson?0:showTargetEsp?TargetEsp.values[0]:showPearls?PearlHelper.Param.SPEED.value:showGlass?Shatter.Param.SPEED.value:showStars?Constellations.Param.SPEED.value:showPulses?JumpPulse.Param.SPEED.value:showAuras?Auras.Param.SPEED.value:Trails.Param.SPEED.get());
         var mc=Minecraft.getInstance();
@@ -302,6 +356,71 @@ public final class EffectPreviews {
         if(!tall) trails.finish();
         if(showPearls) pearls.finish();
     }
+    /** Where each tile of the capes is, how it is turned, and the player in it. All of that goes to the graphics card at once. */
+    private final Matrix4f[] capeTiles=new Matrix4f[Capes.STYLES.length],capeViews=new Matrix4f[Capes.STYLES.length];
+    private final Vector3f[] capeOffsets=new Vector3f[Capes.STYLES.length];
+    private final DynamicGpuData.Transform[] capeParts=new DynamicGpuData.Transform[3*Capes.STYLES.length];
+    private GpuBuffer capeData;
+    private ByteBuffer capeBytes;
+    private int capeStride;
+    {
+        for(int i=0;i<capeTiles.length;i++) {
+            capeParts[3*i]=new DynamicGpuData.Transform(capeTiles[i]=new Matrix4f(),avatar,offset,identity);
+            capeParts[3*i+1]=new DynamicGpuData.Transform(capeViews[i]=new Matrix4f(),avatar,capeOffsets[i]=new Vector3f(),identity);
+        }
+    }
+    private void renderCapes(double dt) {
+        phase+=dt;
+        var mc=Minecraft.getInstance();
+        var skin=mc.player==null?DefaultPlayerSkin.get(mc.getGameProfile()):mc.player.getSkin();
+        // It cannot load any more once the pass is open.
+        mc.getTextureManager().getTexture(skin.body().texturePath());
+        EffectQuads.prepare(6*6*6*2);
+        var gallery=CapeRenderer.gallery();
+        boolean ready=gallery.prepare(dt,focus);
+        final int height=H/2,count=Capes.STYLES.length;
+        avatar.set(skin.model()==PlayerModelType.SLIM?1:0,(float)phase,0,0);
+        for(int i=0;i<count;i++) {
+            focus[i]+=((hover==i?1f:0f)-focus[i])*(float)(1.-Math.exp(-dt*7.));
+            int x=(i%4)*CAPE_CELL,y=(i/4)*height;
+            float zoom=(1+.06f*focus[i])/1.52f;
+            capeTiles[i].identity().m00(2*CAPE_CELL*zoom/W).m11(2*height*CAPE_W*zoom/AURA_H/H).m22(.08f)
+                    .m30((2f*x+CAPE_CELL)/W-1).m31((2f*y+height)/H-1).m32(.88f);
+            // All of them turn slowly. The one under the cursor turns its back to us and flies.
+            capeViews[i].rotationX(.10f).rotateY((float)(Math.PI+(.42+.20*Math.sin(phase*Math.PI/5-i*.35))*(1-.75*focus[i])));
+            capeOffsets[i].set(0,0,-5).mulTransposeDirection(capeViews[i]).add(0,-1.15f,0);
+            capeParts[3*i+2]=gallery.place(capeViews[i],capeOffsets[i],i);
+        }
+        if(capeData==null) {
+            capeStride=CapeRenderer.aligned(DynamicGpuData.TRANSFORM_UBO_SIZE);
+            capeData=RenderSystem.getDevice().createBuffer(()->"Nova cape tiles",GpuBuffer.USAGE_UNIFORM|GpuBuffer.USAGE_COPY_DST,capeStride*capeParts.length);
+            capeBytes=BufferUtils.createByteBuffer(capeStride*capeParts.length);
+        }
+        for(int i=0;i<capeParts.length;i++) capeParts[i].write(capeBytes.position(i*capeStride));
+        RenderSystem.getDevice().createCommandEncoder().writeToBuffer(capeData.slice(),capeBytes.clear());
+        try(var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(
+                ()->"Nova capes preview",target.getColorTextureView(),TRANSPARENT,
+                target.getDepthTextureView(),OptionalDouble.of(0.))) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(AVATAR));
+            skin(pass,skin);
+            for(int i=0;i<count;i++) {
+                capeTile(pass,i);
+                pass.setUniform("DynamicTransforms",capePart(3*i+1));
+                EffectQuads.draw(pass,6*6*6*2);
+            }
+            if(!ready) return;
+            gallery.begin(pass);
+            for(int i=0;i<count;i++) {
+                capeTile(pass,i);
+                gallery.draw(pass,capePart(3*i+2),i);
+            }
+        }
+    }
+    private com.mojang.renderpearl.api.buffers.GpuBufferSlice capePart(int part) { return capeData.slice(part*capeStride,DynamicGpuData.TRANSFORM_UBO_SIZE); }
+    private void capeTile(com.mojang.renderpearl.api.commands.RenderPass pass,int i) {
+        pass.enableScissor((i%4)*CAPE_CELL,(i/4)*(H/2),CAPE_CELL,H/2);
+        pass.setUniform("Projection",capeData.slice(3*i*capeStride,64));
+    }
     private void renderWings(double dt) {
         phase+=dt;
         var mc=Minecraft.getInstance();
@@ -346,12 +465,16 @@ public final class EffectPreviews {
         avatar.set(skin.model()==PlayerModelType.SLIM?1:0,time,0,0);
         pass.setPipeline(RenderSystem.getCompiledPipeline(AVATAR));
         pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(view,avatar,offset,identity));
+        skin(pass,skin);
+        EffectQuads.draw(pass,6*6*6*2);
+    }
+    private static void skin(com.mojang.renderpearl.api.commands.RenderPass pass,net.minecraft.world.entity.player.PlayerSkin skin) {
         pass.setUniform("Skin",Minecraft.getInstance().getTextureManager().getTexture(skin.body().texturePath()).getTextureView(),
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-        EffectQuads.draw(pass,6*6*6*2);
     }
 
     public static void release() {
+        CapeRenderer.rest();
         if(atlas==null) return;
         if(atlas.trails!=null) atlas.trails.close();
         atlas.pulses.releasePreview();
@@ -360,6 +483,7 @@ public final class EffectPreviews {
         if(atlas.pearls!=null) atlas.pearls.close();
         TargetRenderer.releasePreviews();
         for(var halo:atlas.halos) halo.close();
+        if(atlas.capeData!=null) atlas.capeData.close();
         atlas.target.destroyBuffers();
         atlas=null;
         WingRenderer.trim();

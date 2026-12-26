@@ -126,6 +126,8 @@ A new feature is a `Panel`: a list of ready parts (`Options`, `Choice`, `Slider`
 
 - A part that has no effect now, such as the depth of sleeves that are switched off, is made with `only(...)`. It is drawn dim and does not answer.
 - A preview in the world is a scene of `MiniWorld`: `HandStage` has the hands of the first person, `ZoneOverlay` faces and volumes. A preview of a helper that sends something is a `HelperStage`.
+- A zone in the world changes its color smoothly from its middle to its edge (`ChorusZone`), without a hard step between two colors.
+- A preview never shows the real name of the player.
 - What stands at a place of the world is a `HudTag`, found with `HudSpace`. What belongs to the crosshair is a `HudTag` below it.
 - A key is named with `ShortcutDialog.key`, as it is printed on the keyboard. The game would say a letter of the current layout.
 
@@ -146,18 +148,29 @@ A new feature is a `Panel`: a list of ready parts (`Options`, `Choice`, `Slider`
 - The camera turns around the player, and everything in the room turns with it: the stars, the clouds, the light and the mirrors. The wall shows the player once at most.
 - The player and the controls are always in the free place beside the window of the settings (`Studio.arrange`). They glide there, and nothing jumps.
 - A ribbon has no cut ends and does not fold, whichever way the camera looks.
-- The search shows a feature of the Studio as a small stage (`Menu.studioResult`), all other results stay plain. A click lets this stage grow into the Studio.
+- A cape is cloth (`Cloth`): thin, with uneven folds, a hem and faint marks of wear. It hangs, swings and catches a light breeze by the motion of the player, and never stands still like a board. A new style is only a pattern on it.
+- A picture of the player goes on a cape through `CapeArt`. It keeps its proportions unless the player asks for something else.
+- The search shows a feature of the Studio as a card (`Menu.studioResult`), all other results stay plain. The icon stands on a tile and the words are in line with the other results. At the right end is a drawing of the thing itself in its colors (`StudioCard`), and a few stars drift around it. A new cosmetic needs a drawing there. A click lets the card grow into the Studio.
+
+## The sidebar
+
+- Friends, Studio and Settings are one block at the bottom and always stay there. Every other page belongs into the list above. When it does not fit, the whole block scrolls together with its heading (`Navigation`), from the search down to Friends, with soft ends and a thin bar. It rests on whole links.
 
 ## Friends
 
 - The winter clearing (`LobbyScene`) fills the whole page below the line of the header, up to the outline of the pane, like the stage of the Studio. No contours show around it.
+- The player chooses the background with the round gear button at the right end: the winter clearing, a bay at sunset (`LobbyBay`), a camp on a planet (`LobbyCamp`) or a mirror below a galaxy (`LobbyMirage`). They use the materials of the title scenes, but each is a place of its own and never a copy. The lobby itself is the preview.
+- Only the host of a lobby chooses. The guests see the same background, a change comes to them as well, and they have no gear button. A new background needs a number in `LobbyStage`, light values, and ground up to the camera of six players.
 - The page opens in the lobby and nothing covers it. Cards come only after their button, one at a time, and slide in from the right side. The players walk aside, so they are never behind a card.
 - It is a dusk in both themes, with white words and dark glass on it. The cards that slide in follow the theme.
 - It is made of the textures of the game and keeps their pixels. Everything in it moves: snow, lamps, cloth, smoke, the ghast. The parallax comes from the camera, never from shifted pictures.
 - The players keep their places whatever the camera does, and their names stay below them. Nothing bright lies behind words.
-- The accent has the signs of the banners, the rings on the snow and the northern lights. The lamps of the tree keep their own colors.
+- The accent has the signs of the banners and the northern lights. The lamps of the tree keep their own colors. The snow below the players stays plain: a soft shadow, no rings.
+- Below the name of a friend who plays somewhere is a small pill with the place. A click opens a small window beside the cursor, on the same dark glass, with everything needed to go there. A click beside it or Escape closes it.
+- Small round buttons in a row of a list have no outline in the accent. Only the sign may take it.
 - Whoever is offline is a projection of light, not a missing figure.
 - What looks like a button is one. Decoration never answers to the cursor.
+
 ## HUD widgets and notifications
 
 - The background is the frosted glass of `TrackerGlass`. It follows the common `Widget blur`, the theme and the light from above. No own backgrounds, no own blur, no own opacity slider.
@@ -168,6 +181,8 @@ A new feature is a `Panel`: a list of ready parts (`Options`, `Choice`, `Slider`
 - A widget has a size, can be moved in the layout editor and stays on the screen.
 - The hotbar, the player list and the scoreboard are parts of the game: they stay where Minecraft has them and keep its font. They use `TrackerGlass.sheet` for the glass and `TrackerGlass.tile` for rounded slots and rows.
 - Notifications have an icon tile, a title, one short line, and the state on the right (a switch or a number). The same event updates the card that is already shown, it does not add another one.
+- Inside the menu of the mod all notifications stand in one stack in its lower right corner, above the card of a lobby. Only a window with a question (an update, an invitation, a friend at the door) stands in the middle, larger, and dims the menu, one at a time. In the game they stay in their corners.
+- Glass above a menu is drawn by `GlassAbove`, because the glass of the HUD sees only the world. It has the same tint, blur and outline.
 
 ## Motion
 
@@ -189,3 +204,63 @@ A new feature is a `Panel`: a list of ready parts (`Options`, `Choice`, `Slider`
 - Nothing is cut off, overlaps or touches an edge.
 - Every new icon moves, also after its page has been open for a minute, and at least a dozen moments of its round look right in both themes.
 - The rules about FPS and updates in [AGENTS.md](AGENTS.md) apply to every visual detail as well.
+
+## Graphics of scenes
+
+This is mandatory for every scene of blocks: the beach, the new year, the lobby of Friends and everything that comes later. The light is in `SceneLight`, so a new scene uses that class and does not write its own. A scene without one of these points is not finished.
+
+### Quality
+
+- Scenes have the highest quality. They are painted 2 times larger than the screen and made smaller, so edges are smooth and everything stays sharp. No FXAA, no blur over the whole picture.
+- No pixels that are not meant: skies, clouds, galaxies, glow and shadows are smooth. Only blocks have the pixels of blocks.
+- Block pictures are read with `calm.glsl`, so that nothing flickers when the camera moves.
+- No two surfaces lie in the same place. `Layers.part` moves them apart at the end of `build`.
+- Nothing random may look like a grid, a row or a pattern: stars, stones, leaves, snow.
+
+### Light and shadow
+
+- One main light, the sun or the moon, stands where one sees it in the sky or just outside of the picture. Everything throws a real shadow from it, the player with wings and cape as well. Painted round spots are not enough.
+- Only things that one sees throw a shadow into the picture. A shadow from something outside looks like a mistake.
+- One can tell from a shadow what throws it. It is sharp where it begins and softer further away, leaves and branches leave holes in it. No gray spots without a shape, and no long hard lines across the ground.
+- A shadow is never black and never gray. It keeps the color of the ground and takes a little of the sky.
+- Corners and gaps are darker (SSAO), and light bounces from bright things to what is next to them.
+- Things that stand in the light have a bright side and a dark side. A scene in which everything is equally bright is flat.
+
+### Air, glow and lens
+
+- A very light haze in the color of the sky, with rays of light in it. One feels it more than one sees it.
+- Glow around everything bright: lamps, flames, the sun, its way on the water. White things keep their detail: snow, sand, foam and clouds never become one white area.
+- The sun and the moon make a flare in the lens as in a real photo: a white middle, an amber glow, soft rays of different length, a few round warm lights on the line through the middle and one small bright spark. It wanders with the cursor and goes away when something stands in front. No rainbow of colors.
+
+### Motion
+
+- Everything lives, but nothing has a rhythm that one notices. Animals, leaves, comets and gusts come at random times, from random sides and in random numbers, sometimes alone.
+- Wind is mostly light, with a gust now and then that rolls through the scene. Every leaf moves in its own way and most at its tip, a stem gives way only a little. The shadow moves with it.
+- What passes close to the camera is fast, blurred along its way and rare.
+- Everything in measure: one or two things to look at, the rest stays calm behind the player, the name and the buttons.
+
+### Before a scene is finished
+
+- Look at it with the cursor in the middle, at the left and at the right, at every hour of the day it has, and in a small and a wide window. Enlarge the ground, the edges and the darkest places.
+- Dark or bright rows that stay in the same place on the screen are a mistake of the shader, not of the scene. Small pictures of light read the depth only through `scene_far.fsh` and `middle()`.
+- Compare it with a real photo of such a place, and with the scenes that exist: no scene is a copy of another one.
+- Watch the use of the graphics card. Less work must come from smarter steps (smaller pictures of the depth, painting once, fewer points where nobody sees them), never from worse looks. Tell the user the numbers.
+- Scenes live only in menus. Nothing of them is computed, and no picture is kept, while one plays.
+## Edges
+
+- The edge of a round shape is never cut off. A quad that a shader fills with a round shape is always at least one pixel larger than the shape on every side (`ROOM` in `FriendsPage` and `HomePage`), because half of the soft edge lies outside of it.
+- Look at every new button at 5 times its size: all four sides and all four corners have the same outline.
+- Block pictures in a scene are read with `calm.glsl`. One point for each pixel flickers as soon as the camera moves.
+
+## Title screen
+
+- Every button is a glass card of its own with the letters of the widgets, without slashes between them. A button without words is a square, and its icon always moves. Only the name above the player has the pixel font of the game.
+- The player chooses the scene in the settings: the new year, the galaxy, the beach or the planet. The scenes of blocks are painted 2 times larger than the screen and made smaller, never blurred with FXAA. The lobby of Friends does the same.
+- New year: a frozen lake at night with a huge tree, garlands from its star, a train, Santa, penguins and northern lights, all made of blocks. It must not look like the lobby of Friends. No banners and no year.
+- Its ice is that of a real deep lake: clear and blue, not black. Cracks are pale walls that lean and go down into the dark, with an even upper edge, and they fade away where they end. No glowing lines.
+- Fish below the ice are our own, made of small blocks: round bodies, clear fins and tails, a smooth swing. They are rare and never regular, and mostly alone.
+- Beach: a summer in the Caribbean by day, at sunset or at night. White sand, turquoise water that becomes blue further out, waves that run to the feet of the player and leave the sand wet, palms whose shadows are a fine lattice with sun between the leaves, towers of clouds. Everything lives: crabs, parrots, gulls, dolphins, boats, a ball in the wind. No house.
+- Planet: the player stands on a planet so small that one sees how round it is, with a fox, a rose below glass, a telescope and a tree whose blossoms pulse. Above it a galaxy of tiny shining blocks: most are dim and colored, only a few glow, and no arm becomes a white band. The sun is small, cold and white with the long rays and the chain of round lights of a real lens, never orange. Rare things pass by: a comet, a whale.
+- Galaxy: the sky is a deep violet night from the horizon to the top, without a bright line where it meets the mirror, with the Milky Way on the left. No pink or orange sunset. It is smooth, in the full resolution of the screen, and everything in it moves slowly: the stars, the gas, the thin clouds and the light. No mountains, islands or blocks.
+- The player stands on a dark mirror. The reflection is always darker than what it shows.
+- Trails and jump waves are not shown there.

@@ -16,9 +16,7 @@ import org.joml.Vector4f;
 import java.util.Optional;
 import java.util.OptionalDouble;
 
-import static nova.visuals.Auras.Param.*;
-
-/** A single depth-tested batch, local to this level's third-person avatar. */
+/** A single depth-tested batch around one player: the own one in third person, or a friend. */
 public final class PlayerAuras {
     private static final Identifier SHADER=Identifier.fromNamespaceAndPath("nova_visuals","core/player_auras");
     public static final RenderPipeline PIPELINE=RenderPipeline.builder()
@@ -68,8 +66,9 @@ public final class PlayerAuras {
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             .withColorTargetState(new ColorTargetState(BlendFunction.ADDITIVE)).build();
 
-    // The aura of this frame, while it is on the screen.
-    private static PlayerAuras seen;
+    /** What is worn, and where the feet are. */
+    private Outfit.Aura look;
+    private double x,y,z;
     private final Matrix4f lightView=new Matrix4f();
     private final BlockPos.MutableBlockPos spot=new BlockPos.MutableBlockPos();
     private float ambient=-1;
@@ -81,60 +80,64 @@ public final class PlayerAuras {
     private final Vector3f origin=new Vector3f();
     private double previous=Double.NaN,phase;
 
-    private boolean visible(LevelRenderState state) {
+    /** The aura of the own player. */
+    public void prepare(LevelRenderState state) {
         var camera=state.cameraRenderState;
         var player=state.playerRenderState.avatarRenderState;
-        if (camera.isFirstPerson || !Auras.enabled || OPACITY.value==0 ||
+        if (camera.isFirstPerson || !Auras.enabled || Auras.Param.OPACITY.value==0 ||
                 !state.playerRenderState.hasPlayer || player==null || player.isSpectator ||
                 player.isInvisible || player.deathTime>0 || camera.entityRenderState.doesMobEffectBlockSky) {
-            previous=Double.NaN;
-            return false;
-        }
-        return true;
-    }
-
-    /** Moves the aura on, so that the light and the aura itself show the same moment. */
-    public void prepare(LevelRenderState state) {
-        shown=visible(state);
-        seen=shown?this:null;
-        if (!shown) {
-            ambient=-1;
+            hide();
             if (copied && !Auras.enabled) close();
             return;
         }
+        prepare(state,Outfit.Aura.own(Auras.style),player.x,player.y,player.z);
+    }
+    void hide() {
+        shown=false;
+        previous=Double.NaN;
+        ambient=-1;
+    }
+    /** Moves the aura on, so that the light and the aura itself show the same moment. */
+    void prepare(LevelRenderState state,Outfit.Aura aura,double x,double y,double z) {
+        shown=true;
+        look=aura;
+        this.x=x;
+        this.y=y;
+        this.z=z;
         double now=state.gameTime+(double)state.worldPartialTicks;
-        if (Double.isFinite(previous)) phase+=Math.clamp(now-previous,0.,4.)*.0005*SPEED.value;
+        if (Double.isFinite(previous)) phase+=Math.clamp(now-previous,0.,4.)*.0005*look.speed();
         previous=now;
         var level=Minecraft.getInstance().level;
-        if (LIGHT.value==0 || level==null) return;
+        if (look.light()==0 || level==null) return;
         long time=System.nanoTime();
         float dt=(float)Math.clamp((time-lastFrame)*1e-9,0.,.1);
         lastFrame=time;
-        var player=state.playerRenderState.avatarRenderState;
-        float bright=ConstellationRenderer.brightness(level,spot.set(player.x,player.y+.5,player.z),state);
+        float bright=ConstellationRenderer.brightness(level,spot.set(x,y+.5,z),state);
         ambient=ambient<0?bright:ambient+(bright-ambient)*(1-(float)Math.exp(-dt*4));
     }
 
     /** Runs after the surfaces are drawn and before the clouds. */
-    public static void lightBlocks(LevelRenderState state,RenderTarget target) {
-        if (seen!=null && LIGHT.value>0 && seen.ambient>=0 && target.getDepthTextureView()!=null) seen.light(state,target);
-    }
-    private void light(LevelRenderState state,RenderTarget target) {
-        var device=RenderSystem.getDevice();
+    void lightBlocks(LevelRenderState state,RenderTarget target) {
+        if (!lights() || target.getDepthTextureView()==null) return;
         ConstellationLight.capture(target);
         copied=true;
+        light(state,target);
+    }
+    boolean lights() { return shown && look.light()>0 && ambient>=0; }
+    /** The scene has to be captured already. Several players share one copy of it. */
+    void light(LevelRenderState state,RenderTarget target) {
+        var device=RenderSystem.getDevice();
         var eye=state.cameraRenderState.pos;
-        var player=state.playerRenderState.avatarRenderState;
-        int style=Auras.style;
         lightView.set(state.cameraRenderState.viewRotationMatrix)
                 .m03(.12f+.88f*ambient).m13(device.getDeviceInfo().isZZeroToOne()?1:2);
-        origin.set((float)(player.x-eye.x),(float)(player.y-eye.y),(float)(player.z-eye.z));
-        settings(style,(float)phase);
-        if (style==Auras.NOCTURNE) {
-            int rgb=Auras.light(style,0);
+        origin.set((float)(x-eye.x),(float)(y-eye.y),(float)(z-eye.z));
+        settings(look,(float)phase);
+        if (look.style()==Auras.NOCTURNE) {
+            int rgb=look.lamp(0);
             core.set((rgb>>16&255)/255f,(rgb>>8&255)/255f,(rgb&255)/255f,core.w);
         }
-        params.m11(1.7f*LIGHT.value*.01f*OPACITY.value*.01f*(1-.8f*ambient));
+        params.m11(1.7f*look.light()*.01f*look.opacity()*.01f*(1-.8f*ambient));
         try (var pass=device.createCommandEncoder().createRenderPass(()->"Nova aura light",
                 target.getColorTextureView(),Optional.empty())) {
             RenderSystem.bindDefaultUniforms(pass);
@@ -147,7 +150,6 @@ public final class PlayerAuras {
         }
     }
     public void close() {
-        seen=null;
         shown=false;
         if (copied) ConstellationLight.close();
         copied=false;
@@ -168,15 +170,14 @@ public final class PlayerAuras {
     }
 
     private void render(LevelRenderState state,RenderPass pass) {
-        var camera=state.cameraRenderState;
-        var player=state.playerRenderState.avatarRenderState;
-        var eye=camera.pos;
-        origin.set((float)(player.x-eye.x),(float)(player.y-eye.y),(float)(player.z-eye.z));
-        drawStyle(pass,Auras.style,(float)phase,RenderSystem.getModelViewMatrixCopy(),origin);
+        var eye=state.cameraRenderState.pos;
+        origin.set((float)(x-eye.x),(float)(y-eye.y),(float)(z-eye.z));
+        drawStyle(pass,look,(float)phase,RenderSystem.getModelViewMatrixCopy(),origin);
     }
 
-    static float scale(int style) {
-        float radius=RADIUS.value*.01f;
+    static float scale(int style) { return scale(style,Auras.Param.RADIUS.value); }
+    private static float scale(int style,int size) {
+        float radius=size*.01f;
         // At the smallest setting the sphere still needs room for the head and hands.
         return style==5 && radius<1f ? 1f+(radius-1f)*.19f : radius;
     }
@@ -187,18 +188,19 @@ public final class PlayerAuras {
         return 0f;
     }
 
-    private void settings(int style,float time) {
-        int a=Auras.swatch(style,0),b=Auras.swatch(style,1);
-        float scale=scale(style);
+    private void settings(Outfit.Aura look,float time) {
+        int a=look.core(),b=look.edge(),style=look.style();
+        float scale=scale(style,look.radius());
         core.set((a>>16&255)/255f,(a>>8&255)/255f,(a&255)/255f,time);
         params.m00((b>>16&255)/255f).m01((b>>8&255)/255f).m02((b&255)/255f).m03(style)
-              .m10(scale).m11(OPACITY.value*.01f).m12(GLOW.value*.01f).m13(lift(style,scale));
+              .m10(scale).m11(look.opacity()*.01f).m12(look.glow()*.01f).m13(lift(style,scale));
     }
 
-    void drawStyle(RenderPass pass,int style,float time,Matrix4f view,Vector3f offset) {
-        settings(style,time);
-        if (style==Auras.NOCTURNE) { bats(pass,view,offset); return; }
-        int quads=switch(style) {
+    void drawStyle(RenderPass pass,int style,float time,Matrix4f view,Vector3f offset) { drawStyle(pass,Outfit.Aura.own(style),time,view,offset); }
+    void drawStyle(RenderPass pass,Outfit.Aura look,float time,Matrix4f view,Vector3f offset) {
+        settings(look,time);
+        if (look.style()==Auras.NOCTURNE) { bats(pass,look,view,offset); return; }
+        int quads=switch(look.style()) {
             case 0 -> 3*192*2+3+68;
             case 1 -> 1+40+25+144; // hearth, volume slices, flame fronts, embers
             case 2 -> 1+8+8*8+52;
@@ -213,19 +215,19 @@ public final class PlayerAuras {
         EffectQuads.draw(pass,6*quads);
     }
 
-    private void bats(RenderPass pass,Matrix4f view,Vector3f offset) {
+    private void bats(RenderPass pass,Outfit.Aura look,Matrix4f view,Vector3f offset) {
         var uniforms=RenderSystem.getDynamicUniforms();
         params.m23(0);
-        pass.setPipeline(RenderSystem.getCompiledPipeline(OPACITY.value<90?BATS_DEPTH:BATS));
+        pass.setPipeline(RenderSystem.getCompiledPipeline(look.opacity()<90?BATS_DEPTH:BATS));
         pass.setUniform("DynamicTransforms",uniforms.writeTransform(view,core,offset,params));
         EffectQuads.draw(pass,6*BAT_COUNT*BAT_QUADS);
-        if (OPACITY.value<90) {
+        if (look.opacity()<90) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(BATS));
             EffectQuads.draw(pass,6*BAT_COUNT*BAT_QUADS);
         }
         // Dark wings do not shine by themselves, only bright ones and a glow above the usual one.
-        int skin=Auras.swatch(Auras.NOCTURNE,1),light=Auras.light(Auras.NOCTURNE,1);
-        float g=GLOW.value*.01f,seen=OPACITY.value*.01f/255;
+        int skin=look.edge(),light=look.lamp(1);
+        float g=look.glow()*.01f,seen=look.opacity()*.01f/255;
         float own=.32f*g*seen*Math.max(skin>>16&255,Math.max(skin>>8&255,skin&255))/255,common=.18f*Math.max(0,g-1)*seen;
         // Another matrix, because the game takes a changed one for the same uniform.
         halo.set(params);

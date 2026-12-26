@@ -30,21 +30,39 @@ final class FriendsArt {
     /** The picture of a world or a server that a friend has sent, in Base64. Its own pixels stay as they are. */
     private static void world(Graphics2D g,String data,float size) {
         BufferedImage image;
-        try { image=Lobby.decode(Base64.getDecoder().decode(data),2*Lobby.ICON); }
+        try { image=Lobby.decode(Base64.getDecoder().decode(data),256); }
         catch (IOException | IllegalArgumentException e) { return; }
         if (image==null) return;
         g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        g.setPaint(new TexturePaint(large(image),new Rectangle2D.Float(0,0,size,size)));
+        g.setPaint(new TexturePaint(image.getWidth()>128?image:large(image),new Rectangle2D.Float(0,0,size,size)));
         g.fill(new RoundRectangle2D.Float(0,0,size,size,.3f*size,.3f*size));
     }
-    /** Soft between the pixels instead of large squares. */
+    /** A small picture grows in two steps, and after each one its edges get back what the growing has taken. */
     private static BufferedImage large(BufferedImage image) {
-        var out=new BufferedImage(256,256,BufferedImage.TYPE_INT_RGB);
-        var g=out.createGraphics();
-        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
-        g.drawImage(image,0,0,256,256,null);
-        g.dispose();
-        return out;
+        for (int size=128;size<=256;size*=2) {
+            var out=new BufferedImage(size,size,BufferedImage.TYPE_INT_RGB);
+            var g=out.createGraphics();
+            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BICUBIC);
+            g.drawImage(image,0,0,size,size,null);
+            g.dispose();
+            image=sharp(out);
+        }
+        return image;
+    }
+    private static BufferedImage sharp(BufferedImage image) {
+        int w=image.getWidth(),h=image.getHeight();
+        var from=image.getRGB(0,0,w,h,null,0,w);
+        var to=new int[from.length];
+        for (int y=0;y<h;y++) for (int x=0;x<w;x++) {
+            int up=Math.max(0,y-1)*w+x,down=Math.min(h-1,y+1)*w+x,left=y*w+Math.max(0,x-1),right=y*w+Math.min(w-1,x+1),i=y*w+x,rgb=0;
+            for (int s=0;s<24;s+=8) {
+                int own=from[i]>>s&255,around=(from[up]>>s&255)+(from[down]>>s&255)+(from[left]>>s&255)+(from[right]>>s&255);
+                rgb|=Math.clamp(Math.round(own+.9f*(own-around*.25f)),0,255)<<s;
+            }
+            to[i]=rgb;
+        }
+        image.setRGB(0,0,w,h,to,0,w);
+        return image;
     }
     private static int shade(int color,double f) {
         int r=(int)Math.min(255,(color>>16&255)*f),g=(int)Math.min(255,(color>>8&255)*f),b=(int)Math.min(255,(color&255)*f);

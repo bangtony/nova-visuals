@@ -11,10 +11,11 @@ final class MenuSearch {
     /** The list on the page, and the part of a row that a result fills. */
     static final int LEFT=10, ROW_X=15;
     private static final int ROW_W=480;
+    /** In the Studio 0 is the Studio itself, and a cosmetic has its number there plus one. */
     record Hit(int page,int index,String name,String keywords) {
         Hit { keywords=normalize(keywords); }
         boolean world() { return page==Menu.VISUALS; }
-        /** Shown as a small stage of its own and opened by growing into the Studio. */
+        /** Shown as a card of its own and opened by growing into the Studio. */
         boolean studio() { return page==Menu.STUDIO; }
         MenuIcon icon() { return index==0?MenuIcon.STUDIO:Studio.ICONS[index-1]; }
         int cell() { return page==Menu.SETTINGS?(index==2?-1:index>2?index-1:index):index; }
@@ -62,8 +63,8 @@ final class MenuSearch {
         index.add(new Hit(Menu.STUDIO,2,"Auras","studio cosmetics eclipse inferno sanctum tempest sakura aegis nocturne bat bats creature swarm кажан кажани миші fire lightning shield aura аура аури ауры полум’я блискавки сакура щит"));
         index.add(new Hit(Menu.STUDIO,3,"Jump Pulse","studio cosmetics ripple mosaic solar vortex lotus runes jump landing circle wave blocks стрибок стрибки приземлення хвиля пульс коло прыжок приземление волна"));
         index.add(new Hit(Menu.PLAYERS,0,"NameTag","visuals players nametag nick name tag f5 third person blur health ник неймтег имя над головой ф5"));
-        index.add(new Hit(Menu.STUDIO,Studio.WINGS,"Wings","studio cosmetics angel demon devil dragon bat wings feathers cosmetic back fly flap крила ангел демон диявол дракон пір'я пір’я крыла крылья дьявол перья"));
-        index.add(new Hit(Menu.STUDIO,Studio.CAPES,"Capes","studio cosmetics cape cloak cloth physics silk nova logo angel flame wave wind flutter плащ лого нова физика фізика тканина развиваться ветер вітер кастомный"));
+        index.add(new Hit(Menu.STUDIO,Studio.WINGS+1,"Wings","studio cosmetics angel demon devil dragon bat wings feathers cosmetic back fly flap крила ангел демон диявол дракон пір'я пір’я крыла крылья дьявол перья"));
+        index.add(new Hit(Menu.STUDIO,Studio.CAPES+1,"Capes","studio cosmetics cape cloak cloth physics silk nova logo angel flame wave wind flutter плащ лого нова физика фізика тканина развиваться ветер вітер кастомный own picture flag image gif png upload custom свой свій флаг прапор картинка анимация анімація"));
         index.add(new Hit(Menu.FIRST_PERSON,2,"Crosshair","visuals first person sight dot reticle dynamic target прицел приціл перекрестие точка"));
         index.add(new Hit(Menu.FIRST_PERSON,1,"Player Arrows","visuals first person direction indicator pointer smooth follow стрілки напрямок гравці стрелки игроки"));
         index.add(new Hit(Menu.FIRST_PERSON,0,"Block Outline","visuals first person block highlight glow обводка блока контур підсвічування подсветка"));
@@ -159,7 +160,7 @@ final class MenuSearch {
         selected=index;
         revision++;
     }
-    /** The small stage of a Studio feature inside its row. */
+    /** The card of a Studio feature inside its row. */
     static final int STAGE_INSET=4, STAGE_RADIUS=20;
     int stageHeight() { return rowHeight()-2*STAGE_INSET; }
     double scroll() { return scroll; }

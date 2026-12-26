@@ -22,6 +22,7 @@ final class Panels {
     static final NameProtect NAME_PROTECT=new NameProtect();
     static final HotbarHud HOTBAR=new HotbarHud();
     static final PlayerListHud PLAYER_LIST=new PlayerListHud();
+    static final TitleView TITLE_SCREEN=new TitleView();
     static final CooldownHud COOLDOWNS=new CooldownHud();
     static final ChunkAnimator CHUNK_ANIMATOR=new ChunkAnimator();
     static final CustomFov CUSTOM_FOV=new CustomFov();
@@ -39,7 +40,7 @@ final class Panels {
     static final RegionHelper REGION_HELPER=new RegionHelper();
     static final TntTimer TNT_TIMER=new TntTimer();
 
-    private static final Panel[] NONE={},HUD={COOLDOWNS,HOTBAR,PLAYER_LIST,SCOREBOARD,NAME_PROTECT},WORLD={CHUNK_ANIMATOR},FIRST={CUSTOM_FOV,HAND_HIGHLIGHT,HANDS_3D},COMBAT={PREDICTION,CUSTOM_HITBOX,CHORUS_PREVIEW,CLICK_PEARL},
+    private static final Panel[] NONE={},HUD={COOLDOWNS,HOTBAR,PLAYER_LIST,SCOREBOARD,NAME_PROTECT},WORLD={TITLE_SCREEN,CHUNK_ANIMATOR},FIRST={CUSTOM_FOV,HAND_HIGHLIGHT,HANDS_3D},COMBAT={PREDICTION,CUSTOM_HITBOX,CHORUS_PREVIEW,CLICK_PEARL},
             HELPER={new AutoCommand(),new AutoFix(),new AutoHeal(),new AutoSell(),new AutoSetHome(),AUTO_SPRINT,new KeyCommand(),new CoordDropper(),
                     CART_FINDER,new HitCounter(),ITEM_RADIUS,TNT_TIMER,PVP_SAVE,QUICK_REPORT,REGION_HELPER};
     private static final Panel[][] PAGES={HUD,WORLD,FIRST,COMBAT,HELPER};

@@ -18,6 +18,8 @@ final class HudSettings {
     /** In percent. The first look of the outline. */
     static final int OUTLINE=30;
     private static int outline=OUTLINE;
+    /** What is behind the players in the lobby of Friends, see LobbyStage. The guests see it as well. */
+    private static int lobby;
     enum Dock { TOP, BOTTOM, FREE }
     private static boolean tracking,armor,inventory;
     static final double INVENTORY_X=.81,INVENTORY_Y=.37;
@@ -96,6 +98,7 @@ final class HudSettings {
                 merge=Boolean.parseBoolean(values.getProperty("widgetMerge","true"));
                 outline(Integer.parseInt(values.getProperty("widgetOutline",Integer.toString(OUTLINE))));
                 if (values.containsKey("menuOpacity")) menuOpacity(Integer.parseInt(values.getProperty("menuOpacity")));
+                lobby(Integer.parseInt(values.getProperty("lobbyScene","0")));
                 scale(Integer.parseInt(values.getProperty("scale","100")));
                 position(Double.parseDouble(values.getProperty("x","0.5")),
                          Double.parseDouble(values.getProperty("y","0.68")));
@@ -137,6 +140,8 @@ final class HudSettings {
     static void armorX(double value) { if (Double.isFinite(value)) armorX=Math.clamp(value,0,1); }
     static int armorScale() { return armorScale; }
     static void armorScale(int value) { armorScale=Math.clamp(value,MIN,MAX); }
+    static int lobby() { return lobby; }
+    static void lobby(int scene) { lobby=Math.clamp(scene,0,LobbyStage.GALAXY); }
     static int menuOpacity() { return menuOpacity; }
     /** The title of the menu is in the accent instead of the violet of the logo. */
     static boolean titleAccent() { return titleAccent; }
@@ -221,6 +226,7 @@ final class HudSettings {
         values.setProperty("widgetOutline",Integer.toString(outline));
         values.setProperty("menuOpacity",Integer.toString(menuOpacity));
         values.setProperty("widgetBlur",Integer.toString(blur));
+        values.setProperty("lobbyScene",Integer.toString(lobby));
         values.setProperty("scale",Integer.toString(size));
         values.setProperty("x",Double.toString(x));
         values.setProperty("y",Double.toString(y));

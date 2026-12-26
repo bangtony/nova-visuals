@@ -15,7 +15,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
  * the settings. Windows encrypts it for the account of the player, elsewhere only the owner can read it. Signing out erases it.
  */
 final class FriendsVault {
-    /** What is kept: the session and the service it belongs to, the friends at the top of the list and four switches. */
+    /** What is kept: the session and the service it belongs to, the friends at the top of the list and the switches. */
     record Saved(String service,String session,String name,List<String> pins,boolean[] alerts) {}
 
     private static final byte[] SEALED={'N','F','1'},PLAIN={'N','F','0'};

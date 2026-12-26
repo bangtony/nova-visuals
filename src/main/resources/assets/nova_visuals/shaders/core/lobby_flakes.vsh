@@ -30,9 +30,11 @@ void main() {
         // More of it is far away.
         float far=1.1+21.*pow(d,.72),wide=far*.60+.8,high=far*.52+1.6;
         float fall=(.55+.40*e)*(1.+.012*far),wind=.34+.18*sin(t*.23);
-        p.z=6.-far;
+        // The snow is around the camera, wherever that is.
+        float back=TextureMat[3].w;
+        p.z=6.-far+back;
         p.x=(fract(a+(t*wind+.18*sin(t*(.7+e)+n))/(2.*wide))*2.-1.)*wide;
-        p.y=-.4+fract(b-t*fall/high)*high;
+        p.y=-.4+.22*back+fract(b-t*fall/high)*high;
         size=mix(.009,.021,e*e)*(1.+.045*far);
         // Close to the camera a flake is large and out of focus.
         float near=smoothstep(3.2,1.1,far);

@@ -34,6 +34,9 @@ final class SkyTile {
     private static double shownTime=TimeWeather.customTime;
     private static long last;
 
+    /** Repeated in sky_tile.vsh. */
+    private static final int ROOM=4;
+
     private SkyTile() {}
 
     static void draw(GuiGraphicsExtractor g,int hover,double opacity,Appearance style) {
@@ -67,7 +70,7 @@ final class SkyTile {
             int ink=active && !style.light()?style.visibleAccent():style.light()?active?0xffffff:0xe6e9f1:active || over>0?0xeeeeee:0xa5a5a5;
             Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState.addGuiElement(
                     new Quad(pose,width,i,Math.round(focus[i]*63),alpha<<24|ink,ticks,phase,
-                            new ScreenRectangle(0,0,width,TimeWeather.ART_H).transformMaxBounds(pose)));
+                            new ScreenRectangle(-ROOM,-ROOM,width+2*ROOM,TimeWeather.ART_H+2*ROOM).transformMaxBounds(pose)));
         }
     }
 
@@ -79,13 +82,14 @@ final class SkyTile {
         @Override public TextureSetup textureSetup() { return TextureSetup.noTexture(); }
         @Override public ScreenRectangle scissorArea() { return null; }
         @Override public void buildVertices(VertexConsumer out) {
-            vertex(out,0,0);
-            vertex(out,0,TimeWeather.ART_H);
-            vertex(out,width,TimeWeather.ART_H);
-            vertex(out,width,0);
+            // Room around the picture, so that its soft edge is not cut off.
+            vertex(out,-ROOM,-ROOM);
+            vertex(out,-ROOM,TimeWeather.ART_H+ROOM);
+            vertex(out,width+ROOM,TimeWeather.ART_H+ROOM);
+            vertex(out,width+ROOM,-ROOM);
         }
         private void vertex(VertexConsumer out,int x,int y) {
-            out.addVertexWith2DPose(pose,x,y).setColor(color).setUv(scene*512+x,focus*256+y).setUv2(ticks,phase);
+            out.addVertexWith2DPose(pose,x,y).setColor(color).setUv(scene*512+ROOM+x,focus*256+ROOM+y).setUv2(ticks,phase);
         }
     }
 }

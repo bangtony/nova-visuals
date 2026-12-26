@@ -17,7 +17,10 @@ import net.minecraft.client.input.MouseButtonInfo;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import static org.lwjgl.sdl.SDLScancode.*;
 
-/** A friend wants to come into the own world. The card stands at the top right, above the game and its screens, like UpdateCard. */
+/**
+ * A friend wants to come into the own world, or asks the player into a lobby. The card stands at the top right, above the game and its
+ * screens, and in the middle of the menu of the mod, like UpdateCard.
+ */
 final class KnockHud {
     /** All sizes are pixels of a 1080p window. The margin holds the shadow. */
     private static final int W=392,H=166,MARGIN=30,EDGE=18;
@@ -33,10 +36,11 @@ final class KnockHud {
     private static long last,appeared;
     private static double visible,left,top,scale=1;
     private static float yesOver,noOver;
-    private static boolean pressed;
+    private static boolean pressed,middle;
 
     private KnockHud() {}
 
+    static boolean active() { return shown!=null || Friends.waitingGuest()!=null; }
     static void render(Minecraft game,GuiRenderState gui) {
         var guest=game.gui.overlay()==null?Friends.waitingGuest():null;
         if (guest==null && shown==null) return;
@@ -48,8 +52,14 @@ final class KnockHud {
             appeared=0;
             visible=0;
         }
-        boolean wanted=guest==shown;
-        if (!wanted && visible<.004) {
+        boolean wanted=guest==shown,center=game.gui.screen() instanceof NovaScreen;
+        if (wanted && center!=middle) {
+            if (visible<.004) {
+                middle=center;
+                visible=0;
+            } else wanted=false;
+        }
+        if (guest!=shown && visible<.004) {
             release();
             return;
         }
@@ -64,13 +74,19 @@ final class KnockHud {
         left=window.getWidth()-(EDGE*scale+width)*visible+(1-visible)*MARGIN*scale;
         if (visible>.999) left=Math.round(left);
         top=Math.round((EDGE+UpdateCard.room())*scale);
+        if (middle) {
+            left=Math.round((window.getWidth()-width)*.5);
+            top=Math.round((window.getHeight()-H*scale)*.5);
+        }
         float gs=window.getGuiScale();
         int alpha=(int)Math.round(255*Math.min(1,visible*1.15));
         var g=new GuiGraphicsExtractor(game,gui,0,0);
         g.nextStratum();
+        if (middle) UpdateCard.shade(g,visible);
         var pose=g.pose();
         pose.pushMatrix();
         pose.scale(1/gs,1/gs).translate((float)left,(float)top);
+        if (middle) UpdateCard.grow(pose,width,(float)(H*scale),visible);
         shell.draw(g,-px(MARGIN),-px(MARGIN),0,0,shell.width,shell.height,alpha);
         page.draw(g,0,0,0,0,page.width,page.height,alpha);
         int over=game.gui.screen()==null?0:button(game.mouseHandler.getScaledXPos(window)*gs,game.mouseHandler.getScaledYPos(window)*gs);
@@ -103,7 +119,7 @@ final class KnockHud {
     static boolean key(int action,KeyEvent event) {
         if (action!=InputConstants.PRESS || !waits() || System.nanoTime()-appeared<CAREFUL) return false;
         var screen=Minecraft.getInstance().gui.screen();
-        if (screen!=null && !(screen instanceof PauseScreen) && !(screen instanceof TitleScreen)) return false;
+        if (screen!=null && !(screen instanceof PauseScreen) && !(screen instanceof TitleScreen) && !(middle && screen instanceof NovaScreen menu && !menu.writes())) return false;
         int button=event.key()==SDL_SCANCODE_Y?1:event.key()==SDL_SCANCODE_N?2:0;
         answer(button);
         return button!=0;
@@ -119,7 +135,7 @@ final class KnockHud {
         if (!waits() || game.gui.screen()==null) return false;
         float gs=game.getWindow().getGuiScale();
         double x=game.mouseHandler.getScaledXPos(game.getWindow())*gs,y=game.mouseHandler.getScaledYPos(game.getWindow())*gs;
-        if (x<left || y<top || x>=left+W*scale || y>=top+H*scale) return false;
+        if (x<left || y<top || x>=left+W*scale || y>=top+H*scale) return pressed=middle;
         pressed=true;
         if (button.button()==InputConstants.MOUSE_BUTTON_LEFT) answer(button(x,y));
         return true;
@@ -128,7 +144,7 @@ final class KnockHud {
     // ---- Pictures, painted in the background ----
     private static boolean prepare(Minecraft game) {
         var style=HudSettings.style();
-        double size=UpdateCard.size(game.getWindow().getHeight());
+        double size=UpdateCard.size(game.getWindow().getHeight())*(middle?UpdateCard.LARGE:1);
         var next=new UpdateCard.Look(style.visibleAccent(),style.light(),size);
         if (!next.equals(look)) {
             free();
@@ -146,7 +162,9 @@ final class KnockHud {
         var l=look;
         var knock=shown.knock;
         boolean server=game.level!=null && !game.isLocalServer();
-        page.request(knock.id()+server,g->paintPage(g,l,knock,server));
+        int company=shown.company;
+        boolean plays=game.level!=null && !(game.gui.screen() instanceof NovaScreen);
+        page.request(knock.id()+server+(company>0 && plays),g->paintPage(g,l,knock,company,server,plays));
         return shell.ready() & parts.ready() & page.ready();
     }
     private static void free() {
@@ -191,16 +209,16 @@ final class KnockHud {
         g.setColor(look.faint(26));
         g.fill(UpdateCard.round(0,NO_V,NO_W,BUTTON_H,12));
     }
-    private static void paintPage(Graphics2D g,UpdateCard.Look look,FriendsApi.Knock knock,boolean server) {
+    private static void paintPage(Graphics2D g,UpdateCard.Look look,FriendsApi.Knock knock,int company,boolean server,boolean plays) {
         int x=FACE_X+FACE+16,room=W-x-20;
         UpdateCard.text(g,UpdateCard.font(Menu.SEMIBOLD,19),look.text(),knock.name(),x,41,room);
-        UpdateCard.text(g,UpdateCard.font(Menu.REGULAR,13.5),look.text(),server?"Wants to join your server":"Wants to join your world",x,61,room);
+        UpdateCard.text(g,UpdateCard.font(Menu.REGULAR,13.5),look.text(),company>0?"Invites you to the lobby":server?"Wants to join your server":"Wants to join your world",x,61,room);
         // Whoever has no licence could have chosen any name, so the owner knows about it.
-        String player="Plays as "+knock.player()+(knock.offline()?", unverified":"");
+        String player=company>0?plays?"The lobby opens above your game":company==1?"Waits there for you":company+" players are there":"Plays as "+knock.player()+(knock.offline()?", unverified":"");
         UpdateCard.text(g,UpdateCard.font(Menu.REGULAR,12.5),look.muted(),player,x,79,room);
         g.setPaint(new GradientPaint(YES_X,0,look.accent(255),YES_X+YES_W,0,look.second()));
         g.fill(UpdateCard.round(YES_X,BUTTON_Y,YES_W,BUTTON_H,12));
-        label(g,YES_X,YES_W,"Approve","Y",look.onAccent());
+        label(g,YES_X,YES_W,company>0?"Accept":"Approve","Y",look.onAccent());
         g.setColor(look.faint(20));
         g.fill(UpdateCard.round(NO_X,BUTTON_Y,NO_W,BUTTON_H,12));
         label(g,NO_X,NO_W,"Decline","N",look.text());

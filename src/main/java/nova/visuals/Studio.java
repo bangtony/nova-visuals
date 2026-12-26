@@ -9,7 +9,7 @@ import java.util.Properties;
 final class Studio {
     static final int TRAILS=0,AURAS=1,JUMP_PULSE=2,WINGS=3,HANDS=4,CAPES=5;
     static final String[] NAMES={"Trails","Auras","Jump Pulse","Wings","Hands","Capes"};
-    static final MenuIcon[] ICONS={MenuIcon.TRAILS,MenuIcon.AURAS,MenuIcon.JUMP_PULSE,MenuIcon.WINGS,MenuIcon.HANDS,MenuIcon.WINGS};
+    static final MenuIcon[] ICONS={MenuIcon.TRAILS,MenuIcon.AURAS,MenuIcon.JUMP_PULSE,MenuIcon.WINGS,MenuIcon.HANDS,MenuIcon.CAPE};
     static final TrackerDialog.Widget[] WIDGETS={TrackerDialog.Widget.TRAILS,TrackerDialog.Widget.AURAS,
             TrackerDialog.Widget.JUMP_PULSE,TrackerDialog.Widget.WINGS,TrackerDialog.Widget.HANDS,TrackerDialog.Widget.CAPES};
     /** With the last one the player walks through the room with the keys of the game. */
@@ -142,6 +142,9 @@ final class Studio {
     double travelX() { return travelX+placeX/roomSize(); }
     double travelZ() { return travelZ+placeZ/roomSize(); }
     double walking() { return walking; }
+    /** How fast the player goes where they look, and to their left, in blocks per second. In the middle of the room they walk on the spot. */
+    double ahead() { return (4.3+1.5*running)*walking*(1-free)+(speedX*Math.sin(heading)+speedZ*Math.cos(heading))*free; }
+    double aside() { return (speedX*Math.cos(heading)-speedZ*Math.sin(heading))*free; }
     double auraPhase() { return auraPhase; }
     double trailPhase() { return trailPhase; }
 

@@ -43,7 +43,9 @@ import static java.nio.charset.StandardCharsets.UTF_8;
  */
 final class Lobby {
     private static final long SECOND=1_000_000_000L;
-    static final int ICON=64;
+    /** The width of the own picture of a world, and the longest one in Base64 that a service from before these pictures takes. */
+    static final int ICON=192;
+    private static final int OLD_PICTURE=5600;
     private static final Pattern HASH=Pattern.compile("[0-9a-f]{16,64}");
 
     enum State {
@@ -59,8 +61,10 @@ final class Lobby {
 
     // ---- What friends see of this game ----
     /** Everything that is known without reading a file. The picture is a path or the bytes that the game already has. */
-    private record Here(String kind,String title,String address,Object picture,boolean later,String player,String skin,boolean slim,int count,int most) {
-        boolean same(Here o) { return o!=null && kind.equals(o.kind) && title.equals(o.title) && address.equals(o.address) && later==o.later && skin.equals(o.skin); }
+    private record Here(String kind,String title,String address,Object picture,int later,String player,String skin,boolean slim,int count,int most,Outfit look,String room,int scene) {
+        boolean same(Here o) {
+            return o!=null && kind.equals(o.kind) && title.equals(o.title) && address.equals(o.address) && later==o.later && skin.equals(o.skin) && look.equals(o.look) && room.equals(o.room) && scene==o.scene;
+        }
     }
     private Here sent;
     private String mark="";
@@ -68,7 +72,10 @@ final class Lobby {
     private String heard;
     private Future<Response> placing;
     private long placeAt,looked,entered;
+    private int refused;
     private Object world;
+    /** The longest picture that the service takes. */
+    private int picture=OLD_PICTURE;
 
     private Here here(Minecraft game,long now) {
         if (world!=game.level) {
@@ -84,7 +91,8 @@ final class Lobby {
             kind="world";
             if (shares && server!=null) {
                 title=server.getWorldData().getLevelName();
-                picture=server.getWorldScreenshotFile().orElse(null);
+                picture=this.picture>OLD_PICTURE?WorldShot.of(game,now-entered):null;
+                if (picture==null) picture=server.getWorldScreenshotFile().orElse(null);
                 count=server.getPlayerCount();
                 most=server.getMaxPlayers();
             }
@@ -99,8 +107,24 @@ final class Lobby {
         }
         var skin=mine(game);
         // The game takes the picture of a new world some time after one has entered it.
-        return new Here(kind,line(title),address,picture,game.level!=null && now-entered>45*SECOND,game.getUser().getName(),hash(skin),
-                skin.model()==PlayerModelType.SLIM,count,most);
+        return new Here(kind,line(title),address,picture,picture instanceof byte[]?2:game.level!=null && now-entered>45*SECOND?1:0,game.getUser().getName(),hash(skin),
+                skin.model()==PlayerModelType.SLIM,count,most,owner.alerts[Friends.COSMETICS]?Outfit.own().sent(kept):Outfit.NOTHING,
+                capeMost>0 && owner.alerts[Friends.COSMETICS] && kind.equals("server")?room(game):"",HudSettings.lobby());
+    }
+    /**
+     * Players on the same server see the capes of each other. The service compares only this: a digest of the address, without the first
+     * part of a longer name, because many servers have several. It is empty where nobody else can come.
+     */
+    private static String room(Minecraft game) {
+        String server=Friends.here(game);
+        if (server==null) return "";
+        String host=server.replaceFirst(":\\d+$","");
+        if (!host.matches("[0-9.]+")) {
+            var parts=host.split("\\.");
+            if (parts.length>2) host=parts[parts.length-2]+"."+parts[parts.length-1];
+        } else host=server;
+        try { return java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256").digest(host.getBytes(UTF_8)),0,8); }
+        catch (java.security.NoSuchAlgorithmException e) { throw new IllegalStateException(e); }
     }
     /** One line that the service accepts. */
     private static String line(String text) {
@@ -115,9 +139,11 @@ final class Lobby {
             try {
                 String answer=placing.get().mark();
                 heard=mark=answer==null?"":answer;
+                refused=0;
             } catch (Exception e) {
+                // Friends wait for this. It goes again soon, and less often while there is no network at all.
                 sent=null;
-                placeAt=now+20*SECOND;
+                placeAt=now+Math.min(20,2<<Math.min(refused++,4))*SECOND;
             }
             placing=null;
         }
@@ -132,49 +158,72 @@ final class Lobby {
         // The answer of the service that is on its way does not know this place yet.
         heard=mark="";
         String version=SharedConstants.getCurrentVersion().name();
+        int room=picture;
         placing=owner.ask(()->{
             var fields=new HashMap<String,Object>();
             fields.put("op","place");
             fields.put("kind",next.kind);
             fields.put("title",next.title);
             fields.put("address",next.address);
-            fields.put("icon",pack(next.picture));
+            fields.put("icon",pack(next.picture,room));
             fields.put("player",next.player);
             fields.put("skin",next.skin);
             fields.put("slim",next.slim);
             fields.put("version",version);
             fields.put("count",next.count);
             fields.put("most",next.most);
+            fields.put("look",next.look.pack());
+            fields.put("room",next.room);
+            fields.put("scene",next.scene);
             return fields;
         });
     }
-    /** A worker. The picture of a world or a server, small enough to travel with every change. */
-    private static String pack(Object picture) {
+    /** A worker. The picture of a world or a server, small enough to travel with every change. Small ones keep every pixel. */
+    private static String pack(Object picture,int room) {
         try {
             byte[] bytes=picture instanceof byte[] own?own:picture instanceof Path path && Files.isRegularFile(path) && Files.size(path)<1<<20?Files.readAllBytes(path):null;
             var image=bytes==null?null:decode(bytes,512);
             if (image==null) return "";
-            var small=new BufferedImage(ICON,ICON,BufferedImage.TYPE_INT_RGB);
-            var g=small.createGraphics();
-            g.setColor(new Color(0x24222b));
-            g.fillRect(0,0,ICON,ICON);
-            g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
-            g.drawImage(image,0,0,ICON,ICON,null);
-            g.dispose();
-            for (float quality=.88f;quality>.3f;quality-=.14f) {
+            boolean old=room<=OLD_PICTURE;
+            int most=old?4000:room/4*3;
+            // The own picture of a world is ready to go.
+            if (!old && bytes.length<=most && (bytes[0]&255)==0xff) return Base64.getEncoder().encodeToString(bytes);
+            var small=square(image,old?64:Math.min(ICON,Math.max(image.getWidth(),image.getHeight())));
+            if (!old && small.getWidth()<=64) {
                 var out=new ByteArrayOutputStream();
-                var writer=ImageIO.getImageWritersByFormatName("jpeg").next();
-                try (var stream=ImageIO.createImageOutputStream(out)) {
-                    var how=writer.getDefaultWriteParam();
-                    how.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
-                    how.setCompressionQuality(quality);
-                    writer.setOutput(stream);
-                    writer.write(null,new IIOImage(small,null,null),how);
-                } finally { writer.dispose(); }
-                if (out.size()<=4000) return Base64.getEncoder().encodeToString(out.toByteArray());
+                ImageIO.write(small,"png",out);
+                if (out.size()<=most) return Base64.getEncoder().encodeToString(out.toByteArray());
             }
+            var packed=jpeg(small,most);
+            if (packed!=null) return Base64.getEncoder().encodeToString(packed);
         } catch (IOException | RuntimeException ignored) { /* Then there is no picture. */ }
         return "";
+    }
+    static BufferedImage square(BufferedImage image,int size) {
+        var small=new BufferedImage(size,size,BufferedImage.TYPE_INT_RGB);
+        var g=small.createGraphics();
+        g.setColor(new Color(0x24222b));
+        g.fillRect(0,0,size,size);
+        g.setRenderingHint(RenderingHints.KEY_INTERPOLATION,RenderingHints.VALUE_INTERPOLATION_BILINEAR);
+        g.drawImage(image,0,0,size,size,null);
+        g.dispose();
+        return small;
+    }
+    /** As good as it fits into so many bytes. Null when it does not fit at all. */
+    static byte[] jpeg(BufferedImage image,int most) throws IOException {
+        for (float quality=.92f;quality>.3f;quality-=.08f) {
+            var out=new ByteArrayOutputStream();
+            var writer=ImageIO.getImageWritersByFormatName("jpeg").next();
+            try (var stream=ImageIO.createImageOutputStream(out)) {
+                var how=writer.getDefaultWriteParam();
+                how.setCompressionMode(ImageWriteParam.MODE_EXPLICIT);
+                how.setCompressionQuality(quality);
+                writer.setOutput(stream);
+                writer.write(null,new IIOImage(image,null,null),how);
+            } finally { writer.dispose(); }
+            if (out.size()<=most) return out.toByteArray();
+        }
+        return null;
     }
     /** A picture that somebody else has sent: its size is read before anything is unpacked. */
     static BufferedImage decode(byte[] bytes,int most) throws IOException {
@@ -224,31 +273,141 @@ final class Lobby {
     private String peer="";
     private Place place;
     private Supplier<PlayerSkin> skin;
+    private Outfit look=Outfit.NOTHING;
     private State state=State.IDLE;
     private String visit="",problem="";
+    /** The friend whose world the visit is about, and what was known of it. */
+    private String aim="";
+    private Place aimed;
     private Future<Response> looking,asking;
     private CompletableFuture<Tunnel> opening;
     private long lookAt,askAt,stateAt,seenAt;
 
     Place place() { return place; }
-    State state() { return state; }
+    State state(String friend) { return friend.equals(aim)?state:State.IDLE; }
     String problem() { return problem; }
     /** The service on the other side does not know lobbies yet. */
     boolean missing() { return owner.known() && heard==null && placing==null; }
+    /** All six places are taken, so nobody else sees you there. */
+    boolean full() { return full; }
     PlayerSkin friendSkin() { return skin==null?null:skin.get(); }
+    /** The cosmetics of the friend. */
+    Outfit friendLook() { return owner.alerts[Friends.COSMETICS]?look:Outfit.NOTHING; }
+
+    // ---- Everybody else in the same lobby ----
+    /** So many stand in one lobby together with you. */
+    static final int ROOM=6;
+    /** Whoever has come to you, and the others who have come to the friend. It never changes, only the skin comes later. */
+    record Mate(String name,String status,Supplier<PlayerSkin> skin,Outfit look,String key) {}
+    private List<Mate> crew=List.of();
+    /** The mark at the service and the one of what is already here. Null while the service does not know lobbies of six. */
+    private String party,met="";
+    private Future<Response> meeting;
+    /** The friend in whose lobby the player still stands during a conversation. */
+    private String stay="";
+    private long meetAt,openAt,stayAt;
+    private boolean full;
+    List<Mate> crew() { return crew; }
+    private void meet(Minecraft game,long now) {
+        // After a break nobody knows who is still there.
+        if (now-openAt>10*SECOND) forgetCrew();
+        openAt=now;
+        if (!stay.isEmpty() && party!=null && now>stayAt) {
+            stayAt=now+4*SECOND;
+            String host=stay,known=place==null || place.mark()==null?"":place.mark();
+            owner.ask(()->Map.of("op","lobby","peer",host,"mark",known)).thenAcceptAsync(r->{ if (stay.equals(host)) scene(r.scene()); },game);
+        }
+        if (meeting!=null) {
+            if (!meeting.isDone()) return;
+            try {
+                var r=meeting.get();
+                var next=new ArrayList<Mate>();
+                if (r.crew()!=null) for (var mate:r.crew()) {
+                    if (mate.name()==null || mate.player()==null || next.size()==ROOM-1) continue;
+                    String key=mate.player()+" "+mate.skin()+" "+mate.slim();
+                    Mate old=null;
+                    for (var one:crew) if (one.name.equals(mate.name()) && one.key.equals(key)) old=one;
+                    next.add(new Mate(mate.name(),mate.status()==null?"Online":mate.status(),old!=null?old.skin:skin(game,mate.player(),mate.skin(),mate.slim()),
+                            Outfit.read(mate.look()),key));
+                }
+                crew=List.copyOf(next);
+                met=r.party()==null?"":r.party();
+                party=met;
+                owner.changed();
+            } catch (Exception e) { meetAt=now+3*SECOND; }
+            meeting=null;
+            return;
+        }
+        if (party==null || party.equals(met) || now<meetAt) return;
+        meetAt=now+SECOND/2;
+        meeting=owner.ask(()->Map.of("op","crew"));
+    }
+    // ---- The background: the host chooses it, and all guests see the same one ----
+    /** The one of the host, or -1 while nobody knows it. */
+    private int scene=-1;
+    /** Friends can visit each other. Then the one who was visited first is still the host. */
+    private boolean hosts;
+    private boolean visits() { return !peer.isEmpty() || !stay.isEmpty(); }
+    /** Only the host has the setting. */
+    boolean chooses() { return !visits() || hosts; }
+    int scene() { return chooses() || scene<0?HudSettings.lobby():scene; }
+    private void scene(Scene now) {
+        if (now==null) return;
+        int next=now.id()<0 || now.id()>LobbyStage.GALAXY?LobbyStage.WINTER:now.id();
+        if (next==scene && now.own()==hosts) return;
+        scene=next;
+        hosts=now.own();
+        owner.changed();
+    }
+    /** The guests should not wait for the next place. */
+    void chosen() {
+        int own=HudSettings.lobby();
+        if (!crew.isEmpty()) owner.ask(()->Map.of("op","scene","scene",own));
+    }
+    private void forgetScene() {
+        scene=-1;
+        hosts=false;
+    }
+
+    private void forgetCrew() {
+        if (!crew.isEmpty()) owner.changed();
+        crew=List.of();
+        met="";
+        meeting=null;
+    }
 
     void enter(String friend) {
-        leave();
+        cancel();
+        peek("");
+        full=false;
+        stay="";
         peer=friend;
+        forgetScene();
         place=null;
         skin=null;
+        look=Outfit.NOTHING;
+        // An answer about somebody else is not worth waiting for.
+        looking=null;
         lookAt=0;
         seenAt=System.nanoTime();
     }
     /** The player goes away from the lobby. A question that nobody waits for any more is taken back. */
-    void leave() {
+    void leave() { leave(false); }
+    /** For a conversation the player only turns away. The others still see them there. */
+    void leave(boolean talks) {
         cancel();
+        peek("");
+        if (talks && !peer.isEmpty()) stay=peer;
+        else if (visits()) {
+            stay="";
+            forgetScene();
+            if (party!=null) {
+                owner.ask(()->Map.of("op","out"));
+                forgetCrew();
+            }
+        }
         peer="";
+        full=false;
     }
     private void cancel() {
         if (state==State.WAITING && !visit.isEmpty()) {
@@ -260,6 +419,8 @@ final class Lobby {
         asking=null;
         visit="";
         turn(State.IDLE,"");
+        aim="";
+        aimed=null;
     }
     private void turn(State next,String why) {
         if (state==next && problem.equals(why)) return;
@@ -269,8 +430,45 @@ final class Lobby {
         owner.changed();
     }
 
+    // ---- A short look at what somebody else in the lobby plays ----
+    private String peeked="";
+    private Place peek;
+    private Future<Response> peeking;
+    private long peekAt;
+    /** The friend whose window is open, or nobody. */
+    String peeked() { return peeked; }
+    Place peek() { return peek; }
+    void peek(String friend) {
+        if (peeked.equals(friend)) return;
+        // A question at a door without a window is taken back.
+        if (!peeked.isEmpty() && peeked.equals(aim) && state!=State.OPENING) cancel();
+        peeked=friend;
+        peek=null;
+        peeking=null;
+        peekAt=0;
+        owner.changed();
+    }
+    private void peek(long now) {
+        if (peeking!=null) {
+            if (!peeking.isDone()) return;
+            try {
+                var fresh=peeking.get().lobby();
+                if (fresh!=null && peeked.equals(fresh.peer()) && !fresh.same()) {
+                    peek=fresh;
+                    owner.changed();
+                }
+            } catch (Exception ignored) { /* What the list knows stays. */ }
+            peeking=null;
+            peekAt=now+2*SECOND;
+        }
+        if (now<peekAt || heard==null) return;
+        String person=peeked,known=peek==null || peek.mark()==null?"":peek.mark();
+        peeking=owner.ask(()->Map.of("op","peek","peer",person,"mark",known));
+    }
+
     /** Why there is no way to this friend right now. Null when there is one. */
-    String obstacle(Minecraft game) {
+    String obstacle(Minecraft game) { return obstacle(game,peer,place); }
+    String obstacle(Minecraft game,String peer,Place place) {
         var friend=owner.find(peer);
         if (friend==null || !friend.online()) return "Offline now";
         if (missing()) return friend.server().isEmpty()?"Not available yet":friend.server().equals(Friends.here(game))?"You are already here":null;
@@ -284,12 +482,14 @@ final class Lobby {
         };
     }
     /** The large button. While the friend decides, it takes the question back. */
-    void connect(Minecraft game) {
+    void connect(Minecraft game) { connect(game,peer,place); }
+    void connect(Minecraft game,String peer,Place place) {
         if (state==State.WAITING) {
+            boolean same=peer.equals(aim);
             cancel();
-            return;
+            if (same) return;
         }
-        if (state==State.OPENING || asking!=null || obstacle(game)!=null) return;
+        if (state==State.OPENING || asking!=null || obstacle(game,peer,place)!=null) return;
         if (missing()) {
             Friends.join(owner.find(peer).server(),"",game);
             return;
@@ -299,6 +499,8 @@ final class Lobby {
             Friends.join(place.address(),place.icon(),game);
             return;
         }
+        aim=peer;
+        aimed=place;
         String person=peer,player=game.getUser().getName();
         // Without a licence the servers of Minecraft cannot confirm the player, so the world has to know it.
         boolean offline=game.getUser().getAccessToken().length()<100;
@@ -310,11 +512,20 @@ final class Lobby {
         if (looking!=null) {
             if (!looking.isDone()) return;
             try {
-                var fresh=looking.get().lobby();
+                var answer=looking.get();
+                var fresh=answer.lobby();
+                if (fresh!=null && peer.equals(fresh.peer())) scene(answer.scene());
+                if (fresh!=null && peer.equals(fresh.peer()) && fresh.full()!=full) {
+                    full=fresh.full();
+                    owner.changed();
+                }
                 if (fresh!=null && fresh.peer()!=null && fresh.peer().equals(peer) && !fresh.same()) {
                     if (place==null || !fresh.player().equals(place.player()) || !fresh.skin().equals(place.skin()) || fresh.slim()!=place.slim())
                         skin=fresh.player().isEmpty()?skin:skin(game,fresh.player(),fresh.skin(),fresh.slim());
                     place=fresh;
+                    // The mark also changes with things that take no part in the look.
+                    var worn=Outfit.read(fresh.look());
+                    if (!worn.equals(look)) look=worn;
                     owner.changed();
                 }
             } catch (Exception ignored) { /* Friends already says that there is no connection. */ }
@@ -326,6 +537,7 @@ final class Lobby {
         looking=owner.ask(()->Map.of("op","lobby","peer",person,"mark",known));
     }
     private void visit(Minecraft game,long now) {
+        if (state==State.IDLE) return;
         if (state==State.WAITING && now-seenAt>4*SECOND) {
             // Whoever has closed the menu does not want to be pulled out of the game a minute later.
             cancel();
@@ -338,7 +550,7 @@ final class Lobby {
             try {
                 var tunnel=done.join();
                 turn(State.IDLE,"");
-                String address="127.0.0.1:"+tunnel.port(),name="World of "+peer;
+                String address="127.0.0.1:"+tunnel.port(),name="World of "+aim;
                 // This may be in the middle of a frame of the menu, which has to end before its screen goes.
                 game.schedule(()->{
                     Worlds.leave(tunnel);
@@ -370,7 +582,7 @@ final class Lobby {
                 visit="";
                 if (v.address()!=null && !v.address().isEmpty()) {
                     turn(State.IDLE,"");
-                    String address=v.address(),icon=place==null?"":place.icon();
+                    String address=v.address(),icon=aimed==null?"":aimed.icon();
                     var game=Minecraft.getInstance();
                     game.schedule(()->Friends.join(address,icon,game));
                     return;
@@ -389,36 +601,76 @@ final class Lobby {
         }
     }
 
-    // ---- Who asks to come here ----
-    /** A friend in front of the door, until the time is over. */
+    // ---- Who asks to come here, and who asks the player to come ----
+    /** A friend in front of the door or one with an invitation, until the time is over. */
     static final class Guest {
         final Knock knock;
+        /** So many stand in the lobby of the friend. 0 for somebody at the door. */
+        final int company;
         final long since=System.nanoTime(),until;
         final Supplier<PlayerSkin> skin;
         boolean answered;
-        Guest(Knock knock,Minecraft game) {
+        Guest(Knock knock,int company,Minecraft game) {
             this.knock=knock;
+            this.company=company;
             until=since+Math.clamp(knock.left(),1,60)*SECOND;
             skin=skin(game,knock.player(),knock.skin(),knock.slim());
         }
     }
     private List<Guest> guests=List.of();
+    /** How the own invitations stand. Null while the service does not know any. */
+    private Map<String,String> called;
+    /** Nothing, "waiting", "accepted" or "declined". */
+    String called(String friend) { return called==null?"":called.getOrDefault(friend,""); }
+    boolean calls() { return called!=null; }
+    private void called(Map<String,String> next) {
+        if (java.util.Objects.equals(next,called)) return;
+        var before=called;
+        called=next;
+        owner.changed();
+        if (before==null || next==null) return;
+        for (var one:next.entrySet()) {
+            if (one.getValue().equals("waiting") || one.getValue().equals(before.get(one.getKey()))) continue;
+            boolean yes=one.getValue().equals("accepted");
+            owner.tell(yes?MenuIcon.CHECK:MenuIcon.CROSS,one.getKey(),yes?"Comes to your lobby":"Cannot come right now");
+        }
+    }
+    void call(String friend,boolean wanted) {
+        owner.ask(()->Map.of("op",wanted?"call":"uncall","peer",friend)).whenCompleteAsync((r,e)->{
+            if (e==null) {
+                var next=new HashMap<>(called==null?Map.of():called);
+                if (wanted) next.put(friend,"waiting");
+                else next.remove(friend);
+                called=next;
+                owner.said(wanted?"Invited "+friend:"Invitation taken back",false);
+            } else owner.said((e.getCause()==null?e:e.getCause()) instanceof Failure f?f.getMessage():"No connection. Try again",true);
+        },Minecraft.getInstance());
+    }
 
     /** After every answer of the service. */
-    void heard(String serviceMark,List<Knock> knocks) {
-        if (placing==null) heard=serviceMark;
-        if (knocks==null || knocks.isEmpty()) {
+    void heard(Response r) {
+        if (placing==null) heard=r.mark();
+        worn=r.worn();
+        // Only the answers for the open page have it.
+        if (r.party()!=null && meeting==null) party=r.party();
+        if (r.picture()>0) picture=r.picture();
+        capeMost=r.capes();
+        called(r.called());
+        var knocks=r.knocks()==null?List.<Knock>of():r.knocks();
+        var calls=r.calls()==null?List.<Call>of():r.calls();
+        if (knocks.isEmpty() && calls.isEmpty()) {
             guests=List.of();
             return;
         }
         var game=Minecraft.getInstance();
         var next=new ArrayList<Guest>();
-        for (var knock:knocks) {
-            Guest guest=null;
-            for (var old:guests) if (old.knock.id().equals(knock.id())) guest=old;
-            next.add(guest==null?new Guest(knock,game):guest);
-        }
+        for (var knock:knocks) next.add(guest(knock,0,game));
+        for (var c:calls) next.add(guest(new Knock(c.id(),c.name(),c.player(),false,c.skin(),c.slim(),c.left()),Math.max(1,c.count()),game));
         guests=next;
+    }
+    private Guest guest(Knock knock,int company,Minecraft game) {
+        for (var old:guests) if (old.knock.id().equals(knock.id())) return old;
+        return new Guest(knock,company,game);
     }
     /** The one whose card is on the screen. */
     Guest guest() {
@@ -431,6 +683,11 @@ final class Lobby {
         if (guest.answered) return;
         guest.answered=true;
         String id=guest.knock.id(),name=guest.knock.name();
+        if (guest.company>0) {
+            owner.ask(()->Map.of("op","answer","id",id,"yes",yes));
+            if (yes) owner.visit(name,game);
+            return;
+        }
         if (!yes) {
             owner.ask(()->Map.of("op","reply","id",id,"yes",false));
             return;
@@ -457,23 +714,148 @@ final class Lobby {
         },game);
     }
 
-    // ---- Every tick, and every frame of the page ----
-    void update(Minecraft game,long now,boolean seen) {
-        place(game,now);
-        if (peer.isEmpty()) return;
-        if (seen) {
-            seenAt=now;
-            look(game,now);
+    // ---- What friends wear in the same world ----
+    /** The mark at the service, and the one of what is already here. Null while the service does not know looks. */
+    private String worn,dressed="";
+    private Future<Response> dressing;
+    private long dressAt;
+    private void dress(Minecraft game,long now) {
+        if (dressing!=null) {
+            if (!dressing.isDone()) return;
+            try {
+                var r=dressing.get();
+                var looks=new HashMap<String,Outfit>();
+                if (r.looks()!=null) for (var one:r.looks()) {
+                    var look=Outfit.read(one.look());
+                    if (one.player()!=null && !look.empty()) looks.put(one.player(),look);
+                }
+                FriendLooks.wear(looks);
+                dressed=r.worn()==null?"":r.worn();
+            } catch (Exception e) { dressAt=now+5*SECOND; }
+            dressing=null;
         }
+        String wanted=worn==null || !owner.alerts[Friends.COSMETICS]?"":worn;
+        if (wanted.equals(dressed) || now<dressAt) return;
+        if (wanted.isEmpty()) {
+            dressed="";
+            FriendLooks.wear(Map.of());
+        } else if (game.level!=null) {
+            dressAt=now+SECOND;
+            dressing=owner.ask(()->Map.of("op","looks"));
+        }
+    }
+
+    // ---- Pictures on capes, and the capes of strangers ----
+    /** The largest file that the service takes, or 0 while it is one from before the pictures. */
+    private int capeMost;
+    /** The picture that the service has. */
+    private long kept;
+    private Future<Response> keeping;
+    private boolean asked;
+    private long keepAt;
+    private int unkept;
+    boolean keepsCapes() { return capeMost>0; }
+    long kept() { return kept; }
+    /** The service gets the own picture before anybody hears of it. First it says whether it already has the file. */
+    private void keep(long now) {
+        if (keeping!=null) {
+            if (!keeping.isDone()) return;
+            try {
+                long has=CapeArt.id(keeping.get().art());
+                if (has!=0) {
+                    kept=has;
+                    asked=false;
+                } else asked=true;
+                unkept=0;
+            } catch (Exception e) {
+                asked=false;
+                keepAt=now+Math.min(300,5L<<Math.min(unkept++,6))*SECOND;
+            }
+            keeping=null;
+        }
+        long art=Capes.art;
+        if (capeMost==0 || art==0 || art==kept || !Capes.enabled || !Capes.own() || !owner.alerts[Friends.COSMETICS] || now<keepAt) return;
+        String id=Long.toHexString(art);
+        boolean whole=asked;
+        keeping=owner.ask(()->whole?Map.of("op","cape","id",id,"data",Base64.getEncoder().encodeToString(CapeArt.own(art))):Map.of("op","cape","id",id));
+    }
+    private Future<Response> nearing;
+    private long nearAt,nearAgain;
+    private java.util.Set<String> beside=java.util.Set.of();
+    private boolean strangers;
+    /** Asks for the capes of the players who are here: soon when somebody new has come, and now and then for new capes. */
+    private void near(Minecraft game,long now) {
+        if (nearing!=null) {
+            if (!nearing.isDone()) return;
+            try {
+                var looks=new HashMap<String,Outfit>();
+                var all=nearing.get().near();
+                if (all!=null) for (var one:all) {
+                    var look=Outfit.read(one.look()).onlyCape();
+                    if (one.player()!=null && !look.empty()) looks.put(one.player(),look);
+                }
+                FriendLooks.strangers(looks);
+                strangers=true;
+            } catch (Exception e) { nearAt=now+10*SECOND; }
+            nearing=null;
+        }
+        if (now<nearAt) return;
+        nearAt=now+2*SECOND;
+        String room=capeMost==0 || !Capes.everyone || !owner.alerts[Friends.COSMETICS] || game.level==null || game.player==null?"":room(game);
+        if (room.isEmpty()) {
+            if (strangers) FriendLooks.strangers(Map.of());
+            strangers=false;
+            beside=java.util.Set.of();
+            return;
+        }
+        var names=new java.util.HashSet<String>();
+        for (var player:game.level.players()) if (player!=game.player && names.size()<60) names.add(player.getGameProfile().name());
+        if (names.isEmpty() || beside.containsAll(names) && now<nearAgain) return;
+        beside=names;
+        nearAgain=now+20*SECOND;
+        nearing=owner.ask(()->Map.of("op","looks","room",room,"near",names));
+    }
+
+    // ---- Every tick, and every frame of the page ----
+    void update(Minecraft game,long now,boolean seen,boolean stage) {
+        keep(now);
+        place(game,now);
+        dress(game,now);
+        near(game,now);
+        if (stage) {
+            seenAt=now;
+            meet(game,now);
+            if (!peeked.isEmpty()) peek(now);
+        }
+        if (seen && !peer.isEmpty()) look(game,now);
         visit(game,now);
     }
     /** The account has gone. */
     void reset() {
-        leave();
+        cancel();
+        peer=stay="";
+        forgetScene();
+        full=false;
+        party=null;
+        forgetCrew();
         guests=List.of();
+        called=null;
+        picture=OLD_PICTURE;
+        peek("");
+        WorldShot.release();
         sent=null;
         mark="";
         heard=null;
         place=null;
+        worn=null;
+        dressed="";
+        dressing=null;
+        FriendLooks.wear(Map.of());
+        capeMost=unkept=0;
+        kept=keepAt=0;
+        keeping=nearing=null;
+        asked=strangers=false;
+        beside=java.util.Set.of();
+        FriendLooks.strangers(Map.of());
     }
 }

@@ -18,7 +18,8 @@ layout(location=5) flat out float focus;
 void main() {
     gl_Position=ProjMat*ModelViewMat*vec4(Position,1.);
     vec2 group=floor(UV0/vec2(512.,256.));
-    place=UV0-group*vec2(512.,256.);
+    // The room around the picture, see SkyTile.
+    place=UV0-group*vec2(512.,256.)-4.;
     scene=int(group.x);
     focus=group.y/63.;
     ink=Color*ColorModulator;

@@ -196,6 +196,12 @@ final class CooldownHud extends Panel {
         }
         bar.advance();
     }
+    /** The seconds until this item can be used again. */
+    static float left(LocalPlayer player,ItemStack stack) {
+        var cooldowns=player.getCooldowns();
+        var one=((Map<?,?>)COOLDOWNS.get(cooldowns)).get(cooldowns.getCooldownGroup(stack));
+        return one==null?0:Math.max(0,(number(END,one)-(int)TICKS.get(cooldowns))/20f);
+    }
     private static int number(MethodHandle part,Object cooldown) {
         try { return (int)part.invokeExact(cooldown); }
         catch (Throwable e) { throw new IllegalStateException("Cannot read a cooldown",e); }

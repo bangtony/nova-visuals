@@ -11,20 +11,22 @@ import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.ChatScreen;
 import org.joml.Matrix3x2f;
 
-/** Status bar on the shared HUD glass: mark, brand, ping, FPS, player, coordinates, time and speed. */
+/** Status bar on the shared HUD glass: mark, brand, the connection, FPS, player, coordinates, speed and times. */
 public final class WatermarkHud {
     // The height and the corners are shared with tracker_glass.fsh.
     static final int H=44, MAX_W=1020;
     static final double DEFAULT_X=.5, DEFAULT_Y=.045;
-    static final String[] CHIPS={"Logo","Title","Ping","FPS","Player","Coords","Time","Speed"};
+    static final String[] CHIPS={"Logo","Title","Ping","FPS","Player","Coords","Time","Speed","Jitter","Loss","Players","Session"};
     static final MenuIcon[] ICONS={MenuIcon.LOGO,MenuIcon.TITLE,MenuIcon.PING,MenuIcon.GAUGE,
-            MenuIcon.PERSON,MenuIcon.PIN,MenuIcon.CLOCK,MenuIcon.SPEED};
+            MenuIcon.PERSON,MenuIcon.PIN,MenuIcon.CLOCK,MenuIcon.SPEED,MenuIcon.JITTER,MenuIcon.LOSS,MenuIcon.PLAYERS,MenuIcon.SESSION};
+    /** Everything about the connection stands together on the bar. */
+    private static final int[] ORDER={1,2,8,9,3,10,4,5,7,6,11};
 
-    static final int STAGE_H=130, TILE_Y=304, SIZE_Y=512, DIALOG_H=694;
+    static final int STAGE_H=130, TILE_Y=304, SIZE_Y=512+Menu.OPTION_H+Menu.OPTION_GAP, DIALOG_H=694+Menu.OPTION_H+Menu.OPTION_GAP;
     static final int CHIP=7000;
 
     static volatile boolean enabled;
-    static final boolean[] chips={true,true,true,true,false,false,false,false};
+    static final boolean[] chips={true,true,true,true,false,false,false,false,false,false,false,false};
     static volatile int size=100;
     static volatile double x=DEFAULT_X, y=DEFAULT_Y;
 
@@ -42,11 +44,14 @@ public final class WatermarkHud {
     static int tileY(int i) { return TILE_Y+i/4*(Menu.OPTION_H+Menu.OPTION_GAP); }
 
     static int hit(double px,double py) {
-        int i=Menu.optionAt(px,py,TILE_Y,4);
-        if (i>=0) return CHIP+i;
-        i=Menu.optionAt(px,py,tileY(4),4);
-        return i>=0?CHIP+4+i:-1;
+        for (int row=0;row<CHIPS.length;row+=4) {
+            int i=Menu.optionAt(px,py,tileY(row),4);
+            if (i>=0) return CHIP+row+i;
+        }
+        return -1;
     }
+    /** Whether something on the bar needs the measurements of the connection. */
+    static boolean network() { return chips[2] || chips[8] || chips[9]; }
 
     static boolean toggleChip(int i) {
         if (i<0 || i>=CHIPS.length) return false;
@@ -55,8 +60,7 @@ public final class WatermarkHud {
     }
 
     static void reset() {
-        chips[0]=true; chips[1]=true; chips[2]=true; chips[3]=true;
-        chips[4]=false; chips[5]=false; chips[6]=false; chips[7]=false;
+        for (int i=0;i<chips.length;i++) chips[i]=i<4;
         size=100;
         x=DEFAULT_X; y=DEFAULT_Y;
         HudLinks.free(HudPiece.WATERMARK.id);
@@ -79,9 +83,11 @@ public final class WatermarkHud {
 
     static void load(Properties p) {
         enabled=Boolean.parseBoolean(p.getProperty("watermark","false"));
-        boolean[] def={true,true,true,true,false,false,false,false};
-        for (int i=0;i<CHIPS.length;i++)
-            chips[i]=Boolean.parseBoolean(p.getProperty("watermark.chip"+i,Boolean.toString(def[i])));
+        for (int i=0;i<CHIPS.length;i++) {
+            // Before 0.5.0 the ping showed all three numbers.
+            boolean first=i<4 || (i==8 || i==9) && Boolean.parseBoolean(p.getProperty("watermark.chip2","false"));
+            chips[i]=Boolean.parseBoolean(p.getProperty("watermark.chip"+i,Boolean.toString(first)));
+        }
         size=readInt(p,"watermark.size",100,HudSettings.MIN,HudSettings.MAX);
         try { position(Double.parseDouble(p.getProperty("watermark.x",Double.toString(DEFAULT_X))),
                        Double.parseDouble(p.getProperty("watermark.y",Double.toString(DEFAULT_Y)))); }
@@ -197,7 +203,7 @@ public final class WatermarkHud {
     private static void collect() {
         var mc=Minecraft.getInstance();
         var self=mc.player;
-        if (chips[2]) {
+        if (network()) {
             var connection=mc.getConnection();
             var info=self==null || connection==null?null:connection.getPlayerInfo(self.getUUID());
             var s=WatermarkPing.stats(connection,net.minecraft.util.Util.getMillis(),info==null?0:info.getLatency());
@@ -209,9 +215,15 @@ public final class WatermarkHud {
             JITTER.hide();
             LOSS.hide();
         }
+        if (chips[10]) {
+            var connection=mc.getConnection();
+            PLAYERS.show(connection==null?1:connection.getListedOnlinePlayers().size());
+        } else PLAYERS.hide();
+        if (chips[11]) SESSION.show((int)(java.lang.management.ManagementFactory.getRuntimeMXBean().getUptime()/60_000));
+        else SESSION.hide();
         if (chips[3]) FPS.show(mc.getFps());
         else FPS.hide();
-        if (chips[4]) player=Panels.NAME_PROTECT.protectHud(self!=null?self.getName().getString():mc.getUser().getName());
+        if (chips[4]) player=Panels.NAME_PROTECT.mask(NameProtect.HUD,self!=null?self.getName().getString():mc.getUser().getName());
         if (chips[5]) {
             EAST.show(self==null?0:(int)Math.floor(self.getX()));
             UP.show(self==null?64:(int)Math.floor(self.getY()));
@@ -243,14 +255,14 @@ public final class WatermarkHud {
     }
 
     static final int LOGO_GAP=12;
-    private static final int PAD=17,GAP=14,UNIT_GAP=5,NET_GAP=8;
+    private static final int PAD=17,GAP=14,UNIT_GAP=5;
     private static final float NAME_SIZE=18.5f,ICON=20.5f,ICON_GAP=7;
     private static final String NAME="Nova Visuals";
 
     // The picture: every glyph once, side by side.
     private static final int SHEET_W=640,REACH=15;
     private static final String SIGNS="0123456789.:-,";
-    private static final int COMMA=13,MS=14,FRAMES=15,BLOCKS=16,PM=17,PCT=18,SLASH=19,PLAYER=20,CELLS=21;
+    private static final int COMMA=13,MS=14,FRAMES=15,BLOCKS=16,PM=17,PCT=18,SLASH=19,PLAYER=20,ONLINE=21,CELLS=22;
     private static Sheet wanted,composed;
 
     /** The glyphs for one theme and one player. The artwork thread fills it in before the picture appears. */
@@ -277,6 +289,7 @@ public final class WatermarkHud {
             cell(g,BLOCKS,small,"b/s",dim,.6);
             cell(g,PM,small,"±",dim,.6);
             cell(g,PCT,small,"%",dim,.6);
+            cell(g,ONLINE,small,"online",dim,.6);
             HudPaint.slash(g,light,end+4,H*.5,11);
             put(SLASH,8);
             if (!player.isEmpty()) cell(g,PLAYER,HudPaint.font(Menu.SEMIBOLD,17,player),player,ink,0);
@@ -377,8 +390,9 @@ public final class WatermarkHud {
     }
     private static final Count PING=new Count(Count.PLAIN),JITTER=new Count(Count.PLAIN),LOSS=new Count(Count.PLAIN),
             FPS=new Count(Count.PLAIN),EAST=new Count(Count.PLAIN),UP=new Count(Count.PLAIN),
-            SOUTH=new Count(Count.PLAIN),TIME=new Count(Count.CLOCK),SPEED=new Count(Count.TENTHS);
-    private static final Count[] COUNTS={PING,JITTER,LOSS,FPS,EAST,UP,SOUTH,TIME,SPEED};
+            SOUTH=new Count(Count.PLAIN),TIME=new Count(Count.CLOCK),SPEED=new Count(Count.TENTHS),
+            PLAYERS=new Count(Count.PLAIN),SESSION=new Count(Count.CLOCK);
+    private static final Count[] COUNTS={PING,JITTER,LOSS,FPS,EAST,UP,SOUTH,TIME,SPEED,PLAYERS,SESSION};
 
     // The line, put together anew only when something in it has changed. It begins at 0 and stands around 0.
     private static final Quads pen=new Quads();
@@ -392,7 +406,7 @@ public final class WatermarkHud {
         var found=new ArrayList<IconLayer.Icon>(6);
         float at=chips[0]?TitleMark.SMALL_LOGO:0;
         boolean first=true;
-        for (int i=1;i<chips.length;i++) {
+        for (int i:ORDER) {
             if (!chips[i]) continue;
             if (!first) {
                 glyph(sheet,SLASH,at+GAP-sheet.room[SLASH]*.5f,1,1);
@@ -405,12 +419,11 @@ public final class WatermarkHud {
             }
             at=switch(i) {
                 case 1 -> at+sheet.name;
-                case 2 -> {
-                    at=unit(sheet,MS,PING.draw(sheet,at));
-                    at=glyph(sheet,PM,at+NET_GAP,1,1);
-                    at=JITTER.draw(sheet,at+1);
-                    yield glyph(sheet,PCT,LOSS.draw(sheet,at+NET_GAP)+1,1,1);
-                }
+                case 2 -> unit(sheet,MS,PING.draw(sheet,at));
+                case 8 -> unit(sheet,MS,JITTER.draw(sheet,glyph(sheet,PM,at,1,1)+1));
+                case 9 -> glyph(sheet,PCT,LOSS.draw(sheet,at)+1,1,1);
+                case 10 -> unit(sheet,ONLINE,PLAYERS.draw(sheet,at));
+                case 11 -> SESSION.draw(sheet,at);
                 case 3 -> unit(sheet,FRAMES,FPS.draw(sheet,at));
                 case 4 -> glyph(sheet,PLAYER,at,1,1);
                 case 5 -> {

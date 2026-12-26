@@ -77,10 +77,14 @@ final class HelperStage {
         for (int i=0;i<=8;i++) HudText.bar(pen,x-thick*.5f,x+thick*.5f,cy-half+half*i/4f,thick,color);
     }
     private static void key(GuiGraphicsExtractor g,double opacity,Appearance style,String name,float top) {
+        cap(g,opacity,style,name,top,0,(float)IconMotion.arch((time-RUN+.32)/.5));
+    }
+    /** A key of the keyboard, this far from the middle of the stage and pressed from 0 to 1. */
+    static void cap(GuiGraphicsExtractor g,double opacity,Appearance style,String name,float top,float aside,float down) {
         int ink=HudPaint.ink(style.light()),accent=HudTag.accent(style);
-        float down=(float)IconMotion.arch((time-RUN+.32)/.5),size=19,wide=HudText.width(name,size);
+        float size=19,wide=HudText.width(name,size);
         int w=TrackerGlass.Card.BAR.fit((int)Math.ceil(Math.max(wide+36,H+8)));
-        var pose=card(g,w,top+5*down,opacity,1-.07f*down);
+        var pose=card(g,w,top+5*down,opacity,1-.07f*down,aside);
         pen.clear();
         HudText.put(pen,name,(w-wide)*.5f,H*.5f-2,size,Quads.fade(Wings.mix(ink,accent,down),1));
         HudText.bar(pen,w*(.34f-.18f*down),w*(.66f+.18f*down),H-8,3,Quads.fade(accent,.45+.55*down));

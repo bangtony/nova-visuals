@@ -35,7 +35,7 @@ import org.joml.Vector4f;
 
 import static nova.visuals.Wings.Param.*;
 
-/** The wings on the back of this player: one draw. The shader moves them. */
+/** The wings on the back of a player: one draw. The shader moves them. */
 public final class WingRenderer {
     /** Feathered wings are made in their shader. Demonic ones are a model with a skeleton. */
     private static final String[] SHADERS={"wings","demon"};
@@ -93,25 +93,10 @@ public final class WingRenderer {
     }
     private static final Look[] looks={new Look(),new Look()};
 
-    private static final Matrix4f body=new Matrix4f(),view=new Matrix4f(),params=new Matrix4f();
-    private static final Vector4f motion=new Vector4f();
-    private static final Vector3f extra=new Vector3f();
-    private static double previous=Double.NaN,phase,hue,shownPhase,shownHue;
-    private static boolean wanted,posed,hurt,glowing;
-    private static int light,worn;
-    private static float shift;
-    /** Block and sky light at the body and next to the tips of both wings. It changes softly while the player moves. */
-    private static final float[] lamps=new float[6];
-    private static final Vector3f tip=new Vector3f(),origin=new Vector3f();
-    private static final BlockPos.MutableBlockPos spot=new BlockPos.MutableBlockPos();
-    private static boolean lampsKnown,lit;
-    private static long lampTime;
+    /** The own wings in the world, and those on the models of the menu, which have a clock of their own. */
+    private static final Wearer self=new Wearer(),shown=new Wearer();
+    private static boolean lit;
     private static double eyeX,eyeY,eyeZ;
-    private static final WingHalo halo=new WingHalo();
-    private static final Matrix4f floor=new Matrix4f(),lampParams=new Matrix4f();
-    private static final Vector4f lampColor=new Vector4f();
-    private static float ambient=-1;
-
     private WingRenderer() {}
 
     private static InputStream open(String file) throws IOException {
@@ -158,9 +143,8 @@ public final class WingRenderer {
         return true;
     }
     static void close() {
-        wanted=posed=glowing=false;
+        self.hide();
         dark();
-        previous=Double.NaN;
         for(var look:looks) close(look);
     }
     private static void close(Look look) {
@@ -176,8 +160,8 @@ public final class WingRenderer {
     }
     /** Gives back what only the glow needs. */
     private static void dark() {
-        halo.close();
-        ambient=-1;
+        self.halo.close();
+        self.ambient=-1;
         if(lit) ConstellationLight.close();
         lit=false;
     }
@@ -193,161 +177,232 @@ public final class WingRenderer {
 
     /** Before the entities of this frame are drawn. */
     static void prepare(LevelRenderState state) {
-        wanted=posed=glowing=false;
         trim();
-        if(!Wings.enabled) return;
+        if(!Wings.enabled) {
+            self.look=null;
+            self.posed=self.glowing=false;
+            return;
+        }
         var camera=state.cameraRenderState;
         var player=state.playerRenderState.avatarRenderState;
         if(camera.isFirstPerson || !state.playerRenderState.hasPlayer || player==null || player.isSpectator
-                || player.isInvisible || camera.entityRenderState.doesMobEffectBlockSky) {
-            previous=Double.NaN;
-            lampsKnown=false;
-            ambient=-1;
-            return;
-        }
-        eyeX=camera.pos.x;
-        eyeY=camera.pos.y;
-        eyeZ=camera.pos.z;
-        double now=state.gameTime+(double)state.worldPartialTicks;
-        if(Double.isFinite(previous)) {
-            double seconds=Math.clamp(now-previous,0.,4.)*.05;
-            phase=beat(phase,seconds,Wings.style);
-            hue=turn(hue,seconds);
-        }
-        previous=now;
-        EffectQuads.prepare(INDICES);
-        wanted=ready(worn=Wings.style);
+                || player.isInvisible || camera.entityRenderState.doesMobEffectBlockSky) self.hide();
+        else self.prepare(state,Outfit.Wing.own(),player.x,player.y,player.z);
     }
-    private static double beat(double phase,double seconds,int style) { return (phase+seconds*SPEED.value*.01/BEAT[style])%1.; }
+    private static double beat(double phase,double seconds,Outfit.Wing look) { return (phase+seconds*look.speed()*.01/BEAT[look.style()])%1.; }
     private static double turn(double hue,double seconds) { return (hue+seconds*.11)%1.; }
 
     /** Runs inside the drawing of a living entity. Remembers where the back of this player is. */
-    @SuppressWarnings({"unchecked","rawtypes"})
-    static void capture(LivingEntityRenderState state,EntityModel model,PoseStack poses) {
-        if(!wanted || !(state instanceof AvatarRenderState player) || !(model instanceof HumanoidModel<?> human)) return;
-        var self=Minecraft.getInstance().player;
-        if(self==null || player.id!=self.getId() || player.isInvisible) return;
-        var chest=player.chestEquipment;
+    static void capture(LivingEntityRenderState state,EntityModel<?> model,PoseStack poses) {
+        if(self.look==null || !(state instanceof AvatarRenderState player) || !(model instanceof HumanoidModel<?> human)) return;
+        var own=Minecraft.getInstance().player;
+        if(own==null || player.id!=own.getId() || player.isInvisible) return;
         // An elytra takes the place of the wings.
-        if(chest.has(DataComponents.GLIDER)) return;
-        model.setupAnim(state);
+        if(!player.chestEquipment.has(DataComponents.GLIDER)) self.pose(player,back(player,human,poses,self.body));
+    }
+    /** From the pixels of a skin, with the feet at zero, to the model, which hangs from the neck. */
+    @SuppressWarnings({"unchecked","rawtypes"})
+    static Matrix4f back(AvatarRenderState player,HumanoidModel<?> human,PoseStack poses,Matrix4f out) {
+        ((EntityModel)human).setupAnim(player);
         poses.pushPose();
-        model.root().translateAndRotate(poses);
+        human.root().translateAndRotate(poses);
         human.body.translateAndRotate(poses);
-        // From the pixels of a skin, with the feet at zero, to the model, which hangs from the neck.
-        body.set(poses.last().pose()).scale(1/16f).translate(0,24,0).scale(-1,-1,1);
+        out.set(poses.last().pose()).scale(1/16f).translate(0,24,0).scale(-1,-1,1);
         poses.popPose();
-        shift=chest.isEmpty()?0:.8f;
-        light=player.lightCoords;
-        hurt=player.hasRedOverlay;
-        shade();
-        posed=true;
-    }
-    /** A torch on one side lights that wing more. */
-    private static void shade() {
-        var level=Minecraft.getInstance().level;
-        long now=System.nanoTime();
-        float share=lampsKnown?1-(float)Math.exp(-Math.min(.1,(now-lampTime)*1e-9)*11):1;
-        lampTime=now;
-        lampsKnown=true;
-        int block=light&255,sky=light>>>16&255;
-        for(int i=0;i<3;i++) {
-            int b=block,s=sky;
-            if(i>0 && level!=null) {
-                body.transformPosition(tip.set((i==1?17:-17)*SIZE.value*.01f,23,7));
-                int here=LightCoordsUtil.getLightCoords(level,spot.set(eyeX+tip.x,eyeY+tip.y,eyeZ+tip.z));
-                // Light never falls faster than this, only a tip inside of a wall is darker.
-                b=Math.max(here&255,block-32);
-                s=Math.max(here>>>16&255,sky-32);
-            }
-            lamps[2*i]+=(b-lamps[2*i])*share;
-            lamps[2*i+1]+=(s-lamps[2*i+1])*share;
-        }
-    }
-    private static float lamp(int i) {
-        return Math.round(Math.clamp(lamps[2*i],0,255)*16)*4096f+Math.round(Math.clamp(lamps[2*i+1],0,255)*16);
+        return out;
     }
 
     /** With the opaque things of the world, so that water, clouds and auras blend over the wings. */
-    static void draw(RenderPass pass) {
-        if(!posed) return;
-        posed=false;
-        view.set(RenderSystem.getModelViewMatrixCopy()).mul(body);
-        settings(worn,phase,hue,hurt,shift);
-        pass.setPipeline(RenderSystem.getCompiledPipeline(worn==Wings.DEMONIC?DEMON:PIPELINE));
-        pass.setUniform("WorldLight",Minecraft.getInstance().gameRenderer.levelLightmap(),
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-        submit(pass,worn);
-        glowing=GLOW.value>0;
-    }
+    static void draw(RenderPass pass) { self.world(pass); }
     /** After the surfaces of the world and before the clouds: the light of glowing wings around them and on the blocks. */
     static void glow(LevelRenderState state,RenderTarget target) {
-        if(!glowing) return;
-        glowing=false;
-        if(target.getDepthTextureView()==null) return;
-        halo.prepare(view,worn,SIZE.value*.01f,true);
-        blocks(state,target);
-        halo.draw(target);
-    }
-    private static void blocks(LevelRenderState state,RenderTarget target) {
-        var level=Minecraft.getInstance().level;
-        var player=state.playerRenderState.avatarRenderState;
-        if(level==null || player==null) return;
-        float bright=ConstellationRenderer.brightness(level,spot.set(player.x,player.y+.5,player.z),state);
-        ambient=ambient<0?bright:ambient+(bright-ambient)*.04f;
-        var device=RenderSystem.getDevice();
+        if(!self.glows() || target.getDepthTextureView()==null) return;
+        self.prepareHalo();
         ConstellationLight.capture(target);
         lit=true;
-        floor.set(state.cameraRenderState.viewRotationMatrix)
-                .m03(.12f+.88f*ambient).m13(device.getDeviceInfo().isZZeroToOne()?1:2);
-        origin.set((float)(player.x-eyeX),(float)(player.y-eyeY),(float)(player.z-eyeZ));
-        int a=Wings.lamp(worn,0,hue),b=Wings.lamp(worn,1,hue);
-        lampColor.set((a>>16&255)/255f,(a>>8&255)/255f,(a&255)/255f,(float)phase);
-        // Where the wings are: their middle, and the way to the tip of the right one.
-        lampParams.zero().m00((b>>16&255)/255f).m01((b>>8&255)/255f).m02((b&255)/255f).m03(7)
-                .m10(1).m11(1.5f*GLOW.value*.01f*(1-.75f*ambient)).m13(0);
-        body.transformPosition(tip.set(0,20,4)).sub(origin);
-        lampParams.m20(tip.x).m21(tip.y).m22(tip.z);
-        body.transformDirection(tip.set(1,0,0)).mul(16*SIZE.value*.01f);
-        lampParams.m30(tip.x).m31(tip.y).m32(tip.z);
-        try(var pass=device.createCommandEncoder().createRenderPass(()->"Nova wing light",target.getColorTextureView(),Optional.empty())) {
-            RenderSystem.bindDefaultUniforms(pass);
-            var sampler=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
-            pass.setPipeline(RenderSystem.getCompiledPipeline(PlayerAuras.LIGHTS));
-            pass.setUniform("Scene",ConstellationLight.scene(),sampler);
-            pass.setUniform("WorldDepth",target.getDepthTextureView(),sampler);
-            pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(floor,lampColor,origin,lampParams));
-            pass.draw(3,1,0,0);
-        }
+        self.light(state,target);
+        self.halo(target);
     }
-    private static void settings(int style,double phase,double hue,boolean hurt,float shift) {
-        boolean demonic=style==Wings.DEMONIC;
-        int a=demonic?Wings.skin(0):Wings.feather(0),b=demonic?Wings.skin(2):Wings.feather(1);
-        motion.set((float)phase,SWING.value*.01f,SIZE.value*.01f,shift);
-        params.zero().m00((a>>16&255)/255f).m01((a>>8&255)/255f).m02((a&255)/255f)
-              .m10((b>>16&255)/255f).m11((b>>8&255)/255f).m12((b&255)/255f)
-              .m20(Wings.mode==Wings.RGB?(float)hue:-1).m21(GLOW.value*.01f).m22(hurt?1:0).m23(SHINE.value*.01f)
-              .m30(lamp(0)).m31(lamp(1)).m33(lamp(2));
-        if(demonic) {
-            int middle=Wings.skin(1);
-            extra.set((middle>>16&255)/255f,(middle>>8&255)/255f,(middle&255)/255f);
-            params.m32(Wings.skin(3));
+
+    /** The wings of one player: how they move, where they are and how they are lit. Each one keeps its own matrices, see DynamicUniforms. */
+    static final class Wearer {
+        private final Matrix4f body=new Matrix4f(),view=new Matrix4f(),params=new Matrix4f(),floor=new Matrix4f(),lampParams=new Matrix4f();
+        private final Vector4f motion=new Vector4f(),lampColor=new Vector4f();
+        private final Vector3f extra=new Vector3f(),tip=new Vector3f(),origin=new Vector3f();
+        private final BlockPos.MutableBlockPos spot=new BlockPos.MutableBlockPos();
+        /** Block and sky light at the body and next to the tips of both wings. It changes softly while the player moves. */
+        private final float[] lamps=new float[6];
+        private final WingHalo halo=new WingHalo();
+        /** Null while there is nothing to draw. */
+        private Outfit.Wing look;
+        private double previous=Double.NaN,phase,hue,x,y,z;
+        private boolean posed,hurt,glowing,lampsKnown;
+        private int light;
+        private long lampTime;
+        private float shift,ambient=-1;
+
+        void hide() {
+            look=null;
+            posed=glowing=lampsKnown=false;
+            previous=Double.NaN;
+            ambient=-1;
         }
-    }
-    private static void submit(RenderPass pass,int style) {
-        var look=looks[style];
-        pass.setUniform("Feathers",look.view,RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-        pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(view,motion,extra,params));
-        if(look.mesh==null) EffectQuads.draw(pass,INDICES);
-        else {
-            pass.setVertexBuffer(0,look.mesh.slice());
-            pass.draw(look.vertices,1,0,0);
+        /** Before the entities of this frame. The place is the one of the feet. */
+        void prepare(LevelRenderState state,Outfit.Wing wing,double x,double y,double z) {
+            var eye=state.cameraRenderState.pos;
+            eyeX=eye.x;
+            eyeY=eye.y;
+            eyeZ=eye.z;
+            this.x=x;
+            this.y=y;
+            this.z=z;
+            posed=glowing=false;
+            double now=state.gameTime+(double)state.worldPartialTicks;
+            if(Double.isFinite(previous)) {
+                double seconds=Math.clamp(now-previous,0.,4.)*.05;
+                phase=beat(phase,seconds,wing);
+                hue=turn(hue,seconds);
+            }
+            previous=now;
+            EffectQuads.prepare(INDICES);
+            look=ready(wing.style())?wing:null;
         }
+        /** The model of this player is drawn right now, and this is its back. */
+        void pose(AvatarRenderState player,Matrix4f back) {
+            if(look==null) return;
+            body.set(back);
+            shift=player.chestEquipment.isEmpty()?0:.8f;
+            light=player.lightCoords;
+            hurt=player.hasRedOverlay;
+            shade();
+            posed=true;
+        }
+        /** A torch on one side lights that wing more. */
+        private void shade() {
+            var level=Minecraft.getInstance().level;
+            long now=System.nanoTime();
+            float share=lampsKnown?1-(float)Math.exp(-Math.min(.1,(now-lampTime)*1e-9)*11):1;
+            lampTime=now;
+            lampsKnown=true;
+            int block=light&255,sky=light>>>16&255;
+            for(int i=0;i<3;i++) {
+                int b=block,s=sky;
+                if(i>0 && level!=null) {
+                    body.transformPosition(tip.set((i==1?17:-17)*look.size()*.01f,23,7));
+                    int here=LightCoordsUtil.getLightCoords(level,spot.set(eyeX+tip.x,eyeY+tip.y,eyeZ+tip.z));
+                    // Light never falls faster than this, only a tip inside of a wall is darker.
+                    b=Math.max(here&255,block-32);
+                    s=Math.max(here>>>16&255,sky-32);
+                }
+                lamps[2*i]+=(b-lamps[2*i])*share;
+                lamps[2*i+1]+=(s-lamps[2*i+1])*share;
+            }
+        }
+        private float lamp(int i) {
+            return Math.round(Math.clamp(lamps[2*i],0,255)*16)*4096f+Math.round(Math.clamp(lamps[2*i+1],0,255)*16);
+        }
+
+        void world(RenderPass pass) {
+            if(!posed) return;
+            posed=false;
+            view.set(RenderSystem.getModelViewMatrixCopy()).mul(body);
+            settings();
+            pass.setPipeline(RenderSystem.getCompiledPipeline(look.demonic()?DEMON:PIPELINE));
+            pass.setUniform("WorldLight",Minecraft.getInstance().gameRenderer.levelLightmap(),
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            submit(pass);
+            glowing=look.glow()>0;
+        }
+        /** They were drawn in this frame and they shine. */
+        boolean glows() { return glowing; }
+        void prepareHalo() { halo.prepare(this,true); }
+        void halo(RenderTarget target) { halo.draw(target); }
+        void dark() { halo.close(); }
+        /** On the blocks around. The scene has to be captured already. */
+        void light(LevelRenderState state,RenderTarget target) {
+            glowing=false;
+            var level=Minecraft.getInstance().level;
+            if(level==null) return;
+            float bright=ConstellationRenderer.brightness(level,spot.set(x,y+.5,z),state);
+            ambient=ambient<0?bright:ambient+(bright-ambient)*.04f;
+            var device=RenderSystem.getDevice();
+            floor.set(state.cameraRenderState.viewRotationMatrix)
+                    .m03(.12f+.88f*ambient).m13(device.getDeviceInfo().isZZeroToOne()?1:2);
+            origin.set((float)(x-eyeX),(float)(y-eyeY),(float)(z-eyeZ));
+            int a=look.lamp(0,hue),b=look.lamp(1,hue);
+            lampColor.set((a>>16&255)/255f,(a>>8&255)/255f,(a&255)/255f,(float)phase);
+            // Where the wings are: their middle, and the way to the tip of the right one.
+            lampParams.zero().m00((b>>16&255)/255f).m01((b>>8&255)/255f).m02((b&255)/255f).m03(7)
+                    .m10(1).m11(1.5f*look.glow()*.01f*(1-.75f*ambient)).m13(0);
+            body.transformPosition(tip.set(0,20,4)).sub(origin);
+            lampParams.m20(tip.x).m21(tip.y).m22(tip.z);
+            body.transformDirection(tip.set(1,0,0)).mul(16*look.size()*.01f);
+            lampParams.m30(tip.x).m31(tip.y).m32(tip.z);
+            try(var pass=device.createCommandEncoder().createRenderPass(()->"Nova wing light",target.getColorTextureView(),Optional.empty())) {
+                RenderSystem.bindDefaultUniforms(pass);
+                var sampler=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+                pass.setPipeline(RenderSystem.getCompiledPipeline(PlayerAuras.LIGHTS));
+                pass.setUniform("Scene",ConstellationLight.scene(),sampler);
+                pass.setUniform("WorldDepth",target.getDepthTextureView(),sampler);
+                pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(floor,lampColor,origin,lampParams));
+                pass.draw(3,1,0,0);
+            }
+        }
+
+        private void settings() {
+            int a=look.body(),b=look.edge();
+            motion.set((float)phase,look.swing()*.01f,look.size()*.01f,shift);
+            params.zero().m00((a>>16&255)/255f).m01((a>>8&255)/255f).m02((a&255)/255f)
+                  .m10((b>>16&255)/255f).m11((b>>8&255)/255f).m12((b&255)/255f)
+                  .m20(look.rainbow()?(float)hue:-1).m21(look.glow()*.01f).m22(hurt?1:0).m23(look.shine()*.01f)
+                  .m30(lamp(0)).m31(lamp(1)).m33(lamp(2));
+            if(look.demonic()) {
+                int middle=look.middle();
+                extra.set((middle>>16&255)/255f,(middle>>8&255)/255f,(middle&255)/255f);
+                params.m32(look.bone());
+            }
+        }
+        private void submit(RenderPass pass) {
+            var files=looks[look.style()];
+            pass.setUniform("Feathers",files.view,RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(view,motion,extra,params));
+            if(files.mesh==null) EffectQuads.draw(pass,INDICES);
+            else {
+                pass.setVertexBuffer(0,files.mesh.slice());
+                pass.draw(files.vertices,1,0,0);
+            }
+        }
+
+        // ---- On a model in the menu, which looks towards positive z and stands at the offset ----
+        void tick(double seconds,Outfit.Wing wing) {
+            phase=beat(phase,seconds,wing);
+            hue=turn(hue,seconds);
+        }
+        private boolean place(Outfit.Wing wing,Matrix4f camera,Vector3f offset) {
+            if(looks[wing.style()].view==null) return false;
+            look=wing;
+            view.set(camera).translate(offset).scale(-1/16f,1/16f,-1/16f);
+            settings();
+            return true;
+        }
+        void show(RenderPass pass,Outfit.Wing wing,Matrix4f camera,Vector3f offset) {
+            if(place(wing,camera,offset)) shape(pass);
+        }
+        /** The light around them. Outside of the pass of the picture, and then first inside of it. */
+        void shine(WingHalo halo,Outfit.Wing wing,Matrix4f camera,Vector3f offset,boolean perspective) {
+            if(wing.glow()>0 && place(wing,camera,offset)) halo.prepare(this,perspective);
+        }
+        /** The wings as they have been set up last, in the light of the menu. */
+        void shape(RenderPass pass) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(look.demonic()?DEMON_PREVIEW:PREVIEW));
+            submit(pass);
+        }
+        Matrix4f place() { return view; }
+        Outfit.Wing look() { return look; }
     }
 
     /** The highest point of the wings in the settings window, in blocks. */
     static float top() { return (20+(Wings.style==Wings.DEMONIC?16.6f:13.2f)*SIZE.value*.01f)/16f; }
-    static boolean loaded(int style) { return looks[style].view!=null; }
     /** Before the pass of a preview: files go to the graphics card only outside of it. */
     static boolean preparePreview() { return preparePreview(Wings.style); }
     static boolean preparePreview(int style) {
@@ -355,29 +410,10 @@ public final class WingRenderer {
         return ready(style);
     }
     /** Moves the wings of all previews on. */
-    static void tick(double seconds,int style) {
-        shownPhase=beat(shownPhase,seconds,style);
-        shownHue=turn(shownHue,seconds);
-    }
-    /** The same wings on the model in the settings window, which looks towards positive z and stands at the offset. */
-    static void preview(RenderPass pass,Matrix4f camera,Vector3f offset,int style) {
-        if(looks[style].view==null) return;
-        place(camera,offset,style);
-        shape(pass,style);
-    }
-    private static void place(Matrix4f camera,Vector3f offset,int style) {
-        view.set(camera).translate(offset).scale(-1/16f,1/16f,-1/16f);
-        settings(style,shownPhase,shownHue,false,0);
-    }
-    /** The light around the wings of a preview. Outside of its pass, and then first inside of it. */
+    static void tick(double seconds,int style) { shown.tick(seconds,Outfit.Wing.own(style)); }
+    /** The same wings on the model in the settings window. */
+    static void preview(RenderPass pass,Matrix4f camera,Vector3f offset,int style) { shown.show(pass,Outfit.Wing.own(style),camera,offset); }
     static void previewHalo(WingHalo halo,Matrix4f camera,Vector3f offset,int style,boolean perspective) {
-        if(GLOW.value==0) return;
-        place(camera,offset,style);
-        halo.prepare(view,style,SIZE.value*.01f,perspective);
-    }
-    /** The wings as they have been set up last, in the light of the menu. */
-    static void shape(RenderPass pass,int style) {
-        pass.setPipeline(RenderSystem.getCompiledPipeline(style==Wings.DEMONIC?DEMON_PREVIEW:PREVIEW));
-        submit(pass,style);
+        shown.shine(halo,Outfit.Wing.own(style),camera,offset,perspective);
     }
 }

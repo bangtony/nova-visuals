@@ -81,7 +81,7 @@ final class MenuState {
             case NAMETAG -> Menu.PLAYERS;
             case OUTLINE,ARROWS,CROSSHAIR,ZOOM,FREELOOK -> Menu.FIRST_PERSON;
             case UI_SOUNDS,WIDGETS -> Menu.SETTINGS;
-            case STUDIO,TRAILS,AURAS,JUMP_PULSE,WINGS,HANDS -> Menu.STUDIO;
+            case STUDIO,TRAILS,AURAS,JUMP_PULSE,WINGS,HANDS,CAPES -> Menu.STUDIO;
             default -> Panels.page(widget);
         };
         if(page()!=owner) return;

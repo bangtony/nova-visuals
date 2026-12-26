@@ -3,8 +3,9 @@
 
 layout(std140) uniform Projection { mat4 ProjMat; };
 layout(std140) uniform DynamicTransforms {
-    mat4 ModelViewMat;
-    mat4 TextureMat;     // [0] seconds, whether the friend is online, the light with which the two come; [1] where the two stand, and whether there is a second one
+    mat4 ModelViewMat;   // the third to the sixth player: x, z, how much is there, the light with which they come
+    mat4 TextureMat;     // [0] seconds, whether the friend is online, the light with which the first two come; [1] x of the first two, whether there
+                         // is a second one, how far the presents are aside; [2] the seventh; [3] z of the first two, how many there are, how far the camera is back
     vec4 ColorModulator; // the accent, and how close the way to the friend is
     vec3 ModelOffset;
 };
@@ -20,7 +21,7 @@ layout(location=4) flat out int kind;
 layout(location=5) out float far;
 
 // The kinds of LobbyScene.
-const int CLOTH=3,SIGN=4,FLYER=5;
+const int CLOTH=3,SIGN=4,FLYER=5,GIFT=11;
 void main() {
     float t=TextureMat[0].x;
     kind=int(Light.w*255.+.5);
@@ -41,7 +42,7 @@ void main() {
         // The present hangs behind.
         q.x-=max(0.,-q.y)*.16*cos(t*.31-.6);
         p=middle+q+vec3(2.5*sin(t*.31),.13*sin(t*1.25)+.10*sin(t*.62),-.5*cos(t*.31));
-    }
+    } else if (kind==GIFT) p.x+=sign(p.x)*2.4*TextureMat[1].w;
     world=p;
     uv=Sprite;
     tint=Tint;

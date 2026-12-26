@@ -162,7 +162,7 @@ public final class NameTagHud {
             int abs=chips[3]?Math.round(player.getAbsorptionAmount()*10f):0;
             String raw=player.getGameProfile().name();
             tag.rawName=raw;
-            String name=self?Panels.NAME_PROTECT.protectNametag(raw):raw;
+            String name=Panels.NAME_PROTECT.mask(NameProtect.NAMETAGS,raw);
             var look=tag.look;
             if (look==null || look.health!=hp || look.absorption!=abs || look.light!=light || look.accent!=accent
                     || look.showLogo!=chips[2] || look.showHealth!=chips[3] || !look.name.equals(name))
@@ -210,7 +210,7 @@ public final class NameTagHud {
     static void preview(GuiGraphicsExtractor g,double opacity) {
         if (sample==null) sample=new PaintedTexture("nametag",MAX_W,H);
         var style=HudSettings.style();
-        var look=new Look(Minecraft.getInstance().getUser().getName(),200,0,style.light(),style.visibleAccent(),chips[2],chips[3]);
+        var look=new Look(Panels.NAME_PROTECT.mask(NameProtect.NAMETAGS,Minecraft.getInstance().getUser().getName()),200,0,style.light(),style.visibleAccent(),chips[2],chips[3]);
         sample.request(look,look);
         if (!sample.ready()) return;
         float s=1.15f*values[0]/100f;

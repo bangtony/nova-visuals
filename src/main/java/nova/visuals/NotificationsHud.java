@@ -51,6 +51,10 @@ public final class NotificationsHud {
         long startNs;
         // The place in the stack. It glides when an older one leaves.
         float place=-1;
+        /** The value is a plain number, not a warning. */
+        boolean calm;
+        /** From Friends: a click leads there. */
+        boolean news;
         Toast(MenuIcon icon,String title,String subtitle,String value,Toggle toggle,long durationNs) {
             this.icon=icon;
             this.title=title;
@@ -61,7 +65,7 @@ public final class NotificationsHud {
         }
     }
     /** Everything that affects the pixels. The switch is a copy of its own, so a new one means a new picture. */
-    private record Look(MenuIcon icon,String title,String subtitle,String value,Toggle toggle,int accent,Appearance style,boolean solid) {}
+    private record Look(MenuIcon icon,String title,String subtitle,String value,boolean calm,Toggle toggle,int accent,Appearance style) {}
 
     /** Cards of one place on the screen. Main thread only. */
     private static final class Stack {
@@ -83,8 +87,10 @@ public final class NotificationsHud {
             spare.clear();
         }
 
+        /** Above a menu the glass is drawn after everything else, see GlassAbove. */
+        boolean above;
         /** The right end of the cards and the edge from which they grow, in the units of the pose. They come from this side. */
-        void draw(GuiGraphicsExtractor g,float right,float edge,float s,boolean top,int side,double opacity,boolean solid) {
+        void draw(GuiGraphicsExtractor g,float right,float edge,float s,boolean top,int side,double opacity) {
             long now=System.nanoTime();
             float dt=Math.clamp((now-last)*1e-9f,0f,.1f);
             last=now;
@@ -99,8 +105,8 @@ public final class NotificationsHud {
                 if (t.card==null) t.card=spare.isEmpty()?new PaintedTexture("notification",CARD_W,CARD_H):spare.removeLast();
                 // The switch turns once the card has arrived.
                 boolean moved=t.toggle!=null && t.startNs!=0 && now-t.startNs>FLIP && t.toggle.advance(dt,false);
-                if (moved || t.look==null || t.look.solid!=solid || !t.look.style.equals(style))
-                    t.look=new Look(t.icon,t.title,t.subtitle,t.value,t.toggle==null?null:t.toggle.still(),style.visibleAccent(),style,solid);
+                if (moved || t.look==null || !t.look.style.equals(style))
+                    t.look=new Look(t.icon,t.title,t.subtitle,t.value,t.calm,t.toggle==null?null:t.toggle.still(),style.visibleAccent(),style);
                 var look=t.look;
                 t.card.request(look,paper->paint(paper,look));
                 if (t.startNs==0) {
@@ -115,6 +121,10 @@ public final class NotificationsHud {
                 if (shown<=.01) continue;
                 float x=right-CARD_W*s+(float)(34*side*(1-Math.min(in,out)))*s;
                 float y=edge+(top?t.place:-t.place)*(CARD_H+GAP)*s-(top?0:CARD_H*s);
+                if (above) {
+                    GlassAbove.add(x,y,CARD_W*s,CARD_H*s,17*s,shown,t.card.setup());
+                    continue;
+                }
                 pose.pushMatrix();
                 pose.translate(x,y).scale(s,s);
                 g.nextStratum();
@@ -127,6 +137,9 @@ public final class NotificationsHud {
     }
     private static final long IN=230_000_000L,OUT=260_000_000L,FLIP=190_000_000L;
     private static final Stack live=new Stack(),sample=new Stack(),placing=new Stack();
+    /** Above the menu of the mod the cards stand in its lower right corner, a little larger than in the game. */
+    private static final double MENU=1.12;
+    private static boolean pressed;
     private static final boolean[] warnedArmor=new boolean[4];
     private static final long ARMOR_CHECK=250_000_000L;
     private static long armorAt;
@@ -160,6 +173,25 @@ public final class NotificationsHud {
         if (enabled) push(new Toast(Menu.iconOf(title),title,subtitle,null,null,values[0]*1_000_000_000L));
     }
 
+    /** What a feature has just done. A second one changes the card that is still there. The value stands on the right. */
+    static void done(MenuIcon icon,String title,String subtitle,String value,boolean calm) {
+        if (!enabled) return;
+        long now=System.nanoTime();
+        var toast=new Toast(icon,title,subtitle,value,null,values[0]*1_000_000_000L);
+        toast.calm=calm;
+        for (int i=0;i<live.active.size();i++) {
+            var t=live.active.get(i);
+            if (t.icon!=icon || t.toggle!=null || !t.title.equals(title)) continue;
+            // It keeps its place and its picture until the new one is painted.
+            toast.card=t.card;
+            toast.place=t.place;
+            if (t.startNs!=0) toast.startNs=Math.max(t.startNs,now-IN);
+            live.active.set(i,toast);
+            return;
+        }
+        push(toast);
+    }
+
     /** News from Friends. That page has its own switches, so the cards come also while this feature is off. */
     static void friend(MenuIcon icon,String title,String subtitle) {
         long now=System.nanoTime(),duration=(values[0]+1)*1_000_000_000L;
@@ -174,7 +206,9 @@ public final class NotificationsHud {
             UiSounds.play(UiSounds.Kind.NOTIFY);
             return;
         }
-        push(new Toast(icon,title,subtitle,null,null,duration));
+        var toast=new Toast(icon,title,subtitle,null,null,duration);
+        toast.news=true;
+        push(toast);
     }
 
     /** Works also while the feature is off, so that one can look at it first. */
@@ -196,21 +230,52 @@ public final class NotificationsHud {
             armorAt=now;
             checkLowArmor();
         }
+        var screen=Minecraft.getInstance().gui.screen();
         if (live.active.isEmpty()) {
             if (!enabled && !live.spare.isEmpty()) live.clear();
             return;
         }
-        var screen=Minecraft.getInstance().gui.screen();
         if (screen instanceof EnemyEditor editor && editor.piece()==HudPiece.TOASTS) return;
-        // Without the blur the glass is see-through, and the menu under it is full of text.
-        draw(g,live,screen instanceof NovaScreen && HudSettings.blur()==0);
+        live.above=screen instanceof NovaScreen;
+        if (live.above) {
+            var menu=(NovaScreen)screen;
+            live.draw(g,(float)menu.cardsRight(),(float)menu.cardsBottom(),menuScale(),false,1,1);
+        } else draw(g,live);
     }
-    private static void draw(GuiGraphicsExtractor g,Stack stack,boolean solid) {
+    private static float menuScale() {
+        var window=Minecraft.getInstance().getWindow();
+        return (float)(MENU*UpdateCard.size(window.getHeight())/window.getGuiScale());
+    }
+    /** A click on a card above the menu puts it away, and one from Friends opens what it is about. */
+    static boolean mouse(net.minecraft.client.input.MouseButtonInfo button,int action) {
+        if (action!=com.mojang.blaze3d.platform.InputConstants.PRESS) {
+            boolean taken=pressed;
+            pressed=false;
+            return taken;
+        }
+        var game=Minecraft.getInstance();
+        if (live.active.isEmpty() || !live.above || !(game.gui.screen() instanceof NovaScreen menu)) return false;
+        var window=game.getWindow();
+        float s=menuScale();
+        double x=menu.cardsRight()-game.mouseHandler.getScaledXPos(window),y=game.mouseHandler.getScaledYPos(window)-menu.cardsBottom();
+        if (x<0 || x>CARD_W*s) return false;
+        for (var t:live.active) {
+            double top=-t.place*(CARD_H+GAP)*s-CARD_H*s;
+            // One that is already leaving lets the click through.
+            if (t.startNs==0 || System.nanoTime()-t.startNs>t.durationNs-OUT || y<top || y>=top+CARD_H*s) continue;
+            pressed=true;
+            t.startNs=Math.min(t.startNs,System.nanoTime()-t.durationNs+OUT);
+            if (t.news && button.button()==com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT) Friends.get().about(t.title,t.icon,game);
+            return true;
+        }
+        return false;
+    }
+    private static void draw(GuiGraphicsExtractor g,Stack stack) {
         int w=g.guiWidth(),h=g.guiHeight();
         float s=scale(w,h),x=centerX(w,h),y=centerY(w,h);
         boolean down=down(w,h);
         float room=moved()?0:armorRoom(w,h,x-CARD_W*.5f*s,down,16*s,CARD_H*s);
-        stack.draw(g,x+CARD_W*.5f*s,down?y-CARD_H*.5f*s+room:y+CARD_H*.5f*s-room,s,down,side(w,h),1,solid);
+        stack.draw(g,x+CARD_W*.5f*s,down?y-CARD_H*.5f*s+room:y+CARD_H*.5f*s-room,s,down,side(w,h),1);
     }
 
     // The place of the first card. The others stand beside it, away from the edge or from the widget that holds it.
@@ -248,7 +313,7 @@ public final class NotificationsHud {
             int i=placing.active.size();
             placing.active.add(i==1?worn(1,18,Long.MAX_VALUE/2):feature(i==0?"Minimap":"Constellations",i==0,Long.MAX_VALUE/2));
         }
-        draw(g,placing,false);
+        draw(g,placing);
     }
     /** Whether a card or a sample is on the screen. */
     static boolean visible() { return !live.active.isEmpty() || !placing.active.isEmpty(); }
@@ -273,7 +338,7 @@ public final class NotificationsHud {
         boolean down=down(w,h);
         // On the stage they stand on the same side as on the screen.
         float left=32+16+CARD_W*s,right=TrackerDialog.W-32-16,part=(float)Math.clamp((centerX(w,h)/w-.2)/.6,0,1);
-        sample.draw(g,left+(right-left)*part,down?Menu.STAGE_Y+14:Menu.STAGE_Y+STAGE_H-14,s,down,side(w,h),opacity,false);
+        sample.draw(g,left+(right-left)*part,down?Menu.STAGE_Y+14:Menu.STAGE_Y+STAGE_H-14,s,down,side(w,h),opacity);
     }
     static void releasePreview() {
         sample.clear();
@@ -400,11 +465,7 @@ public final class NotificationsHud {
     private static int paint(Graphics2D g,Look look) {
         boolean light=look.style.light();
         boolean off=look.toggle!=null && !look.toggle.isOn();
-        int color=look.value!=null?HudPaint.warning(light):off?HudPaint.dim(light):look.accent;
-        if (look.solid) {
-            g.setColor(new Color(light?0xfafafd:0x141416));
-            g.fillRoundRect(1,1,CARD_W-2,CARD_H-2,32,32);
-        }
+        int color=look.value!=null && !look.calm?HudPaint.warning(light):off?HudPaint.dim(light):look.accent;
         g.setColor(new Color((off?0x20000000:0x30000000)|color&0xffffff,true));
         g.fillRoundRect(12,12,40,40,24,24);
         look.icon.draw(g,32.,32.,23.,color);

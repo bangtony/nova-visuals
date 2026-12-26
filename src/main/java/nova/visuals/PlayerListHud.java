@@ -184,7 +184,7 @@ final class PlayerListHud extends Panel {
         catch (Throwable e) { throw new IllegalStateException("Cannot read the players",e); }
     }
     private static List<FormattedCharSequence> lines(Component text,int width) {
-        return text==null?List.of():Minecraft.getInstance().font.split(text,Math.max(100,width-50));
+        return text==null?List.of():Minecraft.getInstance().font.split(Panels.NAME_PROTECT.mask(NameProtect.TAB,text),Math.max(100,width-50));
     }
     private static void ping(Entry e,int ping) {
         e.ping=ping;

@@ -8,6 +8,9 @@ layout(std140) uniform DynamicTransforms {
     vec3 ModelOffset;
 };
 uniform sampler2D Blocks;
+#define SUN_BLOCK Sun
+#include <nova_visuals:scene_light.glsl>
+#include <nova_visuals:sunlight.glsl>
 layout(location=0) in vec2 uv;
 layout(location=1) in vec4 tint;
 layout(location=2) in vec3 light;
@@ -40,7 +43,10 @@ float blink(float own) {
     return .62+.38*sin(t*(1.1+1.7*fract(own*7.3))+own*TURN*3.);
 }
 
+#include <nova_visuals:calm.glsl>
 void main() {
+    vec2 across=dFdx(uv),down=dFdy(uv);
+    vec3 nrm=cross(dFdx(world),dFdy(world));
     vec3 A=ColorModulator.rgb,bright=mix(A,vec3(1.),.40);
     float t=TextureMat[0].x,way=ColorModulator.a;
     if (kind==SKY) {
@@ -73,9 +79,10 @@ void main() {
         fragColor=vec4(tint.rgb*glow*tint.a*power*exp(-far*.012),1.);
         return;
     }
-    vec4 texel=texture(Blocks,uv);
+    vec4 texel=calm(Blocks,uv,across,down);
     if (texel.a<.3) discard;
-    vec3 c=texel.rgb*tint.rgb;
+    // The ground has two numbers there: the shadows of the presents in both of their places.
+    vec3 c=texel.rgb*(kind==GROUND?vec3(mix(tint.r,tint.g,TextureMat[1].w)):tint.rgb);
     if (kind==SIGN) {
         // The signs of the banners have the color of the menu and shine while two friends come together.
         float run=.5+.5*sin(t*.9-world.y*1.3);
@@ -88,41 +95,44 @@ void main() {
         // Somebody has lit a fire inside.
         float f=.90+.06*sin(t*7.3+world.x*2.)+.05*sin(t*11.7+world.x*5.);
         c=mix(c,tint.rgb,.45)*f*1.18;
-    } else c*=light;
+    } else {
+        // The light of the moon is above the light of all lamps, and only it throws shadows.
+        nrm=normalize(nrm);
+        if (dot(nrm,world+ModelOffset)>0.) nrm=-nrm;
+        float moon=sunlight(light_.ModelViewMat[1],light_.ModelViewMat[2],light_.ModelViewMat[3],world,nrm,gl_FragCoord.xy);
+        c*=light*mix(.62,.80,moon)+vec3(.17,.19,.33)*max(dot(nrm,normalize(light_.ModelViewMat[3].xyz)),0.)*moon;
+    }
     if (kind==GROUND) {
-        // A round place of light under each of the two.
-        for (int i=0;i<2;i++) {
-            float x=TextureMat[1][i],there=i==0?1.:TextureMat[1].z,lit=there*(i==0?1.:mix(.35,1.,TextureMat[0].y)),flash=i==0?TextureMat[0].z:TextureMat[0].w;
-            float r=length(world.xz-vec2(x,0.)),w=max(fwidth(r),1e-5);
-            // Further away nothing of it reaches one step of a color.
-            if (r<1.) {
-                c*=1.-.50*there*smoothstep(.42,.05,r);
-                c=mix(c,A,smoothstep(.52,.18,r)*.22*lit);
-                c+=bright*exp(-abs(r-.52)*17.)*(.16+.12*way)*lit;
-                c=mix(c,bright,clamp((.017-abs(r-.52))/w+.5,0.,1.)*(.72+.28*way)*lit);
-                float edge=clamp((.010-abs(r-.60))/w+.5,0.,1.);
-                if (edge>0.) c=mix(c,bright,edge*step(.36,fract(atan(world.z,world.x-x)/TURN*20.+t*(i==0?.035:-.035)*2.))*.42*lit);
-            }
-            // A wave runs over the snow when somebody comes.
-            if (flash>.006) {
-                float ring=r-.52-(1.-flash)*2.1;
-                c+=bright*exp(-ring*ring*46.)*flash*.55;
-            }
+        // Everyone has a soft shadow below the feet.
+        int count=int(TextureMat[3].z+.5);
+        for (int i=0;i<count;i++) {
+            vec4 one=i==0?vec4(TextureMat[1].x,TextureMat[3].x,1.,TextureMat[0].z):i==1?vec4(TextureMat[1].y,TextureMat[3].y,TextureMat[1].z,TextureMat[0].w)
+                    :i<6?ModelViewMat[i-2]:TextureMat[2];
+            float there=one.z*(i==1?mix(.45,1.,TextureMat[0].y):1.),flash=one.w,r=length(world.xz-one.xy);
+            c*=1.-.32*there*smoothstep(.50,.04,r);
+            // The snow is lit for a moment when somebody comes.
+            if (flash>.006) c+=bright*exp(-r*r*1.9)*flash*.42;
         }
         // The way between them.
-        if (way>0. && abs(world.z)<.09) {
-            float along=1.-abs(world.x-.5*(TextureMat[1].x+TextureMat[1].y))/max(.5*(TextureMat[1].y-TextureMat[1].x)-.55,1e-3);
-            if (along>0.) c=mix(c,bright,way*exp(-world.z*world.z*900.)*(.35+.65*pow(.5+.5*sin(world.x*14.-t*5.),3.)));
+        if (way>0.) {
+            vec2 a=vec2(TextureMat[1].x,TextureMat[3].x),b=vec2(TextureMat[1].y,TextureMat[3].y),d=b-a,q=world.xz-.5*(a+b);
+            float far2=max(length(d),1e-3);
+            d/=far2;
+            float off=dot(q,vec2(-d.y,d.x)),along=1.-abs(dot(q,d))/max(.5*far2-.55,1e-3);
+            if (abs(off)<.09 && along>0.) c=mix(c,bright,way*smoothstep(0.,.35,along)*exp(-off*off*900.)*(.35+.65*pow(.5+.5*sin(dot(world.xz,d)*14.-t*5.),3.)));
         }
         // Sparks of ice.
         vec2 cell=floor(world.xz*22.);
         float h=hash(cell);
-        if (h>.975) c+=vec3(.75,.85,1.)*pow(.5+.5*sin(t*(.5+h)+h*170.+world.x*3.),12.)*.55*smoothstep(1.2,-.4,world.z);
+        // Only the snow has them, and only as long as one of them is larger than a pixel.
+        if (h>.975) c+=smoothstep(.72,.88,texel.g)*smoothstep(11.,6.,far-TextureMat[3].w)*vec3(.75,.85,1.)*pow(.5+.5*sin(t*(.5+h)+h*170.+world.x*3.),12.)*.55*smoothstep(1.2,-.4,world.z);
     }
     // Mist: thicker far away and near the ground, and it moves.
-    if (far>7.5) {
-        float mist=1.-exp((7.5-far)*.036);
-        if (far>8. && world.y<3.6) mist+=.26*smoothstep(3.6,-.2,world.y)*smoothstep(8.,22.,far)*(.55+.45*noise(vec2(world.x*.22-t*.10,far*.3+t*.03)));
+    // It belongs to the clearing, so it does not become thicker when the camera goes back.
+    float deep=far-TextureMat[3].w;
+    if (deep>7.5) {
+        float mist=1.-exp((7.5-deep)*.036);
+        if (deep>8. && world.y<3.6) mist+=.26*smoothstep(3.6,-.2,world.y)*smoothstep(8.,22.,deep)*(.55+.45*noise(vec2(world.x*.22-t*.10,deep*.3+t*.03)));
         c=mix(c,evening(max((world.y+ModelOffset.y)/far*.55,-.01))*.94,min(mist,.95));
     }
     fragColor=vec4(c,1.);

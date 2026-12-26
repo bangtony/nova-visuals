@@ -70,7 +70,7 @@ final class MiniWorld {
             .withCull(false).build();
 
     enum Scene {
-        LIGHT, BLUR, ZOOM, FREELOOK, PLAYER, SPAWNER, BEACON, FALL, RUN, HIT, TNT, CART, RADIUS, REGION, CHUNKS, ANGLE, GLOW, ARMS, SHOT, BOXES;
+        LIGHT, BLUR, ZOOM, FREELOOK, PLAYER, SPAWNER, BEACON, FALL, RUN, HIT, TNT, CART, RADIUS, REGION, CHUNKS, ANGLE, GLOW, ARMS, SHOT, BOXES, CHORUS, NAME;
         private int land() {
             return switch(this) {
                 case SPAWNER -> DUNGEON;
@@ -81,7 +81,7 @@ final class MiniWorld {
                 default -> ISLAND;
             };
         }
-        private boolean marked() { return this==SPAWNER || this==BEACON || this==RADIUS || this==REGION; }
+        private boolean marked() { return this==SPAWNER || this==BEACON || this==RADIUS || this==REGION || this==CHORUS; }
     }
 
     /** The stage of these windows. */
@@ -117,6 +117,8 @@ final class MiniWorld {
     private final MotionBlur.Passes passes=new MotionBlur.Passes();
     private final ZoneOverlay.Layer zone=new ZoneOverlay.Layer("Nova zone preview");
 
+    private final ChorusZone.Look chorus=new ChorusZone.Look();
+
     private MiniWorld() {}
 
     // ---- The window ----
@@ -133,6 +135,8 @@ final class MiniWorld {
             m.lens.part=1;
             m.motion.stop();
             m.passes.forget();
+            m.chorus.forget();
+            m.follow[1]=0;
             drop=0;
             fallen=0;
         }
@@ -328,6 +332,20 @@ final class MiniWorld {
                 around(20.7f,GROUND+.95f,17.8f,.10+.42*Math.sin(time*.34),.14,6.4);
                 fov=30;
             }
+            case CHORUS -> {
+                jump(dt);
+                // The camera goes softly after the player, up to the roof as well.
+                float ease=follow[1]==0?1:(float)(1-Math.exp(-dt*2.6));
+                for (int i=0;i<3;i++) follow[i]+=(at[i]+(i==1?1.1f:i==2?-2.6f:0)-follow[i])*ease;
+                around(follow[0],follow[1],follow[2],-.34+.20*Math.sin(time*.27),.60,15.5);
+                if (!light) sky=DUSK;
+                fov=36;
+                haze=14;
+            }
+            case NAME -> {
+                look(20.5f+.16f*(float)Math.sin(time*.7),GROUND+1.30f,17.6f+3.5f,.05*Math.sin(time*.45),-.06);
+                fov=52;
+            }
             case GLOW, ARMS -> look(17.2f,GROUND+EYES+.2f,27.5f,.40+.05*Math.sin(time*.5),.34);
             case REGION -> {
                 around(22.5f,GROUND+2.3f,11.5f,.48+.24*Math.sin(time*.30),.34,24);
@@ -356,7 +374,7 @@ final class MiniWorld {
         var middle=new Vector4f(MIDDLE,MIDDLE,wide,1);
         // A texture may only be loaded while nothing is being drawn.
         if (scene==Scene.PLAYER) dress(FakePlayer.options[2],FakePlayer.armorMode);
-        else if (scene==Scene.FALL || scene==Scene.FREELOOK || scene==Scene.RUN || scene==Scene.RADIUS) dress(true,0);
+        else if (scene==Scene.FALL || scene==Scene.FREELOOK || scene==Scene.RUN || scene==Scene.RADIUS || scene==Scene.CHORUS || scene==Scene.NAME) dress(true,0);
         else if (scene==Scene.HIT) dress(false,0);
         else if (scene==Scene.SHOT || scene==Scene.BOXES) {
             dress(false,0);
@@ -382,6 +400,7 @@ final class MiniWorld {
                 float turn=FakePlayer.options[0]?-yaw:.75f,breath=(float)Math.sin(time*1.7);
                 player(pass,20.5f,GROUND,17.6f,turn,0,.05f*breath,.03f*breath,lit);
             }
+            if (scene==Scene.NAME) player(pass,20.5f,GROUND,17.6f,.10f*(float)Math.sin(time*.6),.22f*(float)Math.sin(time*.9),.04f,.03f*(float)Math.sin(time*1.7),lit);
             if (scene==Scene.FALL) player(pass,20.5f,GROUND,20.5f,.3f,0,-.55f,.03f,lit);
             if (scene==Scene.RUN) {
                 double turn=walked/RING;
@@ -418,7 +437,10 @@ final class MiniWorld {
                 }
                 Panels.CUSTOM_HITBOX.stage(pass,written,view);
             }
-            if (scene.marked()) zone.draw(pass,written,view,offset);
+            if (scene==Scene.CHORUS) {
+                player(pass,at[0],at[1],at[2],at[3],0,at[5],at[4],lit);
+                ChorusZone.draw(pass,written,view,new Vector3f(-eye.x,SPOTS_Y-eye.y,-eye.z),zone,Panels.CHORUS_PREVIEW,chorus,at[0],at[1]-SPOTS_Y,at[2],time);
+            } else if (scene.marked()) zone.draw(pass,written,view,offset);
             if (held && scene!=Scene.GLOW && scene!=Scene.SHOT) hands(pass,scene,aspect,lit);
         }
         if (held && scene==Scene.GLOW) {
@@ -498,6 +520,30 @@ final class MiniWorld {
     /** How high both arms are held in front of the body. Zero lets them hang. */
     private float aim;
 
+    /** Where the player of the chorus fruit is: the place, the turn, the step and the nod. */
+    private final float[] at=new float[6],follow=new float[3];
+    private static final float[][] JUMPS={{21.2f,GROUND,22.4f},{22.5f,GROUND+6,11.5f},{18.4f,GROUND,17.2f}};
+    private int jumped=-1;
+    /** Walks a little, eats the fruit and is somewhere else. */
+    private void jump(double dt) {
+        final double round=4.6;
+        int n=(int)(time/round)%JUMPS.length;
+        double t=time%round,walk=smooth((t-.9)/1.9),eat=t<3.2?0:t-3.2;
+        if (n!=jumped) {
+            jumped=n;
+            chorus.again();
+        }
+        var spot=JUMPS[n];
+        boolean left=n==1;
+        at[0]=spot[0]+(left?-2.2f:2.2f)*(float)walk;
+        at[1]=spot[1];
+        at[2]=spot[2];
+        at[3]=(float)((left?-1:1)*Math.PI/2*(1-smooth((t-2.8)/.4))*smooth((t-.5)/.4))+.35f;
+        at[4]=(float)(.62*Math.sin(t*9.5)*Math.sin(Math.PI*Math.clamp((t-.9)/1.9,0.,1.)));
+        at[5]=.05f+(float)(eat==0?0:.18*smooth(eat/.2)+.07*Math.sin(eat*24));
+        chorus.step(Panels.CHORUS_PREVIEW,true,dt,false);
+    }
+
     /** From high above onto the head of a player, with the gravity of the game. Then it waits and rises again. */
     private void fall(double dt) {
         final double top=16,air=1.62,rest=.95,rise=1.9;
@@ -533,6 +579,13 @@ final class MiniWorld {
             if (scene==Scene.RADIUS) ItemRadius.emit(out,3.6f,key.color,key.opacity);
             else RegionHelper.emit(out,17,GROUND+.03f,6,28,GROUND+6.6f,17,key.color,key.opacity);
             zone.upload(out.build(0,0,0));
+            return;
+        }
+        if (scene==Scene.CHORUS) {
+            var land=lands[ISLAND];
+            if (land==marked) return;
+            marked=land;
+            zone.upload(land.spots);
             return;
         }
         if (scene==Scene.SPAWNER) {
@@ -623,6 +676,7 @@ final class MiniWorld {
         private GpuBuffer buffer;
         private int quads;
         private byte[] cells;
+        private ZoneOverlay.Mesh spots;
         /** Where the quads of every piece begin, first the solid ones. Null for a land that stays in one piece. */
         private int[] pieces;
         private boolean closed;
@@ -654,6 +708,7 @@ final class MiniWorld {
             } finally { MemoryUtil.memFree(bytes); }
             quads=done.at/(4*Builder.VERTEX);
             cells=done.cells;
+            spots=done.spots;
             pieces=done.pieces;
             return true;
         }
@@ -693,7 +748,7 @@ final class MiniWorld {
         int glow() { return this==LANTERN || this==BEACON?15:this==TORCH?7:0; }
     }
 
-    private static final int SIDE=36,TALL=20;
+    private static final int SIDE=36,TALL=20,SPOTS_Y=8;
     private static final float MIDDLE=17.5f;
     private static final int BEACON_X=17,BEACON_Z=19;
 
@@ -708,6 +763,7 @@ final class MiniWorld {
         private int[] data=new int[6000*4*VERTEX];
         private int at;
         private byte[] cells;
+        private ZoneOverlay.Mesh spots;
         private int[] pieces;
 
         Builder(int kind,TextureAtlasSprite[] sprites) {
@@ -751,8 +807,24 @@ final class MiniWorld {
                     if (block!=Block.AIR && (block==Block.WATER)==(pass==1)) block(x,y,z,block);
                 }
             if (kind==ISLAND_BEACON) beam();
+            if (kind==ISLAND) spots();
             return this;
         }
+
+        /** Every place where one can stand, for the chorus fruit. */
+        private void spots() {
+            var out=new ZoneOverlay.Builder();
+            for (int z=0;z<SIDE;z++) for (int x=0;x<SIDE;x++) for (int y=0;y<TALL-2;y++) {
+                if (!carries(x,y,z) || !free(x,y+1,z) || !free(x,y+2,z)) continue;
+                int end=y+3;
+                while (end<TALL && !carries(x,end,z)) end++;
+                ChorusZone.tile(out,x,y+(get(x,y,z)==Block.PATH?.9375f:1)-SPOTS_Y,z,y+1-SPOTS_Y,end<TALL?end+1-SPOTS_Y:18,!free(x,y+3,z));
+            }
+            ChorusZone.walls(out);
+            spots=out.build(0,SPOTS_Y,0);
+        }
+        private boolean carries(int x,int y,int z) { return get(x,y,z).cube() && get(x,y,z)!=Block.WATER; }
+        private boolean free(int x,int y,int z) { return get(x,y,z)==Block.AIR || get(x,y,z).cross(); }
 
         // ---- What stands where ----
         private void island() {

@@ -94,7 +94,7 @@ public final class EnemyHud {
         var mc=Minecraft.getInstance();
         boolean preview=player==null;
         if (art==null) art=new EnemyArt();
-        String name=preview?mc.getUser().getName():player.getGameProfile().name();
+        String name=Panels.NAME_PROTECT.mask(NameProtect.HUD,preview?mc.getUser().getName():player.getGameProfile().name());
         float hp=preview?17.5f:player.getHealth();
         float max=preview?20:player.getMaxHealth();
         float shield=preview?0:player.getAbsorptionAmount();

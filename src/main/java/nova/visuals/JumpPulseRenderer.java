@@ -33,8 +33,6 @@ import org.joml.Vector3f;
 import org.joml.Vector4f;
 import org.lwjgl.system.MemoryUtil;
 
-import static nova.visuals.JumpPulse.Param.*;
-
 /** A short-lived decal built from the exposed terrain at takeoff or touch-down. */
 public final class JumpPulseRenderer implements AutoCloseable {
     private static final Identifier SHADER=Identifier.fromNamespaceAndPath("nova_visuals","core/jump_pulse");
@@ -73,18 +71,12 @@ public final class JumpPulseRenderer implements AutoCloseable {
             }
         }
     }
-    private record Look(int style,int core,int edge,int radius,int waves,float speed,float width,float glow,float opacity,boolean landing) {
-        static Look current(int style) {
-            return new Look(style,JumpPulse.swatch(style,0),JumpPulse.swatch(style,1),RADIUS.value,WAVES.value,
-                    SPEED.value*.01f,WIDTH.value*.01f,GLOW.value*.01f,OPACITY.value*.01f,JumpPulse.landing);
-        }
-        // One traversal per crest, with the same stagger as the shader.
-        float duration() { return 1f+(waves-1)*.24f; }
+    /** A wave of the own player ends with its switch, the one of a friend always runs to its end. */
+    private record Surface(Vec3 center,Outfit.Pulse look,boolean own,long tick,ByteBuffer mesh,int quads) {}
+    private record Pulse(Vec3 center,Outfit.Pulse look,boolean own,double start,GpuBuffer mesh,int vertices) {
+        float age(double now) { return (float)((now-start)*.05*look.pace()); }
     }
-    private record Surface(Vec3 center,Look look,long tick,ByteBuffer mesh,int quads) {}
-    private record Pulse(Vec3 center,Look look,double start,GpuBuffer mesh,int vertices) {
-        float age(double now) { return (float)((now-start)*.05*look.speed); }
-    }
+    private static boolean keeps(Outfit.Pulse look,boolean own) { return !own || enabled() && look.landing()==landingMode(); }
     private static final ConcurrentLinkedQueue<Surface> pending=new ConcurrentLinkedQueue<>();
     // Raised when the renderer closes, so that a late surface never reaches another world.
     private static volatile int generation;
@@ -92,18 +84,17 @@ public final class JumpPulseRenderer implements AutoCloseable {
     private GpuBuffer plane;
     private double clock,previous=Double.NaN;
 
-    public static boolean enabled() { return JumpPulse.enabled && OPACITY.value>0; }
+    public static boolean enabled() { return JumpPulse.enabled && JumpPulse.Param.OPACITY.value>0; }
     public static boolean landingMode() { return JumpPulse.landing; }
 
-    public static void trigger(LocalPlayer player,Vec3 center) {
-        var level=player.level();
-        Look look=Look.current(JumpPulse.style);
+    public static void trigger(LocalPlayer player,Vec3 center) { trigger(player.level(),center,Outfit.Pulse.own(JumpPulse.style),true); }
+    static void trigger(Level level,Vec3 center,Outfit.Pulse look,boolean own) {
         var models=Minecraft.getInstance().getModelManager().getBlockStateModelSet();
         long tick=level.getGameTime();
         int owner=generation;
         Workers.POOL.execute(()->{
             for(int i=0;i<3;i++) try {
-                collect(level,center,look,models,tick,owner);
+                collect(level,center,look,own,models,tick,owner);
                 return;
             } catch(RuntimeException ignored) {
                 // A block changed while it was being read. Read the surface again.
@@ -112,7 +103,7 @@ public final class JumpPulseRenderer implements AutoCloseable {
     }
 
     /** Builds the surface around one jump on a worker thread. */
-    private static void collect(Level level,Vec3 center,Look look,BlockStateModelSet models,long tick,int owner) {
+    private static void collect(Level level,Vec3 center,Outfit.Pulse look,boolean own,BlockStateModelSet models,long tick,int owner) {
         int base=(int)Math.floor(center.y+.001);
         var pos=new BlockPos.MutableBlockPos();
         var neighbor=new BlockPos.MutableBlockPos();
@@ -120,11 +111,11 @@ public final class JumpPulseRenderer implements AutoCloseable {
         var parts=new ArrayList<BlockStateModelPart>();
         var faces=new ArrayList<Face>();
         // All world reads happen once per event. Never fill gaps between islands.
-        for(int x=(int)Math.floor(center.x-look.radius);x<=center.x+look.radius;x++) {
-            for(int z=(int)Math.floor(center.z-look.radius);z<=center.z+look.radius;z++) {
+        for(int x=(int)Math.floor(center.x-look.radius());x<=center.x+look.radius();x++) {
+            for(int z=(int)Math.floor(center.z-look.radius());z<=center.z+look.radius();z++) {
                 float u=(float)(x-center.x),v=(float)(z-center.z);
                 double dx=Math.max(0,Math.abs(u+.5)-.5),dz=Math.max(0,Math.abs(v+.5)-.5);
-                if(dx*dx+dz*dz>look.radius*look.radius) continue;
+                if(dx*dx+dz*dz>look.radius()*look.radius()) continue;
                 // Include every exposed layer, even non-colliding decorations.
                 for(int y=base-3;y<=base+2;y++) {
                     pos.set(x,y,z);
@@ -151,12 +142,12 @@ public final class JumpPulseRenderer implements AutoCloseable {
         if(faces.isEmpty()) return;
         var mesh=ByteBuffer.allocateDirect(faces.size()*QUAD_BYTES).order(ByteOrder.nativeOrder());
         for(Face face:faces) face.write(mesh);
-        if(owner==generation) pending.add(new Surface(center,look,tick,mesh.flip(),faces.size()));
+        if(owner==generation) pending.add(new Surface(center,look,own,tick,mesh.flip(),faces.size()));
     }
 
     public void prepare(LevelRenderState state) {
-        if(!enabled()) {
-            if(!pulses.isEmpty() || !pending.isEmpty()) close();
+        if(pulses.isEmpty() && pending.isEmpty()) {
+            if(!enabled()) previous=Double.NaN;
             return;
         }
         double now=state.gameTime+(double)state.worldPartialTicks;
@@ -164,7 +155,7 @@ public final class JumpPulseRenderer implements AutoCloseable {
         previous=now;
         for(var it=pulses.iterator();it.hasNext();) {
             var pulse=it.next();
-            if(pulse.look.landing!=landingMode() || pulse.age(clock)>=pulse.look.duration()) {
+            if(!keeps(pulse.look,pulse.own) || pulse.age(clock)>=pulse.look.duration()) {
                 it.remove();
                 pulse.mesh.close();
             }
@@ -172,12 +163,12 @@ public final class JumpPulseRenderer implements AutoCloseable {
         // Multiple ticks can finish between frames. Preserve each contact,
         // including its relative age, and retire buffers only on expiry.
         for(Surface jump;(jump=pending.poll())!=null;) {
-            if(jump.look.landing!=landingMode()) continue;
+            if(!keeps(jump.look,jump.own)) continue;
             double lag=Math.max(0,state.gameTime-jump.tick);
-            if(lag*.05*jump.look.speed>=jump.look.duration()) continue;
+            if(lag*.05*jump.look.pace()>=jump.look.duration()) continue;
             EffectQuads.prepare(jump.quads*6);
             var mesh=RenderSystem.getDevice().createBuffer(()->"Nova jump surface",GpuBuffer.USAGE_VERTEX,jump.mesh);
-            pulses.addLast(new Pulse(jump.center,jump.look,clock-lag,mesh,jump.quads*6));
+            pulses.addLast(new Pulse(jump.center,jump.look,jump.own,clock-lag,mesh,jump.quads*6));
         }
     }
 
@@ -194,15 +185,15 @@ public final class JumpPulseRenderer implements AutoCloseable {
     }
 
     void preview(RenderPass pass,int style,Matrix4f view,double phase) {
-        Look look=Look.current(style);
-        drawMesh(pass,view,new Vector3f(),plane(),6,look,(float)(phase%look.duration()),.5f,.5f,0,look.radius*1.15f);
+        var look=Outfit.Pulse.own(style);
+        drawMesh(pass,view,new Vector3f(),plane(),6,look,(float)(phase%look.duration()),.5f,.5f,0,look.radius()*1.15f);
     }
     /** One wave on the floor of the studio, this many seconds after the contact. It is as large as in the world. */
-    void studio(RenderPass pass,Matrix4f view,Vector3f offset,double seconds) {
-        Look look=Look.current(JumpPulse.style);
-        double age=seconds*look.speed;
+    void studio(RenderPass pass,Matrix4f view,Vector3f offset,double seconds) { studio(pass,Outfit.Pulse.own(JumpPulse.style),view,offset,seconds); }
+    void studio(RenderPass pass,Outfit.Pulse look,Matrix4f view,Vector3f offset,double seconds) {
+        double age=seconds*look.pace();
         if(age<0 || age>=look.duration()) return;
-        float size=look.radius*1.15f;
+        float size=look.radius()*1.15f;
         // The plane is two blocks wide. A negative size leaves out the faint floor of the gallery.
         drawMesh(pass,new Matrix4f(view).scale(size,1,size),new Vector3f(offset.x/size,offset.y,offset.z/size),
                 plane(),6,look,(float)age,.5f,.5f,0,-size);
@@ -222,15 +213,15 @@ public final class JumpPulseRenderer implements AutoCloseable {
         return plane;
     }
 
-    private void drawMesh(RenderPass pass,Matrix4f view,Vector3f offset,GpuBuffer mesh,int vertices,Look look,float age,
+    private void drawMesh(RenderPass pass,Matrix4f view,Vector3f offset,GpuBuffer mesh,int vertices,Outfit.Pulse look,float age,
                           float centerX,float centerZ,float centerY,float previewSize) {
-        int a=look.core,b=look.edge;
+        int a=look.core(),b=look.edge();
         // DynamicGpuData caches the previous transform by reference and compares
         // it to the next one. Never mutate an already submitted draw's inputs.
         var color=new Vector4f((a>>16&255)/255f,(a>>8&255)/255f,(a&255)/255f,age);
-        var params=new Matrix4f().m00((b>>16&255)/255f).m01((b>>8&255)/255f).m02((b&255)/255f).m03(look.style)
-              .m10(look.radius).m11(look.width).m12(look.waves).m13(look.glow)
-              .m20(centerX).m21(centerZ).m22(look.opacity).m23(previewSize).m30(centerY);
+        var params=new Matrix4f().m00((b>>16&255)/255f).m01((b>>8&255)/255f).m02((b&255)/255f).m03(look.style())
+              .m10(look.radius()).m11(look.width()*.01f).m12(look.waves()).m13(look.glow()*.01f)
+              .m20(centerX).m21(centerZ).m22(look.opacity()*.01f).m23(previewSize).m30(centerY);
         pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
         var atlas=Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
         pass.setUniform("Blocks",atlas.getTextureView(),atlas.getSampler());

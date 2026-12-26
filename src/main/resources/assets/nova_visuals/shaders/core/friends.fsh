@@ -18,7 +18,7 @@ layout(location=9) in vec2 inside;
 layout(location=0) out vec4 fragColor;
 
 // The cards of Friends. The kinds, the places and the sizes are the ones of FriendsPage.
-const int WORDS=0,PICTURE=1,HERO=2,CARD=3,ME=4,LOBBY=5,TILE=6,BOX=7,FRAME=8,FRIEND=9,DISC=10,DOT=11,SPINNER=12,RING=13;
+const int WORDS=0,PICTURE=1,HERO=2,CARD=3,ME=4,LOBBY=5,TILE=6,BOX=7,FRAME=8,FRIEND=9,DISC=10,DOT=11,SPINNER=12,RING=13,BEAM=14;
 #include <nova_visuals:cards.glsl>
 
 /** The size of a piece, two whole numbers in one. */
@@ -128,14 +128,24 @@ vec4 me() {
 // ---- The lobby, which is the background of the whole page ----
 const vec2 PAGE=vec2(1605.,1269.);
 const float FEET=838.;
+float luma(vec3 c) { return dot(c,vec3(.299,.587,.114)); }
+vec3 scene(vec2 at) { return textureLod(Sampler2,at,0.).rgb; }
 /** The picture of LobbyStage. Extra: how far it has come, and the light of the two as they come. Pair: where the two stand, from the middle. */
 vec4 lobby() {
     vec3 A=ink.rgb;
     vec2 p=place;
     float shown=mod(extra,64.)/63.,x0=p.x-PAGE.x*.5;
     vec2 come=vec2(mod(floor(extra/64.),64.),floor(extra/4096.))/63.;
-    vec3 c=textureLod(Sampler2,vec2(p.x/PAGE.x,1.-p.y/PAGE.y),0.).rgb;
-    float dark=0.;
+    // The picture is larger than the page. Every pixel is the middle of all that lies in it, which is smooth and still sharp.
+    vec2 at=vec2(p.x/PAGE.x,1.-p.y/PAGE.y),one=px/PAGE,a=one*vec2(.33,.12),b=one*vec2(-.12,.33);
+    vec3 c=.25*(scene(at+a)+scene(at-a)+scene(at+b)+scene(at-b));
+    vec3 up=scene(at+vec2(0.,one.y)),low=scene(at-vec2(0.,one.y)),right=scene(at+vec2(one.x,0.)),left=scene(at-vec2(one.x,0.));
+    // A little clearer, but never brighter or darker than what is around it.
+    c=clamp(c+(c-.25*(up+low+right+left))*.45,min(c,min(min(up,low),min(right,left))),max(c,max(max(up,low),max(right,left))));
+    // With many players the names stand in one long row.
+    vec2 row=vec2(x0/640.,(p.y-905.)/44.);
+    row.x*=row.x*row.x;
+    float dark=hover*exp(-dot(row,row));
     for (int i=0;i<2;i++) {
         // The name below each of them needs a calm place.
         vec2 name=vec2(x0-pair[i],p.y-916.)/vec2(200.,48.);
@@ -157,6 +167,15 @@ vec4 lobby() {
     c+=(hash(gl_FragCoord.xy)-.5)/255.;
     // Only the lower corners of the page are round.
     return vec4(c,cut(rounded(p+vec2(0.,60.),PAGE+vec2(0.,60.),26.))*ink.a);
+}
+
+/** The column of light in which one of many comes. The place is measured from the feet, hover is the strength. */
+vec4 beam() {
+    float flash=hover,q=place.x/(17.+86.*flash),w=place.x/104.;
+    float thin=exp(-q*q)*smoothstep(28.,-22.,place.y)*flash*.72;
+    float wide=exp(-w*w*1.4)*smoothstep(22.,-64.,place.y)*smoothstep(-708.,-388.,place.y)*flash*flash*.85;
+    float all=1.-(1.-thin)*(1.-wide);
+    return vec4((bright(ink.rgb,.75)*thin*(1.-wide)+bright(ink.rgb,.85)*wide)/max(all,1e-4),all*ink.a);
 }
 
 // ---- A friend with news ----
@@ -236,7 +255,8 @@ void main() {
     else if (kind==CARD) c=card(plain(),size(),1.);
     else if (kind==ME) c=me();
     else if (kind==LOBBY) c=lobby();
-    else if (kind==TILE) c=tile(vec2(221.,156.));
+    else if (kind==BEAM) c=beam();
+    else if (kind==TILE) c=tile(vec2(174.,156.));
     else if (kind==FRIEND) c=friend_();
     else if (kind==DISC) c=disc();
     else if (kind==DOT) c=dot_();

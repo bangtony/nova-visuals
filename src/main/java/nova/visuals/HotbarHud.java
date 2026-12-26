@@ -90,6 +90,18 @@ final class HotbarHud extends Panel {
         return true;
     }
 
+    /** The same hotbar with these items in the window of another feature. */
+    void stage(GuiGraphicsExtractor g,HudItems models,ItemStack[] bag,float place,float x,float y,float s,double opacity) {
+        if (!InventoryHud.numbers()) return;
+        System.arraycopy(bag,0,row,0,10);
+        var pose=g.pose();
+        pose.pushMatrix();
+        pose.translate(x,y).scale(s,s);
+        draw(g,models,null,place,true,0,opacity);
+        pose.popMatrix();
+        java.util.Arrays.fill(row,null);
+    }
+
     /** The upper left corner of the slots is at 0. */
     private void draw(GuiGraphicsExtractor g,HudItems models,Player player,float place,boolean left,float partial,double opacity) {
         var style=HudSettings.style();

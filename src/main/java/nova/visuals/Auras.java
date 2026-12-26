@@ -17,9 +17,10 @@ final class Auras {
     static int swatch(int i,int stop) { return colors[2*i+stop]; }
     static void color(int stop,int rgb) { colors[2*style+stop]=rgb&0xffffff; }
     /** The color of the light. Bats are nearly black, so their light has the bright shade of the wings. */
-    static int light(int i,int stop) {
-        if (i!=NOCTURNE) return swatch(i,stop);
-        int rgb=swatch(i,1),top=Math.max(rgb>>16&255,Math.max(rgb>>8&255,rgb&255));
+    static int light(int i,int stop) { return light(i,swatch(i,0),swatch(i,1),stop); }
+    static int light(int i,int core,int edge,int stop) {
+        if (i!=NOCTURNE) return stop==0?core:edge;
+        int rgb=edge,top=Math.max(rgb>>16&255,Math.max(rgb>>8&255,rgb&255));
         if (top==0 || top>=0xb0) return rgb;
         return (rgb>>16&255)*0xb0/top<<16|(rgb>>8&255)*0xb0/top<<8|(rgb&255)*0xb0/top;
     }

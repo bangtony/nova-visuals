@@ -17,14 +17,19 @@ final class Menu {
     static final int FRIENDS=11;
     private static final String[] NAMES = {"Home", "Player", "Visuals", "World", "Settings", "HUD", "Combat", "Players", "First Person", "Studio", "Helper", "Friends"};
     // Reserve the footer above the FPS / GPU readout, independent of the list.
-    static final int SETTINGS_Y = HEIGHT - 195, STUDIO_Y = SETTINGS_Y - 80;
+    static final int SETTINGS_Y = HEIGHT - 195, STUDIO_Y = SETTINGS_Y - 80, FRIENDS_Y = STUDIO_Y - 80;
+    /** Friends, Studio and Settings stay at the bottom. The links above them scroll when they need more room, see Navigation. */
+    private static final int LIST_END = 854 + 80 + 75;
+    /** So much is too long. The three lie below the whole list on the picture, and higher by this on the screen. */
+    static final int OVERFLOW = Math.max(0, LIST_END + 36 - FRIENDS_Y);
+    static boolean pinned(int link) { return link==FRIENDS || link==STUDIO || link==SETTINGS; }
     private static final Rectangle[] LINKS = {
         new Rectangle(25,295,480,75), new Rectangle(25,375,480,75),
         new Rectangle(25,455,480,75), new Rectangle(85,535,420,68),
-        new Rectangle(25,SETTINGS_Y,480,75), new Rectangle(25,774,480,75),
+        new Rectangle(25,SETTINGS_Y+OVERFLOW,480,75), new Rectangle(25,774,480,75),
         new Rectangle(25,854,480,75), new Rectangle(85,607,420,68),
-        new Rectangle(85,679,420,68), new Rectangle(25,STUDIO_Y,480,75),
-        new Rectangle(25,934,480,75), new Rectangle(25,1014,480,75)
+        new Rectangle(85,679,420,68), new Rectangle(25,STUDIO_Y+OVERFLOW,480,75),
+        new Rectangle(25,934,480,75), new Rectangle(25,FRIENDS_Y+OVERFLOW,480,75)
     };
     static final int LINK_COUNT=LINKS.length;
     private static final java.util.List<Integer> PAGE_ORDER=java.util.List.of(HOME,PLAYER,VISUALS,PLAYERS,FIRST_PERSON,HUD,COMBAT,HELPER,FRIENDS,STUDIO,SETTINGS);
@@ -187,6 +192,7 @@ final class Menu {
         }
     }
 
+    /** The place is on the picture, where nothing is scrolled. */
     static int linkAt(double x, double y) {
         for (int i=0; i<LINKS.length; i++) if (LINKS[i].contains(x,y)) return i;
         return -1;
@@ -374,7 +380,11 @@ final class Menu {
                     m.g.setColor(new Color(selection(style.light())));
                     m.g.fillRect(0,0,Navigation.MASK_W,Navigation.MASK_H);
                 }
-                m.g.translate(Navigation.PAD-LINKS[HOME].x,Navigation.PAD-LINKS[HOME].y);
+                m.g.translate(Navigation.PAD-LINKS[HOME].x,-Navigation.TOP);
+                if (!active) {
+                    m.heading();
+                    m.branch();
+                }
                 for (int i=0;i<LINKS.length;i++) m.linkLabel(i,active);
             }));
             if (!active) icons=places.icons();
@@ -638,10 +648,9 @@ final class Menu {
             g.drawRoundRect(25,130,480,75,40,40);
         }
         searchHint();
-        label("General",54,265,26,MEDIUM,light?0x757785:0x717171);
-        stroke(1.5f,light?0xbcc3d3:0x212121);
-        g.drawLine(69,LINKS[WORLD].y+11,69,LINKS[FIRST_PERSON].y+LINKS[FIRST_PERSON].height-10);
         if (page<0) return;
+        heading();
+        branch();
         for (int i=0;i<LINKS.length;i++) {
             Rectangle r = LINKS[i];
             boolean active = activeLink(i,page);
@@ -650,6 +659,14 @@ final class Menu {
             }
             linkLabel(i,active);
         }
+    }
+
+    /** It is the first line of the list and scrolls away with it. */
+    private void heading() { label("General",54,265,26,MEDIUM,light?0x757785:0x717171); }
+    /** The line beside the pages inside Visuals. It scrolls with them. */
+    private void branch() {
+        stroke(1.5f,light?0xbcc3d3:0x212121);
+        g.drawLine(69,LINKS[WORLD].y+11,69,LINKS[FIRST_PERSON].y+LINKS[FIRST_PERSON].height-10);
     }
 
     static String rowName(int i) { return ROWS[i].title; }
@@ -882,73 +899,19 @@ final class Menu {
 
     private static Color alpha(int rgb,int alpha) { return new Color(alpha<<24|rgb&0xffffff,true); }
 
-    /** A feature of the Studio: the room in small, with its light, its floor and the icon that stands on it. */
+    /** A feature of the Studio: its icon and name in line with the other results, and a drawing of it, see StudioCard. */
     private void studioResult(MenuSearch.Hit hit,int y,int w,int h,boolean active) {
-        int x=MenuSearch.ROW_X,cy=y+h/2,r=MenuSearch.STAGE_RADIUS;
-        int tone=StudioPanel.card(0),glow=StudioPanel.card(1);
-        // On the light wall the icon is a darker shade of the accent, and white light stands behind it.
-        int accent=light?Wings.mix(style.visibleAccent(),0x101a30,active?.30:.38):gearColor(active),halo=light?0xffffff:glow;
-        // The wall meets the floor between the two lines of the text.
-        float horizon=y+h*.535f;
-        Shape room=new RoundRectangle2D.Float(x,y,w,h,2*r,2*r),before=g.getClip();
-        int wall=light?Wings.mix(0xeaeef6,tone,active?.26:.17):Wings.mix(0x0a0a0c,tone,active?.27:.17);
-        int dusk=light?Wings.mix(0xd6dcea,tone,active?.36:.27):Wings.mix(0x0a0a0c,tone,active?.12:.07);
-        // The floor is a mirror: darkest at the wall, then the light comes back.
-        int floor=light?Wings.mix(dusk,wall,.35):Wings.mix(dusk,0x050506,.45);
-        float rise=(horizon-y)/h;
-        // Every layer fills the whole card. A round clip would leave its corners ragged.
-        g.setPaint(new LinearGradientPaint(0,y,0,y+h,new float[]{0,rise,rise+.002f,1},
-                new Color[]{new Color(dusk),new Color(wall),new Color(floor),new Color(light?wall:dusk)}));
-        g.fill(room);
-        int cx=62;
-        // The light behind the icon.
-        float reach=h*1.15f;
-        g.setPaint(new RadialGradientPaint(cx,horizon-h*.18f,reach,new float[]{0,1},
-                new Color[]{alpha(halo,light?(active?200:170):(active?104:70)),alpha(halo,0)}));
-        g.fill(room);
-        // The light on the wall.
-        g.setPaint(new GradientPaint(x,horizon-h*.16f,alpha(glow,0),x,horizon,alpha(glow,light?(active?120:84):(active?92:58))));
-        g.fill(new Rectangle2D.Float(x,horizon-h*.16f,w,h*.16f));
-        g.clip(new Rectangle(x,y,w,h-2));
-        g.setPaint(new LinearGradientPaint(x,0,x+w,0,new float[]{0,.14f,.62f,1},
-                new Color[]{alpha(glow,active?210:150),alpha(glow,active?255:225),alpha(glow,active?190:130),alpha(glow,active?90:46)}));
-        g.fill(new Rectangle2D.Float(x,horizon-1,w,2));
-        // The ring under the feet.
-        g.setStroke(new BasicStroke(1.6f));
-        g.setColor(alpha(glow,active?170:112));
-        g.draw(new Ellipse2D.Float(cx-29,horizon+h*.02f,58,h*.19f));
-        g.setColor(alpha(glow,active?90:56));
-        g.draw(new Ellipse2D.Float(cx-41,horizon-h*.03f,82,h*.30f));
-        int size=Math.min(42,Math.round(h*.46f));
-        float feet=horizon+h*.09f;
-        var mirrored=(Graphics2D)g.create();
-        mirrored.translate(0,2*feet);
-        mirrored.scale(1,-1);
-        mirrored.setComposite(AlphaComposite.SrcOver.derive(light?.24f:.20f));
-        IconLayer.zone(g,x,y,w,h);
-        hit.icon().draw(mirrored,cx,Math.round(feet-size*.5f),size,accent);
-        mirrored.dispose();
+        int x=MenuSearch.ROW_X,cy=y+h/2,tile=Math.min(48,h-16);
+        StudioCard.paint(g,hit.index(),x,y,w,h,MenuSearch.STAGE_RADIUS,StudioPanel.card(0),StudioPanel.card(1),light,active);
+        int accent=gearColor(active);
+        g.setColor(alpha(style.visibleAccent(),light?(active?62:44):(active?66:46)));
+        g.fillRoundRect(60-tile/2,cy-tile/2,tile,tile,26,26);
         zone(x,y,w,h);
-        hit.icon().draw(g,cx,Math.round(feet-size*.5f),size,accent);
-        g.setClip(before);
+        hit.icon().draw(g,60,cy,30,accent);
+        label(hit.name(),97,cy-16,29,active?SEMIBOLD:MEDIUM,text);
+        label(hit.index()==0?"Your character":"Studio",97,cy+20,22,REGULAR,light?0x4c5366:0xb6b6bc);
         if (active) {
-            stroke(2.5f,style.visibleAccent());
-            g.drawRoundRect(x+1,y+1,w-2,h-2,2*r-2,2*r-2);
-        } else {
-            g.setStroke(new BasicStroke(1.5f));
-            g.setColor(alpha(light?Wings.mix(tone,0x59627a,.6):0xffffff,light?66:24));
-            g.drawRoundRect(x+1,y+1,w-2,h-2,2*r-2,2*r-2);
-        }
-        int quiet=light?0x4c5366:0xb6b6bc;
-        label(hit.name(),119,cy-16,29,SEMIBOLD,text);
-        if (hit.index()==0) label("Your character",119,cy+20,22,REGULAR,quiet);
-        else {
-            zone(x,y,w,h);
-            MenuIcon.STUDIO.draw(g,128,cy+20,22,accent);
-            label("Studio",146,cy+20,22,MEDIUM,quiet);
-        }
-        if (active) {
-            stroke(3,text);
+            stroke(3,light?0x292c45:0xffffff);
             int tip=w-22;
             g.drawLine(tip-9,cy-9,tip,cy);
             g.drawLine(tip,cy,tip-9,cy+9);
@@ -1261,7 +1224,7 @@ final class Menu {
         else if (dialog.uiSounds()) MenuIcon.SPEAKER.draw(g,50,cy,39,gearColor(false));
         else if (dialog.widgets()) MenuIcon.HUD.draw(g,50,cy,39,gearColor(false));
         else if (dialog.wings()) MenuIcon.WINGS.draw(g,50,cy,39,gearColor(false));
-        else if (dialog.capes()) MenuIcon.WINGS.draw(g,50,cy,39,gearColor(false));
+        else if (dialog.capes()) MenuIcon.CAPE.draw(g,50,cy,39,gearColor(false));
         else if (dialog.studio()) MenuIcon.STUDIO.draw(g,50,cy,39,gearColor(false));
         else if (dialog.nametag()) MenuIcon.NAMETAG.draw(g,50,cy,39,gearColor(false));
         else if (dialog.notifications()) MenuIcon.BELL.draw(g,50,cy,39,gearColor(false));
@@ -2480,125 +2443,49 @@ final class Menu {
     private void capeControls(int hover) {
         int accent=style.visibleAccent();
         effectReset(hover,hotTile(),tile());
-        for (int i=0;i<Capes.STYLES.length;i++)
-            capeTile(i,i==Capes.style,hover==TrailPanel.STYLE+i);
+        for (int i=0;i<Capes.OWN;i++)
+            galleryTile(Capes.tileX(i),Capes.tileY(i),Capes.TILE_W,Capes.TILE_H,Capes.tileY(i)+Capes.LABEL,25,Capes.STYLES[i],i==Capes.style,hover==TrailPanel.STYLE+i,Capes.glow(i));
+        ownCape(hover==TrailPanel.STYLE+Capes.OWN);
         var ready=Capes.PALETTES[Capes.palette];
-        colorChoices(Capes.MODE_Y,Capes.MODES,Capes.mode,hover-TrailPanel.MODE,
+        int cy=Capes.COLORS;
+        if (Capes.own()) {
+            segments(32,Capes.MODE_Y,696,Capes.FITS,Capes.FIT_ICONS,23,Capes.fit,hover-TrailPanel.MODE);
+            int w=choiceW(Capes.ACTIONS.length);
+            for (int i=0;i<Capes.ACTIONS.length;i++) {
+                int x=32+i*(w+CHOICE_GAP);
+                boolean over=hover==Capes.ACTION_ID+i;
+                box(x,cy-32,w,64,19,over?hotTile():tile());
+                zone(x,cy-32,w,64);
+                int words=g.getFontMetrics(SEMIBOLD.deriveFont(23f)).stringWidth(Capes.ACTIONS[i]);
+                Capes.ACTION_ICONS[i].draw(g,x+w/2-words/2-3,cy,26,over?text:secondary);
+                centeredControl(Capes.ACTIONS[i],x+w/2+18,cy,23,over?text:secondary);
+            }
+        } else colorChoices(Capes.MODE_Y,Capes.MODES,Capes.mode,hover-TrailPanel.MODE,
                 new int[]{ready[1],ready[2]},new int[]{style.accent()&0xffffff},
                 new int[]{Capes.color(0),Capes.color(1)},new int[]{WHEEL});
-        int cy=Capes.COLORS;
-        if (Capes.mode==Capes.CUSTOM) colorStops(cy,hover,Capes.STOPS,Capes.color(0),Capes.color(1));
-        else if (Capes.mode==Capes.PALETTE) {
-            for (int i=0;i<Capes.PALETTES.length;i++) {
-                var colors=Capes.PALETTES[i];
-                paletteChip(i,cy,i==Capes.palette,hover==Capes.PALETTE_ID+i,new float[]{0,.5f,1},
-                        Capes.chip(colors[0]),Capes.chip(colors[1]),Capes.chip(colors[2]));
-            }
-        } else {
-            if (Capes.mode==Capes.RGB) g.setPaint(TrailPanel.spectrum(37,723));
-            else g.setPaint(new LinearGradientPaint(37,0,723,0,new float[]{0,1},new Color[]{new Color(Capes.shade(0)),new Color(Capes.shade(2))}));
-            g.fillRoundRect(37,cy-9,686,18,18,18);
-        }
-        separator(cy+48);
-        int py=Capes.PHYSICS_Y, pw=342;
-        for (int i=0;i<Capes.MOTION.length;i++) {
-            int px=32+i*(pw+12);
-            boolean active=(Capes.physics?0:1)==i, hot=hover==Capes.PHYSICS_ID+i;
-            box(px,py-26,pw,52,16,hot?hotTile():tile());
-            if (active) outline(px,py-26,pw,52,16);
-            centeredControl(Capes.MOTION[i],px+pw/2,py,22,active?text:secondary);
-        }
+        // A picture brings its own colors.
+        if (!Capes.own() && Capes.mode==Capes.CUSTOM) colorStops(cy,hover,Capes.STOPS,Capes.color(0),Capes.color(1));
+        segments(32,Capes.physicsY(),696,Capes.MOTION,Capes.MOTION_ICONS,23,Capes.physics?0:1,hover-Capes.PHYSICS_ID);
         for (int i=0;i<Capes.PARAMS.length;i++) {
             var p=Capes.PARAMS[i];
             parameterSlider(p.label,p.value+"%",p.value,p.min,p.max,Capes.rowY(i),hover-TrailPanel.TRACK-i,hotTile(),accent);
         }
+        label("Capes of others",37,Capes.aroundY(),25,MEDIUM,text);
+        segments(Capes.AROUND_X,Capes.aroundY(),728-Capes.AROUND_X,Capes.AROUND,Capes.AROUND_ICONS,22,Capes.everyone?0:1,hover-Capes.AROUND_ID);
     }
-
-    private void capeTile(int i,boolean active,boolean hot) {
-        int w=Capes.TILE_W,h=Capes.TILE_H,x=Capes.tileX(i)-w/2,y=Capes.tileY(i)-h/2;
-        int base=Capes.shade(0),prim=Capes.shade(1),high=Capes.shade(2);
-        box(x,y,w,h,20,hot?hotTile():tile());
-        var oldClip=g.getClip();
-        g.clip(new java.awt.geom.RoundRectangle2D.Double(x,y,w,h,20,20));
-        // Soft colored ambient glow behind the miniature cape.
-        g.setPaint(new RadialGradientPaint(x+76,y+h*0.52f,98f,new float[]{0f,1f},
-                new Color[]{alpha(prim,active?78:48),alpha(prim,0)}));
-        g.fillRect(x,y,w,h);
-        // Subtle tilted miniature cape card with 3D edge & drop shadow.
-        var saved=g.getTransform();
-        g.translate(x+74,y+h/2.0+2);
-        g.rotate(-0.10);
-        int cw=60,ch=96,cx=-cw/2,cy=-ch/2;
-        g.setColor(alpha(0x000000,light?50:115));
-        g.fillRoundRect(cx+5,cy+7,cw,ch,8,8);
-        // 3D thickness side strip.
-        g.setColor(new Color(Wings.mix(base,0x000000,0.45)));
-        g.fillRoundRect(cx+3,cy,cw,ch,7,7);
-        var capeClip=g.getClip();
-        var capeShape=new java.awt.geom.RoundRectangle2D.Double(cx,cy,cw,ch,7,7);
-        g.clip(capeShape);
-        if (Capes.mode==Capes.RGB) g.setPaint(TrailPanel.spectrum(cx,cx+cw));
-        else g.setColor(new Color(base));
-        g.fillRect(cx,cy,cw,ch);
-        if (i==Capes.SILK) {
-            g.setPaint(new LinearGradientPaint(0,cy,0,cy+ch,new float[]{0f,1f},
-                    new Color[]{new Color(base),new Color(prim)}));
-            g.fillRect(cx,cy,cw,ch);
-            g.setPaint(new LinearGradientPaint(cx,cy,cx+cw,cy+ch,new float[]{0.32f,0.52f,0.72f},
-                    new Color[]{alpha(high,0),alpha(high,120),alpha(high,0)}));
-            g.fillRect(cx,cy,cw,ch);
-        } else if (i==Capes.NOVA) {
-            g.setPaint(new RadialGradientPaint(0,-6,44f,new float[]{0f,1f},
-                    new Color[]{alpha(prim,130),alpha(prim,0)}));
-            g.fillRect(cx,cy,cw,ch);
-            NovaMark.fill(g,0,-4,cw*0.80,new LinearGradientPaint(0,-24,0,20,new float[]{0f,1f},
-                    new Color[]{new Color(high),new Color(prim)}));
-            g.setColor(alpha(high,150));
-            g.fillOval(-18,-34,2,2);
-            g.fillOval(16,-28,2,2);
-            g.fillOval(-12,26,2,2);
-            g.fillOval(19,20,2,2);
-        } else if (i==Capes.ANGEL) {
-            g.setPaint(new LinearGradientPaint(0,cy,0,cy+ch,new float[]{0f,1f},
-                    new Color[]{new Color(base),alpha(prim,120)}));
-            g.fillRect(cx,cy,cw,ch);
-            g.setColor(new Color(high));
-            g.setStroke(new BasicStroke(2.2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-            g.drawOval(-10,-32,20,20);
-            g.setStroke(new BasicStroke(3.2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-            for (int side=-1;side<=1;side+=2) {
-                g.drawLine(0,-2,side*21,-20);
-                g.drawLine(0,4,side*19,-8);
-                g.drawLine(0,10,side*16,4);
-                g.drawLine(0,16,side*12,15);
-            }
-            g.fillRoundRect(-2,-14,4,40,4,4);
-        } else {
-            g.setPaint(new LinearGradientPaint(0,cy+18,0,cy+ch,new float[]{0f,0.55f,1f},
-                    new Color[]{alpha(prim,0),new Color(prim),new Color(high)}));
-            g.fillRect(cx,cy,cw,ch);
-            g.setColor(new Color(high));
-            int[] fx={-24,-16,-8,0,9,17,25};
-            int[] fh={14,4,20,-6,12,2,18};
-            var flame=new java.awt.geom.Path2D.Double();
-            flame.moveTo(cx,cy+ch);
-            for (int k=0;k<fx.length;k++) flame.lineTo(fx[k],fh[k]);
-            flame.lineTo(cx+cw,cy+ch);
-            flame.closePath();
-            g.setPaint(new LinearGradientPaint(0,-6,0,cy+ch,new float[]{0f,0.65f,1f},
-                    new Color[]{alpha(prim,190),new Color(high),new Color(high)}));
-            g.fill(flame);
-        }
-        g.setClip(capeClip);
-        g.setStroke(new BasicStroke(1.2f));
-        g.setColor(alpha(high,110));
-        g.draw(capeShape);
-        g.setTransform(saved);
-        g.setClip(oldClip);
-        if (active) outline(x,y,w,h,20);
-        // Style label on the right half of the card.
-        label(Capes.STYLES[i],x+134,y+h/2,26,SEMIBOLD,active?text:secondary);
-        zone(x,y,w,h);
+    /** The tile for a picture of the player: the model at the left, and at the right what to do or who sees it. */
+    private void ownCape(boolean over) {
+        int x=Capes.tileX(Capes.OWN)-Capes.TILE_W/2,cy=Capes.tileY(Capes.OWN),labelY=cy+Capes.LABEL,right=x+Capes.TILE_W+(Capes.OWN_W-Capes.TILE_W)/2-6;
+        boolean has=Capes.art!=0;
+        galleryTile(x+Capes.OWN_W/2,cy,Capes.OWN_W,Capes.TILE_H,labelY,25,"",Capes.own(),over,Capes.glow(Capes.OWN));
+        if (light) labelY=(labelY-SCREEN_END+cy+Capes.TILE_H/2)/2;
+        centeredControl(Capes.STYLES[Capes.OWN],x+Capes.TILE_W/2,labelY,25,Capes.own()?text:secondary);
+        var news=Friends.capeNews();
+        zone(x,cy-Capes.TILE_H/2,Capes.OWN_W,Capes.TILE_H);
+        (CapeArt.busy() || has && news==Friends.CapeNews.SAVING?MenuIcon.HOURGLASS:has?news.icon:MenuIcon.UPLOAD).draw(g,right,cy-52,46,over || has?gearColor(false):floorText(false));
+        centeredControl(CapeArt.busy()?"One moment":has?news.title:"Your picture",right,cy,22,floorText(true));
+        centeredControl(CapeArt.busy()?"Preparing it":has?news.hint:"PNG, JPG or GIF",right,cy+27,17,floorText(false));
+        if (!has && !CapeArt.busy()) centeredControl("Or drop it here",right,cy+50,17,floorText(false));
     }
 
     private void wingControls(int hover) {

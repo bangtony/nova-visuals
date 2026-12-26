@@ -10,6 +10,8 @@ Do not run tests for previously implemented features, or the full test suite, un
 
 Read [STYLE.md](STYLE.md) before drawing anything the player sees: a card, a settings window, a widget, a notification, an icon or an effect. Use the existing parts of `Menu`, `HudPaint` and `TrackerGlass`, give every settings window a live preview and icons, and look at screenshots in both themes before finishing.
 
+For a scene of blocks (title screen, lobby) the section "Graphics of scenes" in STYLE.md is mandatory as well: real shadows, SSAO, bounced light, haze, glow and lens flares through `SceneLight`, the highest quality, and the check at its end.
+
 ## Updates without a restart: mandatory for every change
 
 Players get a new version inside the running game, by pressing **U**. Every new feature and fix must turn on this way, without restarting Minecraft. Think about this before writing code.

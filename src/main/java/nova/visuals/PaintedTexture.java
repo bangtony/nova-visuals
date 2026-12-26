@@ -100,6 +100,10 @@ final class PaintedTexture extends AbstractTexture {
     void draw(GuiGraphicsExtractor g,int w,int h,int alpha) {
         g.blit(TrackerPipelines.text,id,0,0,0,0,w,h,w,h,width,height,(alpha<<24)|0xffffff);
     }
+    /** One piece of it with its corner at x, y. All numbers are pixels of the picture. */
+    void piece(GuiGraphicsExtractor g,int x,int y,int u,int v,int w,int h,int color) {
+        g.blit(TrackerPipelines.text,id,x,y,u,v,w,h,w,h,width*2,height*2,color);
+    }
     void release() {
         var last=job;
         job=null;

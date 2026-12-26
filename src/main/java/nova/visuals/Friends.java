@@ -30,11 +30,11 @@ final class Friends {
     }
     enum Tab { FRIENDS,REQUESTS,BLOCKED }
     /** What the buttons above the lobby open beside the players. */
-    enum Panel { NONE,LIST,CHATS,ALERTS,ME,CIRCLE }
+    enum Panel { NONE,LIST,CHATS,ALERTS,ME,CIRCLE,SCENE }
     /** The switches on the page. The last one shows friends the server or the world in which you play. */
-    static final int MESSAGES=0,REQUESTS=1,ONLINE=2,SERVER=3;
-    static final String[] ALERTS={"Messages","Requests","Friends online","Share game"};
-    static final MenuIcon[] ALERT_ICONS={MenuIcon.CHAT,MenuIcon.BELL,MenuIcon.PLAYERS,MenuIcon.GLOBE};
+    static final int MESSAGES=0,REQUESTS=1,ONLINE=2,SERVER=3,COSMETICS=4;
+    static final String[] ALERTS={"Messages","Requests","Friends online","Share game","Cosmetics"};
+    static final MenuIcon[] ALERT_ICONS={MenuIcon.CHAT,MenuIcon.BELL,MenuIcon.PLAYERS,MenuIcon.GLOBE,MenuIcon.WINGS};
     static final String[] QUICK={"Hi","Want to play?","One minute","Good game"};
     private static final String INVITE="Join me on ";
     private static final Pattern NAME=Pattern.compile("[A-Za-z0-9_]{3,20}");
@@ -86,7 +86,7 @@ final class Friends {
             session.setAccessible(true);
             var old=holder.get(null);
             if (old!=null && session.get(old) instanceof String value)
-                FriendsVault.save(new FriendsVault.Saved(service(),value,"",List.of(),new boolean[]{true,true,true,true}));
+                FriendsVault.save(new FriendsVault.Saved(service(),value,"",List.of(),new boolean[]{true,true,true,true,true}));
         } catch (ReflectiveOperationException | RuntimeException ignored) { /* A newer version keeps it on the disk itself. */ }
     }
 
@@ -102,8 +102,9 @@ final class Friends {
     private String session,name="",status="Online",note="";
     private boolean known;
     private List<Contact> contacts=List.of();
+    List<Contact> contacts() { return contacts; }
     private final Set<String> pins=new HashSet<>();
-    final boolean[] alerts={true,true,true,true};
+    final boolean[] alerts={true,true,true,true,true};
     final Lobby lobby=new Lobby(this);
     private String peer="",code="";
     private final Map<String,Talk> talks=new LinkedHashMap<>(16,.75f,true) {
@@ -113,7 +114,7 @@ final class Friends {
     private final ArrayList<Draft> drafts=new ArrayList<>();
     private String confirm="",notice="";
     private boolean bad;
-    private long confirmUntil,noticeUntil;
+    private long confirmUntil,noticeUntil,copiedUntil;
 
     final FriendsField search=new FriendsField(20),nickname=new FriendsField(20),about=new FriendsField(48),message=new FriendsField(320);
     private FriendsField focused;
@@ -124,12 +125,14 @@ final class Friends {
     boolean ready() { return vault==null; }
     Page page() { return page; }
     Tab tab() { return tab; }
-    Panel panel() { return panel; }
+    Panel panel() { return panel==Panel.SCENE && !lobby.chooses()?Panel.NONE:panel; }
+    /** The background of the lobby in which the player stands. */
+    static int scene() { return live==null?HudSettings.lobby():live.lobby.scene(); }
     /** The command that closes what is open beside the players, or null when there is only the lobby. */
     String closing() {
         return switch(page) {
             case CHAT,PERSON,ADD,PROFILE -> "back";
-            case HUB,LOBBY -> panel==Panel.NONE?null:"panel:NONE";
+            case HUB,LOBBY -> !lobby.peeked().isEmpty()?"peek:":panel()==Panel.NONE?null:"panel:NONE";
             default -> null;
         };
     }
@@ -141,6 +144,8 @@ final class Friends {
     boolean known() { return known; }
     String notice() { return notice; }
     boolean bad() { return bad; }
+    /** The address of a server has just gone to the clipboard. */
+    boolean copied() { return copiedUntil!=0; }
     boolean confirming(String command) { return confirm.equals(command); }
     boolean pinned(String friend) { return pins.contains(friend); }
     Contact other() { return find(peer); }
@@ -246,6 +251,31 @@ final class Friends {
 
     // ---- Changes ----
     void changed() { revision++; }
+    void said(String text,boolean problem) { say(text,problem,problem?6:4); }
+    /** On the page itself, or as a card while something else is open. */
+    void tell(MenuIcon icon,String person,String text) {
+        if (visibleUntil>System.nanoTime()) say(person+": "+text.toLowerCase(Locale.ROOT),false,5);
+        else NotificationsHud.friend(icon,person,text);
+    }
+    /** Opens the menu with the lobby of a friend, also in the middle of a game. */
+    void visit(String friend,Minecraft game) { reveal("lobby:"+friend,game); }
+    /** What a card in the menu was about. */
+    void about(String person,MenuIcon icon,Minecraft game) {
+        if (find(person)!=null) reveal("open:"+person,game);
+        else reveal(icon==MenuIcon.CHAT?"panel:CHATS":"tab:REQUESTS",game);
+    }
+    private void reveal(String command,Minecraft game) {
+        NovaScreen.open(Menu.FRIENDS,game);
+        if (session==null) return;
+        // The page is not new for what comes with it.
+        if (visibleUntil<System.nanoTime()) {
+            panel=Panel.NONE;
+            next=0;
+        }
+        visibleUntil=System.nanoTime()+SECOND/2;
+        if (page!=Page.HUB && !page.outside()) show(Page.HUB);
+        click(command,game);
+    }
     private void say(String text,boolean problem,long seconds) {
         notice=text;
         bad=problem;
@@ -253,8 +283,10 @@ final class Friends {
         changed();
     }
     private void show(Page next) {
+        lobby.peek("");
         if (page==Page.CHAT) unsent.put(peer,message.text);
-        if (page==Page.LOBBY && next!=Page.LOBBY) lobby.leave();
+        if (page==Page.LOBBY && next!=Page.LOBBY) lobby.leave(next==Page.CHAT);
+        else if (page==Page.CHAT && next!=Page.CHAT && next!=Page.LOBBY) lobby.leave();
         page=next;
         confirm="";
         if (noticeUntil!=0 || !bad) notice="";
@@ -346,6 +378,30 @@ final class Friends {
             catch (Exception e) { throw new CompletionException(e); }
         },network());
     }
+    /** Who sees the picture on the own cape. */
+    enum CapeNews {
+        ALONE(MenuIcon.PERSON,"Only you see it","Sign in to Friends"), OFF(MenuIcon.PERSON,"Only you see it","Cosmetics are off"),
+        OLD(MenuIcon.PERSON,"Only you see it","No connection yet"), SAVING(MenuIcon.HOURGLASS,"Saving it","For other players"),
+        SHOWN(MenuIcon.GLOBE,"Everyone sees it","Players with Nova");
+        final MenuIcon icon;
+        final String title,hint;
+        CapeNews(MenuIcon icon,String title,String hint) { this.icon=icon; this.title=title; this.hint=hint; }
+    }
+    static CapeNews capeNews() {
+        var f=live;
+        return f==null || f.session==null || !f.known?CapeNews.ALONE:!f.alerts[COSMETICS]?CapeNews.OFF:!f.lobby.keepsCapes()?CapeNews.OLD
+                :f.lobby.kept()!=Capes.art?CapeNews.SAVING:CapeNews.SHOWN;
+    }
+    /** The way to the picture on the cape of somebody else. It is prepared here and may be used by any thread. */
+    static java.util.function.Supplier<CompletableFuture<byte[]>> capeSource(long id) {
+        String bearer=live==null?null:live.session;
+        return ()->bearer==null?CompletableFuture.failedFuture(new java.io.IOException("Not signed in")):CompletableFuture.supplyAsync(()->{
+            try {
+                String data=FriendsApi.post(bearer,Map.of("op","art","id",Long.toHexString(id))).data();
+                return data==null?null:java.util.Base64.getDecoder().decode(data);
+            } catch (Exception e) { throw new CompletionException(e); }
+        },network());
+    }
     private void google() {
         show(Page.GOOGLE);
         var local=callback=new Callback();
@@ -386,11 +442,15 @@ final class Friends {
             noticeUntil=0;
             changed();
         }
+        if (copiedUntil!=0 && now>copiedUntil) {
+            copiedUntil=0;
+            changed();
+        }
         if (!confirm.isEmpty() && now>confirmUntil) {
             confirm="";
             changed();
         }
-        if (session!=null && known) lobby.update(Minecraft.getInstance(),now,seen && page==Page.LOBBY);
+        if (session!=null && known) lobby.update(Minecraft.getInstance(),now,seen && page==Page.LOBBY,seen && !page.outside());
         if (job!=null) {
             if (!job.isDone()) return;
             var task=running;
@@ -464,7 +524,7 @@ final class Friends {
             case "ping" -> {
                 if (r.fresh()!=null && !r.fresh().equals(fresh)) full=0;
                 next=full==0?now:now+PULSE;
-                lobby.heard(r.mark(),r.knocks());
+                lobby.heard(r);
                 return;
             }
             default -> {}
@@ -490,9 +550,9 @@ final class Friends {
         accept(task,r,now);
         full=now+15*SECOND;
         if (r.fresh()!=null) fresh=r.fresh();
-        lobby.heard(r.mark(),r.knocks());
-        // Somebody in a world may have a guest at the door. The question about it is tiny.
-        next=visibleUntil>now?now+2*SECOND:r.mark()!=null && Minecraft.getInstance().level!=null?now+PULSE:full;
+        lobby.heard(r);
+        // There may be a guest at the door or an invitation. The question about it is tiny.
+        next=visibleUntil>now?now+2*SECOND:r.mark()!=null?now+PULSE:full;
     }
     /** The state after every request of a signed-in player. */
     private void accept(Task task,Response r,long now) {
@@ -747,6 +807,7 @@ final class Friends {
                 var chosen=Panel.valueOf(of);
                 boolean form=page==Page.ADD || page==Page.PROFILE || page==Page.PERSON;
                 if (chosen==Panel.NONE && panel==Panel.NONE && !form) return false;
+                lobby.peek("");
                 // The same button closes what it has opened.
                 panel=chosen==panel && !form?Panel.NONE:chosen;
                 if (form) show(Page.HUB);
@@ -777,6 +838,23 @@ final class Friends {
                 lobby.enter(peer);
             }
             case "connect" -> lobby.connect(game);
+            case "peek" -> {
+                if (of.equals(lobby.peeked())) return false;
+                lobby.peek(of);
+            }
+            case "go" -> {
+                // The list knows a server also when the short look has not come yet.
+                var c=find(of);
+                if (c==null) return false;
+                if (lobby.peek()==null && !c.server().isEmpty()) join(c.server(),"",game);
+                else lobby.connect(game,c.name(),lobby.peek());
+            }
+            case "ip" -> {
+                game.keyboardHandler.setClipboard(of);
+                copiedUntil=System.nanoTime()+3*SECOND;
+                changed();
+            }
+            case "call","uncall" -> lobby.call(of,word.equals("call"));
             case "back" -> {
                 if (page==Page.CHAT && find(lead)!=null) return click("lobby:"+lead,game);
                 show(Page.HUB);
@@ -793,6 +871,14 @@ final class Friends {
                 int i=Integer.parseInt(of);
                 alerts[i]=!alerts[i];
                 persist();
+                changed();
+            }
+            case "scene" -> {
+                int i=Integer.parseInt(of);
+                if (HudSettings.lobby()==i || !lobby.chooses()) return false;
+                HudSettings.lobby(i);
+                HudSettings.save();
+                lobby.chosen();
                 changed();
             }
             case "pin" -> {

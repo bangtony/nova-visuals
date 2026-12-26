@@ -4,6 +4,7 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.resources.Identifier;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.blaze3d.platform.FramerateLimitTracker;
 import com.mojang.blaze3d.vertex.PoseStack;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
@@ -13,11 +14,17 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
+import net.minecraft.client.gui.ActiveTextCollector;
+import net.minecraft.client.gui.TextAlignment;
+import net.minecraft.client.gui.components.BossHealthOverlay;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.gui.components.LerpingBossEvent;
 import net.minecraft.client.gui.components.PlayerTabOverlay;
 import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.util.FormattedCharSequence;
 import java.util.List;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -50,12 +57,17 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.SoundEngine;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.FormattedText;
 import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.login.ServerboundHelloPacket;
 import net.minecraft.network.protocol.ping.ClientboundPongResponsePacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ServerLoginPacketListenerImpl;
+import net.minecraft.world.entity.Display;
+import net.minecraft.world.scores.Objective;
+import net.minecraft.world.scores.PlayerTeam;
+import net.minecraft.world.scores.Team;
 
 /**
  * New places where the mod connects to the game. The mixins stay in the game until it closes, and a change to them needs
@@ -74,6 +86,25 @@ final class Patches {
     }
 
     private Patches() {}
+
+    /**
+     * The game never draws more than 60 frames a second outside of a world, whatever the player has chosen. Now their own
+     * limit from the video settings counts there as well. A small or forgotten window still rests.
+     */
+    @Patch(in="com.mojang.blaze3d.platform.FramerateLimitTracker",method="getThrottleReason",at=Patch.At.RETURN)
+    static FramerateLimitTracker.FramerateThrottleReason menuFrames(FramerateLimitTracker tracker,FramerateLimitTracker.FramerateThrottleReason why) {
+        return why==FramerateLimitTracker.FramerateThrottleReason.OUT_OF_LEVEL_MENU?FramerateLimitTracker.FramerateThrottleReason.NONE:why;
+    }
+
+    /** The galaxy instead of the panorama, behind every menu outside of a world. */
+    @Patch(in="net.minecraft.client.gui.screens.Screen",method="extractPanorama")
+    static boolean panorama(Screen screen,GuiGraphicsExtractor graphics,float delta) {
+        if (!Panels.TITLE_SCREEN.enabled || Minecraft.getInstance().level!=null) return false;
+        TitleStage.show(false);
+        return true;
+    }
+    @Patch(in="net.minecraft.client.gui.screens.TitleScreen",method="extractRenderState")
+    static boolean title(TitleScreen screen,GuiGraphicsExtractor graphics,int x,int y,float delta) { return TitleMenu.draw(screen,graphics,x,y,delta); }
 
     @Patch(in="net.minecraft.client.gui.Hud",method="displayScoreboardSidebar",at=Patch.At.REPLACE,
             call="net.minecraft.client.gui.GuiGraphicsExtractor.fill(IIIII)V")
@@ -175,7 +206,7 @@ final class Patches {
     static boolean hidePlayerNameTag(AvatarRenderer<?> renderer,AvatarRenderState state,PoseStack poses,
                                      SubmitNodeCollector collector,CameraRenderState camera) {
         if (NameTagHud.enabled && NameTagHud.hidesVanilla(state)) return true;
-        if (Panels.NAME_PROTECT.enabled) Panels.NAME_PROTECT.applyAvatar(state);
+        if (Panels.NAME_PROTECT.enabled) Panels.NAME_PROTECT.entity(state);
         return false;
     }
 
@@ -184,20 +215,65 @@ final class Patches {
     static boolean hideStandLabel(EntityRenderer<?,?> renderer,EntityRenderState state,PoseStack poses,
                                   SubmitNodeCollector collector,CameraRenderState camera,int offset) {
         if (NameTagHud.enabled && state instanceof ArmorStandRenderState && state.isInvisible && NameTagHud.duplicate(state,state.nameTag)) return true;
-        if (Panels.NAME_PROTECT.enabled) Panels.NAME_PROTECT.applyEntity(state);
+        if (Panels.NAME_PROTECT.enabled) Panels.NAME_PROTECT.entity(state);
         return false;
     }
 
     @Patch(in="net.minecraft.client.gui.components.PlayerTabOverlay",method="getNameForDisplay",at=Patch.At.RETURN)
     static Component tabName(PlayerTabOverlay tab,Component result) {
-        return Panels.NAME_PROTECT.enabled?Panels.NAME_PROTECT.replaceTab(result):result;
+        return Panels.NAME_PROTECT.enabled?Panels.NAME_PROTECT.mask(NameProtect.TAB,result):result;
     }
 
-    @Patch(in="net.minecraft.world.scores.PlayerTeam",method="formatNameForTeam",at=Patch.At.RETURN)
-    static MutableComponent scoreboardName(MutableComponent result) {
-        return Panels.NAME_PROTECT.enabled?Panels.NAME_PROTECT.replaceScoreboard(result):result;
+    @Patch(in="net.minecraft.client.gui.components.PlayerTabOverlay",method="extractRenderState",at=Patch.At.REPLACE,call="net.minecraft.client.gui.Font.split")
+    static List<FormattedCharSequence> tabLines(PlayerTabOverlay tab,Font font,FormattedText text,int width) {
+        return font.split(Panels.NAME_PROTECT.enabled && text instanceof Component own?Panels.NAME_PROTECT.mask(NameProtect.TAB,own):text,width);
     }
-
+    /** The lines of the scoreboard and its title. */
+    @Patch(in="net.minecraft.client.gui.Hud",method="lambda$displayScoreboardSidebar$1",at=Patch.At.REPLACE,call="net.minecraft.world.scores.PlayerTeam.formatNameForTeam")
+    static MutableComponent scoreboardLine(net.minecraft.client.gui.Hud hud,Team team,Component name) {
+        var line=PlayerTeam.formatNameForTeam(team,name);
+        return Panels.NAME_PROTECT.enabled && Panels.NAME_PROTECT.mask(NameProtect.HUD,line) instanceof MutableComponent other?other:line;
+    }
+    @Patch(in="net.minecraft.client.gui.Hud",method="displayScoreboardSidebar",at=Patch.At.REPLACE,call="net.minecraft.world.scores.Objective.getDisplayName")
+    static Component scoreboardTitle(net.minecraft.client.gui.Hud hud,Objective objective) {
+        var title=objective.getDisplayName();
+        return Panels.NAME_PROTECT.enabled?Panels.NAME_PROTECT.mask(NameProtect.HUD,title):title;
+    }
+    /** The large words in the middle and the line above the hotbar. */
+    @Patch(in="net.minecraft.client.gui.Hud",method="extractTitle",at=Patch.At.REPLACE,call="net.minecraft.client.gui.GuiGraphicsExtractor.textWithBackdrop")
+    static void title(net.minecraft.client.gui.Hud hud,GuiGraphicsExtractor graphics,Font font,Component text,int x,int y,int width,int color) {
+        words(graphics,font,text,x,y,width,color);
+    }
+    @Patch(in="net.minecraft.client.gui.Hud",method="extractOverlayMessage",at=Patch.At.REPLACE,call="net.minecraft.client.gui.GuiGraphicsExtractor.textWithBackdrop")
+    static void actionBar(net.minecraft.client.gui.Hud hud,GuiGraphicsExtractor graphics,Font font,Component text,int x,int y,int width,int color) {
+        words(graphics,font,text,x,y,width,color);
+    }
+    private static void words(GuiGraphicsExtractor graphics,Font font,Component text,int x,int y,int width,int color) {
+        var shown=Panels.NAME_PROTECT.enabled?Panels.NAME_PROTECT.mask(NameProtect.HUD,text):text;
+        if (shown!=text) {
+            // Another name has another width, and the line stays in the middle.
+            int wide=font.width(shown);
+            x+=(width-wide)/2;
+            width=wide;
+        }
+        graphics.textWithBackdrop(font,shown,x,y,width,color);
+    }
+    @Patch(in="net.minecraft.client.gui.components.BossHealthOverlay",method="extractRenderState",at=Patch.At.REPLACE,call="net.minecraft.client.gui.components.LerpingBossEvent.getName")
+    static Component bossName(BossHealthOverlay bars,LerpingBossEvent boss) {
+        var name=boss.getName();
+        return Panels.NAME_PROTECT.enabled?Panels.NAME_PROTECT.mask(NameProtect.HUD,name):name;
+    }
+    @Patch(in="net.minecraft.client.gui.screens.DeathScreen",method="visitText",at=Patch.At.REPLACE,call="net.minecraft.client.gui.ActiveTextCollector.accept")
+    static void deathText(DeathScreen screen,ActiveTextCollector out,TextAlignment side,int x,int y,Component text) {
+        out.accept(side,x,y,Panels.NAME_PROTECT.enabled?Panels.NAME_PROTECT.mask(NameProtect.HUD,text):text);
+    }
+    /** Texts that float in the world, many servers use them for names. */
+    @Patch(in="net.minecraft.client.renderer.entity.DisplayRenderer$TextDisplayRenderer",
+           method="extractRenderState(Lnet/minecraft/world/entity/Display$TextDisplay;Lnet/minecraft/client/renderer/entity/state/TextDisplayEntityRenderState;F)V",
+           at=Patch.At.REPLACE,call="net.minecraft.world.entity.Display$TextDisplay.cacheDisplay")
+    static Display.TextDisplay.CachedInfo displayText(Object renderer,Display.TextDisplay display,Display.TextDisplay.LineSplitter splitter) {
+        return Panels.NAME_PROTECT.enabled?Panels.NAME_PROTECT.label(display,splitter):display.cacheDisplay(splitter);
+    }
     @Patch(in="net.minecraft.client.gui.components.ChatComponent",method="addMessageToDisplayQueue",at=Patch.At.REPLACE,
            call="net.minecraft.client.multiplayer.chat.GuiMessage.splitLines")
     static List<FormattedCharSequence> chatLines(ChatComponent chat,GuiMessage message,Font font,int width) {

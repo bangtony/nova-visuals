@@ -11,6 +11,7 @@ layout(std140) uniform DynamicTransforms {
 layout(location=0) out vec2 uv;
 layout(location=1) flat out vec3 normal;
 layout(location=2) out vec2 place; // height above the ground in blocks, light from the limb itself
+layout(location=3) out vec3 seen;  // from the camera
 
 // Forwards is towards positive z. The point hangs below its joint.
 vec3 swing(vec3 p,float a) {
@@ -97,5 +98,6 @@ void main() {
     p/=16.;
     normal=mat3(ModelViewMat)*n;
     place=vec2(p.y+TextureMat[2].z,own);
-    gl_Position=ProjMat*vec4(mat3(ModelViewMat)*(ModelOffset+p),1.);
+    seen=mat3(ModelViewMat)*(ModelOffset+p);
+    gl_Position=ProjMat*vec4(seen,1.);
 }

@@ -58,6 +58,9 @@ final class UpdateCard {
     private static String old="",current="";
     // The place of the card in the window, for the mouse.
     private static double left,top,scale=1;
+    /** Inside the menu of the mod the window stands in the middle and is a little larger. */
+    private static boolean middle;
+    static final double LARGE=1.3;
     private static Art shell,parts;
     private static final Art[] pages=new Art[2];
 
@@ -83,7 +86,7 @@ final class UpdateCard {
         last=turned=System.nanoTime();
     }
     /** So much of the corner belongs to this window, for the card below it. */
-    static double room() { return page==null?0:(H+14)*visible; }
+    static double room() { return page==null || middle?0:(H+14)*visible; }
     /** The bar on the screen has reached its end. */
     static boolean full() { return page!=Page.WORK || fill>.995; }
 
@@ -141,15 +144,23 @@ final class UpdateCard {
         last=now;
         follow();
         Updater.frame(game);
-        boolean wanted=wanted(game);
+        boolean wanted=wanted(game),center=game.gui.screen() instanceof NovaScreen && page!=Page.WORK;
+        // Only one window at a time stands in the middle.
+        if(center && KnockHud.active()) wanted=false;
+        if(center!=middle) {
+            if(visible<.004) {
+                middle=center;
+                visible=0;
+            } else wanted=false;
+        }
         var window=game.getWindow();
-        double size=size(window.getHeight());
+        double size=size(window.getHeight())*(middle?LARGE:1);
         if(size!=scale) release();
         scale=size;
         if(!wanted && visible<.004) {
             visible=0;
             if(shell!=null) release();
-            if(page==Page.DONE || page==Page.RESTART) page=null;
+            if((page==Page.DONE || page==Page.RESTART) && age>=AFTER) page=null;
             return;
         }
         if(!prepare()) return;
@@ -166,12 +177,18 @@ final class UpdateCard {
         if(visible>.999) left=Math.round(left);
         float gs=window.getGuiScale();
         int alpha=(int)Math.round(255*Math.min(1,visible*1.15));
+        if(middle) {
+            left=Math.round((window.getWidth()-width)*.5);
+            top=Math.round((window.getHeight()-H*scale)*.5);
+        }
         double mx=game.mouseHandler.getScaledXPos(window)*gs,my=game.mouseHandler.getScaledYPos(window)*gs;
         var g=new GuiGraphicsExtractor(game,gui,0,0);
         g.nextStratum();
+        if(middle && buttons()) shade(g,visible);
         var pose=g.pose();
         pose.pushMatrix();
         pose.scale(1/gs,1/gs).translate((float)left,(float)Math.round(top));
+        if(middle) grow(pose,width,(float)(H*scale),visible);
         shell.draw(g,-px(MARGIN),-px(MARGIN),0,0,shell.width,shell.height,alpha);
 
         double turn=smooth((now-turned)/1e9/.34);
@@ -194,6 +211,15 @@ final class UpdateCard {
         pose.popMatrix();
     }
 
+    /** The menu steps back behind a question in the middle. */
+    static void shade(GuiGraphicsExtractor g,double visible) {
+        g.fill(0,0,g.guiWidth(),g.guiHeight(),(int)Math.round(140*Math.clamp(visible,0,1))<<24|0x07060a);
+    }
+    static void grow(org.joml.Matrix3x2f pose,float w,float h,double visible) {
+        if(visible>.999) return;
+        float by=(float)(.90+.10*visible);
+        pose.translate(w*.5f,h*.5f).scale(by,by).translate(-w*.5f,-h*.5f);
+    }
     private static void page(GuiGraphicsExtractor g,Art art,float shift,int alpha) {
         if(alpha<=0) return;
         g.pose().pushMatrix();
@@ -265,7 +291,11 @@ final class UpdateCard {
     static boolean key(long window,int action,KeyEvent event) {
         if(page==null || visible<.5 || !buttons() || action!=InputConstants.PRESS) return false;
         var screen=Minecraft.getInstance().gui.screen();
-        if(screen!=null && !(screen instanceof PauseScreen) && !(screen instanceof TitleScreen)) return false;
+        if(screen!=null && !(screen instanceof PauseScreen) && !(screen instanceof TitleScreen) && !(middle && screen instanceof NovaScreen menu && !menu.writes())) return false;
+        if(middle && event.key()==SDL_SCANCODE_ESCAPE) {
+            answer(2);
+            return true;
+        }
         int button=event.key()==SDL_SCANCODE_U?1:event.key()==SDL_SCANCODE_N?2:0;
         answer(button);
         return button!=0;
@@ -282,8 +312,15 @@ final class UpdateCard {
         }
         float gs=game.getWindow().getGuiScale();
         double x=game.mouseHandler.getScaledXPos(game.getWindow())*gs,y=game.mouseHandler.getScaledYPos(game.getWindow())*gs;
-        if(x<left || y<top || x>=left+W*scale || y>=top+H*scale) return false;
+        if(x<left || y<top || x>=left+W*scale || y>=top+H*scale) {
+            if(!middle || !buttons()) return false;
+            // Beside a question in the middle there is nothing else to press.
+            pressed=true;
+            answer(2);
+            return true;
+        }
         pressed=true;
+        if(middle && (page==Page.DONE || page==Page.RESTART)) age=AFTER;
         if(button.button()==InputConstants.MOUSE_BUTTON_LEFT && buttons()) answer(button(x,y));
         return true;
     }

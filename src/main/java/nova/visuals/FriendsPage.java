@@ -58,12 +58,13 @@ final class FriendsPage {
     private static final int MAIN=982,SIDE=480,END=Studio.X+Studio.W-42,WIDE_X=END-MAIN,SIDE_X=END-SIDE,TOP=Studio.Y+130;
     private static final Place HERO_AT=new Place(WIDE_X,TOP,MAIN,430),TALK_AT=new Place(WIDE_X,Studio.Y+37,MAIN,150),ME_AT=new Place(SIDE_X,TOP,SIDE,430),
             LIST_AT=new Place(SIDE_X,TOP,SIDE,738),RECENT_AT=new Place(WIDE_X,TOP,MAIN,436),ALERTS_AT=new Place(WIDE_X,TOP,MAIN,280),
+            SCENE_AT=new Place(SIDE_X,TOP,SIDE,424),
             FORM_AT=new Place(WIDE_X,TOP,MAIN,738),CHAT_AT=new Place(WIDE_X,Studio.Y+209,MAIN,1018),
             LOBBY_AT=new Place(Studio.X,Studio.Y,Studio.W,Studio.H),DECK_AT=new Place(Studio.X+60,Studio.Y+997,1484,232);
-    private static final int ROW=76,ROW_H=72,TILE_W=221,TILE_H=156,FRIEND_W=298,FRIEND_H=330;
+    private static final int ROW=76,ROW_H=72,ALERT_W=174,TILE_H=156,FRIEND_W=298,FRIEND_H=330;
 
     // The kinds of friends.fsh.
-    private static final int WORDS=0,PICTURE=1,HERO=2,CARD=3,ME=4,LOBBY=5,SWITCH=6,BOX=7,FRAME=8,FRIEND=9,ROUND=10,DOT=11,SPINNER=12,RING=13;
+    private static final int WORDS=0,PICTURE=1,HERO=2,CARD=3,ME=4,LOBBY=5,SWITCH=6,BOX=7,FRAME=8,FRIEND=9,ROUND=10,DOT=11,SPINNER=12,RING=13,BEAM=14;
 
     // The colors by what they mean. Everything from FIXED on is a color itself.
     private static final int TEXT=0,SECOND=1,MUTED=2,ACCENT=3,WARN=4,INK=5,FIXED=1<<24,WHITE=FIXED|0xf6f3fa,SNOW=FIXED|0xb7b0bd;
@@ -86,7 +87,7 @@ final class FriendsPage {
     }
 
     // ---- What is on the page ----
-    private enum Part { LOBBY,DECK,HERO,CIRCLE,BANNER,ME,LIST,RECENT,ALERTS,CHAT,FORM }
+    private enum Part { LOBBY,DECK,HERO,CIRCLE,BANNER,ME,LIST,RECENT,ALERTS,CHAT,FORM,PEEK,SCENE }
     private static final Part[] PARTS=Part.values();
     /** When a card begins to appear on a fresh page, in milliseconds. */
     private static int delay(Part part) {
@@ -312,6 +313,15 @@ final class FriendsPage {
         round++;
         var page=friends.page();
         var other=friends.other();
+        room=page==Friends.Page.LOGIN?0:page!=Friends.Page.HUB && page!=Friends.Page.LOBBY?2:switch(friends.panel()) { case NONE -> 0; case LIST,ME,SCENE -> 1; default -> 2; };
+        // Who is here comes first, everything else follows from it.
+        String host=page==Friends.Page.LOBBY && other!=null?other.name():"";
+        if (host.isEmpty()) {
+            if (!guest.isEmpty()) mate.leave();
+            hosted="";
+        }
+        guest=host;
+        gather();
         stage(page,page==Friends.Page.LOBBY?other:null);
         if (page==Friends.Page.LOBBY && other!=null) deck(other);
         else if (page==Friends.Page.LOGIN) welcome();
@@ -331,15 +341,16 @@ final class FriendsPage {
                     case CHATS -> recent();
                     case ALERTS -> alerts();
                     case ME -> me();
+                    case SCENE -> scenes();
                     case CIRCLE -> {
                         card(Part.HERO,HERO_AT,"");
                         circle();
                     }
                     case NONE -> {}
                 }
+                peek();
             }
         }
-        room=page==Friends.Page.LOGIN?0:page!=Friends.Page.HUB && page!=Friends.Page.LOBBY?2:switch(friends.panel()) { case NONE -> 0; case LIST,ME -> 1; default -> 2; };
         notice=friends.notice().isEmpty()?notice:atlas.text(friends.notice(),MEDIUM,23,820);
         noticeOn=!friends.notice().isEmpty();
         noticeBad=friends.bad();
@@ -442,7 +453,7 @@ final class FriendsPage {
             case "requests" -> "Wants to be friends";
             case "sent" -> "Request sent";
             case "blocked" -> "Blocked";
-            default -> !c.online()?c.seen()>0?"Seen "+ago(c.seen()):"Offline":!c.server().isEmpty()?"On "+c.server():c.world()?"In a world":
+            default -> !c.online()?c.seen()>0?"Seen "+ago(c.seen()):"Offline":!c.server().isEmpty()?"On "+c.server():c.world()?c.title()==null || c.title().isEmpty()?"In a world":"In "+c.title():
                     c.note().isBlank()?c.status():c.note();
         };
     }
@@ -470,6 +481,21 @@ final class FriendsPage {
         }
     }
 
+    // ---- The background ----
+    /** What is around you in the lobby. The lobby beside the card shows it at once. */
+    private void scenes() {
+        var c=card(Part.SCENE,SCENE_AT,"");
+        heading(c,MenuIcon.GEAR,"Background",TEXT);
+        for (int i=0;i<LobbyStage.SCENES.length;i++) {
+            var b=button(c,"scene:"+i,Look.SOFT,SCENE_AT.x()+20+i%2*226,SCENE_AT.y()+90+i/2*160,214,148);
+            b.lit=HudSettings.lobby()==i;
+            spot(c,b,LobbyStage.SCENE_ICONS[i],b.x+b.w*.5,b.y+57,56,b.lit?ACCENT:SECOND);
+            b.word=atlas.text(LobbyStage.SCENES[i],MEDIUM,24,190);
+            b.wordX=(b.w-b.word.wide)*.5;
+            b.wordY=116;
+        }
+    }
+
     // ---- The list ----
     private static final class Row {
         final String name;
@@ -481,6 +507,8 @@ final class FriendsPage {
         Tile face,name_,detail_,badge;
         int unread;
         Button open;
+        /** Where the star of a pinned friend and the number of new messages are. */
+        double star,news;
         Row(String name) { this.name=name; }
     }
     private ArrayList<Row> rows=new ArrayList<>();
@@ -509,7 +537,12 @@ final class FriendsPage {
             var r=before.get(contact.name());
             if (r==null) r=new Row(contact.name());
             String detail=contact.friend() && contact.unread()>0?latest(contact):about(contact);
-            if (r.contact==null || !detail.equals(r.detail)) r.detail_=null;
+            String called=contact.online()?friends.lobby.called(contact.name()):"";
+            boolean near=together(contact.name()),calls=contact.online() && friends.lobby.calls() && !near;
+            if (contact.unread()==0 && called.equals("waiting")) detail="Invited to your lobby";
+            else if (contact.unread()==0 && near) detail="In the lobby with you";
+            if (r.contact==null || !detail.equals(r.detail) || r.contact.online()!=contact.online()) r.detail_=null;
+            if (r.contact!=null && r.contact.online()!=contact.online()) r.name_=null;
             if (r.unread!=contact.unread()) r.badge=null;
             if (r.pinned!=(contact.friend() && friends.pinned(contact.name()))) r.name_=null;
             r.contact=contact;
@@ -521,12 +554,17 @@ final class FriendsPage {
             if (r.y<0) r.y=r.to;
             r.open=button(c,"open:"+r.name,Look.NONE,LIST_AT.x()+20,r.to,438,ROW_H);
             r.open.area=true;
-            if (r.pinned) spot(c,r.open,MenuIcon.STAR,LIST_AT.x()+386,r.to+22,20,MUTED);
+            r.star=Math.min(110+FriendsAtlas.width(r.name,SEMIBOLD,24),contact.online()?322:386);
+            r.news=contact.online()?338:448;
+            if (r.pinned) spot(c,r.open,MenuIcon.STAR,LIST_AT.x()+r.star,r.to+23,20,MUTED);
             if (contact.kind().equals("requests")) {
                 round(c,"accept:"+r.name,MenuIcon.CHECK,LIST_AT.x()+372,r.to+36,true);
                 round(c,"decline:"+r.name,MenuIcon.CROSS,LIST_AT.x()+426,r.to+36,false);
             } else if (contact.kind().equals("sent")) round(c,"decline:"+r.name,MenuIcon.CROSS,LIST_AT.x()+426,r.to+36,false);
-            else if (contact.online() && contact.unread()==0) round(c,"lobby:"+r.name,MenuIcon.SIGN_IN,LIST_AT.x()+426,r.to+36,false);
+            else if (contact.online()) {
+                if (calls) round(c,(called.equals("waiting")?"uncall:":"call:")+r.name,called.equals("waiting")?MenuIcon.CROSS:MenuIcon.INVITE,LIST_AT.x()+372,r.to+36,called.equals("waiting"));
+                round(c,"lobby:"+r.name,MenuIcon.SIGN_IN,LIST_AT.x()+426,r.to+36,false);
+            }
             else if (contact.kind().equals("blocked")) round(c,"unblock:"+r.name,MenuIcon.UNLINK,LIST_AT.x()+426,r.to+36,false);
             rows.add(r);
         }
@@ -540,10 +578,16 @@ final class FriendsPage {
                     x+240,y+476,25,MEDIUM,SECOND,0);
         }
     }
+    /** Already stands beside you. */
+    private boolean together(String friend) {
+        if (friend.equals(guest)) return true;
+        for (var e:extras) if (!e.gone && e.name.equals(friend)) return true;
+        return false;
+    }
     private void round(Card c,String command,MenuIcon icon,double cx,double cy,boolean lit) {
         var b=button(c,command,Look.DISC,cx-23,cy-23,46,46);
+        // Only the sign takes the accent, a row of small buttons stays calm.
         b.area=true;
-        b.lit=lit;
         b.off=friends.busy(command.substring(command.indexOf(':')+1));
         spot(c,b,icon,cx,cy,25,lit?ACCENT:SECOND);
     }
@@ -605,21 +649,21 @@ final class FriendsPage {
 
     // ---- The cards beside the game ----
     private static final String[] HINTS={"A card shows every new message","A card shows who wants to be your friend",
-            "A card shows who has just come online","Friends see your world or server and can join"};
+            "A card shows who has just come online","Friends see your world or server and can join","You and your friends see what each other wears"};
     private static final String HINT="What you see while you play";
-    private final Tile[] hints=new Tile[5];
+    private final Tile[] hints=new Tile[6];
     private void alerts() {
         var c=card(Part.ALERTS,ALERTS_AT,"");
         heading(c,MenuIcon.BELL,"Notifications",TEXT);
-        for (int i=0;i<5;i++) hints[i]=atlas.text(i==4?HINT:HINTS[i],REGULAR,21,0);
-        for (int i=0;i<4;i++) {
-            var b=button(c,"alert:"+i,Look.SWITCH,ALERTS_AT.x()+24+(int)Math.round(i*237.67),ALERTS_AT.y()+94,TILE_W,TILE_H);
+        for (int i=0;i<6;i++) hints[i]=atlas.text(i==5?HINT:HINTS[i],REGULAR,21,0);
+        for (int i=0;i<5;i++) {
+            var b=button(c,"alert:"+i,Look.SWITCH,ALERTS_AT.x()+24+i*190,ALERTS_AT.y()+94,ALERT_W,TILE_H);
             boolean on=friends.alerts[i];
             if (b.toggle==null) b.toggle=new Toggle(on);
             else if (b.toggle.isOn()!=on) b.toggle.flip();
             spot(c,b,Friends.ALERT_ICONS[i],b.x+42,b.y+44,42,on?ACCENT:SECOND);
-            b.word=atlas.text(Friends.ALERTS[i],MEDIUM,24,190);
-            b.wordX=22;
+            b.word=atlas.text(Friends.ALERTS[i],MEDIUM,20,ALERT_W-20);
+            b.wordX=18;
             b.wordY=118;
         }
     }
@@ -936,12 +980,87 @@ final class FriendsPage {
     private static final MenuIcon[] PANEL_ICONS={MenuIcon.PLAYERS,MenuIcon.CHAT,MenuIcon.BELL,MenuIcon.PERSON,MenuIcon.RINGS};
     private final LobbyStage.Actor me=new LobbyStage.Actor(-1);
     private LobbyStage.Actor mate=new LobbyStage.Actor(1);
-    private String guest="";
+    /** The friend whose lobby it is, and the one for whom the second player was made. */
+    private String guest="",hosted="";
     private long paired;
     private Tile myName,myState,mateName,mateState,worldIcon;
     private int mateColor;
     private double waitX,link,present,second,opened,pan,panSpeed;
     private boolean mateHere,waits,greeted,mateGreeted,boxed;
+    /** Everybody else in the same lobby, in the order in which they have come. */
+    private static final class Extra {
+        final String name;
+        final LobbyStage.Actor actor=new LobbyStage.Actor(1);
+        Lobby.Mate mate;
+        Tile word,state;
+        int color;
+        long since;
+        double shown;
+        boolean greeted,placed;
+        /** Has left, and only the light is still there. */
+        boolean gone;
+        /** A friend who plays somewhere: the state below the name opens the window about it. */
+        Button play;
+        Extra(String name) { this.name=name; }
+    }
+    private final ArrayList<Extra> extras=new ArrayList<>();
+    private final LobbyStage.Actor[] rest=new LobbyStage.Actor[Lobby.ROOM-1];
+    /** How many stand here, how far the camera has gone back for them and how fast, how much they need the whole width, and whether there is room for their names. */
+    private int people=1;
+    private double back,backSpeed,wide,named=1;
+    /** Whoever has come or left since the last time. */
+    private void gather() {
+        var crew=friends.lobby.crew();
+        for (var e:extras) {
+            boolean still=false;
+            for (var mate:crew) if (mate.name().equals(e.name) && !e.name.equals(guest)) {
+                still=true;
+                e.mate=mate;
+            }
+            if (!still && !e.actor.leaves()) {
+                e.gone=true;
+                e.actor.leave();
+            }
+        }
+        extras.removeIf(e->e.gone && !e.actor.leaves());
+        for (var mate:crew) {
+            if (mate.name().equals(guest) || extras.size()==rest.length) continue;
+            boolean known=false;
+            for (var e:extras) known|=!e.gone && e.name.equals(mate.name());
+            if (known) continue;
+            var e=new Extra(mate.name());
+            e.mate=mate;
+            e.since=now;
+            extras.add(e);
+        }
+        people=guest.isEmpty()?1:2;
+        for (var e:extras) if (!e.gone) people++;
+        boolean many=people>2;
+        for (var e:extras) {
+            e.word=atlas.text(e.name,SEMIBOLD,many?25:31,many?room==1?145:180:room==2?250:380);
+            var friend=friends.find(e.name);
+            boolean plays=!e.gone && friend!=null && friend.friend() && friend.plays();
+            e.state=atlas.text(plays?about(friend):e.mate.status(),plays?MEDIUM:REGULAR,many?19:22,plays?extras.size()>3?126:many?200:300:many?150:360);
+            e.color=statusRgb(e.mate.status());
+            e.play=null;
+        }
+    }
+    private String beside() {
+        for (var e:extras) if (!e.gone) return e.name;
+        return "";
+    }
+    /** The place of one of them in blocks: in the middle first, then to both sides, each row a little further away. */
+    private static double slot(int people,int i) {
+        int side=i%2==0?-1:1;
+        if (people%2==1) return i==0?0:side*((i+1)/2==1?1.65:3.2);
+        return side*(i/2==0?.8555:i/2==1?2.45:3.95);
+    }
+    private static double depth(int people,int i) {
+        int row=people%2==1?(i+1)/2:i/2;
+        return row==0?0:row==1?people>4?-.75:-.6:-1.6;
+    }
+    /** How far the camera goes back, beside nothing, a narrow card and a wide one. */
+    private static final double[][] BACK={{0,0,1.2,2.4,3.1,3.9},{0,0,1.4,2.6,4.2,6},{0,0,3,4.2,6,6.8}};
     /** What is open beside the players: 0 nothing, 1 a narrow card, 2 a wide one. */
     private int room;
 
@@ -953,11 +1072,19 @@ final class FriendsPage {
         if (pair) disc(c,"back",Look.BOWL,MenuIcon.BACK,x+66,y+68,29,false);
         int online=friends.online();
         label(c,"Lobby",x+(pair?116:40),y+54,37,SEMIBOLD,WHITE,0);
-        label(c,pair?"You and "+other.name():out?"Meet your friends here":!friends.known()?"Connecting":online==0?"Nobody else is online":online==1?"1 friend online":online+" friends online",
+        String together=pair && friends.lobby.full()?"This lobby is full":people>2?people+" players together":null;
+        label(c,together!=null?together:pair?"You and "+other.name():!out && people==2?"You and "+beside():out?"Meet your friends here":!friends.known()?"Connecting":online==0?"Nobody else is online":online==1?"1 friend online":online+" friends online",
                 x+(pair?117:41),y+95,23,REGULAR,SNOW,420);
+        if (!out) for (var e:extras) {
+            var friend=e.gone?null:friends.find(e.name);
+            if (friend!=null && friend.friend() && friend.plays()) e.play=button(c,"peek:"+e.name,Look.NONE,0,0,0,0);
+        }
         if (!out && page!=Friends.Page.CHAT) {
             var open=page==Friends.Page.ADD || page==Friends.Page.PERSON?Friends.Panel.LIST:page==Friends.Page.PROFILE?Friends.Panel.ME:friends.panel();
-            double right=END;
+            // A guest sees the background of the host and has nothing to choose.
+            boolean chooses=friends.lobby.chooses();
+            if (chooses) disc(c,"panel:SCENE",Look.BOWL,MenuIcon.GEAR,END-29,y+68,29,open==Friends.Panel.SCENE);
+            double right=chooses?END-70:END;
             for (int i=PANELS.length-1;i>=0;i--) {
                 double w=FriendsAtlas.width(PANEL_NAMES[i],SEMIBOLD,23)+82;
                 right-=w;
@@ -970,17 +1097,18 @@ final class FriendsPage {
             }
         }
         String name=friends.name().isEmpty()?Minecraft.getInstance().getUser().getName():friends.name();
-        boolean narrow=pair && page==Friends.Page.LOBBY && friends.panel()!=Friends.Panel.NONE && friends.panel()!=Friends.Panel.LIST && friends.panel()!=Friends.Panel.ME;
-        myName=atlas.text(name,SEMIBOLD,31,narrow?250:380);
-        myState=atlas.text(pair || out?"You":friends.note().isBlank()?friends.status():friends.note(),REGULAR,22,narrow?230:360);
+        boolean narrow=pair && page==Friends.Page.LOBBY && friends.panel()!=Friends.Panel.NONE && friends.panel()!=Friends.Panel.LIST && friends.panel()!=Friends.Panel.ME && friends.panel()!=Friends.Panel.SCENE;
+        boolean many=people>2;
+        narrow|=people==2 && !pair && room==2;
+        int size=many?25:31,limit=many?room==1?145:180:narrow?250:380,small=many?19:22,line=many?150:narrow?230:360;
+        myName=atlas.text(name,SEMIBOLD,size,limit);
+        myState=atlas.text(pair || people>1 || out?"You":friends.note().isBlank()?friends.status():friends.note(),REGULAR,small,line);
         if (!pair) {
-            if (!guest.isEmpty()) mate.leave();
-            guest="";
             return;
         }
         String his=other.name();
-        if (!guest.equals(his)) {
-            guest=his;
+        if (!his.equals(hosted)) {
+            hosted=his;
             mate=new LobbyStage.Actor(1);
             mateGreeted=false;
             paired=now;
@@ -988,9 +1116,9 @@ final class FriendsPage {
             present=other.online()?1:0;
         }
         var place=friends.lobby.place();
-        mateName=atlas.text(his,SEMIBOLD,31,narrow?250:380);
-        mateState=atlas.text(other.online() && place!=null && !place.player().isEmpty() && !place.player().equals(his)?other.status()+"  ·  "+place.player():other.status(),
-                REGULAR,22,narrow?230:360);
+        mateName=atlas.text(his,SEMIBOLD,size,limit);
+        mateState=atlas.text(!many && other.online() && place!=null && !place.player().isEmpty() && !place.player().equals(his)?other.status()+"  ·  "+place.player():other.status(),
+                REGULAR,small,line);
         mateHere=other.online();
         mateColor=statusRgb(other.status());
     }
@@ -1051,7 +1179,7 @@ final class FriendsPage {
     private void deck(Contact other) {
         var lobby=friends.lobby;
         var place=lobby.place();
-        var state=lobby.state();
+        var state=lobby.state(other.name());
         var game=Minecraft.getInstance();
         String kind=place==null?"":place.kind(),name=other.name();
         boolean world=kind.equals("world"),server=kind.equals("server");
@@ -1070,8 +1198,9 @@ final class FriendsPage {
         label(c,title,dx+225,dy+106,(int)Math.clamp(46*620/Math.max(1,width(title,SEMIBOLD,46)),34,46),SEMIBOLD,WHITE,640);
         if (other.online() && place!=null && !place.version().isEmpty()) {
             String count=world && place.most()>0?place.count()+" of "+place.most()+" players  ·  ":server && place.count()>0?place.count()==1?"1 player  ·  ":place.count()+" players  ·  ":"";
-            label(c,count+"Minecraft "+place.version(),dx+226,dy+165,24,REGULAR,SNOW,640);
-        }
+            float wide=label(c,count+"Minecraft "+place.version(),dx+226,dy+165,24,REGULAR,SNOW,470);
+            if (server && !place.address().isEmpty()) copy(c,place.address(),Look.BOWL,dx+226+wide+22,dy+143,156,46,21);
+        } else if (other.online() && missing && !other.server().isEmpty()) copy(c,other.server(),Look.BOWL,dx+226,dy+143,156,46,21);
 
         String obstacle=lobby.obstacle(game),first=name.length()>16?"your friend":name;
         waits=state==Lobby.State.WAITING || state==Lobby.State.OPENING;
@@ -1096,6 +1225,70 @@ final class FriendsPage {
         c.labels.add(new Label(line,from+(waits?40:0),dy+176,state==Lobby.State.DECLINED || state==Lobby.State.FAILED?FIXED|0xff8f92:SNOW));
     }
 
+    private void copy(Card c,String address,Look look,double x,double y,double w,double h,int size) {
+        boolean done=friends.copied();
+        fill(c,button(c,"ip:"+address,look,x,y,w,h),done?MenuIcon.CHECK:MenuIcon.COPY,done?"Copied":"Copy IP",size);
+    }
+
+    // ---- The window beside the cursor: what another friend in the lobby plays ----
+    private static final int PEEK_W=476,PEEK_H=248,PEEK_ICON=96;
+    private double peekX,peekY,peekWaitX;
+    private boolean peekWaits;
+    private Tile peekIcon;
+    private String peekClosed="";
+    private void peek() {
+        var lobby=friends.lobby;
+        var other=friends.find(lobby.peeked());
+        if (other==null || !other.friend()) return;
+        var place=lobby.peek();
+        var game=Minecraft.getInstance();
+        String name=other.name(),kind=place!=null?place.kind():!other.server().isEmpty()?"server":other.world()?"world":"";
+        boolean server=kind.equals("server"),world=kind.equals("world");
+        String address=!server?"":place!=null?place.address():other.server(),known=place!=null?place.title():server?other.server():other.title()==null?"":other.title();
+        // Above the cursor, because the names stand low.
+        int x=(int)Math.clamp(peekX-70,LOBBY_AT.x()+24,LOBBY_AT.x()+LOBBY_AT.w()-24-PEEK_W),y=(int)Math.clamp(peekY-PEEK_H-64,LOBBY_AT.y()+110,LOBBY_AT.y()+LOBBY_AT.h()-24-PEEK_H);
+        var c=card(Part.PEEK,new Place(x,y,PEEK_W,PEEK_H),name);
+        peekIcon=place==null || place.icon().isEmpty()?null:atlas.picture(FriendsAtlas.WORLD,place.icon(),PEEK_ICON);
+        if (peekIcon==null) mark(c,world?MenuIcon.WORLD:server?MenuIcon.GLOBE:kind.equals("private")?MenuIcon.LOCK:MenuIcon.HOME,x+22+PEEK_ICON*.5,y+22+PEEK_ICON*.5,44,WHITE,new Place(x+22,y+22,PEEK_ICON,PEEK_ICON));
+        int left=x+22+PEEK_ICON+20,room=PEEK_W-22-PEEK_ICON-20-22;
+        label(c,name+(world || server?" plays here":""),left,y+37,20,MEDIUM,SNOW,room);
+        label(c,!known.isEmpty()?known:world?"Own world":server?"A server":kind.equals("private")?"Private game":kind.equals("menu")?"In the menu":"Looking around",left-1,y+69,28,SEMIBOLD,WHITE,room);
+        String count=place==null?"":world && place.most()>0?place.count()+" of "+place.most()+" players":server && place.count()>0?place.count()==1?"1 player":place.count()+" players":"";
+        String version=place==null || place.version().isEmpty()?"":"Minecraft "+place.version();
+        label(c,count.isEmpty()?version.isEmpty()?other.status():version:version.isEmpty()?count:count+"  ·  "+version,left,y+101,20,REGULAR,SNOW,room);
+
+        var state=lobby.state(name);
+        String obstacle=place==null && server?null:lobby.obstacle(game,name,place);
+        boolean asks=state==Lobby.State.WAITING;
+        peekWaits=asks || state==Lobby.State.OPENING;
+        double w=address.isEmpty()?PEEK_W-44:PEEK_W-44-160-12;
+        var b=button(c,"go:"+name,asks?Look.BOWL:Look.GLASS,x+22,y+136,w,62);
+        b.off=state==Lobby.State.OPENING || !asks && obstacle!=null;
+        fill(c,b,asks?MenuIcon.CROSS:MenuIcon.SIGN_IN,asks?"Cancel":state==Lobby.State.OPENING?"Connecting":"Connect",24);
+        if (!address.isEmpty()) copy(c,address,Look.BOWL,x+PEEK_W-22-160,y+136,160,62,22);
+        String who=name.length()>16?"Your friend":name,say=switch(state) {
+            case WAITING -> "Waiting for an answer";
+            case OPENING -> "Approved, on the way";
+            case DECLINED -> who+" declined";
+            case FAILED -> lobby.problem();
+            default -> obstacle!=null?obstacle:server?"You go there at once":who+" has to approve";
+        };
+        if (say.isEmpty()) return;
+        var line=atlas.text(say,MEDIUM,19,PEEK_W-80);
+        double from=x+(PEEK_W-line.wide-(peekWaits?32:0))*.5;
+        peekWaitX=from+10;
+        c.labels.add(new Label(line,from+(peekWaits?32:0),y+222,state==Lobby.State.DECLINED || state==Lobby.State.FAILED?FIXED|0xff8f92:SNOW));
+    }
+    private void drawPeek(Card c) {
+        double x=c.at.x(),y=c.at.y();
+        box(0,.20,x-3,y+4,PEEK_W+6,PEEK_H+4,29);
+        box(0x1c1a22,.97,x,y,PEEK_W,PEEK_H,26);
+        frame(mix(0x3a3742,accent,.35),1,x,y,PEEK_W,PEEK_H,26);
+        box(0x2b2832,1,x+22,y+22,PEEK_ICON,PEEK_ICON,20);
+        if (peekIcon!=null) picture(peekIcon,x+22+PEEK_ICON*.5,y+22+PEEK_ICON*.5,PEEK_ICON,0,1);
+        if (peekWaits) put(SPINNER,0,9,0,0,accent,1,peekWaitX-14,y+208,28,28,-14,-14,14,14);
+    }
+
     /** What the players do in this frame. */
     private void play(double dt,boolean here) {
         var lobby=friends.lobby;
@@ -1103,12 +1296,14 @@ final class FriendsPage {
         boolean pair=!guest.isEmpty(),ready=LobbyStage.shown()>.55;
         opened=follow(opened,ready?1:0,dt,2.4);
         me.skin=Lobby.mine(Minecraft.getInstance());
+        me.worn=Outfit.own();
         if (age>.35 && ready) me.arrive();
         if (!greeted && me.here() && age>1.9) {
             greeted=true;
             me.wave();
         }
         if (pair) {
+            mate.worn=lobby.friendLook();
             double since=(now-paired)*1e-9;
             var skin=lobby.friendSkin();
             mate.skin=skin!=null?skin:net.minecraft.client.resources.DefaultPlayerSkin.get(net.minecraft.core.UUIDUtil.createOfflinePlayerUUID(guest));
@@ -1119,37 +1314,109 @@ final class FriendsPage {
                 me.wave();
             }
             present=near(present,mateHere?1:0,dt,4,.004);
+            mate.real=present;
         }
         second=near(second,pair?1:0,dt,5,.004);
-        var state=lobby.state();
+        var state=lobby.state(guest);
         link=near(link,!pair?0:state==Lobby.State.OPENING?1:state==Lobby.State.WAITING?.62:0,dt,3.5,.004);
 
         // They always stand in the free place beside what is open.
-        double glide=room==2?pair?-503:-521:room==1?-215:0,apart=room==2?138:231,to=.31*glide;
+        boolean company=people>1,many=people>2;
+        double glide=room==2?company?-503:-521:room==1?-215:0,to=(many?.6:.31)*glide,far=BACK[room][people-1];
+        // The camera takes its time.
+        for (int i=0;i<2;i++) {
+            backSpeed+=(6.8*(far-back)-5.2*backSpeed)*dt*.5;
+            back+=backSpeed*dt*.5;
+        }
+        wide=near(wide,many?1:0,dt,2.2,.002);
+        named=near(named,many && room==2?0:1,dt,9,.004);
+        // The middle of the players, seen from where the camera is going to be.
+        double middle=to+(glide-to)*(LobbyScene.AWAY+far)/LobbyScene.AWAY,
+                spread=LobbyScene.BLOCK*(room==2?many?people==3?.72:people==6?.55:.62:.598:room==1 && people==6?.86:1);
         for (int i=0;i<2;i++) {
             panSpeed+=(46*(to-pan)-13.6*panSpeed)*dt*.5;
             pan+=panSpeed*dt*.5;
         }
-        me.go(pair?glide-apart:glide,dt);
-        if (mate.here()) {
-            if (pair) mate.go(glide+apart,dt);
-        } else if (pair) mate.x=glide+apart;
+        me.go(middle+(company?slot(people,0)*spread:0),company?depth(people,0):0,dt);
+        if (pair) {
+            double at=middle+slot(people,1)*spread,deep=depth(people,1);
+            if (mate.here()) mate.go(at,deep,dt);
+            else mate.set(at,deep);
+        }
+        int turn=pair?2:1;
+        for (int i=0;i<extras.size();i++) {
+            var e=extras.get(i);
+            var actor=e.actor;
+            if (!e.gone) {
+                double at=middle+slot(people,turn)*spread,deep=depth(people,turn);
+                actor.side(turn%2==0?-1:1);
+                turn++;
+                if (actor.here()) actor.go(at,deep,dt);
+                else actor.set(at,deep);
+                actor.worn=friends.alerts[Friends.COSMETICS]?e.mate.look():Outfit.NOTHING;
+                double since=(now-e.since)*1e-9;
+                // The camera makes room first.
+                if (ready && since>.55+.16*i) actor.arrive();
+                if (!e.greeted && actor.here() && since>2.1+.16*i) {
+                    e.greeted=true;
+                    actor.wave();
+                    if (turn==people) me.wave();
+                }
+            }
+            actor.skin=e.mate.skin().get();
+            e.shown=near(e.shown,!e.gone && actor.here()?1:0,dt,7,.004);
+            if (e.play!=null) {
+                // It goes with the player, and rests while the name cannot be read.
+                boolean open=e.state!=null && named*e.shown>.6;
+                e.play.h=open?38:0;
+                e.play.w=open?e.state.wide+46:0;
+                e.play.x=LOBBY_AT.x()+MID+LobbyStage.screen(actor,pan,back)-e.play.w*.5;
+                e.play.y=LOBBY_AT.y()+NAMES+(many?34:41)-19;
+            }
+        }
+        extras.removeIf(e->e.gone && e.actor.away());
+        for (int i=0;i<rest.length;i++) rest[i]=i<extras.size()?extras.get(i).actor:null;
         double x=px-LOBBY_AT.x(),y=py-LOBBY_AT.y();
         boolean aim=here && over==null && y>240 && y<FEET+20 && (room==0 || free(px,py));
-        me.advance(dt,x,y,here,aim && Math.abs(x-MID-me.x)<115,waits,second,room>0);
-        mate.advance(dt,x,y,here,aim && Math.abs(x-MID-mate.x)<115,waits,1,false);
+        friendly=near(friendly,company?1:0,dt,5,.004);
+        meet(me,dt,x,y,here,aim,friendly,room>0 && !company);
+        meet(mate,dt,x,y,here,aim,1,false);
+        for (var actor:rest) if (actor!=null) meet(actor,dt,x,y,here,aim,1,false);
+    }
+    private double friendly;
+    private void meet(LobbyStage.Actor actor,double dt,double x,double y,boolean here,boolean aim,double pair,boolean aside) {
+        double at=LobbyStage.screen(actor,pan,back);
+        actor.advance(dt,x,y,at,here,aim && Math.abs(x-MID-at)<115*LobbyStage.size(actor,back),waits,pair,aside);
     }
     private void drawNames() {
-        double left=LOBBY_AT.x()+MID+me.x,y=LOBBY_AT.y()+NAMES,step=Math.clamp(1-Math.abs(me.speed)/900,.35,1.);
+        boolean many=people>2;
+        double left=LOBBY_AT.x()+MID+LobbyStage.screen(me,pan,back),y=LOBBY_AT.y()+NAMES,step=named*Math.clamp(1-Math.abs(me.speed)/900,.35,1.),low=many?31:37;
         centered(myName,left,y,0xf6f3fa,step);
-        boolean state=guest.isEmpty() && !friends.name().isEmpty();
-        centered(myState,left+(state?13:0),y+37,0xb7b0bd,step);
-        if (state) dot(left-myState.wide*.5-7,y+37,statusRgb(friends.status()),!friends.status().equals("Invisible"),step,0);
+        boolean state=people==1 && !friends.name().isEmpty();
+        centered(myState,left+(state?13:0),y+low,0xb7b0bd,step);
+        if (state) dot(left-myState.wide*.5-7,y+low,statusRgb(friends.status()),!friends.status().equals("Invisible"),step,0);
+        for (int i=0;i<extras.size();i++) {
+            var e=extras.get(i);
+            double at=LOBBY_AT.x()+MID+LobbyStage.screen(e.actor,pan,back),alpha=named*e.shown*Math.clamp(1-Math.abs(e.actor.speed)/900,.35,1.);
+            if (alpha<=0 || e.word==null) continue;
+            centered(e.word,at,y,0xf6f3fa,alpha);
+            if (e.play!=null) {
+                double w=e.state.wide+46,cy=y+low+3,open=friends.lobby.peeked().equals(e.name)?1:e.play.hover;
+                box(0x17151e,.70*alpha,at-w*.5,cy-18,w,36,18);
+                box(mix(accent,0xffffff,.2),(.17+.13*open-.05*e.play.press)*alpha,at-w*.5,cy-18,w,36,18);
+                frame(mix(accent,0xffffff,.25),(.45+.4*open)*alpha,at-w*.5,cy-18,w,36,18);
+                centered(e.state,at+11,cy,0xf6f3fa,alpha);
+                dot(at-e.state.wide*.5-7,cy,e.color,true,alpha,7+3*i);
+                continue;
+            }
+            centered(e.state,at+13,y+low,0xb7b0bd,alpha);
+            dot(at-e.state.wide*.5-7,y+low,e.color,true,alpha,7+3*i);
+        }
         if (second<=0 || mateName==null) return;
-        double right=LOBBY_AT.x()+MID+mate.x,alpha=second*Math.clamp(1-Math.abs(mate.speed)/900,.35,1.);
+        double right=LOBBY_AT.x()+MID+LobbyStage.screen(mate,pan,back),alpha=named*second*Math.clamp(1-Math.abs(mate.speed)/900,.35,1.);
         centered(mateName,right,y,0xf6f3fa,alpha);
-        centered(mateState,right+13,y+37,0xb7b0bd,alpha);
-        dot(right-mateState.wide*.5-7,y+37,mateColor,mateHere,alpha,3);
+        centered(mateState,right+13,y+low,0xb7b0bd,alpha);
+        dot(right-mateState.wide*.5-7,y+low,mateColor,mateHere,alpha,3);
     }
     private void drawDeck() {
         if (!boxed) return;
@@ -1263,9 +1530,11 @@ final class FriendsPage {
         var own=atlas.setup();
         if (cards[Part.ME.ordinal()]!=null) own=HomeStage.submit(figure,own,style,unit);
         boolean both=own.texure1()!=null;
-        LobbyStage.submit(me,mate,style,unit,lookX,lookY,link,present,second,opened,pan);
+        LobbyStage.submit(me,mate,rest,style,unit,lookX,lookY,link,second,opened,pan,back,wide);
         return LobbyStage.setup(new TextureSetup(own.texure0(),both?own.texure1():own.texure0(),null,own.sampler0(),both?own.sampler1():own.sampler0(),null));
     }
+    /** The card of a lobby is at the lower edge. */
+    boolean deck() { return shows(Part.DECK); }
     private boolean shows(Part part) {
         var c=cards[part.ordinal()];
         return c!=null && c.gone==0;
@@ -1303,8 +1572,10 @@ final class FriendsPage {
     }
     private Button at(double x,double y) {
         if (start==0) return null;
+        var top_=cards[Part.PEEK.ordinal()];
+        boolean above=shows(Part.PEEK) && top_.at.has(x,y);
         for (var c:cards) {
-            if (c==null || c.gone!=0) continue;
+            if (c==null || c.gone!=0 || above && c!=top_) continue;
             var area=c.part==Part.LIST?list:talk;
             for (int i=c.buttons.size()-1;i>=0;i--) {
                 var b=c.buttons.get(i);
@@ -1342,6 +1613,14 @@ final class FriendsPage {
         return area!=null;
     }
     void press(double x,double y,boolean twice) {
+        peekClosed="";
+        var window=cards[Part.PEEK.ordinal()];
+        boolean peeks=shows(Part.PEEK);
+        if (peeks && !window.at.has(x,y)) {
+            // A click beside the window closes only the window.
+            peekClosed="peek:"+friends.lobby.peeked();
+            friends.lobby.peek("");
+        }
         for (var area:new Area[]{list,talk}) if (overBar(area,x,y)) {
             boolean on=y>=area.barY() && y<area.barY()+area.barH();
             area.grab=on?y-area.barY():area.barH()*.5;
@@ -1360,7 +1639,7 @@ final class FriendsPage {
         }
         pressedHead=headAt(x,y);
         pressed=pressedHead==null?at(x,y):null;
-        beside=pressed==null && pressedHead==null && free(x,y);
+        beside=!peeks && pressed==null && pressedHead==null && free(x,y);
         // The line for a message stays open while one clicks around in the conversation.
         if (pressed==null && pressedHead==null && friends.page()!=Friends.Page.CHAT) friends.blur();
     }
@@ -1381,7 +1660,13 @@ final class FriendsPage {
         pressedHead=null;
         if (h!=null) {
             if (h==headAt(x,y)) run("open:"+h.name,game,null);
-        } else if (b!=null && !b.off && b==at(x,y)) run(b.command,game,b);
+        } else if (b!=null && !b.off && b==at(x,y) && !b.command.equals(peekClosed)) {
+            if (b.command.startsWith("peek:")) {
+                peekX=x;
+                peekY=y;
+            }
+            run(b.command,game,b);
+        }
         else if (beside && free(x,y)) close(game);
         beside=false;
     }
@@ -1408,7 +1693,7 @@ final class FriendsPage {
         }
         if (!friends.click(command,game)) return;
         if (command.startsWith("alert:")) UiSounds.play(friends.alerts[command.charAt(6)-'0']?UiSounds.Kind.TOGGLE_ON:UiSounds.Kind.TOGGLE_OFF);
-        else if (command.startsWith("open:") || command.startsWith("panel:") || command.startsWith("tab:") || command.startsWith("lobby:") || command.equals("back") || command.equals("add") || command.equals("profile"))
+        else if (command.startsWith("open:") || command.startsWith("panel:") || command.startsWith("tab:") || command.startsWith("lobby:") || command.startsWith("peek:") || command.equals("back") || command.equals("add") || command.equals("profile"))
             UiSounds.play(UiSounds.Kind.TAB);
         else UiSounds.play(UiSounds.Kind.CLICK);
         if (b!=null && b.look==Look.DISC && command.startsWith("status:")) {
@@ -1427,10 +1712,28 @@ final class FriendsPage {
     private Area inside;
     private double clipTop,clipBottom;
 
+    /** At least one pixel, also in a small window. */
+    private static final int ROOM=5;
     private void put(int kind,double hover,double extra,double a,double b,int rgb,double alpha,double x,double y,double w,double h,
                      double u0,double v0,double u1,double v1) {
         int solid=(int)Math.round(255*Math.clamp(alpha*opacity,0.,1.));
         if (solid==0 || w<=0 || h<=0) return;
+        if (kind==LOBBY || kind>=HERO && kind<=FRIEND) {
+            // Room around the shape. Without it the soft outer half of its edge would be cut off.
+            double du=(u1-u0)/w*ROOM,dv=(v1-v0)/h*ROOM;
+            x-=ROOM;
+            w+=2*ROOM;
+            h+=ROOM;
+            u0-=du;
+            u1+=du;
+            v1+=dv;
+            // The page itself has no edge above.
+            if (kind!=LOBBY) {
+                y-=ROOM;
+                h+=ROOM;
+                v0-=dv;
+            }
+        }
         float top=(float)(shiftY+y*zoom),bottom=(float)(shiftY+(y+h)*zoom);
         if (inside!=null && (bottom<=clipTop || top>=clipBottom)) return;
         if (count*CODES==codes.length) {
@@ -1530,8 +1833,17 @@ final class FriendsPage {
         shiftX=shiftY=0;
         zoom=1;
         opacity=alpha*fade((now-start)/240e6);
-        put(LOBBY,0,Math.round(63*LobbyStage.shown())+64*Math.round(63*me.flash())+4096*Math.round(63*mate.flash()),me.x,guest.isEmpty() && mate.flash()<=0?4000:mate.x,accent,1,
+        // Up to two come in the light of the picture itself, and more of them each in a column of their own.
+        boolean crowd=!extras.isEmpty() || back>.02;
+        var beside=guest.isEmpty() && !extras.isEmpty()?extras.getFirst().actor:mate;
+        put(LOBBY,wide*named,Math.round(63*LobbyStage.shown())+64*(crowd?0:Math.round(63*me.flash()))+4096*(crowd?0:Math.round(63*mate.flash())),
+                LobbyStage.screen(me,pan,back),guest.isEmpty() && extras.isEmpty() && mate.flash()<=0?4000:LobbyStage.screen(beside,pan,back),accent,1,
                 Studio.X,Studio.Y,Studio.W,Studio.H,0,0,Studio.W,Studio.H);
+        if (crowd) {
+            beam(me);
+            beam(mate);
+            for (var actor:rest) if (actor!=null) beam(actor);
+        }
         for (int pass=0;pass<2;pass++) for (int i=0;i<cards.length;i++) {
             var c=cards[i];
             if (c==null || c.gone!=0!=(pass==0)) continue;
@@ -1543,6 +1855,12 @@ final class FriendsPage {
         return new Layer(pictures,matrix,new ScreenRectangle(Studio.X,Studio.Y,Studio.W,Studio.H).transformMaxBounds(matrix),
                 Arrays.copyOf(numbers_,count*SIZE),Arrays.copyOf(codes,count*CODES),phase,(float)circle);
     }
+    private void beam(LobbyStage.Actor actor) {
+        double flash=actor.flash();
+        if (flash<.01) return;
+        double s=LobbyStage.size(actor,back),x=LOBBY_AT.x()+MID+LobbyStage.screen(actor,pan,back),y=LOBBY_AT.y()+FEET-LobbyStage.rise(actor,back);
+        put(BEAM,flash,0,0,0,accent,1,x-300*s,y-740*s,600*s,770*s,-300,-740,300,30);
+    }
     /** Hands the icons of the cards that were just drawn to the stage. */
     void icons(IconStage stage) {
         for (var job:jobs) stage.add(job.set.clock,job.set.get(),job.left,job.top,job.w,job.h,job.x,job.y,job.scale,job.opacity);
@@ -1553,9 +1871,15 @@ final class FriendsPage {
         double ms=(now-c.since)*1e-6,come=glide(ms/440),gone=c.gone==0?0:Math.min(1,(now-c.gone)/(double)LEAVE),alpha=fade(ms/230)*(1-fade(gone));
         if (alpha<=0) return;
         // What belongs to a button glides in from the right side, the lower card comes from below.
-        shiftX=c.part==Part.LOBBY || c.part==Part.DECK?0:110*(1-come)+70*gone*gone;
+        shiftX=c.part==Part.LOBBY || c.part==Part.DECK || c.part==Part.PEEK?0:110*(1-come)+70*gone*gone;
         shiftY=c.part==Part.DECK?64*(1-come)+30*gone*gone:0;
         zoom=1;
+        if (c.part==Part.PEEK) {
+            // It grows out of the place of the click.
+            zoom=.90+.10*come-.05*fade(gone);
+            shiftX=peekX*(1-zoom);
+            shiftY=peekY*(1-zoom);
+        }
         opacity=alpha*whole;
         double cx=cursorX-p.x(),cy=cursorY-p.y();
         switch(c.part) {
@@ -1564,7 +1888,7 @@ final class FriendsPage {
                 put(HERO,0,Math.round(c.height)+Math.round(talk*63)/64.,-18*lookX,-11*lookY,accent,1,p.x(),p.y(),p.w(),c.height,0,0,p.w(),Math.round(c.height));
                 return;
             }
-            case CIRCLE,BANNER,LOBBY,DECK -> {}
+            case CIRCLE,BANNER,LOBBY,DECK,PEEK -> {}
             case ME -> put(ME,c.hover,figure.size(),cx,cy,accent,1,p.x(),p.y(),p.w(),p.h(),0,0,p.w(),p.h());
             default -> put(CARD,c.hover,pack(p.w(),p.h()),cx,cy,accent,1,p.x(),p.y(),p.w(),p.h(),0,0,p.w(),p.h());
         }
@@ -1591,6 +1915,7 @@ final class FriendsPage {
             case FORM -> drawForm(c);
             case LOBBY -> drawNames();
             case DECK -> drawDeck();
+            case PEEK -> drawPeek(c);
             default -> {}
         }
         for (var l:c.labels) words(l.tile,l.x,l.cy,rgb(l.role),1);
@@ -1605,7 +1930,7 @@ final class FriendsPage {
             for (var b:c.buttons) if (hot==null || b.hover>hot.hover) hot=b;
             double show=Math.clamp(2*hot.hover-1,0.,1.),rest=Math.clamp(1-2*hot.hover,0.,1.);
             var hint=hints[hot.command.charAt(6)-'0'];
-            words(hints[4],p.x()+p.w()-28-hints[4].wide,p.y()+45,rgb(MUTED),rest);
+            words(hints[5],p.x()+p.w()-28-hints[5].wide,p.y()+45,rgb(MUTED),rest);
             if (show>0) words(hint,p.x()+p.w()-28-hint.wide,p.y()+45,rgb(SECOND),show);
             else atlas.touch(hint);
         }
@@ -1707,7 +2032,7 @@ final class FriendsPage {
             case SWITCH -> {
                 var t=b.toggle;
                 put(SWITCH,b.hover,Math.round(63*Math.clamp(t.color(),0.,1.))+64*Math.round(255*Math.clamp((t.position()+.1)/1.2,0.,1.))
-                        +16384*Math.round(63*t.pulse()),0,0,accent,1,b.x,b.y,b.w,b.h,0,0,TILE_W,TILE_H);
+                        +16384*Math.round(63*t.pulse()),0,0,accent,1,b.x,b.y,b.w,b.h,0,0,ALERT_W,TILE_H);
             }
             default -> {}
         }
@@ -1822,9 +2147,9 @@ final class FriendsPage {
                 r.face=atlas.picture(FACE,r.name,48);
             }
             if (r.name_==null) {
-                r.name_=atlas.text(r.name,SEMIBOLD,24,r.contact.friend()?r.pinned?270:300:222);
+                r.name_=atlas.text(r.name,SEMIBOLD,24,r.contact.friend()?r.contact.online()?r.pinned?212:240:r.pinned?270:300:222);
             }
-            if (r.detail_==null) r.detail_=atlas.text(r.detail,REGULAR,20,r.contact.friend()?r.unread>0?250:300:r.contact.kind().equals("requests")?236:290);
+            if (r.detail_==null) r.detail_=atlas.text(r.detail,REGULAR,20,r.contact.friend()?r.contact.online()?r.unread>0?196:246:r.unread>0?250:300:r.contact.kind().equals("requests")?236:290);
             if (r.unread>0 && r.badge==null) r.badge=atlas.text(r.unread>99?"99+":""+r.unread,SEMIBOLD,19,0);
             // It was laid out at its new place and glides there.
             shiftY=base+(r.y-r.to)*zoom;
@@ -1843,10 +2168,10 @@ final class FriendsPage {
             words(r.detail_,x+93,y+51,rgb(r.unread>0?INK:SECOND),1);
             if (r.badge!=null && r.unread>0) {
                 double w=Math.max(34,r.badge.wide+20);
-                box(accent,.22,x+448-w,y+37,w,30,12);
-                centered(r.badge,x+448-w*.5,y+52,rgb(INK),1);
+                box(accent,.22,x+r.news-w,y+37,w,30,12);
+                centered(r.badge,x+r.news-w*.5,y+52,rgb(INK),1);
             }
-            if (b.icon) icons(c.rows,x+370,y+6,34,30,1);
+            if (b.icon) icons(c.rows,x+r.star-15,y+7,30,32,1);
         }
         shiftY=base;
         opacity=saved;

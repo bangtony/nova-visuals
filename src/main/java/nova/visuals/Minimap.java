@@ -191,9 +191,11 @@ public final class Minimap {
         g.nextStratum();
         TrackerGlass.minimap(pose,alpha);
         g.nextStratum();
+        // Two steps of room on each side, so that the soft edge is not cut off.
+        float room=2f/(W-2*INSET);
         mc.gameRenderer.gameRenderState().guiRenderState.addGuiElement(
                 new BlitRenderState(TrackerPipelines.minimap,map.texture,new Matrix3x2f(pose),
-                        INSET,INSET,W-INSET,W-INSET,0,1,1,0,tint,null));
+                        INSET-2,INSET-2,W-INSET+2,W-INSET+2,-room,1+room,1+room,-room,tint,null));
         g.nextStratum();
         map.labels.draw(g,map.terrain,map.texture,delta,tint);
         pose.popMatrix();

@@ -118,5 +118,7 @@ vec4 disc() {
     float edge=cut(d);
     // A wave leaves the button when it is switched on.
     float circle_=pulse*pulse*.8*cut(abs(far-31.-(1.-pulse)*15.)-1.4);
-    return vec4(mix(A,c,edge),max(edge,circle_)*ink.a);
+    // Only the wave is in the accent. The edge of a resting button must not take anything of it.
+    float seen=max(edge,circle_);
+    return vec4(mix(A,c,edge/max(seen,1e-4)),seen*ink.a);
 }

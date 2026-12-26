@@ -370,10 +370,24 @@ final class HomePage {
     private void move(Place p,double scale,double down,double alpha) {
         at((p.x+p.w*.5)*(1-scale),(p.y+p.h*.5)*(1-scale)+down,scale,alpha);
     }
+    /** At least one pixel, also in a small window. */
+    private static final int ROOM=5;
     private void put(int kind,double hover,double extra,double a,double b,int rgb,double alpha,double x,double y,double w,double h,
                      double u0,double v0,double u1,double v1) {
         int solid=(int)Math.round(255*Math.clamp(alpha*opacity,0.,1.));
         if (solid==0) return;
+        if (kind>0 && kind<GRAPH || kind==SWITCH || kind==PIP || kind==LINE) {
+            // Room around the shape. Without it the soft outer half of its edge would be cut off.
+            double du=(u1-u0)/w*ROOM,dv=(v1-v0)/h*ROOM;
+            x-=ROOM;
+            y-=ROOM;
+            w+=2*ROOM;
+            h+=2*ROOM;
+            u0-=du;
+            u1+=du;
+            v0-=dv;
+            v1+=dv;
+        }
         if (count*CODES==codes.length) {
             numbers=Arrays.copyOf(numbers,2*numbers.length);
             codes=Arrays.copyOf(codes,2*codes.length);

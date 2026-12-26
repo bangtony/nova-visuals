@@ -78,6 +78,7 @@ public final class MenuTextures implements AutoCloseable {
             MapLabels.warmUp();
             ShatterRenderer.warmUp();
             PearlRenderer.warmUp();
+            Cloth.warmUp();
             // The first search does not have to load the code of its drawings in the middle of a frame.
             var search=new MenuSearch();
             search.insert("a",0);

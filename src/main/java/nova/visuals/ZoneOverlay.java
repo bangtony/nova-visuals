@@ -97,6 +97,15 @@ final class ZoneOverlay {
             vertex(x1,y,z1,color,w,h,w,h,packed);
             vertex(x1,y,z0,color,w,0,w,h,packed);
         }
+        /** A tile whose four bytes mean something else to the shader of its feature. */
+        void tile(float x0,float y,float z0,float x1,float z1,int meaning) {
+            room();
+            float w=x1-x0,h=z1-z0;
+            vertex(x0,y,z0,meaning,0,0,w,h,0);
+            vertex(x0,y,z1,meaning,0,h,w,h,0);
+            vertex(x1,y,z1,meaning,w,h,w,h,0);
+            vertex(x1,y,z0,meaning,w,0,w,h,0);
+        }
         /** Along x or along z, a piece of a face that begins at the ground. An open one has no upper edge, and it is only shown this much there. */
         void wall(float x0,float z0,float x1,float z1,float y0,float y1,float ground,int rgb,Look look,float below,float above,boolean open) {
             room();
@@ -205,6 +214,16 @@ final class ZoneOverlay {
             } finally { MemoryUtil.memFree(bytes); }
         }
 
+        /** Takes over what is ready. Null as long as there is nothing. */
+        Mesh current() {
+            collect();
+            return mesh;
+        }
+        /** Only the faces, for a pipeline of its own with the same vertices. */
+        void emit(RenderPass pass) {
+            pass.setVertexBuffer(0,buffer.slice());
+            EffectQuads.draw(pass,6*mesh.quads);
+        }
         boolean empty() { return mesh==null || mesh.quads==0 || buffer==null; }
         /** Before the pass begins. */
         void prepare() { if (!empty()) EffectQuads.prepare(6*mesh.quads); }

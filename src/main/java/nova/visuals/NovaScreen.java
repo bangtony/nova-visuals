@@ -88,6 +88,27 @@ public final class NovaScreen extends Screen {
         scale = new MenuScale(style.size());
     }
 
+    /** Shows a page of the menu, also when the menu is not open yet. */
+    static void open(int page,net.minecraft.client.Minecraft game) {
+        if (!(game.gui.screen() instanceof NovaScreen menu) || menu.closing!=null) game.gui.setScreen(new NovaScreen(game.gui.screen() instanceof NovaScreen?null:game.gui.screen()));
+        if (game.gui.screen() instanceof NovaScreen menu) menu.go(page);
+    }
+    /** Opens the menu with these settings in front of their page. */
+    static void open(TrackerDialog.Widget widget,net.minecraft.client.Minecraft game) {
+        open(Panels.page(widget),game);
+        if (game.gui.screen() instanceof NovaScreen menu) menu.tracker.show(widget);
+    }
+    private void go(int next) {
+        if (keyboard.visible()) keyboard.hide();
+        tracker.dismiss();
+        select(next);
+    }
+
+    /** A picture that somebody drops on the menu becomes the cape. */
+    @Override public void onFilesDrop(java.util.List<Path> files) {
+        if (closing==null && !files.isEmpty() && tracker.visible() && tracker.capes()) CapeArt.choose(files.getFirst());
+        else super.onFilesDrop(files);
+    }
     @Override protected void init() {
         finishResize();
         tracker.inWorld=minecraft.level!=null;
@@ -129,8 +150,12 @@ public final class NovaScreen extends Screen {
     }
 
     private int link(double mx, double my) {
-        return Menu.linkAt((mx-x)*Menu.WIDTH/w, (my-y)*Menu.HEIGHT/h);
+        double px=(mx-x)*Menu.WIDTH/w,py=(my-y)*Menu.HEIGHT/h;
+        return navigation.overBar(px,py) || navigation.grabbed()?-1:navigation.linkAt(px,py);
     }
+    /** The lower right corner for the cards above the menu, in units of the GUI. In a lobby they stand above its card. */
+    double cardsRight() { return x+w-24*w/Menu.WIDTH; }
+    double cardsBottom() { return y+(page==Menu.FRIENDS && friendsPage!=null && friendsPage.deck()?Studio.Y+997-20:Menu.HEIGHT-24)*h/Menu.HEIGHT; }
 
     private void refreshSwitches(Toggle[] switches,int hovered,long now) {
         double dt = lastFrame==0 ? 1.0/60 : (now-lastFrame)*1e-9;
@@ -195,6 +220,7 @@ public final class NovaScreen extends Screen {
         }
         boolean board=keyboard.visible() && !keyboard.waiting;
         long now=System.nanoTime();
+        navigation.scroll(now,(mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h);
         navigation.updateHover(hover,now);
         navigation.advance(now);
         selected.update(page,control,style,switches,percent,board);
@@ -247,6 +273,7 @@ public final class NovaScreen extends Screen {
                     if (page==Menu.HOME) drawHome(graphics,selected,style,pageMs,0,1);
                     if (page==Menu.FRIENDS) drawFriends(graphics,style,free,0);
                     else drawFriendsDot(graphics,pageMs);
+                    if (Navigation.range()>0) drawNavigation(graphics,pageMs);
                     if (highlighted!=null && !tracker.visible()) drawResultHighlight(graphics,now);
                     if (search.visible()) drawSearch(graphics,now);
                     if (scale.opacity()>0) {
@@ -409,7 +436,8 @@ public final class NovaScreen extends Screen {
         if (tracker.enchantHelper()) EnchantHelper.preview(g,tracker.hover,t);
         if (tracker.outline()) OutlinePanel.previews(g,(int)Math.round(255*t),BlockOutline.custom<0?style.accent():BlockOutline.custom);
         if (tracker.wings()) EffectPreviews.wings(g,tracker.hover-TrailPanel.STYLE,(int)Math.round(255*t),style.light());
-        else if ((tracker.playerEffect() && !tracker.studio() && !tracker.capes()) || tracker.targetEsp()) EffectPreviews.submit(g,tracker,textures.trackerTab(),(int)Math.round(255*t),style.light());
+        else if (tracker.capes()) EffectPreviews.capes(g,tracker.hover-TrailPanel.STYLE,(int)Math.round(255*t),style.light());
+        else if ((tracker.playerEffect() && !tracker.studio()) || tracker.targetEsp()) EffectPreviews.submit(g,tracker,textures.trackerTab(),(int)Math.round(255*t),style.light());
         if (highlighted!=null && t==1) drawResultHighlight(g,now);
         pose.popMatrix();
         if (tracker.pad.visible()) drawPad(g,t);
@@ -780,7 +808,7 @@ public final class NovaScreen extends Screen {
         int background=(int)Math.round(255*Math.min(1,fade*1.8));
         int alpha=(int)Math.round(255*Math.max(0,(fade-.55)/.45));
         int ground=style.light()?0xfafafd:0x0e0e0e;
-        g.fill(10,220,528,MenuSearch.TOP+MenuSearch.HEIGHT,background<<24|ground);
+        g.fill(10,220,528,Menu.STUDIO_Y-2,background<<24|ground);
         var results=textures.results(search,style);
         if (results==null) return;
         int width=MenuSearch.WIDTH, header=MenuSearch.HEADER, row=search.rowHeight(), shown=Math.max(row,search.shownHeight());
@@ -818,16 +846,16 @@ public final class NovaScreen extends Screen {
         var dot=textures.dot();
         if (dot==null) return;
         double heat=search.barHeat(),wide=search.barWidth();
-        capsule(g,dot,wide,search.barTop(),search.barHeight(),alpha<<24|(style.light()?0xe4e7ef:0x1b1b1b));
-        capsule(g,dot,wide,search.thumbTop(),search.thumbHeight(),
+        capsule(g,dot,MenuSearch.BAR_END,wide,search.barTop(),search.barHeight(),alpha<<24|(style.light()?0xe4e7ef:0x1b1b1b));
+        capsule(g,dot,MenuSearch.BAR_END,wide,search.thumbTop(),search.thumbHeight(),
                 alpha<<24|Wings.mix(style.light()?0xaeb6c9:0x4a4a4f,style.visibleAccent(),heat));
     }
-    private static void capsule(GuiGraphicsExtractor g,net.minecraft.resources.Identifier dot,double width,double y,double height,int color) {
+    private static void capsule(GuiGraphicsExtractor g,net.minecraft.resources.Identifier dot,double end,double width,double y,double height,int color) {
         int d=Menu.DOT,edge=Menu.DOT_EDGE,half=d/2;
         float scale=(float)width/(d-2*edge);
         var pose=g.pose();
         pose.pushMatrix();
-        pose.translate((float)(MenuSearch.BAR_END-width),(float)y).scale(scale,scale).translate(-edge,-edge);
+        pose.translate((float)(end-width),(float)y).scale(scale,scale).translate(-edge,-edge);
         g.blit(RenderPipelines.GUI_TEXTURED,dot,0,0,0f,0f,d,half,d,half,d,d,color);
         float middle=(float)(height/scale)-(d-2*edge);
         pose.translate(0,half);
@@ -840,21 +868,21 @@ public final class NovaScreen extends Screen {
         pose.popMatrix();
     }
 
-    /** The stars in the room of a result. They drift and twinkle like the ones in the Studio. */
+    /** The stars around the drawing on a card. They drift and twinkle like the ones in the Studio. */
     private void drawStars(GuiGraphicsExtractor g,int row,int from,int to,int opacity,long now) {
         var star=textures.studioStar();
         if (star==null) return;
-        double seconds=now*1e-9%10000,room=search.stageHeight(),start=292,span=search.rowWidth()-296;
+        double seconds=now*1e-9%10000,room=search.stageHeight(),span=190,start=MenuSearch.ROW_X+search.rowWidth()-StudioCard.ART-span*.5;
         int rgb=style.light()?0xffffff:StudioPanel.card(1);
-        for (int k=0;k<9;k++) {
+        for (int k=0;k<8;k++) {
             double seed=(row*9+k)*.6180339887%1,other=(row*9+k)*.7548776662%1;
             double along=(seed+seconds*(.010+.012*other))%1;
             double shine=.5+.5*Math.sin(seconds*(1.1+1.7*other)+seed*40),ends=Math.min(1,Math.min(along,1-along)*7);
             int alpha=(int)Math.round(opacity*ends*(.18+.82*shine*shine));
             if (alpha<=2) continue;
-            int size=(int)Math.round(7+15*other*other);
+            int size=(int)Math.round(6+11*other*other);
             int color=k%3==0?0xffffff:rgb;
-            double x=start+span*along-size*.5,y=MenuSearch.STAGE_INSET+room*(.10+.36*((seed*5.3+other)%1))-size*.5;
+            double x=start+span*along-size*.5,y=MenuSearch.STAGE_INSET+room*(.12+.76*((seed*5.3+other)%1))-size*.5;
             if (y<from || y+size>to) continue;
             g.pose().pushMatrix();
             g.pose().translate((float)x,(float)(y-from));
@@ -896,6 +924,20 @@ public final class NovaScreen extends Screen {
         icons.submit(pose,Menu.WIDTH,Menu.HEIGHT);
         pose.popMatrix();
     }
+    /** The links fade out where the list goes on, and a bar shows how far it is scrolled. */
+    private void drawNavigation(GuiGraphicsExtractor g,double ms) {
+        int alpha=(int)Math.round(255*motion.shell().opacity()*Math.clamp(opening?ms/200:1,0.,1.)),ground=style.light()?0xfafafd:0x0e0e0e;
+        int top=Navigation.listTop(),bottom=Navigation.listBottom(),soft=Navigation.SOFT;
+        int before=(int)Math.round(alpha*Math.clamp(navigation.between()*4,0.,1.)),after=(int)Math.round(alpha*Math.min(1,(Navigation.range()-navigation.scrolled())/(double)soft));
+        if (before>0) g.fillGradient(9,top,508,top+soft,before<<24|ground,ground);
+        if (after>0) g.fillGradient(9,bottom-soft,508,bottom,ground,after<<24|ground);
+        var dot=textures.dot();
+        if (dot==null) return;
+        double wide=navigation.barWidth();
+        capsule(g,dot,Navigation.BAR_END,wide,navigation.barTop(),navigation.barHeight(),alpha<<24|(style.light()?0xe4e7ef:0x1b1b1b));
+        capsule(g,dot,Navigation.BAR_END,wide,navigation.thumbTop(),navigation.thumbHeight(),
+                alpha<<24|Wings.mix(style.light()?0xaeb6c9:0x4a4a4f,style.visibleAccent(),navigation.barHeat()));
+    }
     /** A dot beside Friends in the sidebar while a message or a request waits there. */
     private void drawFriendsDot(GuiGraphicsExtractor g,double ms) {
         if (Friends.waitingFor()==0) return;
@@ -905,6 +947,7 @@ public final class NovaScreen extends Screen {
         int alpha=(int)Math.round(255*shell.opacity()*Math.clamp((PageMotion.clock(ms,opening)-120)/200,0.,1.));
         if (alpha<=0) return;
         var link=Menu.linkBounds(Menu.FRIENDS);
+        link.y=navigation.top(Menu.FRIENDS);
         var pose=g.pose();
         pose.pushMatrix();
         pose.translate(shell.x(),shell.y()).scale(shell.zoom(),shell.zoom());
@@ -918,7 +961,7 @@ public final class NovaScreen extends Screen {
                 && !scale.moving() && transition==null && stats.settled()) {
             motion.settled(page);
             var backdrop=TrackerGlass.menu(pose,palette.background.slot.setup());
-            if (settled==null || !settled.matches(page,palette,pose,backdrop))
+            if (settled==null || !settled.matches(page,palette,pose,backdrop,navigation))
                 settled=new SettledPage(page,palette,pose,navigation,backdrop);
             var gui=minecraft.gameRenderer.gameRenderState().guiRenderState;
             gui.addGuiElement(settled.shell);
@@ -1013,14 +1056,25 @@ public final class NovaScreen extends Screen {
             int fade=(int)Math.round(alpha*navigation.hoverOpacity(i));
             if (fade==0) continue;
             var r=Menu.linkBounds(i);
-            graphics.blit(RenderPipelines.GUI_TEXTURED,textures.hover(i),r.x,r.y,
-                    0f,0f,r.width,r.height,r.width,r.height,r.width,r.height,(fade<<24)|tint);
+            // A link at the edge of the list is cut there.
+            int top=navigation.top(i),above=0,height=r.height;
+            if (!Menu.pinned(i)) {
+                above=Math.max(0,Navigation.listTop()-top);
+                height-=above+Math.max(0,top+r.height-Navigation.listBottom());
+                if (height<=0) continue;
+            }
+            graphics.blit(RenderPipelines.GUI_TEXTURED,textures.hover(i),r.x,top+above,
+                    0f,(float)above,r.width,height,r.width,height,r.width,r.height,(fade<<24)|tint);
         }
     }
 
     @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical) {
         if (closing==null && search.coversLinks() && overResults((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h)) {
             search.wheel(vertical);
+            return true;
+        }
+        if (closing==null && !search.coversLinks() && !keyboard.visible() && !picker.open && Navigation.over((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h)) {
+            navigation.wheel(vertical);
             return true;
         }
         if (page==Menu.FRIENDS && closing==null && friendsPage!=null) {
@@ -1087,6 +1141,10 @@ public final class NovaScreen extends Screen {
             return true;
         }
         blurSearch();
+        if (!search.coversLinks() && navigation.overBar(px,py)) {
+            navigation.grab(py);
+            return true;
+        }
         if (page==Menu.FRIENDS && px>=Studio.X && py>=Studio.Y) {
             if (friendsPage!=null && transition==null) friendsPage.press(px,py,doubleClick);
             syncFriendsInput();
@@ -1334,6 +1392,10 @@ public final class NovaScreen extends Screen {
             search.drag((event.y()-y)*Menu.HEIGHT/h);
             return true;
         }
+        if (navigation.grabbed()) {
+            navigation.drag((event.y()-y)*Menu.HEIGHT/h);
+            return true;
+        }
         if (keyboard.visible()) {
             if (event.button()==InputConstants.MOUSE_BUTTON_LEFT)
                 keyboard.drag((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
@@ -1367,6 +1429,10 @@ public final class NovaScreen extends Screen {
         if (closing!=null) return true;
         if (search.grabbed()) {
             search.letGo();
+            return true;
+        }
+        if (navigation.grabbed()) {
+            navigation.letGo();
             return true;
         }
         if (keyboard.visible()) {
@@ -1638,6 +1704,8 @@ public final class NovaScreen extends Screen {
     /** Whether the keys lead the model of the studio and not the player. */
     private boolean leading() { return page==Menu.STUDIO && Studio.pose==Studio.CONTROL; }
     /** Whether the letters go into the menu and not to the player. */
+    /** A line or a dialog takes the keys. */
+    boolean writes() { return typing(); }
     private boolean typing() { return page==Menu.FRIENDS && Friends.get().typing() || Panel.focused!=null || Panel.listening!=null || search.focused || keyboard.visible() || picker.open && picker.field>=0; }
 
     @Override public boolean keyPressed(KeyEvent key) {

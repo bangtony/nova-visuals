@@ -64,10 +64,11 @@ final class WingHalo {
     private final Vector3f middle=new Vector3f();
     private final Vector4f shape=new Vector4f(),across=new Vector4f(),down=new Vector4f();
 
-    /** Outside of a pass. The wings have been set up in WingRenderer with this matrix, from their model to the eye. */
-    void prepare(Matrix4f wings,int style,float size,boolean perspective) {
+    /** Outside of a pass. The wings have been set up already, together with their matrix from the model to the eye. */
+    void prepare(WingRenderer.Wearer wearer,boolean perspective) {
         ready=false;
-        if(!WingRenderer.loaded(style)) return;
+        var wings=wearer.place();
+        float size=wearer.look().size()*.01f;
         wings.transformPosition(middle.set(0,22,3));
         float radius=(3+27*size)/16+REACH,away=-middle.z,half=radius;
         crop.zero().m22(.02f).m32(.5f);
@@ -92,14 +93,14 @@ final class WingHalo {
         try(var pass=encoder.createRenderPass(()->"Nova wing glow",sharp.getColorTextureView(),EMPTY,
                 sharp.getDepthTextureView(),OptionalDouble.of(0.))) {
             pass.setUniform("Projection",uniforms.writeTransform(crop).slice(0,64));
-            WingRenderer.shape(pass,style);
+            wearer.shape(pass);
         }
         float reach=REACH*SIZE/(2*half);
         // DynamicUniforms can retain the last vector for equality checks between passes.
         blur(sharp.getColorTextureView(),horizontalView,across.set(1f/SIZE,0,reach,0));
         blur(horizontalView,view,down.set(0,1f/SIZE,reach,0));
         if(perspective) wings.invertAffine(toBody);
-        shape.set(half,half,Wings.Param.GLOW.value*.01f,RenderSystem.getDevice().getDeviceInfo().isZZeroToOne()?1:2);
+        shape.set(half,half,wearer.look().glow()*.01f,RenderSystem.getDevice().getDeviceInfo().isZZeroToOne()?1:2);
         ready=true;
     }
 

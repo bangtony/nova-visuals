@@ -13,7 +13,7 @@ import org.joml.Matrix3x2f;
 
 /** Immutable draw commands for a stationary layout. The textures can still animate. */
 final class SettledPage {
-    private final int page;
+    private final int page,scrolled;
     private final int opacity=HudSettings.menuOpacity();
     private final MenuTextures.Palette palette;
     private final Matrix3x2f pose;
@@ -27,6 +27,7 @@ final class SettledPage {
 
     SettledPage(int page,MenuTextures.Palette palette,Matrix3x2f matrix,Navigation nav,TextureSetup setup) {
         this.page=page;
+        scrolled=nav.scrolled();
         this.palette=palette;
         pose=new Matrix3x2f(matrix);
         digitBounds=bounds(0,1300,530,95);
@@ -51,8 +52,8 @@ final class SettledPage {
                 card.toArray(BlitRenderState[]::new)));
     }
 
-    boolean matches(int current,MenuTextures.Palette colors,Matrix3x2f matrix,TextureSetup backdrop) {
-        return page==current && opacity==HudSettings.menuOpacity() && colors==palette && pose.equals(matrix,0f)
+    boolean matches(int current,MenuTextures.Palette colors,Matrix3x2f matrix,TextureSetup backdrop,Navigation nav) {
+        return page==current && scrolled==nav.scrolled() && opacity==HudSettings.menuOpacity() && colors==palette && pose.equals(matrix,0f)
                 && shell.textureSetup().texure1()==backdrop.texure1();
     }
 

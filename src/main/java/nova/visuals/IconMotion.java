@@ -81,6 +81,7 @@ final class IconMotion {
             // Checks stay still.
             case CHECK -> p.grow(1+.12*arch(t),12,12);
             case BACK -> p.move(-1.5*arch(t),0);
+            case INVITE -> { if (part==1) p.grow(1,1-.55*arch(t),12,7.6); }
             case DOWN -> p.move(0,1.5*arch(t));
             case STAR -> {
                 p.grow(1+.12*arch(t),12,12.8);
@@ -127,6 +128,44 @@ final class IconMotion {
                 else if (part==1) p.stream(t);
             }
             case FLIP -> { if (part==1) p.grow(Math.cos(Math.PI*t),1,12,12); }
+            // It hangs from the shoulders and swings in the wind, the folds a little later.
+            case CAPE -> p.turn(.10*sway(part==0?t:t-.08),12,3.4).grow(1+.05*sway(t-.2),1,12,3.4);
+            case WIND -> p.move((part==1?1.5:1.1)*sway(t-.12*part),0);
+            case MASK -> { if (part==0) p.turn(.05*sway(t),12,12); else p.turn(.05*sway(t),12,12).grow(1,1-.86*arch(t,.40,.60),12,11.2); }
+            case DICE -> p.turn(Math.PI/2*roll(t),12,12).grow(1+.05*arch(t),12,12);
+            case CHORUS -> { if (part==1) p.turn(.20*sway(t),12,7.2); else if (part==2) p.grow(1-.25*arch(t),12,14); else p.grow(1+.05*arch(t),12,14); }
+            case QUICK_PEARL -> { if (part==0) p.move(0,1.2*arch(t,0,.34)); else if (part==1) p.stream(t); else p.move(1.3*arch(t,.14,.8),-1.3*arch(t,.14,.8)); }
+            case JITTER -> p.shimmer(t);
+            case UPLOAD -> { if (part==1) p.move(0,-1.8*arch(t)); }
+            case FILL -> { if (part==1) p.grow(1-.35*arch(t),12,12); }
+            case FIT -> { if (part==1) p.grow(1+.18*arch(t),12,12); }
+            case STRETCH -> p.move(0,(part==0?-1:part==1?1:0)*arch(t));
+            case TURN -> { if (part==0) p.turn(Math.PI/2*glide(t,.1,.9),8,16); }
+            case POWER -> {
+                if (part==0) p.shimmer(t);
+                else p.move(0,1.4*arch(t));
+            }
+            case FIR -> {
+                if (part==0) p.turn(.05*sway(t),12,22);
+                else p.turn(Math.PI/2*glide(t),12,2.9).grow(1+.35*arch(t),12,2.9);
+            }
+            case PLANET -> { if (part==0) p.move(0,.5*sway(t)); else p.turn(.10*sway(t),12,12); }
+            case PALM -> { if (part==0) p.turn(.10*sway(t),13,8.2); else p.turn(.02*sway(t),9.4,21.4); }
+            case SUNSET -> {
+                if (part==0) p.move(0,1.6*arch(t));
+                else if (part==1) p.move(0,1.2*arch(t)).grow(1+.10*arch(t),12,12);
+                else p.move(.9*sway(t),0);
+            }
+            case SNOWFLAKE -> p.turn(Math.PI/3*glide(t),12,12);
+            case GARLAND -> { if (part>0) p.turn(.22*sway(t-.12*part),6.4*part-.8,4.8+(part==2?4.2:2.2)); }
+            case NIGHT -> { if (part==1) twinkle(p,t,12,9.6,.24); }
+            case COMET -> {
+                if (part==0) p.move(-.7*arch(t),.7*arch(t));
+                else p.stream(glide(t,.10*(part-1),.70+.10*(part-1)),.8);
+            }
+            case TRASH -> { if (part==1) p.turn(-.22*arch(t),2.6,5.8); }
+            case SESSION -> { if (part==1) p.turn(2*Math.PI*roll(t),12,12); }
+            case LOSS -> { if (part==1) p.grow(1+.22*arch(t),18.2,18); }
             case WINGS,DEMON_WINGS,BAT -> {
                 double flap=arch(2*t%1);
                 p.grow(1-.36*flap,1+.05*flap,12,12).move(0,-.9*arch(t));

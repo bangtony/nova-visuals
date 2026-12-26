@@ -20,9 +20,7 @@ import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
 
-import static nova.visuals.Trails.Param.*;
-
-/** The path belongs to this level renderer and only follows its local avatar. */
+/** The path behind one player: the own one in third person, or a friend. */
 public final class PlayerTrails implements AutoCloseable {
     public static final RenderPipeline PIPELINE=pipeline("player_trails");
     public static final RenderPipeline MODELS=pipeline("trail_models");
@@ -62,6 +60,7 @@ public final class PlayerTrails implements AutoCloseable {
     private int wetKnots;
     private final BlockPos.MutableBlockPos place=new BlockPos.MutableBlockPos();
     private final Matrix4f selection=new Matrix4f();
+    private Outfit.Trail look;
     private static final Vector4f WHITE=new Vector4f(1);
     private static final Vector3f ZERO=new Vector3f();
     private boolean wet(double x,double y,double z) {
@@ -88,7 +87,7 @@ public final class PlayerTrails implements AutoCloseable {
         p.y=y;
         p.z=z-.19*p.rightX;
         p.time=time;
-        p.wet=wet(p.x,y+HEIGHT.get()*.01,p.z);
+        p.wet=wet(p.x,y+look.height()*.01,p.z);
         p.distance=0;
         if (count>0) {
             Sample last=point(count-1);
@@ -131,31 +130,47 @@ public final class PlayerTrails implements AutoCloseable {
         return delta;
     }
 
+    /** The trail of the own player. */
     public void prepare(LevelRenderState state) {
-        frame=null;
         var camera=state.cameraRenderState;
         var player=state.playerRenderState.avatarRenderState;
         if (!Trails.enabled || camera.isFirstPerson || camera.entityRenderState.doesMobEffectBlockSky
                 || (player!=null && (player.isSpectator || player.isInvisible || player.deathTime>0))) {
-            count=0;
-            previousFrame=0;
+            hide();
             return;
         }
+        look=Outfit.Trail.own();
+        boolean here=state.playerRenderState.hasPlayer && player!=null;
+        follow(state,here,here?player.id:0,here?player.x:0,here?player.y:0,here?player.z:0,here?player.bodyRot:0,true);
+    }
+    /** Somebody else. The way goes on too while nobody can see it. */
+    void prepare(LevelRenderState state,Outfit.Trail trail,int id,double x,double y,double z,float yaw,boolean visible) {
+        look=trail;
+        follow(state,true,id,x,y,z,yaw,visible);
+    }
+    void hide() {
+        frame=null;
+        count=0;
+        previousFrame=0;
+    }
+    private void follow(LevelRenderState state,boolean here,int id,double x,double y,double z,float yaw,boolean visible) {
+        frame=null;
+        var camera=state.cameraRenderState;
         double dt=advanceClock(state),now=clock;
-        phase+=dt*SPEED.get()*.01;
-        double lifetime=LENGTH.get()*.001;
+        phase+=dt*look.speed()*.01;
+        double lifetime=look.length()*.001;
         while (count>0 && now-point(0).time>lifetime) { first++; count--; }
         // An absent render sample need not discard the still-visible path.
-        if (state.playerRenderState.hasPlayer && player!=null) {
-            double dx=player.x-px,dy=player.y-py,dz=player.z-pz;
+        if (here) {
+            double dx=x-px,dy=y-py,dz=z-pz;
             double move=dx*dx+dy*dy+dz*dz;
             double limit=1.75+dt*56.;
-            if (avatarId!=player.id || move>limit*limit) count=0;
-            avatarId=player.id;
-            if (count==0 || move>1e-8) append(player.x,player.y,player.z,player.bodyRot,now);
+            if (avatarId!=id || move>limit*limit) count=0;
+            avatarId=id;
+            if (count==0 || move>1e-8) append(x,y,z,yaw,now);
             else if (count==1) point(0).time=now;
         }
-        if (count<2 || OPACITY.get()==0) return;
+        if (!visible || count<2 || look.opacity()==0) return;
 
         if (path==null) path=new MappableRingBuffer(()->"Nova player trail",
                 GpuBuffer.USAGE_UNIFORM|GpuBuffer.USAGE_MAP_WRITE,SIZE);
@@ -164,7 +179,7 @@ public final class PlayerTrails implements AutoCloseable {
         wetKnots=0;
         for (int i=0;i<count;i++) if (point(i).wet) wetKnots++;
         try (var mapped=frame.map(false,true)) {
-            upload(mapped.data(),camera.pos,now,lifetime,Trails.style);
+            upload(mapped.data(),camera.pos,now,lifetime,look);
         }
         EffectQuads.prepare(vertices);
     }
@@ -173,7 +188,8 @@ public final class PlayerTrails implements AutoCloseable {
         data.putFloat((rgb>>16&255)/255f).putFloat((rgb>>8&255)/255f).putFloat((rgb&255)/255f).putFloat(alpha);
     }
 
-    private void upload(ByteBuffer data,Vec3 eye,double now,double lifetime,int style) {
+    private void upload(ByteBuffer data,Vec3 eye,double now,double lifetime,Outfit.Trail look) {
+        int style=look.style();
         int strands=switch(style) { case 0,Trails.VOLT -> 1; case 1 -> 2; case 3 -> 3; default -> 0; };
         // Each model is assembled by trail_models.vsh in the local frame of
         // the path. One draw call covers all its instances.
@@ -187,7 +203,7 @@ public final class PlayerTrails implements AutoCloseable {
         };
         // Local light falloff around the corners, edges and orbiting balls.
         // Omit those patches entirely with Glow turned off.
-        int lights=GLOW.get()==0?0:switch(style) {
+        int lights=look.glow()==0?0:switch(style) {
             case Trails.CUBES -> 8;
             case Trails.CHAIN -> 12;
             case Trails.ATOM,Trails.PLANES -> 4;
@@ -214,29 +230,29 @@ public final class PlayerTrails implements AutoCloseable {
             case Trails.PRISM -> .21;
             case Trails.LUNA -> .37;
             case Trails.CUBES -> .245;
-            case Trails.CHAIN -> .225*Math.max(.4,WIDTH.get()*.01);
+            case Trails.CHAIN -> .225*Math.max(.4,look.width()*.01);
             case Trails.ATOM -> .76;
             case Trails.BLADES -> .44;
-            case Trails.PLANES -> .68*Math.max(1.,WIDTH.get()*.009);
+            case Trails.PLANES -> .68*Math.max(1.,look.width()*.009);
             default -> .24;
         };
         // Leave room for enlarged models along the path. Chain and Planes
         // already compute their pitch from width above.
         if(style==Trails.CUBES || style==Trails.ATOM || style==Trails.BLADES)
-            spacing*=Math.max(1.,WIDTH.get()*.01);
+            spacing*=Math.max(1.,look.width()*.01);
         // A chain changes pitch with density. Limit the pitch range so
         // the links still interlock at both ends of the slider.
-        spacing*=style==Trails.CHAIN?Math.pow(100./DENSITY.get(),.20):100./DENSITY.get();
+        spacing*=style==Trails.CHAIN?Math.pow(100./look.density(),.20):100./look.density();
         int lastSpark=(int)Math.floor(point(count-1).distance/spacing);
         // Bound work on long, high-speed paths at maximum density.
         int limit=modelQuads>0?Math.min(256,32768/modelQuads):512;
         int firstSpark=Math.max(lastSpark-limit+1,(int)Math.ceil(point(0).distance/spacing));
         int sprites=style==Trails.VOLT?0:Math.max(0,lastSpark-firstSpark+1);
         vertices=6*(ribbonQuads+sprites*Math.max(1,modelQuads));
-        color(data,Trails.startColor,OPACITY.get()*.01f);
-        color(data,Trails.end(),GLOW.get()*.01f);
-        data.putFloat(style).putFloat(WIDTH.get()*.01f).putFloat(TWIST.get()*.01f).putFloat((float)phase);
-        data.putFloat(count).putFloat(segments).putFloat(modelQuads>0?lights:ribbonQuads).putFloat(Trails.rainbow?1:0);
+        color(data,look.start(),look.opacity()*.01f);
+        color(data,look.end(),look.glow()*.01f);
+        data.putFloat(style).putFloat(look.width()*.01f).putFloat(look.twist()*.01f).putFloat((float)phase);
+        data.putFloat(count).putFloat(segments).putFloat(modelQuads>0?lights:ribbonQuads).putFloat(look.rainbow()?1:0);
         double cameraRange=Math.sqrt(eye.distanceToSqr(px,py+1.6,pz));
         data.putFloat(firstSpark).putFloat((float)spacing).putFloat((float)Math.clamp(cameraRange*.42,.36,1.9))
                 .putFloat(modelQuads>0?modelQuads:divisions);
@@ -245,10 +261,10 @@ public final class PlayerTrails implements AutoCloseable {
             for (int i=0;i<32 && word*32+i<count;i++) if (point(word*32+i).wet) bits|=1<<i;
             data.putInt(bits);
         }
-        float height=HEIGHT.get()*.01f;
+        float height=look.height()*.01f;
         // Smooth the path over a fixed number of blocks, independent of
         // render FPS. The wider the strip, the more room a landing needs.
-        double radius=.4+WIDTH.get()*.005;
+        double radius=.4+look.width()*.005;
         int left=0,right=0;
         for (int i=0;i<count;i++) {
             Sample p=point(i);
@@ -326,11 +342,12 @@ public final class PlayerTrails implements AutoCloseable {
         }
 
         void prepare(double time) {
-            double lifetime=LENGTH.get()*.001;
+            var own=Outfit.Trail.own();
+            double lifetime=own.length()*.001;
             path.phase=time;
             // Keep knots and glints anchored in distance as they travel left.
             path.count=25;
-            width=WIDTH.get()*.01f;
+            width=own.width()*.01f;
             length=(float)(3.57*Math.pow(lifetime/1.1,.42)*Math.pow(Math.max(1f,width),.32));
             double end=20.+time*1.72;
             for(int j=0;j<path.count;j++) {
@@ -346,11 +363,11 @@ public final class PlayerTrails implements AutoCloseable {
             }
             path.px=.45*length;
             // Follow large height changes so even the extreme settings stay in frame.
-            Vec3 eye=new Vec3(0.,.90+.87*(HEIGHT.get()*.01-.9),5.);
+            Vec3 eye=new Vec3(0.,.90+.87*(own.height()*.01-.9),5.);
             try(var mapped=buffer.currentBuffer().map(false,true)) {
                 var data=mapped.data();
                 for(int i=0;i<counts.length;i++) {
-                    path.upload(data.slice(i*STRIDE,SIZE).order(data.order()),eye,0.,lifetime,i);
+                    path.upload(data.slice(i*STRIDE,SIZE).order(data.order()),eye,0.,lifetime,Outfit.Trail.own(i));
                     counts[i]=path.vertices;
                 }
             }
@@ -381,7 +398,8 @@ public final class PlayerTrails implements AutoCloseable {
 
         /** The places of the feet as each eye sees them. */
         void prepare(nova.visuals.Studio scene,org.joml.Vector3f[] feet) {
-            double lifetime=LENGTH.get()*.001,width=WIDTH.get()*.01,walking=scene.walking();
+            var own=Outfit.Trail.own();
+            double lifetime=own.length()*.001,width=own.width()*.01,walking=scene.walking();
             double length=3.1*Math.pow(lifetime/1.1,.42)*Math.pow(Math.max(1,width),.25);
             double radius=1.02+.14*Math.max(0,width-1),from=scene.walked();
             path.phase=scene.trailPhase();
@@ -419,7 +437,7 @@ public final class PlayerTrails implements AutoCloseable {
             path.samples[KNOTS-1].rightX=path.samples[KNOTS-2].rightX;
             path.samples[KNOTS-1].rightZ=path.samples[KNOTS-2].rightZ;
             for(int i=0;i<buffers.length;i++) try(var mapped=buffers[i].currentBuffer().map(false,true)) {
-                path.upload(mapped.data(),new Vec3(-feet[i].x,-feet[i].y,-feet[i].z),0.,lifetime,Trails.style);
+                path.upload(mapped.data(),new Vec3(-feet[i].x,-feet[i].y,-feet[i].z),0.,lifetime,own);
             }
             EffectQuads.prepare(path.vertices);
         }
@@ -431,6 +449,57 @@ public final class PlayerTrails implements AutoCloseable {
         }
         void finish() { for(var buffer:buffers) buffer.rotate(); }
         public void close() { for(var buffer:buffers) buffer.close(); }
+    }
+
+    /** A trail that flies around somebody who stands in the lobby. */
+    static final class Ring implements AutoCloseable {
+        private static final int KNOTS=56;
+        private final MappableRingBuffer buffer=new MappableRingBuffer(()->"Nova lobby trail",GpuBuffer.USAGE_MAP_WRITE|GpuBuffer.USAGE_UNIFORM,SIZE);
+        private final PlayerTrails path=new PlayerTrails();
+        private final Matrix4f standing=new Matrix4f().m30(1);
+        private double time;
+        private boolean ready;
+
+        /** The place of the feet as the eye sees it, before the turn of the body. */
+        void prepare(Outfit.Trail look,double dt,Vector3f feet) {
+            time+=dt;
+            double lifetime=look.length()*.001,width=look.width()*.01;
+            double length=3.1*Math.pow(lifetime/1.1,.42)*Math.pow(Math.max(1,width),.25),radius=1.02+.14*Math.max(0,width-1),from=time*1.35;
+            path.phase=(path.phase+dt*look.speed()*.01)%3600;
+            path.count=KNOTS;
+            for(int j=0;j<KNOTS;j++) {
+                Sample p=path.samples[j];
+                if(p==null) path.samples[j]=p=new Sample();
+                double age=1.-j/(KNOTS-1.),way=age*length,a=(from-way)/radius;
+                p.x=radius*Math.sin(a);
+                p.z=radius*Math.cos(a);
+                p.y=.13*Math.sin(2*a+.7)+.055*age*Math.sin(2.05*way-1.6*time);
+                p.time=-age*lifetime;
+                p.rightX=-(float)Math.sin(a);
+                p.rightZ=-(float)Math.cos(a);
+            }
+            path.samples[KNOTS-1].distance=20+from;
+            for(int j=KNOTS-2;j>=0;j--) {
+                Sample p=path.samples[j],q=path.samples[j+1];
+                double dx=q.x-p.x,dy=q.y-p.y,dz=q.z-p.z;
+                p.distance=q.distance-Math.sqrt(dx*dx+dy*dy+dz*dz);
+            }
+            try(var mapped=buffer.currentBuffer().map(false,true)) { path.upload(mapped.data(),new Vec3(-feet.x,-feet.y,-feet.z),0.,lifetime,look); }
+            EffectQuads.prepare(path.vertices);
+            ready=true;
+        }
+        void draw(RenderPass pass,Matrix4f view) {
+            if(!ready || path.vertices==0) return;
+            pass.setPipeline(RenderSystem.getCompiledPipeline(path.activePipeline));
+            pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(view,WHITE,ZERO,standing));
+            pass.setUniform("TrailPath",buffer.currentBuffer());
+            EffectQuads.draw(pass,path.vertices);
+        }
+        void finish() {
+            if(ready) buffer.rotate();
+            ready=false;
+        }
+        public void close() { buffer.close(); }
     }
 
     /** The part behind the surface of the water, before the water is drawn, or the part in front of it, afterwards. */

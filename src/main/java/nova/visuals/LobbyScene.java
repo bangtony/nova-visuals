@@ -22,13 +22,15 @@ import org.joml.Vector4f;
 import org.lwjgl.system.MemoryUtil;
 
 /**
- * The winter clearing behind the two players of the lobby, made of the blocks of the game: a lit cabin, the tree, presents, banners
+ * The winter clearing behind the players of the lobby, made of the blocks of the game: a lit cabin, the tree, presents, banners
  * and hills in the mist. It is built once in the background and stays on the graphics card, only its shader moves. The ground of the
- * players is at the height 0, they stand at z=0, and the camera looks towards negative z.
+ * players is at the height 0, the first of them stand at z=0, and the camera looks towards negative z.
  */
 final class LobbyScene {
     /** The camera: how far from the players, how high, and how many units of the card a block at their place has. */
     static final float AWAY=6,EYE=1.32f,BLOCK=270;
+    /** The furthest place of the camera, when many players have come. What only it can see belongs to the clearing too. */
+    private static final float FAR=13.5f;
     private static final Identifier SHADER=id("core/lobby_scene"),FLAKES=id("core/lobby_flakes");
     static final RenderPipeline SOLID=scene("lobby_scene",new ColorTargetState(Optional.empty(),GpuFormat.RGBA8_UNORM,ColorTargetState.WRITE_ALL),true),
             GLOW=scene("lobby_glow",new ColorTargetState(new BlendFunction(BlendFactor.ONE_MINUS_DST_COLOR,BlendFactor.ONE,BlendFactor.ZERO,BlendFactor.ONE)),false);
@@ -42,19 +44,35 @@ final class LobbyScene {
             .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT)).withCull(false).build();
     private static final int COUNT=1100;
 
+    /** The same things as the moon sees them. */
+    static final RenderPipeline CAST=RenderPipeline.builder().withLocation(id("pipeline/lobby_cast"))
+            .withVertexShader(SHADER).withFragmentShader(id("core/scene_cast"))
+            .withVertexBinding(0,corner())
+            .withBindGroupLayout(BindGroupLayout.builder()
+                    .withUniform("Projection",UniformType.UNIFORM_BUFFER)
+                    .withUniform("DynamicTransforms",UniformType.UNIFORM_BUFFER).build())
+            .withPrimitiveTopology(PrimitiveTopology.QUADS)
+            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL,true))
+            .withColorTargetState(new ColorTargetState(Optional.empty(),GpuFormat.RGBA8_UNORM,ColorTargetState.WRITE_ALL)).withCull(false).build();
+
+    private static VertexFormat corner() {
+        return VertexFormat.builder(0)
+                .addAttribute("Position",GpuFormat.RGB32_FLOAT)
+                .addAttribute("Sprite",GpuFormat.RG32_FLOAT)
+                .addAttribute("Tint",GpuFormat.RGBA8_UNORM)
+                .addAttribute("Light",GpuFormat.RGBA8_UNORM).build();
+    }
     private static Identifier id(String path) { return Identifier.fromNamespaceAndPath("nova_visuals",path); }
     private static RenderPipeline scene(String name,ColorTargetState color,boolean depth) {
         return RenderPipeline.builder().withLocation(id("pipeline/"+name))
                 .withVertexShader(SHADER).withFragmentShader(SHADER)
-                .withVertexBinding(0,VertexFormat.builder(0)
-                        .addAttribute("Position",GpuFormat.RGB32_FLOAT)
-                        .addAttribute("Sprite",GpuFormat.RG32_FLOAT)
-                        .addAttribute("Tint",GpuFormat.RGBA8_UNORM)
-                        .addAttribute("Light",GpuFormat.RGBA8_UNORM).build())
+                .withVertexBinding(0,corner())
                 .withBindGroupLayout(BindGroupLayout.builder()
                         .withUniform("Projection",UniformType.UNIFORM_BUFFER)
                         .withUniform("DynamicTransforms",UniformType.UNIFORM_BUFFER)
-                        .withUniform("Blocks",UniformType.COMBINED_IMAGE_SAMPLER).build())
+                        .withUniform("Blocks",UniformType.COMBINED_IMAGE_SAMPLER)
+                        .withUniform("Shadow",UniformType.COMBINED_IMAGE_SAMPLER)
+                        .withUniform("Sun",UniformType.UNIFORM_BUFFER).build())
                 .withPrimitiveTopology(PrimitiveTopology.QUADS)
                 .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL,depth))
                 .withColorTargetState(color).withCull(false).build();
@@ -101,14 +119,38 @@ final class LobbyScene {
     private final Matrix4f view=new Matrix4f(),numbers=new Matrix4f();
     private final Vector4f color=new Vector4f();
     private final Vector3f offset=new Vector3f();
+    private final Vector4f row=new Vector4f();
 
-    /** The blocks. The projection is already set. The two stand at x, with the light of their arrival and what is there of the friend, from 0 to 1. */
-    void draw(RenderPass pass,Vector3f eye,Vector4f accent,float seconds,float way,float left,float right,float here,float leftX,float rightX,float there) {
+    /** Begins a frame. The camera has gone back by so many blocks, and the presents have made room for more players, from 0 to 1. */
+    void begin(Vector3f eye,Vector4f accent,float seconds,float way,float back,float room) {
         color.set(accent.x,accent.y,accent.z,way);
         offset.set(-eye.x,-eye.y,-eye.z);
-        numbers.zero().m00(seconds).m01(here).m02(left).m03(right).m10(leftX).m11(rightX).m12(there);
+        numbers.zero().m00(seconds).m13(room).m33(back);
+        view.zero();
+    }
+    /** A place on the snow. You are 0, the friend whose lobby it is 1, and up to five others follow. The light is the one of an arrival. */
+    void stand(int i,float x,float z,float there,float real,float light) {
+        if (i==0) numbers.m02(light).m10(x).m30(z).m32(1);
+        else if (i==1) numbers.m03(light).m11(x).m31(z).m01(real).m12(there).m32(2);
+        else {
+            row.set(x,z,there*(.35f+.65f*real),light);
+            if (i<6) view.setColumn(i-2,row);
+            else numbers.setColumn(2,row);
+            numbers.m32(i+1);
+        }
+    }
+    void cast(RenderPass pass) {
+        pass.setPipeline(RenderSystem.getCompiledPipeline(CAST));
+        pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(view,color,offset,numbers));
+        pass.setVertexBuffer(0,buffer.slice());
+        // The last quad of the solid ones is the sky.
+        EffectQuads.draw(pass,0,solid-1);
+    }
+    /** The blocks. The projection is already set. */
+    void draw(RenderPass pass,SceneLight light) {
         var game=Minecraft.getInstance();
         pass.setPipeline(RenderSystem.getCompiledPipeline(SOLID));
+        light.tell(pass);
         var atlas=game.getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
         pass.setUniform("Blocks",atlas.getTextureView(),atlas.getSampler());
         pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(view,color,offset,numbers));
@@ -116,10 +158,11 @@ final class LobbyScene {
         EffectQuads.draw(pass,0,solid);
     }
     /** The light around lamps and the snow, after the players. */
-    void light(RenderPass pass) {
+    void light(RenderPass pass,SceneLight light) {
         var written=RenderSystem.getDynamicUniforms().writeTransform(view,color,offset,numbers);
         var atlas=Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
         pass.setPipeline(RenderSystem.getCompiledPipeline(GLOW));
+        light.tell(pass);
         pass.setUniform("Blocks",atlas.getTextureView(),atlas.getSampler());
         pass.setUniform("DynamicTransforms",written);
         pass.setVertexBuffer(0,buffer.slice());
@@ -144,8 +187,8 @@ final class LobbyScene {
     private static final class Builder {
         private static final int VERTEX=7;
         /** What the shader does with a face, see lobby_scene.vsh. */
-        private static final int PLAIN=0,LIT=1,BLINK=2,CLOTH=3,SIGN=4,FLYER=5,GROUND=6,SKY=7,HALO=8,SPARK=9,FIRE=10;
-        private static final int X0=-30,X1=30,Z0=-50,Z1=6,Y0=-4,Y1=24,W=X1-X0,D=Z1-Z0,T=Y1-Y0;
+        private static final int PLAIN=0,LIT=1,BLINK=2,CLOTH=3,SIGN=4,FLYER=5,GROUND=6,SKY=7,HALO=8,SPARK=9,FIRE=10,GIFT=11;
+        private static final int X0=-36,X1=46,Z0=-50,Z1=10,Y0=-4,Y1=24,W=X1-X0,D=Z1-Z0,T=Y1-Y0;
         private static final byte AIR=0,WHITE=1,ROCK=2,LOG=3,LEAVES=4,PLANKS=5,ROOF=6,BRICK=7,PATH=8,COBBLE=9;
         private static final int NEEDLES=0x6f9f72,PURE=0xffffff;
         /** Warm yellow, and the colors of the small lamps. */
@@ -161,7 +204,7 @@ final class LobbyScene {
         private final ArrayList<Halo> halos=new ArrayList<>();
         /** Round shadows of small things on the snow: x, z, radius, strength. */
         private final ArrayList<float[]> shadows=new ArrayList<>();
-        private int[] data=new int[30000*4*VERTEX];
+        private int[] data=new int[52000*4*VERTEX];
         private int at,solid;
 
         Builder(TextureAtlasSprite[] sprites) { this.sprites=sprites; }
@@ -183,6 +226,8 @@ final class LobbyScene {
         Builder build() {
             land();
             cabin();
+            hut(10,-19,6,5);
+            hut(-20,-25,6,5);
             forest();
             // Lamps first: everything after them is lit by them.
             posts();
@@ -196,6 +241,7 @@ final class LobbyScene {
             blocks();
             sky();
             solid=at/(4*VERTEX);
+            Layers.part(data,solid,VERTEX);
             for (var h:halos) halo(h);
             return this;
         }
@@ -203,12 +249,12 @@ final class LobbyScene {
         // ---- The land ----
         /** The height of the snow. In front it is flat, at the sides it rises, and far away there are hills. */
         private static int height(int x,int z) {
-            double side=smooth((Math.abs(x+.5)-6.5)/9)*3.2,back=smooth((-z-15)/9.)*1.3;
+            double side=smooth((Math.abs(x+.5)-8.5)/9)*3.2,back=smooth((-z-15)/9.)*1.3;
             double far=smooth((-z-25)/15.),ridge=6.2+3.4*Math.sin(x*.21+1.9)+1.9*Math.sin(x*.47+.4)+1.2*Math.sin(x*.93+z*.31);
             // The valley in the middle leaves the sky free.
             ridge*=.42+.58*smooth((Math.abs(x+1)-3)/13.);
             double wave=.55*Math.sin(x*.62+z*.41)+.45*Math.sin(x*.33-z*.57+2);
-            double near=side+back+wave*smooth((Math.hypot(x*.9,z+2)-7)/6);
+            double near=side+back+wave*smooth((Math.hypot(x*.9,Math.min(z,2)+2)-7)/6);
             return (int)Math.round(near+far*ridge*.9);
         }
         private void land() {
@@ -234,13 +280,20 @@ final class LobbyScene {
             }
         }
         private void forest() {
-            int[][] at={{12,-10,8},{16,-18,10},{14,-14,10},{16,-22,9},{-13,-13,9},{-3,-26,4},{-12,-25,9},{-15,-19,10},{3,-27,4},{8,-27,4},{17,-25,10},{-17,-27,9}};
+            int[][] at={{14,-10,8},{18,-18,10},{16,-22,9},{-13,-13,9},{-3,-26,4},{-12,-25,9},{-15,-19,10},{3,-27,4},{8,-27,4},{-17,-27,9},
+                    {-16,-11,8},{20,-16,10},{-20,-16,10},{23,-22,9},{-27,-21,10},{27,-28,10},{-30,-30,9},{31,-23,9},{35,-30,10},{-33,-26,9}};
             for (var t:at) spruce(t[0],t[1],t[2]);
             for (int i=0;i<34;i++) {
                 int x=(int)(-27+54*chance(i,1,3)),z=(int)(-31-15*chance(i,2,7));
                 // The moon stands there.
                 double way=x/(double)(AWAY-z);
                 if (way<.16 || way>.42) spruce(x,z,4+(int)(3*chance(i,3,5)));
+            }
+            // Behind them, only seen when the camera goes back.
+            for (int i=0;i<22;i++) {
+                int side=i%3==0?-1:1,x=side*(int)(26+(side<0?8:17)*chance(i,4,9)),z=(int)(-24-22*chance(i,6,1));
+                double way=x/(double)(AWAY-z);
+                if (way<.10 || way>.52) spruce(x,z,4+(int)(4*chance(i,8,3)));
             }
         }
 
@@ -263,6 +316,25 @@ final class LobbyScene {
             for (int z=z0-1;z<=z1+1;z++) set(middle,6,z,ROOF);
             for (int y=3;y<8;y++) set(middle+2,y,z0+1,BRICK);
             for (int z=z1+1;z<=-4;z++) for (int i=0;i<2;i++) set(path(z)+i,-1,z,PATH);
+        }
+        private record Hut(float x,float y,float z,int w) {}
+        private final ArrayList<Hut> huts=new ArrayList<>();
+        /** A smaller cabin further away on the hill. */
+        private void hut(int x0,int z0,int w,int d) {
+            int x1=x0+w-1,z1=z0+d-1,y0=height(x0+w/2,z1);
+            for (int z=z0-1;z<=z1+3;z++) for (int x=x0-1;x<=x1+1;x++) for (int y=Y0;y<Y1;y++) if (y<y0+7) set(x,y,z,y<y0?WHITE:AIR);
+            for (int z=z0;z<=z1;z++) for (int x=x0;x<=x1;x++) {
+                boolean corner=(x==x0 || x==x1) && (z==z0 || z==z1);
+                if (x==x0 || x==x1 || z==z0 || z==z1) for (int y=0;y<3;y++) set(x,y0+y,z,corner?LOG:y==0?COBBLE:PLANKS);
+            }
+            for (int k=0;k<=w/2;k++) for (int z=z0-1;z<=z1+1;z++) {
+                set(x0-1+k,y0+2+k,z,ROOF);
+                set(x1+1-k,y0+2+k,z,ROOF);
+                if (z==z0 || z==z1) for (int x=x0+k;x<=x1-k;x++) set(x,y0+2+k,z,PLANKS);
+            }
+            for (int y=3;y<7;y++) set(x1-1,y0+y,z0+1,BRICK);
+            huts.add(new Hut(x0,y0,z1+1,w));
+            lamp(x0+w*.5f,y0+1.5f,z1+1.8f,WARM,1.6f,2.6f);
         }
         /** Where the path from the door is at this depth. */
         private static int path(int z) { return CABIN_X+CABIN_W/2+Math.round((z-CABIN_Z-CABIN_D)*.36f); }
@@ -310,17 +382,19 @@ final class LobbyScene {
         private static int half(float v) { return Math.round(255*Math.clamp(v*.5f,0f,1f)); }
 
         /** Nobody ever sees these sides: the camera stays near the middle and looks away from the front. */
-        private static boolean hidden(int face,float x) { return face==3 && x>1.2f || face==4 && x<-1.2f; }
+        private static boolean hidden(int face,float x) { return face==3 && x>1.6f || face==4 && x<-1.6f; }
         private void blocks() {
             for (int z=Z1-1;z>=Z0;z--) for (int y=Y0;y<Y1;y++) for (int x=X0;x<X1;x++) {
                 byte what=get(x,y,z);
                 if (what==AIR) continue;
                 // Only what can be on the card.
-                float away=AWAY-z;
-                if (away<=0 || Math.abs(x+.5f)>away*.74f+2.2f || y>EYE+1+away*.36f+2) continue;
+                float away=FAR-z;
+                if (away<=0 || beside(x,z) || y>EYE+1+away*.36f+3) continue;
                 if (what==WHITE && y==-1 && flat(x,z)) continue;
                 for (int face=0;face<5;face++) {
                     if (hidden(face,face==3?x+1:x) || face==1 && y<2) continue;
+                    // ground() draws it. Two surfaces at one height would take turns with every move of the camera.
+                    if (face==0 && y==-1 && flat(x,z)) continue;
                     byte next=get(x+FACES[face][0],y+FACES[face][1],z+FACES[face][2]);
                     if (next!=AIR && (next!=LEAVES || what==LEAVES)) continue;
                     face(x,y,z,face,what);
@@ -328,6 +402,11 @@ final class LobbyScene {
                 if (what==LEAVES && get(x,y+1,z)==AIR && chance(x,y,z)<.86f) cap(x,y+1,z,.13f+.06f*chance(z,y,x));
                 if ((what==ROOF || what==BRICK) && get(x,y+1,z)==AIR) cap(x,y+1,z,.25f);
             }
+        }
+        /** Never on the card, wherever the camera is. It looks further to the right, when the players make room for a panel. */
+        private static boolean beside(int x,int z) {
+            float away=FAR-z;
+            return x+.5f>Math.max(away*.70f,(AWAY-z)*.74f)+2.2f || -x-.5f>Math.max(away*.54f,(AWAY-z)*.74f)+2.2f;
         }
         private Sprite sprite(byte what,int face) {
             return switch(what) {
@@ -372,14 +451,14 @@ final class LobbyScene {
         private void cap(float x,float y,float z,float high) { box(x-.02f,y,z-.02f,x+1.02f,y+high,z+1.02f,Sprite.SNOW,PURE,PLAIN,1); }
 
         /** The snow around the players in small pieces, so that shadows and the light of lamps are soft on it. */
-        private static boolean flat(int x,int z) { return x>=-8 && x<8 && z>=-11 && height(x,z)==0; }
+        private static boolean flat(int x,int z) { return x>=-10 && x<10 && z>=-11 && height(x,z)==0; }
         private void ground() {
             final int n=4;
             var snow=sprites[Sprite.SNOW.ordinal()];
             var gravel=sprites[Sprite.GRAVEL.ordinal()];
-            for (int z=-11;z<Z1;z++) for (int x=-8;x<8;x++) {
+            for (int z=-11;z<Z1;z++) for (int x=-10;x<10;x++) {
                 if (!flat(x,z) || get(x,0,z)!=AIR) continue;
-                if (Math.abs(x+.5f)>(AWAY-z)*.74f+2.2f) continue;
+                if (beside(x,z)) continue;
                 boolean path=get(x,-1,z)==PATH;
                 var picture=path?gravel:snow;
                 for (int j=0;j<n;j++) for (int i=0;i<n;i++) for (int k=0;k<4;k++) {
@@ -390,10 +469,21 @@ final class LobbyScene {
                         if (q<1) open-=s[3]*(1-q*q)*(1-q*q);
                     }
                     if (get((int)Math.floor(px-.5f),0,(int)Math.floor(pz-.5f))!=AIR || get((int)Math.floor(px+.5f),0,(int)Math.floor(pz-.5f))!=AIR) open-=.22f;
+                    // The shadows of the presents, which can be in two places: how much light is left beside them in each.
+                    int home=255,aside=255;
+                    for (int g=0;g<LOOSE;g++) {
+                        home=Math.min(home,shade(px,pz,GIFTS[g],0));
+                        aside=Math.min(aside,shade(px,pz,GIFTS[g],Math.copySign(ROOM,GIFTS[g][0])));
+                    }
                     shine(px,0,pz,0,1,0,Math.max(.25f,open));
-                    vertex(px,0,pz,picture.getU(u),picture.getV(v),path?0xd8dcf0:PURE,1,lit[0],lit[1],lit[2],GROUND);
+                    float r=path?.847f:1,g=path?.863f:1,b=path?.941f:1;
+                    vertex(px,0,pz,picture.getU(u),picture.getV(v),home<<16|aside<<8,1,lit[0]*r,lit[1]*g,lit[2]*b,GROUND);
                 }
             }
+        }
+        private static int shade(float x,float z,float[] gift,float moved) {
+            float q=(float)Math.hypot(x-gift[0]-moved,z-gift[1])/(gift[2]*1.15f),k=Math.max(0,1-q*q);
+            return Math.round(255*(1-.50f*k*k));
         }
         private void sky() {
             for (int k=0;k<4;k++) vertex((PICTURE[k][0]*2-1)*120,PICTURE[k][1]==0?90:-30,-95,PICTURE[k][0],PICTURE[k][1],PURE,1,1,1,1,SKY);
@@ -464,7 +554,9 @@ final class LobbyScene {
         }
 
         private static final float TREE_X=4.9f,TREE_Z=-7.6f;
-        private static final float[][] POSTS={{-7.4f,-8.2f},{-4.0f,-9.0f},{-.88f,-8.2f},{.88f,-8.2f},{6.9f,-9.6f}};
+        private static final float[][] POSTS={{-7.4f,-8.2f},{-4.0f,-9.0f},{-.88f,-8.2f},{.88f,-8.2f},{6.9f,-9.6f},{9.8f,-8.0f},{-9.8f,-7.0f}};
+        /** The post before each one, from which the lamps hang. */
+        private static final int[] BEFORE={-1,0,1,2,3,4,0};
         private void posts() {
             for (var p:POSTS) {
                 lamp(p[0],2.35f,p[1]+.5f,WARM,1.55f,2.6f);
@@ -479,7 +571,14 @@ final class LobbyScene {
             lamp(TREE_X-.2f,.9f,TREE_Z+1.5f,0xffc070,.85f,1.7f);
             shadows.add(new float[]{TREE_X,TREE_Z,1.5f,.55f});
             shadows.add(new float[]{MAN_X,MAN_Z,.85f,.5f});
-            for (var g:GIFTS) shadows.add(new float[]{g[0],g[1],g[2]*1.15f,.55f});
+            // The fire on the left and the stall on the right, for whoever comes with more friends.
+            lamp(FIRE_X,.7f,FIRE_Z+.2f,0xff9a45,2.1f,1.7f);
+            shadows.add(new float[]{FIRE_X,FIRE_Z,.9f,.35f});
+            lamp(STALL_X,1.7f,STALL_Z+.9f,WARM,1.5f,2.2f);
+            for (int i=LOOSE;i<GIFTS.length;i++) {
+                var g=GIFTS[i];
+                shadows.add(new float[]{g[0],g[1],g[2]*1.15f,.55f});
+            }
         }
         private void details() {
             for (int i=0;i<POSTS.length;i++) {
@@ -489,7 +588,7 @@ final class LobbyScene {
                 box(x-.08f,2.62f,z,x+.08f,2.76f,z+.55f,Sprite.STRIPPED_SPRUCE_LOG,0xc9b59a,PLAIN,1);
                 lantern(x,2.02f,z+.46f,.95f);
                 if (i==0) continue;
-                float px=POSTS[i-1][0],pz=POSTS[i-1][1];
+                float px=POSTS[BEFORE[i]][0],pz=POSTS[BEFORE[i]][1];
                 string(px,2.88f,pz+.05f,x,2.88f,z+.05f,.12f+.07f*Math.abs(x-px),Math.max(4,Math.round(Math.abs(x-px)*2.4f)),i*2,.085f);
             }
             float front=CABIN_Z+CABIN_D,middle=CABIN_X+3.5f;
@@ -520,6 +619,69 @@ final class LobbyScene {
                 cane(path(z)-.40f,z+.5f,.62f);
             }
             snowman();
+            fire();
+            stall();
+            for (var h:huts) {
+                float x=h.x+h.w*.5f;
+                face(x-.5f,h.y,h.z+.02f,1,1,Sprite.SPRUCE_DOOR_BOTTOM,PURE,PLAIN);
+                face(x-.5f,h.y+1,h.z+.02f,1,1,Sprite.SPRUCE_DOOR_TOP,PURE,PLAIN);
+                for (int side=-1;side<=1;side+=2) {
+                    float wx=x+side*1.55f-.4f;
+                    face(wx,h.y+1.05f,h.z+.03f,.8f,.8f,Sprite.GLOWSTONE,0xffc46a,FIRE);
+                    box(wx+.36f,h.y+1.05f,h.z,wx+.44f,h.y+1.85f,h.z+.1f,Sprite.DARK_OAK_PLANKS,PURE,PLAIN,1);
+                    box(wx-.06f,h.y+.97f,h.z,wx+.86f,h.y+1.05f,h.z+.14f,Sprite.DARK_OAK_PLANKS,PURE,PLAIN,1);
+                    halos.add(new Halo(wx+.4f,h.y+1.45f,h.z+.3f,2.2f,WARM,HALO,.55f));
+                }
+                for (int side=-1;side<=1;side+=2) for (int i=0;i<7;i++) {
+                    float t=(i+.5f)/7;
+                    bulb(x+side*(h.w*.5f+.9f)*(1-t),h.y+2.1f+(h.w*.5f+.7f)*t,h.z+1.12f,.13f,BULBS[(i+(side>0?2:0))%BULBS.length],.60f);
+                }
+            }
+        }
+
+        private static final float FIRE_X=-5.9f,FIRE_Z=-4.6f,STALL_X=8.2f,STALL_Z=-6.2f;
+        /** A camp fire with logs to sit on. */
+        private void fire() {
+            float x=FIRE_X,z=FIRE_Z;
+            box(x-.45f,0,z-.14f,x+.45f,.20f,z+.14f,Sprite.SPRUCE_LOG,PURE,PLAIN,1);
+            box(x-.14f,.10f,z-.45f,x+.14f,.30f,z+.45f,Sprite.SPRUCE_LOG,PURE,PLAIN,1);
+            for (int i=0;i<8;i++) {
+                double a=Math.TAU*i/8;
+                float sx=x+.66f*(float)Math.cos(a),sz=z+.66f*(float)Math.sin(a);
+                box(sx-.12f,0,sz-.12f,sx+.12f,.16f+.06f*chance(i,1,1),sz+.12f,Sprite.COBBLESTONE,PURE,PLAIN,1);
+            }
+            float[][] flames={{0,0,.24f,.55f},{-.16f,.05f,.14f,.40f},{.17f,-.03f,.13f,.46f},{.02f,.16f,.13f,.32f}};
+            for (int i=0;i<flames.length;i++) {
+                var f=flames[i];
+                box(x+f[0]-f[2]*.5f,.22f,z+f[1]-f[2]*.5f,x+f[0]+f[2]*.5f,.22f+f[3],z+f[1]+f[2]*.5f,Sprite.GLOWSTONE,i%2==0?0xffa040:0xffd060,FIRE,1);
+            }
+            halos.add(new Halo(x,.6f,z+.5f,2.6f,0xff9540,HALO,.85f));
+            box(x-1.65f,0,z-.75f,x-1.25f,.38f,z+.75f,Sprite.STRIPPED_SPRUCE_LOG,0xc9b59a,PLAIN,1);
+            box(x-1.66f,.38f,z-.76f,x-1.24f,.44f,z+.76f,Sprite.SNOW,PURE,PLAIN,1);
+            box(x-.8f,0,z-1.55f,x+.8f,.38f,z-1.15f,Sprite.STRIPPED_SPRUCE_LOG,0xc9b59a,PLAIN,1);
+            box(x-.81f,.38f,z-1.56f,x+.81f,.44f,z-1.14f,Sprite.SNOW,PURE,PLAIN,1);
+        }
+        /** A stall with a striped roof, lanterns and small presents. */
+        private void stall() {
+            float x=STALL_X,z=STALL_Z;
+            box(x-1.2f,0,z-.3f,x+1.2f,.92f,z+.3f,Sprite.SPRUCE_PLANKS,PURE,PLAIN,1);
+            box(x-1.3f,.92f,z-.38f,x+1.3f,1.02f,z+.38f,Sprite.DARK_OAK_PLANKS,PURE,PLAIN,1);
+            for (int side=-1;side<=1;side+=2) for (int back=0;back<2;back++) {
+                float px=x+side*1.22f,pz=z+(back==0?.34f:-.9f);
+                box(px-.08f,0,pz-.08f,px+.08f,2.35f,pz+.08f,Sprite.STRIPPED_SPRUCE_LOG,0xc9b59a,PLAIN,1);
+            }
+            for (int i=0;i<8;i++) {
+                float left=x-1.44f+i*.36f;
+                int rgb=i%2==0?0xe0384c:0xf4f2fb;
+                box(left,2.35f,z-1.0f,left+.36f,2.47f,z+.62f,Sprite.WHITE_WOOL,rgb,PLAIN,1.1f);
+                box(left,2.14f,z+.56f,left+.36f,2.40f,z+.64f,Sprite.WHITE_WOOL,rgb,PLAIN,1.1f);
+            }
+            box(x-1.46f,2.47f,z-1.02f,x+1.46f,2.60f,z+.50f,Sprite.SNOW,PURE,PLAIN,1);
+            lantern(x-.75f,1.62f,z+.42f,.7f);
+            lantern(x+.75f,1.62f,z+.42f,.7f);
+            present(x-.62f,1.02f,z,.34f,.30f,PAPER[1],RIBBON[3],PLAIN);
+            present(x-.05f,1.02f,z+.04f,.28f,.38f,PAPER[3],RIBBON[0],PLAIN);
+            present(x+.58f,1.02f,z-.02f,.40f,.26f,PAPER[4],RIBBON[2],PLAIN);
         }
         private void face(float x,float y,float z,float w,float h,Sprite sprite,int rgb,int kind) {
             var picture=sprites[sprite.ordinal()];
@@ -605,13 +767,21 @@ final class LobbyScene {
             halos.add(new Halo(cx,y+.12f,cz+.12f,2.3f,0xffd66b,SPARK,.80f));
         }
 
-        /** Presents: x, z, width, height, and the numbers of the paper and of the ribbon. */
+        /** Presents: x, z, width, height, and the numbers of the paper and of the ribbon. The first of them go aside when more players come. */
+        private static final int LOOSE=8;
+        /** How far. It is the same in lobby_scene.vsh. */
+        private static final float ROOM=2.4f;
         private static final float[][] GIFTS={
                 {-2.62f,1.02f,.62f,.56f,0,0},{-3.12f,.18f,.80f,.74f,1,1},{-2.30f,.02f,.40f,.34f,2,2},{-2.02f,1.52f,.40f,.30f,3,4},
                 {2.70f,1.10f,.66f,.50f,0,1},{3.18f,.12f,.74f,.84f,3,3},{2.32f,.22f,.42f,.42f,4,2},{2.12f,1.62f,.36f,.30f,1,3},
                 {3.85f,-6.35f,.62f,.50f,2,1},{5.75f,-6.15f,.70f,.60f,0,2},{4.75f,-5.95f,.52f,.70f,4,3},{3.35f,-7.1f,.46f,.36f,3,3},{-3.50f,-4.3f,.55f,.46f,3,3}};
         private static final int[] PAPER={0xf3f1fb,0x8f5be0,0xf0c25a,0xd93a50,0x3a9d74},RIBBON={0x7be35c,0xff4fc3,0xe5344c,0xfff3dc,0x4fc3ff};
-        private void presents() { for (var g:GIFTS) present(g[0],0,g[1],g[2],g[3],PAPER[(int)g[4]],RIBBON[(int)g[5]],PLAIN); }
+        private void presents() {
+            for (int i=0;i<GIFTS.length;i++) {
+                var g=GIFTS[i];
+                present(g[0],0,g[1],g[2],g[3],PAPER[(int)g[4]],RIBBON[(int)g[5]],i<LOOSE?GIFT:PLAIN);
+            }
+        }
         private void present(float x,float y,float z,float w,float h,int paper,int ribbon,int kind) {
             float r=w*.5f,s=w*.09f,out=.012f;
             box(x-r,y,z-r,x+r,y+h*.78f,z+r,Sprite.WHITE_WOOL,paper,kind,1);
@@ -641,7 +811,7 @@ final class LobbyScene {
         /** Large cloth that hangs from above the picture. The size is the one of its pixels. */
         private void banner(float x0,int wide,float size,float low,boolean large) {
             var wool=sprites[Sprite.WHITE_WOOL.ordinal()];
-            int tall=(int)Math.ceil((8.2f-low)/size);
+            int tall=(int)Math.ceil((11.4f-low)/size);
             double middle=(wide-1)*.5,sign=((large?4.25f:4.1f)-low)/size;
             for (int j=0;j<tall;j++) for (int i=0;i<wide;i++) {
                 double dx=i-middle,dy=j-sign;
