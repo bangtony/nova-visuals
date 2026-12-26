@@ -135,6 +135,11 @@ final class Patches {
     }
 
     // ---- The slots of open windows ----
+    @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="mouseScrolled")
+    static Object scrollBesideSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,double x,double y,double horizontal,double vertical) {
+        if (Panels.KIT_COLLECTOR.enabled && Panels.KIT_COLLECTOR.scroll(screen,x,y,vertical)) return Boolean.TRUE;
+        return Panels.AUCTION_HELPER.enabled && Panels.AUCTION_HELPER.scroll(screen,x,y,vertical)?Boolean.TRUE:null;
+    }
     @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="extractSlotHighlightBack")
     static void behindSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,GuiGraphicsExtractor graphics) { Slots.behind(screen,graphics); }
     @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="extractSlotHighlightFront")
@@ -154,6 +159,8 @@ final class Patches {
     static void soundsEnd() { UiSounds.release(); }
 
     // ---- No Render ----
+    @Patch(in="net.minecraft.client.gui.Hud",method="extractAirBubbles")
+    static boolean noAirMeter() { return hides(NoRender.AIR); }
     private static boolean hides(int what) { return Panels.NO_RENDER.enabled && Panels.NO_RENDER.hides(what); }
     @Patch(in="net.minecraft.client.renderer.ScreenEffectRenderer",method="submitFire")
     static boolean noFire() { return hides(NoRender.FIRE); }

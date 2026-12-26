@@ -33,7 +33,8 @@ import net.minecraft.world.level.material.FogType;
 final class NoRender extends Panel {
     static final int FIRE=0,WALL=1,FROST=2,VIGNETTE=3,BLINDNESS=4,DARKNESS=5,NAUSEA=6,FOG=7,BOSS=8,SCOREBOARD=9,EFFECTS=10,ATTACK=11,
             BOBBING=12,HURT=13,SHADOWS=14,GLOW=15,WEATHER=16,BORDER=17,BUBBLES=18,BOTTLES=19,EXPLOSIONS=20,BLOCKS=21,WITHER=22,TOTEM=23;
-    private static final int ROW=4,ALL=24;
+    static final int ORBS=24,AIR=25;
+    private static final int ROW=4,ALL=26;
     private final Options[] rows={
             add(new Options("screen",names("Fire","Inside blocks","Frost","Vignette"),
                     icons(MenuIcon.FIRE,MenuIcon.BLOCK,MenuIcon.SNOWFLAKE,MenuIcon.VIGNETTE),true,true,true,true)),
@@ -46,7 +47,19 @@ final class NoRender extends Panel {
             add(new Options("world",names("Weather","World border","Bubbles","XP bottles"),
                     icons(MenuIcon.RAIN,MenuIcon.REGION,MenuIcon.BUBBLES,MenuIcon.ENCHANT),false,false,true,false)),
             add(new Options("bits",names("Explosions","Block pieces","Black hearts","Totem"),
-                    icons(MenuIcon.TNT,MenuIcon.SHATTER,MenuIcon.HEART,MenuIcon.TOTEM),false,false,false,true))};
+                    icons(MenuIcon.TNT,MenuIcon.SHATTER,MenuIcon.HEART,MenuIcon.TOTEM),false,false,false,true)),
+            add(new Options("extra",names("XP orbs","Air meter"),icons(MenuIcon.ENCHANT,MenuIcon.BUBBLES),false,false))};
+    private final Action all=add(new Action("All effects",MenuIcon.SLIDERS,MenuIcon.SWITCH,
+            ()->allHidden()?"Show all":"Hide all",this::toggleAll));
+
+    private boolean allHidden() {
+        for (var row:rows) for (boolean hide:row.on) if (!hide) return false;
+        return true;
+    }
+    private void toggleAll() {
+        boolean hide=!allHidden();
+        for (var row:rows) java.util.Arrays.fill(row.on,hide);
+    }
 
     NoRender() {
         super("no_render","No Render",MenuIcon.BLIND,
@@ -71,7 +84,10 @@ final class NoRender extends Panel {
         return hides(BUBBLES) && (type==ParticleTypes.BUBBLE || type==ParticleTypes.BUBBLE_COLUMN_UP || type==ParticleTypes.CURRENT_DOWN
                 || type==ParticleTypes.BUBBLE_POP);
     }
-    boolean hides(Entity entity) { return hides(BOTTLES) && entity instanceof ThrownExperienceBottle; }
+    boolean hides(Entity entity) {
+        return hides(BOTTLES) && entity instanceof ThrownExperienceBottle
+                || hides(ORBS) && entity instanceof net.minecraft.world.entity.ExperienceOrb;
+    }
 
     /** Only the haze of the air. Water, lava and snow keep theirs, and an effect has its own switch. */
     void fog(FogData fog) {
@@ -267,6 +283,13 @@ final class NoRender extends Panel {
                 }
             }
             if (shows(BOTTLES)) for (int i=0;i<3;i++) put("item/experience_bottle",W*.70+i*30,40+i*17-i*i*3,28,1f);
+            if (shows(ORBS)) {
+                var orb=picture("entity/experience/experience_orb");
+                if (orb!=null) for (int i=0;i<3;i++) {
+                    int size=orb.getWidth()/4;
+                    put(orb,i*size,size,size,size,424+i*24,132-i%2*13,22,22,1);
+                }
+            }
             if (shows(BUBBLES)) for (int i=0;i<15;i++) put("particle/bubble",W*.30+random.nextInt(82),66+random.nextInt(104),7+random.nextInt(9),.95f);
             if (shows(BLINDNESS)) shade(new Color(0,0,0,20),new Color(0,0,0,205),W*.5,H*.5,W*.44);
             if (shows(DARKNESS)) {
@@ -323,6 +346,7 @@ final class NoRender extends Panel {
                 if (ready!=null) put(ready,0,0,Math.max(1,ready.getWidth()*6/10),ready.getHeight(),W*.5-16,H*.5+16,19.2,8,1);
             }
             // The hearts always stay, only their color is another one.
+            if (shows(AIR)) for (int i=0;i<8;i++) put("gui/sprites/hud/air",W*.5-54+i*19,H-58,18,1f);
             String heart="gui/sprites/hud/heart/"+(shows(WITHER)?"withered_":"")+"full";
             for (int i=0;i<10;i++) {
                 put("gui/sprites/hud/heart/container",W*.5-94+i*19,H-36,21,1f);

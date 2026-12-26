@@ -1,0 +1,120 @@
+package nova.visuals;
+
+import java.util.Properties;
+import net.minecraft.SharedConstants;
+import net.minecraft.core.component.DataComponents;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.Bootstrap;
+import net.minecraft.world.SimpleContainer;
+import net.minecraft.world.inventory.Slot;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
+
+/** Run with -ea and the client classpath. No world or connection is needed. */
+public final class KitCollectorTest {
+    public static void main(String[] args) {
+        SharedConstants.tryDetectVersion();
+        Bootstrap.bootStrap();
+        var registries=net.minecraft.data.registries.VanillaRegistries.createWorldLookup();
+        for (var entry:net.minecraft.core.registries.BuiltInRegistries.DATA_COMPONENT_INITIALIZERS.build(registries)) entry.apply();
+        var kit=new CollectorKit();
+        var bag=new SimpleContainer(41);
+        kit.bag=bag;
+        kit.potions=true;
+        for (int i=0;i<36;i++) kit.own[i]=new Slot(bag,i,0,0);
+        kit.wants[0]=new ItemStack(Items.ENDER_PEARL,6);
+        kit.wants[1]=new ItemStack(Items.ENDER_PEARL,4);
+        bag.setItem(1,new ItemStack(Items.ENDER_PEARL,7));
+        bag.setItem(4,new ItemStack(Items.ENDER_PEARL,2));
+        kit.count();
+        assert kit.need[0]==6 && kit.need[1]==0;
+        assert kit.missing[0]==1 && kit.missing[1]==0;
+        var move=kit.next();
+        assert move.from()==kit.own[1] && move.to()==kit.own[0] && move.amount()==3;
+
+        var chest=new SimpleContainer(1);
+        chest.setItem(0,new ItemStack(Items.ENDER_PEARL,16));
+        kit.storage.add(new Slot(chest,0,0,0));
+        for (int i=0;i<36;i++) bag.setItem(i,new ItemStack(Items.DIRT));
+        kit.count();
+        assert kit.next()==null : "Never deposit an unrelated stack into a chest";
+        bag.setItem(3,ItemStack.EMPTY);
+        kit.count();
+        move=kit.next();
+        assert move.from()==kit.own[0] && move.to()==kit.own[3];
+        bag.setItem(0,ItemStack.EMPTY);
+        kit.count();
+        move=kit.next();
+        assert move.from()==kit.storage.getFirst() && move.amount()==6;
+        bag.setItem(0,new ItemStack(Items.ENDER_PEARL,2));
+        kit.count();
+        assert kit.next().amount()==4;
+
+        var sword=new ItemStack(Items.DIAMOND_SWORD);
+        var original=CollectorKit.sample(sword);
+        sword.setDamageValue(sword.getMaxDamage()-1);
+        kit.durability=50;
+        assert !kit.accepts(original,sword);
+        kit.durability=0;
+        assert kit.accepts(original,sword);
+        sword.set(DataComponents.CUSTOM_NAME,Component.literal("Other"));
+        kit.variants=true;
+        assert !kit.accepts(original,sword);
+        kit.variants=false;
+        assert kit.accepts(original,sword);
+        var potion=new ItemStack(Items.POTION);
+        potion.set(DataComponents.POTION_CONTENTS,new PotionContents(Potions.HEALING));
+        var healing=CollectorKit.sample(potion);
+        assert kit.accepts(healing,potion);
+        potion.set(DataComponents.POTION_CONTENTS,new PotionContents(Potions.SWIFTNESS));
+        assert !kit.accepts(healing,potion);
+
+        bag.clearContent();
+        bag.setItem(1,sword);
+        bag.setItem(6,potion);
+        bag.setItem(39,new ItemStack(Items.DIAMOND_HELMET));
+        bag.setItem(40,new ItemStack(Items.TOTEM_OF_UNDYING));
+        var json=CollectorKit.encode(bag,registries);
+        kit.decode(json,registries);
+        assert kit.wants[1].getHoverName().getString().equals("Other");
+        assert kit.wants[39].is(Items.DIAMOND_HELMET) && kit.wants[40].is(Items.TOTEM_OF_UNDYING);
+        kit.count();
+        for (int n:kit.missing) assert n==0;
+        kit.decode("0~minecraft:ender_pearl~8~;39~minecraft:diamond_helmet~1~",registries);
+        assert kit.legacy && kit.wants[0].getCount()==8;
+        bag.clearContent();
+        chest.setItem(0,new ItemStack(Items.DIAMOND_HELMET));
+        kit.count();
+        move=kit.next();
+        assert move.from()==kit.storage.getFirst() && move.to()!=kit.own[0];
+        bag.setItem(3,new ItemStack(Items.DIAMOND_HELMET));
+        kit.count();
+        assert kit.next()==null;
+        bag.clearContent();
+        assert CollectorKit.encode(bag,registries).isEmpty();
+
+        var panel=Panels.KIT_COLLECTOR;
+        assert Panels.page(panel.widget)==Menu.AUCTION;
+        assert panel.height<=TrackerDialog.MAX_H && Panels.NO_RENDER.height<=TrackerDialog.MAX_H;
+        var p=new Properties();
+        p.setProperty("kit_collector.kit0","0~minecraft:ender_pearl~8~");
+        p.setProperty("collector.HW.1",json);
+        panel.load(p);
+        var saved=new Properties();
+        panel.save(saved);
+        assert saved.getProperty("kit_collector.kit0").equals(p.getProperty("kit_collector.kit0"));
+        assert saved.getProperty("kit_collector.HW.kit1").equals(json);
+        assert "false".equals(saved.getProperty("kit_collector.collect0"));
+        assert "false".equals(saved.getProperty("kit_collector.collect1"));
+        assert "true".equals(saved.getProperty("kit_collector.collect2"));
+        var nr=Panels.NO_RENDER;
+        nr.enabled=true;
+        nr.select(nr.parts.getLast().first);
+        for (int i=0;i<26;i++) assert nr.hides(i);
+        nr.select(nr.parts.getLast().first);
+        for (int i=0;i<26;i++) assert !nr.hides(i);
+        System.out.println("KitCollectorTest PASS");
+    }
+}

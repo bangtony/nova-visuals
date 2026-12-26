@@ -38,7 +38,7 @@ final class AuctionHelper extends Panel {
     /** One offer in the list. */
     private static final class Row {
         final Slot slot;
-        final ItemStack stack;
+        final ItemStack stack,snapshot;
         final long price;
         final double unit;
         final String name,cost,piece,count;
@@ -47,6 +47,7 @@ final class AuctionHelper extends Panel {
         Row(Slot slot,ItemStack stack,long price) {
             this.slot=slot;
             this.stack=stack;
+            snapshot=slot==null?stack:stack.copy();
             this.price=price;
             unit=price/(double)Math.max(1,stack.getCount());
             name=stack.getHoverName().getString().strip();
@@ -77,12 +78,16 @@ final class AuctionHelper extends Panel {
 
     // ---- The open window ----
     private List<Auction.Lot> lots=List.of();
-    private String key="";
+    private AbstractContainerScreen<?> drawn;
+    private int first,drawnFirst,state;
+    private long nextClick;
     private final ArrayList<Row> rows=new ArrayList<>();
     private final ArrayList<Slot> rest=new ArrayList<>();
     private final Paper paper=new Paper();
     private Slot pointed;
     private void read(AbstractContainerScreen<?> screen) {
+        if (drawn!=screen) first=0;
+        drawn=null;
         var now=Auction.lots(screen);
         if (now==lots) return;
         lots=now;
@@ -104,6 +109,7 @@ final class AuctionHelper extends Panel {
         paper.items.clear();
     }
     @Override void changed() {
+        drawn=null;
         lots=List.of();
         rows.clear();
         rest.clear();
@@ -157,20 +163,36 @@ final class AuctionHelper extends Panel {
         var pose=g.pose();
         pose.pushMatrix();
         pose.translate(x-left,y-top).scale(s,s);
-        paper.draw(g,rows,n,1,(Slots.mouseX()-x)/s,(Slots.mouseY()-y)/s,color.rgb());
+        first=Math.clamp(first,0,rows.size()-n);
+        paper.draw(g,rows,first,n,1,(Slots.mouseX()-x)/s,(Slots.mouseY()-y)/s,color.rgb());
         pose.popMatrix();
         paper.place(x,y,s,n);
-        if (paper.over>=0) pointed=rows.get(paper.over).slot;
+        drawn=screen;
+        state=screen.getMenu().getStateId();
+        drawnFirst=first;
+        if (paper.over>=0) pointed=rows.get(first+paper.over).slot;
+    }
+    boolean scroll(AbstractContainerScreen<?> screen,double x,double y,double delta) {
+        if (drawn!=screen || paper.at(x,y)<0) return false;
+        first=Math.clamp(first-(int)Math.signum(delta),0,rows.size()-paper.count);
+        for (var row:rows) row.y=-1;
+        return true;
     }
     boolean clicked(AbstractContainerScreen<?> screen,double x,double y) {
-        if (!list.on(LIST) || rows.isEmpty()) return false;
+        if (drawn!=screen || !list.on(LIST) || rows.isEmpty()) return false;
         int row=paper.at(x,y);
         if (row<0) return false;
         // A click between the lines does nothing, but it is not one outside of the window either.
-        if (row<rows.size() && list.on(CLICK) && rows.get(row).slot.getItem()==rows.get(row).stack) {
-            UiSounds.play(UiSounds.Kind.CLICK);
-            Slots.click(screen,rows.get(row).slot,0,ContainerInput.PICKUP);
-        }
+        var mc=Minecraft.getInstance();
+        var menu=screen.getMenu();
+        if (first!=drawnFirst || row>=paper.count || !list.on(CLICK) || System.nanoTime()<nextClick
+                || mc.gui.screen()!=screen || mc.player==null || mc.player.containerMenu!=menu || mc.player.isSpectator()
+                || menu.getStateId()!=state || !menu.getCarried().isEmpty()) return true;
+        var offer=rows.get(first+row);
+        if (Math.abs(offer.y-(Paper.HEAD+(row+.5f)*Paper.ROW))>2 || !ItemStack.matches(offer.snapshot,offer.slot.getItem())) return true;
+        nextClick=System.nanoTime()+350_000_000L;
+        UiSounds.play(UiSounds.Kind.CLICK);
+        Slots.click(screen,offer.slot,0,ContainerInput.PICKUP);
         return true;
     }
 
@@ -204,7 +226,7 @@ final class AuctionHelper extends Panel {
             int row=(int)Math.floor((py-y)/s-HEAD)/ROW;
             return (py-y)/s<HEAD || row>=count?1000:row;
         }
-        void draw(GuiGraphicsExtractor g,ArrayList<Row> rows,int n,double opacity,double mx,double my,int accentColor) {
+        void draw(GuiGraphicsExtractor g,ArrayList<Row> rows,int first,int n,double opacity,double mx,double my,int accentColor) {
             var style=HudSettings.style();
             boolean light=style.light();
             int ink=HudPaint.ink(light),dim=HudPaint.dim(light),accent=HudTag.accent(style,accentColor),gold=HudTag.accent(style,GOLD),h=HEAD+n*ROW+8;
@@ -225,10 +247,10 @@ final class AuctionHelper extends Panel {
             g.nextStratum();
             pen.clear();
             HudText.put(pen,"Best offers",38,21,16,Quads.fade(ink,1));
-            String all=Integer.toString(rows.size());
+            String all=n==rows.size()?Integer.toString(n):(first+1)+"-"+(first+n)+" / "+rows.size();
             HudText.put(pen,all,W-14-HudText.width(all,13),21,13,Quads.fade(dim,1));
             for (int i=0;i<n;i++) {
-                var row=rows.get(i);
+                var row=rows.get(first+i);
                 float goal=HEAD+(i+.5f)*ROW;
                 row.y=row.y<0?goal:row.y+(goal-row.y)*(float)-Math.expm1(-12*dt);
                 float cy=row.y;
@@ -244,7 +266,7 @@ final class AuctionHelper extends Panel {
             }
             HudText.draw(g,pen.shape(),0,0,W,h,opacity);
             HudText.icons(g,new IconLayer.Icon[]{HudText.icon(MenuIcon.AUCTION,23,21,19,accent)},0,0,W,h,opacity);
-            for (int i=0;i<n;i++) Slots.item(g,items,i,rows.get(i).stack,13,rows.get(i).y-12,1.5f,opacity);
+            for (int i=0;i<n;i++) Slots.item(g,items,i,rows.get(first+i).stack,13,rows.get(first+i).y-12,1.5f,opacity);
             g.nextStratum();
             pose.popMatrix();
         }
@@ -328,7 +350,7 @@ final class AuctionHelper extends Panel {
         float zoom=1.12f*Math.min(1.09f,.85f+.15f*size.value/100f);
         pose.pushMatrix();
         pose.translate(TrackerDialog.W-62-Paper.W*zoom,Menu.STAGE_Y+(STAGE_H-(Paper.HEAD+n*Paper.ROW+8)*zoom)*.5f).scale(zoom,zoom);
-        stage.draw(g,stageRows,n,opacity,-1,-1,color.rgb());
+        stage.draw(g,stageRows,0,n,opacity,-1,-1,color.rgb());
         pose.popMatrix();
     }
     @Override void previewClosed() {
