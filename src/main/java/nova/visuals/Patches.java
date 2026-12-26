@@ -118,6 +118,12 @@ final class Patches {
         if (bottom-top!=line) Panels.SCOREBOARD.background(graphics,left,top-line,right,bottom,1);
     }
 
+    // Queue the world card before vanilla draws the crosshair, hotbar and status overlays.
+    @Patch(in="net.minecraft.client.gui.Hud",method="extractCameraOverlays")
+    static void worldCard(net.minecraft.client.gui.Hud hud,GuiGraphicsExtractor graphics,net.minecraft.client.DeltaTracker delta) {
+        if (TargetCover.active()) EnemyHud.render(graphics);
+    }
+
     /** The hotbar on glass. The hearts, the food and the experience go up together with it. */
     @Patch(in="net.minecraft.client.gui.Hud",method="extractHotbarAndDecorations")
     static void liftHotbar(net.minecraft.client.gui.Hud hud,GuiGraphicsExtractor graphics) {
@@ -316,10 +322,13 @@ final class Patches {
 
     @Patch(in="net.minecraft.client.multiplayer.ClientPacketListener",method="handleEntityEvent")
     static void combatEvent(ClientPacketListener connection,ClientboundEntityEventPacket packet) {
-        if (!CombatTarget.enabled()) return;
+        if (!CombatTarget.enabled() && !HudSettings.enabled()) return;
         // HEAD can run on the network thread before vanilla queues the packet for the client.
         var mc=Minecraft.getInstance();
-        if (mc.isSameThread() && connection==mc.getConnection()) CombatTarget.event(packet);
+        if (mc.isSameThread() && connection==mc.getConnection()) {
+            CombatTarget.event(packet);
+            EnemyEvents.event(packet);
+        }
     }
 
     @Patch(in="net.minecraft.client.multiplayer.ClientPacketListener",method="handleSetEntityData",at=Patch.At.RETURN)

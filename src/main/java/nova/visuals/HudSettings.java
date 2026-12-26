@@ -40,6 +40,7 @@ final class HudSettings {
             try (var in=Files.newInputStream(FILE)) {
                 values.load(in);
                 menu.load(values);
+                TargetCard.load(values);
                 for (var effect:WorldEffect.values()) effect.load(values);
                 Aurora.load(values);
                 FogPanel.load(values);
@@ -173,6 +174,7 @@ final class HudSettings {
     static void save() {
         var values=new Properties();
         menu.save(values);
+        TargetCard.save(values);
         for (var effect:WorldEffect.values()) effect.save(values);
         Aurora.save(values);
         FogPanel.save(values);

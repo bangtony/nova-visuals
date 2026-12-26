@@ -96,6 +96,9 @@ final class EnemyArt extends DynamicTexture {
         g.drawString(name,0,0);
         g.setTransform(transform);
 
+        MenuIcon.RADIUS.draw(g,124,70,21,HudTag.accent(style));
+        MenuIcon.PING.draw(g,154,70,21,HudTag.accent(style));
+
         // Target tab, partially tucked behind the card.
         g.setColor(new Color(style.visibleAccent()));
         g.setStroke(new BasicStroke(2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));

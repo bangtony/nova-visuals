@@ -121,12 +121,12 @@ public final class TrackerGlass {
     }
 
     static void draw(Matrix3x2f pose,double lock,double visibility) {
-        var merged=HudMerge.take(HudPiece.ENEMY,pose,EnemyHud.WIDTH,EnemyHud.HEIGHT,19,visibility);
+        var merged=TargetCard.anchored?null:HudMerge.take(HudPiece.ENEMY,pose,EnemyHud.WIDTH,EnemyHud.HEIGHT,19,visibility);
         if (merged!=null) {
             merged.tab=(float)(EnemyHud.TAG*lock)*pose.m00();
             return;
         }
-        draw(pose,lock,visibility,0,-3,-37,363,115,-1,touching(HudPiece.ENEMY,pose,360,112,(float)(EnemyHud.TAG*lock)));
+        draw(pose,lock,visibility,0,-3,-37,363,115,-1,TargetCard.anchored?0:touching(HudPiece.ENEMY,pose,360,112,(float)(EnemyHud.TAG*lock)));
     }
 
     static void minimap(Matrix3x2f pose,float alpha) {
@@ -295,6 +295,16 @@ public final class TrackerGlass {
             int r=Math.min(width,(int)Math.ceil((pose.m20()+x1*pose.m00())*unit)+3);
             int b=Math.max(0,height-(int)Math.ceil((pose.m21()+y1*pose.m11())*unit)-3);
             int t=Math.min(height,height-(int)Math.floor((pose.m21()+y0*pose.m11())*unit)+3);
+            if (pose.m10()!=0 || pose.m01()!=0) {
+                // A turned target card also needs the two corners outside the axis-aligned diagonal.
+                float ax=pose.m00(),ay=pose.m01(),bx=pose.m10(),by=pose.m11();
+                double cx=pose.m20()+((x0+x1)*ax+(y0+y1)*bx)*.5,cy=pose.m21()+((x0+x1)*ay+(y0+y1)*by)*.5;
+                double rx=(Math.abs(ax)*(x1-x0)+Math.abs(bx)*(y1-y0))*.5,ry=(Math.abs(ay)*(x1-x0)+Math.abs(by)*(y1-y0))*.5;
+                l=Math.max(0,(int)Math.floor((cx-rx)*unit)-3);
+                r=Math.min(width,(int)Math.ceil((cx+rx)*unit)+3);
+                b=Math.max(0,height-(int)Math.ceil((cy+ry)*unit)-3);
+                t=Math.min(height,height-(int)Math.floor((cy-ry)*unit)+3);
+            }
             if (r>l && t>b) regions.add(new Region(l,b,r,t));
         }
         return (w&1)+2*(h&1);

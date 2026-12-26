@@ -100,7 +100,7 @@ abstract class HudPiece {
                 case NOTIFICATIONS -> NotificationsHud.enabled || NotificationsHud.visible();
                 case MINIMAP -> Minimap.enabled;
                 case INVENTORY -> HudSettings.inventory() && InventoryHud.hasItems();
-                default -> HudSettings.enabled();
+                default -> HudSettings.enabled() && !TargetCard.anchored;
             };
         }
         private float unit(int w,int h) { return widget==Widget.MINIMAP?Minimap.unit(w,h):EnemyHud.unit(w,h); }

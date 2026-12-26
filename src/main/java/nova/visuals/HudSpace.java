@@ -11,16 +11,18 @@ final class HudSpace {
         /** On the HUD. Not known for a place that is not shown. */
         float x,y;
         double far;
+        float depth,block;
     }
     private static final Matrix4f drawn=new Matrix4f(),clip=new Matrix4f(),bob=new Matrix4f();
     private static final Vector4f point=new Vector4f();
     private static double eyeX,eyeY,eyeZ;
     private static int width,height;
+    private static float focal;
     private static boolean known;
 
     private HudSpace() {}
 
-    private static boolean wanted() { return NameTagHud.enabled || Panels.labels(); }
+    private static boolean wanted() { return NameTagHud.enabled || TargetCard.inWorld() || Panels.labels(); }
     static void projection(Matrix4f matrix) { if (wanted()) drawn.set(matrix); }
     static void capture(LevelRenderState state) {
         known=wanted();
@@ -37,6 +39,7 @@ final class HudSpace {
         eyeX=camera.pos.x;
         eyeY=camera.pos.y;
         eyeZ=camera.pos.z;
+        focal=camera.projectionMatrix.m11()*h*.5f;
         width=w;
         height=h;
         return true;
@@ -47,6 +50,8 @@ final class HudSpace {
         out.far=Math.sqrt(dx*dx+dy*dy+dz*dz);
         point.set((float)dx,(float)dy,(float)dz,1).mul(clip);
         if (point.w<=.08f) return false;
+        out.depth=point.w;
+        out.block=focal/point.w;
         float across=point.x/point.w,up=point.y/point.w;
         out.x=(across*.5f+.5f)*width;
         out.y=(.5f-up*.5f)*height;

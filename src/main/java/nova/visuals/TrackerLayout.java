@@ -52,7 +52,7 @@ public final class TrackerLayout {
             case NOTIFICATIONS -> NotificationsHud.enabled;
             case MINIMAP -> Minimap.enabled;
             case INVENTORY -> HudSettings.inventory() && InventoryHud.hasItems();
-            default -> HudSettings.enabled();
+            default -> HudSettings.enabled() && !TargetCard.anchored;
         };
     }
     private int percent() {
@@ -146,6 +146,7 @@ public final class TrackerLayout {
         outline(g,w,h,hot);
         corners(g,w,h);
         pose.popMatrix();
+        if (widget==Widget.ENEMY && !chat) return;
         if (chat) {
             if (hot && !joined || sized) {
                 pose.pushMatrix();

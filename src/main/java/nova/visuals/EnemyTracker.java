@@ -17,6 +17,8 @@ public final class EnemyTracker {
     static void reset() {
         owner=shown=null;
         motion.clear();
+        EnemyEvents.live.clear();
+        TargetCard.clear();
     }
 
     private static boolean playing(Minecraft mc) {
@@ -43,17 +45,20 @@ public final class EnemyTracker {
     private static void show(Minecraft mc,Player player) {
         if (owner==null) owner=new WeakReference<>(mc.player);
         shown=new WeakReference<>(player);
+        EnemyEvents.live.clear();
+        TargetCard.clear();
     }
 
     /** A local swing can miss or be rejected. Only server-attributed damage starts the minute. */
     public static void damage(ClientboundDamageEventPacket packet) {
         if (!HudSettings.enabled()) return;
         Minecraft mc=Minecraft.getInstance();
-        if (!playing(mc) || packet.sourceCauseId()!=mc.player.getId() ||
-                packet.sourceType().is(DamageTypes.THORNS)) return;
+        if (!playing(mc) || packet.sourceType().is(DamageTypes.THORNS)) return;
+        if (packet.entityId()==mc.player.getId()) EnemyEvents.live.hurt(System.nanoTime());
+        if (packet.sourceCauseId()!=mc.player.getId()) return;
         if (mc.level.getEntity(packet.entityId()) instanceof Player other && eligible(mc,other)) {
             if (other!=current(mc)) show(mc,other);
-            motion.hit(System.nanoTime());
+            hit();
         }
     }
 
@@ -61,7 +66,13 @@ public final class EnemyTracker {
         Minecraft mc=Minecraft.getInstance();
         if (!HudSettings.enabled() || !playing(mc) || !eligible(mc,player)) return;
         if (player!=current(mc)) show(mc,player);
-        motion.hit(System.nanoTime());
+        hit();
+    }
+
+    private static void hit() {
+        long now=System.nanoTime();
+        motion.hit(now);
+        EnemyEvents.live.hit(now);
     }
 
     static Player update(Minecraft mc,boolean enabled,long now) {

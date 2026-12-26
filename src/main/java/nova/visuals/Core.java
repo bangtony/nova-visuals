@@ -108,7 +108,7 @@ public final class Core implements Hooks {
                 AmbientParticles.PIPELINE,AtmosphericFog.PIPELINE,PlayerTrails.PIPELINE,PlayerTrails.MODELS,
                 PlayerAuras.PIPELINE,PlayerAuras.LIGHTS,PlayerAuras.BATS,PlayerAuras.BATS_DEPTH,PlayerAuras.BATS_GLOW,
                 ConstellationRenderer.PIPELINE,ConstellationRenderer.LIGHT_PIPELINE,
-                TargetRenderer.PIPELINE,TargetRenderer.LIGHTS,MotionBlur.CAPTURE,MotionBlur.PIPELINE,ZoneOverlay.PIPELINE,ChorusZone.PIPELINE,MiniWorld.PIPELINE,MiniWorld.PLAYER,HandStage.PIPELINE,HandHighlight.BLUR,HandHighlight.PIPELINE,Prediction.SHOWN,Prediction.HIDDEN,CustomHitbox.PIPELINE,
+                TargetCover.MASK,TargetCover.COLOR,TargetRenderer.PIPELINE,TargetRenderer.LIGHTS,MotionBlur.CAPTURE,MotionBlur.PIPELINE,ZoneOverlay.PIPELINE,ChorusZone.PIPELINE,MiniWorld.PIPELINE,MiniWorld.PLAYER,HandStage.PIPELINE,HandHighlight.BLUR,HandHighlight.PIPELINE,Prediction.SHOWN,Prediction.HIDDEN,CustomHitbox.PIPELINE,
                 ShatterRenderer.CRACKS,ShatterRenderer.PIECES,ShatterRenderer.LIGHTS,
                 WingRenderer.PIPELINE,WingRenderer.PREVIEW,WingRenderer.DEMON,WingRenderer.DEMON_PREVIEW,WingHalo.BLUR,WingHalo.STAGE,WingHalo.WORLD,
                 CapeRenderer.PIPELINE,CapeRenderer.PREVIEW,
@@ -178,6 +178,7 @@ public final class Core implements Hooks {
     @Override public boolean delaysClouds(LevelRenderState state,RenderTarget target) { return world().fog.active(state,target); }
     @Override public void surfaces(LevelRenderState state,RenderTarget target) {
         HudSpace.capture(state);
+        TargetCover.depth(target,state.cameraRenderState.projectionMatrix);
         ConstellationRenderer.lightBlocks(state,target);
         world().auras.lightBlocks(state,target);
         WingRenderer.glow(state,target);
@@ -242,7 +243,7 @@ public final class Core implements Hooks {
                                      BlockOutlineRenderState target,float width,boolean translucent) {
         return outline.draw(level,poses,collector,type,target,width,translucent);
     }
-    @Override public void added(Entity entity) { PearlRenderer.added(entity); }
+    @Override public void added(Entity entity) { PearlRenderer.added(entity); EnemyEvents.added(entity); }
     @Override public void extracted(Entity entity,EntityRenderState state) {
         ShatterRenderer.extracted(entity,state);
         FriendLooks.extracted(entity,state);
@@ -297,7 +298,7 @@ public final class Core implements Hooks {
         Minimap.render(graphics);
         InventoryHud.render(graphics);
         ArmorHud.render(graphics);
-        EnemyHud.render(graphics);
+        if (!TargetCover.active()) EnemyHud.render(graphics);
         PotionHud.render(graphics);
         WatermarkHud.render(graphics);
         MediaHud.render(graphics);
@@ -327,6 +328,7 @@ public final class Core implements Hooks {
         Minimap.release();
         PlayerArrows.reset();
         EnemyHud.reset();
+        TargetCover.release();
         ArmorHud.reset();
         InventoryHud.reset();
         PotionHud.reset();
@@ -348,6 +350,7 @@ public final class Core implements Hooks {
         MotionBlur.draw(Minecraft.getInstance().gameRenderer.mainRenderTarget());
         TitleStage.renderPending();
         HudMerge.finish();
+        TargetCover.finish();
         TrackerGlass.capture();
         Minimap.renderPending();
         EffectPreviews.renderPending();
@@ -371,6 +374,7 @@ public final class Core implements Hooks {
         gear.clear();
         Minimap.release();
         TrackerGlass.release();
+        TargetCover.release();
         HudMerge.release();
         EffectPreviews.release();
         StudioRenderer.release();
@@ -435,6 +439,10 @@ public final class Core implements Hooks {
     @Override public boolean leave(Minecraft game) {
         Friends.close();
         boolean menu=game.gui.screen() instanceof NovaScreen;
+        if (game.gui.screen() instanceof EnemyEditor editor) {
+            editor.onClose();
+            menu=game.gui.screen() instanceof NovaScreen;
+        }
         if (menu) ((NovaScreen)game.gui.screen()).leave();
         TitleMenu.leave(game);
         chatClosed(null);

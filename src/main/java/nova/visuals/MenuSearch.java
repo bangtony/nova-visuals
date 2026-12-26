@@ -80,7 +80,7 @@ final class MenuSearch {
         index.add(new Hit(Menu.SETTINGS,6,"Title color","logo name version violet purple accent nova visuals лого логотип назва версія колір акцент фіолетовий название цвет фиолетовый settings"));
         index.add(new Hit(Menu.SETTINGS,7,"Widgets","outline border opacity edge обводка прозорість рамка контур прозрачность merge join glue snap align magnet shift guides hud widgets злиття злити з'єднати прикріпити віджети магніт напрямні слияние прикрепить виджеты settings"));
         index.add(new Hit(Menu.HUD,0,Menu.hudName(0),"hud player items slots hotbar backpack inventory інвентар хотбар предмети рюкзак инвентарь"));
-        index.add(new Hit(Menu.COMBAT,0,Menu.combatName(0),"combat pvp бій бой target health hp player ворог противник гравець здоров'я ціль хп цель враг трекер"));
+        index.add(new Hit(Menu.COMBAT,0,Menu.combatName(0),"combat pvp бій бой target hud targethud on target distance ping combo events totem health hp дистанция комбо пинг привязка player ворог противник гравець здоров'я ціль хп цель враг трекер"));
         index.add(new Hit(Menu.COMBAT,1,Menu.combatName(1),"combat pvp visuals stars lines hit kill fight astral nebula zodiac сузір'я сузір’я зірки зорі удар бій перемога созвездия звезды"));
         index.add(new Hit(Menu.COMBAT,2,Menu.combatName(2),"combat pvp visuals glass broken cracks shards hit kill fight crystal prism molten скло розбите тріщина тріщини уламки друзки осколки удар вбивство стекло разбитое трещина трещины"));
         index.add(new Hit(Menu.HUD,1,Menu.hudName(1),"hud player armor armour equipment durability helmet boots leggings chestplate броня броні міцність прочность"));

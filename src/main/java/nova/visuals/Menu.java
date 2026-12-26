@@ -123,7 +123,7 @@ final class Menu {
                 "Look around yourself while you keep walking in the same direction. Hold the key, Left Alt at first."));
     private static final Row[] COMBAT_ROWS=rows(COMBAT,
         new Row(Widget.ENEMY,MenuIcon.TARGET,"Enemy tracker",
-                "Aim at a player to see their health and gear. A hit pins the target for 60 seconds after your last hit."),
+                "A hit pins the player for 60 seconds. Use Edit layout to place the card by the target and choose what it shows."),
         new Row(Widget.CONSTELLATIONS,MenuIcon.CONSTELLATIONS,"Constellations",
                 "Each hit lights a star around your enemy and lines join them into a figure. A kill sets it off in a burst of light."),
         new Row(Widget.SHATTER,MenuIcon.SHATTER,"Shatter",
