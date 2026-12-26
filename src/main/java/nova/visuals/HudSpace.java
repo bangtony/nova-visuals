@@ -11,6 +11,7 @@ final class HudSpace {
         /** On the HUD. Not known for a place that is not shown. */
         float x,y;
         double far;
+        /** How deep it is in the picture, and how many pixels of the HUD a block has there. */
         float depth,block;
     }
     private static final Matrix4f drawn=new Matrix4f(),clip=new Matrix4f(),bob=new Matrix4f();

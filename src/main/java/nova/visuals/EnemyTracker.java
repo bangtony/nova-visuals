@@ -54,7 +54,12 @@ public final class EnemyTracker {
         if (!HudSettings.enabled()) return;
         Minecraft mc=Minecraft.getInstance();
         if (!playing(mc) || packet.sourceType().is(DamageTypes.THORNS)) return;
-        if (packet.entityId()==mc.player.getId()) EnemyEvents.live.hurt(System.nanoTime());
+        if (packet.entityId()==mc.player.getId()) {
+            // A fall or a fire is no part of this fight.
+            var target=current(mc);
+            if (target!=null && packet.sourceCauseId()==target.getId()) EnemyEvents.live.hurt(System.nanoTime());
+            return;
+        }
         if (packet.sourceCauseId()!=mc.player.getId()) return;
         if (mc.level.getEntity(packet.entityId()) instanceof Player other && eligible(mc,other)) {
             if (other!=current(mc)) show(mc,other);

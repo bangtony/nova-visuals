@@ -22,6 +22,12 @@ final class Panels {
     static final NameProtect NAME_PROTECT=new NameProtect();
     static final HotbarHud HOTBAR=new HotbarHud();
     static final PlayerListHud PLAYER_LIST=new PlayerListHud();
+    static final SlotTimer SLOT_TIMER=new SlotTimer();
+    static final NoRender NO_RENDER=new NoRender();
+    static final AuctionHelper AUCTION_HELPER=new AuctionHelper();
+    static final AuctionFilter AUCTION_FILTER=new AuctionFilter();
+    static final AuctionSell AUCTION_SELL=new AuctionSell();
+    static final KitCollector KIT_COLLECTOR=new KitCollector();
     static final TitleView TITLE_SCREEN=new TitleView();
     static final CooldownHud COOLDOWNS=new CooldownHud();
     static final ChunkAnimator CHUNK_ANIMATOR=new ChunkAnimator();
@@ -40,12 +46,19 @@ final class Panels {
     static final RegionHelper REGION_HELPER=new RegionHelper();
     static final TntTimer TNT_TIMER=new TntTimer();
 
-    private static final Panel[] NONE={},HUD={COOLDOWNS,HOTBAR,PLAYER_LIST,SCOREBOARD,NAME_PROTECT},WORLD={TITLE_SCREEN,CHUNK_ANIMATOR},FIRST={CUSTOM_FOV,HAND_HIGHLIGHT,HANDS_3D},COMBAT={PREDICTION,CUSTOM_HITBOX,CHORUS_PREVIEW,CLICK_PEARL},
+    /** Its card stands before the others of its page and has the switch of HudSettings. */
+    static final EnemyPanel ENEMY=new EnemyPanel();
+
+    private static final Panel[] NONE={},HUD={COOLDOWNS,SLOT_TIMER,HOTBAR,PLAYER_LIST,SCOREBOARD,NAME_PROTECT},WORLD={TITLE_SCREEN,CHUNK_ANIMATOR,NO_RENDER},FIRST={CUSTOM_FOV,HAND_HIGHLIGHT,HANDS_3D},COMBAT={PREDICTION,CUSTOM_HITBOX,CHORUS_PREVIEW,CLICK_PEARL},
             HELPER={new AutoCommand(),new AutoFix(),new AutoHeal(),new AutoSell(),new AutoSetHome(),AUTO_SPRINT,new KeyCommand(),new CoordDropper(),
-                    CART_FINDER,new HitCounter(),ITEM_RADIUS,TNT_TIMER,PVP_SAVE,QUICK_REPORT,REGION_HELPER};
-    private static final Panel[][] PAGES={HUD,WORLD,FIRST,COMBAT,HELPER};
+                    CART_FINDER,new HitCounter(),ITEM_RADIUS,TNT_TIMER,PVP_SAVE,QUICK_REPORT,REGION_HELPER},
+            TRADE={AUCTION_HELPER,AUCTION_FILTER,AUCTION_SELL,KIT_COLLECTOR};
+    private static final Panel[][] PAGES={HUD,WORLD,FIRST,COMBAT,HELPER,TRADE};
     private static final EnumMap<Widget,Panel> WINDOWS=new EnumMap<>(Widget.class);
-    static { for (var page:PAGES) for (var panel:page) WINDOWS.put(panel.widget,panel); }
+    static {
+        for (var page:PAGES) for (var panel:page) WINDOWS.put(panel.widget,panel);
+        WINDOWS.put(ENEMY.widget,ENEMY);
+    }
 
     private Panels() {}
 
@@ -56,6 +69,7 @@ final class Panels {
             case Menu.FIRST_PERSON -> FIRST;
             case Menu.COMBAT -> COMBAT;
             case Menu.HELPER -> HELPER;
+            case Menu.AUCTION -> TRADE;
             default -> NONE;
         };
     }
@@ -68,7 +82,10 @@ final class Panels {
         return -1;
     }
 
-    static void load(Properties p) { for (var page:PAGES) for (var panel:page) panel.load(p); }
+    static void load(Properties p) {
+        for (var page:PAGES) for (var panel:page) panel.load(p);
+    }
+    static void previewClosed() { for (var panel:WINDOWS.values()) panel.previewClosed(); }
     static void save(Properties p) { for (var page:PAGES) for (var panel:page) panel.save(p); }
 
     // ---- The game. Only what is switched on ----

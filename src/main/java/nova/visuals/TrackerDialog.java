@@ -66,7 +66,8 @@ final class TrackerDialog {
     enum Widget { ENEMY, ARMOR, INVENTORY, POTIONS, SKY, PARTICLES, TRAILS, AURAS, FOG, HANDS, OUTLINE, ARROWS, JUMP_PULSE, MINIMAP, CONSTELLATIONS, SHATTER, PEARL, WATERMARK, TIME_WEATHER, CROSSHAIR, SMOOTH_UI, NOTIFICATIONS, NAMETAG, UI_SOUNDS, WINGS, CAPES, STUDIO, MEDIA, WIDGETS, FULLBRIGHT, MOTION_BLUR, TARGET_ESP, ZOOM, FREELOOK, FAKE_PLAYER, SPAWNER_ZONE, BEACON_RANGE, MACE_HELPER, ENCHANT_HELPER,
         COOLDOWNS, CHUNK_ANIMATOR, CUSTOM_FOV, HAND_HIGHLIGHT, HANDS_3D, PREDICTION, CUSTOM_HITBOX, TNT_TIMER,
         AUTO_COMMAND, AUTO_FIX, AUTO_HEAL, AUTO_SELL, AUTO_SETHOME, AUTO_SPRINT, CART_FINDER, COORD_DROPPER, HIT_COUNTER,
-        ITEM_RADIUS, KEY_COMMAND, PVP_SAVE, QUICK_REPORT, REGION_HELPER, SCOREBOARD, NAME_PROTECT, CHORUS_PREVIEW, CLICK_PEARL, HOTBAR, PLAYER_LIST, TITLE_SCREEN }
+        ITEM_RADIUS, KEY_COMMAND, PVP_SAVE, QUICK_REPORT, REGION_HELPER, SCOREBOARD, NAME_PROTECT, CHORUS_PREVIEW, CLICK_PEARL, HOTBAR, PLAYER_LIST, TITLE_SCREEN,
+        NO_RENDER, SLOT_TIMER, AUCTION_SELL, AUCTION_HELPER, AUCTION_FILTER, KIT_COLLECTOR }
     static final int COLOR=40, STARS=41, MODE=42, COLOR_Y=246, MODE_Y=348;
     static final int MAX_H=Math.max(AuroraPanel.HEIGHT,TrailPanel.HEIGHT), AURORA_Y=447, AURORA_SPEED=30, SLOWER=31, FASTER=32, STOP=50;
     static final int PREVIEW=33, EYE_X=626;
@@ -172,7 +173,6 @@ final class TrackerDialog {
     int whole() { return panel()!=null?panel().height:spawnerZone()?SpawnerZone.HEIGHT:beaconRange()?BeaconRange.HEIGHT:maceHelper()?MaceHelper.HEIGHT:enchantHelper()?EnchantHelper.HEIGHT:fakePlayer()?FakePlayer.HEIGHT:targetEsp()?TargetEsp.HEIGHT:zoomWidget()?Zoom.HEIGHT:freelook()?Freelook.HEIGHT:fullbright()?Fullbright.HEIGHT:motionBlur()?MotionBlur.HEIGHT:studio()?StudioPanel.HEIGHT:wings()?Wings.HEIGHT:capes()?Capes.height():widgets()?WidgetsPanel.DIALOG_H:uiSounds()?UiSounds.DIALOG_H:nametag()?NameTagHud.DIALOG_H:notifications()?NotificationsHud.DIALOG_H:smoothUi()?SmoothUi.DIALOG_H:crosshair()?CrosshairHud.height():timeWeather()?TimeWeather.DIALOG_H:watermark()?WatermarkHud.DIALOG_H:media()?MediaHud.DIALOG_H:minimap()?MAP_H:arrows()?ArrowPanel.HEIGHT:outline()?OutlinePanel.HEIGHT:hands()?HandsPanel.height(handsTab):fog()?FogPanel.H:constellations()?Constellations.HEIGHT:shatter()?Shatter.HEIGHT:pearl()?PearlHelper.HEIGHT:jumpPulse()?JumpPulse.HEIGHT:auras()?AuraPanel.HEIGHT:trails()?TrailPanel.HEIGHT:aurora()?AuroraPanel.HEIGHT:effect()!=null?412:potions()?preview.height():widget==Widget.ARMOR?ARMOR_H:H; }
     int scale() {
         return switch(widget) {
-            case ENEMY -> TargetCard.scale();
             case ARMOR -> HudSettings.armorScale();
             case INVENTORY -> HudSettings.inventoryScale();
             case MINIMAP -> Minimap.size;
@@ -185,7 +185,6 @@ final class TrackerDialog {
     }
     private void scale(int value) {
         switch(widget) {
-            case ENEMY -> TargetCard.scale(value);
             case ARMOR -> HudSettings.armorScale(value);
             case INVENTORY -> HudSettings.inventoryScale(value);
             case MINIMAP -> Minimap.size(value);
@@ -248,6 +247,8 @@ final class TrackerDialog {
         double centerX=x+width()*.5,center=y+height()*.5;
         pad.close();
         this.widget=widget;
+        // The layout editor and the chat change its settings as well.
+        if (widget==Widget.ENEMY) Panels.ENEMY.sync();
         fitted=placed=false;
         pickColor=previewSky=false;
         auroraTab=0;
@@ -284,7 +285,7 @@ final class TrackerDialog {
             worldRevision++;
         }
         // Another way to color it, or a picture that has just come, can add a row.
-        if (capes()) y=bounds.y(y,height());
+        if (capes() || panel()==Panels.AUCTION_FILTER) y=bounds.y(y,height());
         if (potions()) {
             preview.refresh();
             y=bounds.y(y,height());

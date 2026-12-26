@@ -11,6 +11,7 @@ public final class TrackerLayout {
     private final boolean chat;
     private final Widget widget;
     private final int panelW,tag;
+    static final double ENEMY_X=.5,ENEMY_Y=.68;
     private int width,height;
     private boolean changed;
     private long showSizeUntil;
@@ -91,6 +92,7 @@ public final class TrackerLayout {
     private int halfHeight() { return Math.round((panelHeight()+tag)*.5f*scale()/unit())+9; }
 
     private float hintX(boolean top) {
+        if (beside()) return width*.5f;
         float u=unit();
         boolean near=top?frameY()-halfHeight()*u<116*u:frameY()+halfHeight()*u>height-84*u;
         if (near && Math.abs(cx()-width*.5f)<(halfWidth()+204)*u)
@@ -110,7 +112,7 @@ public final class TrackerLayout {
         pose.pushMatrix();
         pose.translate(0,chatOffset());
         if (widget!=Widget.ENEMY) {
-            EnemyHud.prepareWidgetEditor(chat,title(widget));
+            EnemyHud.prepareWidgetEditor(chat);
             if (widget==Widget.NOTIFICATIONS) NotificationsHud.layout(g);
             else if (widget==Widget.COOLDOWNS) Panels.COOLDOWNS.draw(g);
             else if (widget==Widget.WATERMARK) WatermarkHud.draw(g);
@@ -143,10 +145,8 @@ public final class TrackerLayout {
         pose.pushMatrix();
         pose.translate(cx(),frameY()).scale(unit(),unit());
         int w=halfWidth(),h=halfHeight();
-        outline(g,w,h,hot);
-        corners(g,w,h);
+        frame(g,w,h,hot);
         pose.popMatrix();
-        if (widget==Widget.ENEMY && !chat) return;
         if (chat) {
             if (hot && !joined || sized) {
                 pose.pushMatrix();
@@ -158,17 +158,82 @@ public final class TrackerLayout {
             }
             return;
         }
-        pose.pushMatrix();
-        pose.translate(hintX(true),22*unit()).scale(unit(),unit());
-        EnemyHud.slice(g,-131,0,116,192,262,82,-1);
-        drawPercent(g,76,22);
-        pose.popMatrix();
-        pose.pushMatrix();
-        pose.translate(hintX(false),height-72*unit()).scale(unit(),unit());
-        EnemyHud.slice(g,-187,0,0,288,374,38,-1);
-        pose.popMatrix();
+        labels(g);
+    }
+    /** The name with the size at the top and the keys at the bottom. The place beside the target has them as well. */
+    void labels(GuiGraphicsExtractor g) {
+        width=g.guiWidth();
+        height=g.guiHeight();
+        if (!HudText.ready()) return;
+        var style=HudSettings.style();
+        boolean deep=beside();
+        int ink=0xff000000|HudPaint.ink(style.light()),dim=0xff000000|HudPaint.dim(style.light()),accent=HudTag.accent(style);
+        String name=title(widget),size=(deep?TargetCard.scale():percent())+"%";
+        // The name keeps its place while the number changes.
+        float head=HudText.width(name,20)+12+HudText.width("100%",20),hints=0;
+        var signs=deep?DEEP:FLAT;
+        for (var sign:signs) hints+=sign.width();
+        hints+=(signs.length-1)*GAP;
+        int w=(int)Math.ceil(Math.max(head,hints))+2*PAD;
+        begin(g,hintX(true),22*unit(),w,TOP_H,style);
+        float at=HudText.put(pen,name,(w-head)*.5f,26,20,ink)+12;
+        HudText.put(pen,size,at,26,20,0xff000000|accent);
+        at=(w-hints)*.5f;
+        var icons=new IconLayer.Icon[signs.length];
+        for (int i=0;i<signs.length;i++) {
+            icons[i]=signs[i].put(at,57,dim,accent);
+            at+=signs[i].width()+GAP;
+        }
+        end(g,icons,w,TOP_H);
+
+        // Two buttons.
+        resetWidth=(int)Math.ceil(RESET.width())+2*GAP;
+        saveWidth=(int)Math.ceil(SAVE.width())+2*GAP;
+        float left=hintX(false)-(resetWidth+BETWEEN+saveWidth)*.5f*unit();
+        button(g,RESET,left,resetWidth,style,ink,accent);
+        button(g,SAVE,left+(resetWidth+BETWEEN)*unit(),saveWidth,style,ink,accent);
+    }
+    private void button(GuiGraphicsExtractor g,Sign sign,float left,int w,Appearance style,int ink,int accent) {
+        begin(g,left+w*.5f*unit(),height-(FOOT_H+30)*unit(),w,FOOT_H,style);
+        end(g,new IconLayer.Icon[]{sign.put(GAP,FOOT_H*.5f,ink,accent)},w,FOOT_H);
     }
 
+    /** An icon with a few words. */
+    private record Sign(MenuIcon icon,String text) {
+        float width() { return 25+HudText.width(text,15.5f); }
+        IconLayer.Icon put(float x,float cy,int ink,int accent) {
+            HudText.put(pen,text,x+25,cy,15.5f,ink);
+            return HudText.icon(icon,x+9,cy,19,accent);
+        }
+    }
+    private static final int PAD=24,GAP=20,TOP_H=82,FOOT_H=46,BETWEEN=10;
+    private static final Sign MOVE=new Sign(MenuIcon.MOVE,"Drag to move"),SCROLL=new Sign(MenuIcon.EXPAND,"Scroll to resize"),
+            RESET=new Sign(MenuIcon.RESET,"R  Reset"),SAVE=new Sign(MenuIcon.CHECK,"Esc  Save and return");
+    private static final Sign[] FLAT={MOVE,SCROLL},DEEP={MOVE,new Sign(MenuIcon.CUBE,"Shift for depth"),SCROLL};
+    private static final Quads pen=new Quads();
+    private int resetWidth,saveWidth;
+    /** The card that stands beside the target is moved by TargetEditor. */
+    private boolean beside() { return !chat && widget==Widget.ENEMY && TargetCard.anchored; }
+    private void begin(GuiGraphicsExtractor g,float cx,float top,int w,int h,Appearance style) {
+        var pose=g.pose();
+        g.nextStratum();
+        pose.pushMatrix();
+        pose.translate(cx,top).scale(unit(),unit()).translate(-w*.5f,0);
+        TrackerGlass.sheet(pose,w,h,19,1,style.light());
+        g.nextStratum();
+        pen.clear();
+    }
+    private static void end(GuiGraphicsExtractor g,IconLayer.Icon[] icons,int w,int h) {
+        HudText.draw(g,pen.shape(),0,0,w,h,1);
+        HudText.icons(g,icons,0,0,w,h,1);
+        g.pose().popMatrix();
+    }
+
+    /** A dashed line with a handle at every corner. */
+    static void frame(GuiGraphicsExtractor g,int w,int h,boolean hot) {
+        outline(g,w,h,hot);
+        corners(g,w,h);
+    }
     static void outline(GuiGraphicsExtractor g,int w,int h,boolean hot) {
         int color=hot?0xffffffff:0xd8ffffff;
         for (int side=-1;side<=1;side+=2) {
@@ -231,9 +296,11 @@ public final class TrackerLayout {
     }
 
     boolean footer(double x,double y) {
-        return width>0 && Math.abs(x-hintX(false))<=187*unit() && y>height-72*unit() && y<height-34*unit();
+        if (width<=0 || y<height-(FOOT_H+30)*unit() || y>height-30*unit()) return false;
+        double at=(x-hintX(false))/unit()+(resetWidth+BETWEEN+saveWidth)*.5;
+        return at>=0 && at<=resetWidth || at>=resetWidth+BETWEEN && at<=resetWidth+BETWEEN+saveWidth;
     }
-    boolean resetButton(double x) { return x<hintX(false)-55*unit(); }
+    boolean resetButton(double x) { return (x-hintX(false))/unit()+(resetWidth+BETWEEN+saveWidth)*.5<=resetWidth; }
 
     public boolean drag(MouseButtonEvent e) {
         if (!busy() || e.button()!=InputConstants.MOUSE_BUTTON_LEFT) return false;
@@ -281,7 +348,7 @@ public final class TrackerLayout {
         else if (widget==Widget.MEDIA) MediaHud.home();
         else if (widget==Widget.MINIMAP) position(0,0);
         else if (widget==Widget.INVENTORY) position(HudSettings.INVENTORY_X,HudSettings.INVENTORY_Y);
-        else position(.5,.68);
+        else position(ENEMY_X,ENEMY_Y);
         percent(100);
         moving=resizing=false;
         changed=true;

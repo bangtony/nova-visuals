@@ -124,6 +124,133 @@ final class Patches {
         if (TargetCover.active()) EnemyHud.render(graphics);
     }
 
+    // ---- Name Protect: skins and passwords ----
+    @Patch(in="net.minecraft.client.multiplayer.PlayerInfo",method="getSkin",at=Patch.At.RETURN)
+    static net.minecraft.world.entity.player.PlayerSkin skin(net.minecraft.client.multiplayer.PlayerInfo player,net.minecraft.world.entity.player.PlayerSkin skin) {
+        return Panels.NAME_PROTECT.enabled?Panels.NAME_PROTECT.skin(player,skin):skin;
+    }
+    @Patch(in="net.minecraft.client.gui.components.EditBox",method="applyFormat")
+    static Object secret(net.minecraft.client.gui.components.EditBox field,String shown,int from) {
+        return Panels.NAME_PROTECT.enabled?Panels.NAME_PROTECT.secret(field,shown,from):null;
+    }
+
+    // ---- The slots of open windows ----
+    @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="extractSlotHighlightBack")
+    static void behindSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,GuiGraphicsExtractor graphics) { Slots.behind(screen,graphics); }
+    @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="extractSlotHighlightFront")
+    static void beforeSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,GuiGraphicsExtractor graphics) { Slots.front(screen,graphics); }
+    @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="mouseClicked")
+    static Object clickBesideSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,MouseButtonEvent event) {
+        return event.button()==com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && Slots.clicked(screen,event.x(),event.y())?Boolean.TRUE:null;
+    }
+    /** Slot Timer remembers what a message about waiting can mean. */
+    @Patch(in="net.minecraft.client.multiplayer.MultiPlayerGameMode",method="useItem")
+    static void use(net.minecraft.client.multiplayer.MultiPlayerGameMode mode,net.minecraft.world.entity.player.Player player,InteractionHand hand) {
+        if (Panels.SLOT_TIMER.enabled) Panels.SLOT_TIMER.used(player.getItemInHand(hand));
+    }
+
+    /** The sounds of the menu live in the sound system of the game, so they have to leave together with it. */
+    @Patch(in="net.minecraft.client.sounds.SoundEngine",method="destroy")
+    static void soundsEnd() { UiSounds.release(); }
+
+    // ---- No Render ----
+    private static boolean hides(int what) { return Panels.NO_RENDER.enabled && Panels.NO_RENDER.hides(what); }
+    @Patch(in="net.minecraft.client.renderer.ScreenEffectRenderer",method="submitFire")
+    static boolean noFire() { return hides(NoRender.FIRE); }
+    @Patch(in="net.minecraft.client.renderer.ScreenEffectRenderer",method="submitBlockSprite")
+    static boolean noWall() { return hides(NoRender.WALL); }
+    @Patch(in="net.minecraft.client.renderer.ScreenEffectRenderer",method="renderItemActivationAnimation")
+    static boolean noTotem() { return hides(NoRender.TOTEM); }
+    @Patch(in="net.minecraft.client.gui.Hud",method="extractTextureOverlay")
+    static boolean noFrost(net.minecraft.client.gui.Hud hud,GuiGraphicsExtractor graphics,Identifier picture) {
+        return Panels.NO_RENDER.enabled && hides(NoRender.FROST) && picture.getPath().equals("textures/misc/powder_snow_outline.png");
+    }
+    @Patch(in="net.minecraft.client.gui.Hud",method="extractVignette")
+    static boolean noVignette() { return hides(NoRender.VIGNETTE); }
+    /** The light of the picture stays the one of the game, only the pose of the camera and the clouds before the eyes go. */
+    @Patch(in="net.minecraft.client.gui.Hud",method="extractConfusionOverlay")
+    static boolean noNausea() { return hides(NoRender.NAUSEA); }
+    @Patch(in="net.minecraft.client.renderer.extract.LevelExtractor",method="extractPlayerState",at=Patch.At.REPLACE,
+            call="net.minecraft.client.player.LocalPlayer.getEffectBlendFactor")
+    static float noSpinning(Object extractor,LocalPlayer player,net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect,float partial) {
+        return hides(NoRender.NAUSEA)?0:player.getEffectBlendFactor(effect,partial);
+    }
+    /** Blindness and darkness take the light of the sky and bring their own fog. */
+    @Patch(in="net.minecraft.client.renderer.fog.environment.MobEffectFogEnvironment",method="isApplicable",at=Patch.At.RETURN)
+    static boolean noEffectFog(net.minecraft.client.renderer.fog.environment.MobEffectFogEnvironment fog,boolean applies) {
+        return applies && !(Panels.NO_RENDER.enabled && Panels.NO_RENDER.hides(fog.getMobEffect()));
+    }
+    @Patch(in="net.minecraft.client.Camera",method="extractRenderState",at=Patch.At.REPLACE,call="net.minecraft.world.entity.LivingEntity.hasEffect")
+    static boolean noBlackSky(Camera camera,net.minecraft.world.entity.LivingEntity entity,net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect) {
+        return !(Panels.NO_RENDER.enabled && Panels.NO_RENDER.hides(effect)) && entity.hasEffect(effect);
+    }
+    @Patch(in="net.minecraft.client.renderer.fog.FogRenderer",method="setupFog",at=Patch.At.RETURN)
+    static net.minecraft.client.renderer.fog.FogData noFog(net.minecraft.client.renderer.fog.FogRenderer renderer,net.minecraft.client.renderer.fog.FogData fog) {
+        if (hides(NoRender.FOG)) Panels.NO_RENDER.fog(fog);
+        return fog;
+    }
+    @Patch(in="net.minecraft.client.gui.components.BossHealthOverlay",method="extractRenderState")
+    static boolean noBossBar() { return hides(NoRender.BOSS); }
+    @Patch(in="net.minecraft.client.gui.Hud",method="extractScoreboardSidebar")
+    static boolean noScoreboard() { return hides(NoRender.SCOREBOARD); }
+    @Patch(in="net.minecraft.client.gui.Hud",method="extractEffects")
+    static boolean noEffects() { return hides(NoRender.EFFECTS); }
+    @Patch(in="net.minecraft.client.gui.Hud",method="extractCrosshair",at=Patch.At.REPLACE,call="net.minecraft.client.OptionInstance.get")
+    static Object noCrosshairCharge(net.minecraft.client.gui.Hud hud,net.minecraft.client.OptionInstance<?> option) { return charge(option); }
+    @Patch(in="net.minecraft.client.gui.Hud",method="extractItemHotbar",at=Patch.At.REPLACE,call="net.minecraft.client.OptionInstance.get")
+    static Object noHotbarCharge(net.minecraft.client.gui.Hud hud,net.minecraft.client.OptionInstance<?> option) { return charge(option); }
+    static Object charge(net.minecraft.client.OptionInstance<?> option) {
+        var value=option.get();
+        return value instanceof net.minecraft.client.AttackIndicatorStatus && hides(NoRender.ATTACK)?net.minecraft.client.AttackIndicatorStatus.OFF:value;
+    }
+    @Patch(in="net.minecraft.client.renderer.GameRenderer",method="bobView")
+    static boolean noBobbing() { return hides(NoRender.BOBBING); }
+    @Patch(in="net.minecraft.client.renderer.GameRenderer",method="bobHurt")
+    static boolean noHurt() { return hides(NoRender.HURT); }
+    @Patch(in="net.minecraft.client.renderer.entity.EntityRenderer",method="extractShadow")
+    static boolean noShadow(EntityRenderer<?,?> renderer,EntityRenderState state) {
+        if (!hides(NoRender.SHADOWS)) return false;
+        state.shadowPieces.clear();
+        return true;
+    }
+    @Patch(in="net.minecraft.client.Minecraft",method="shouldEntityAppearGlowing",at=Patch.At.RETURN)
+    static boolean noGlow(Minecraft game,boolean glows) { return glows && !hides(NoRender.GLOW); }
+    @Patch(in="net.minecraft.client.renderer.WeatherEffectRenderer",method="extractRenderState")
+    static boolean noWeather(net.minecraft.client.renderer.WeatherEffectRenderer renderer,net.minecraft.client.multiplayer.ClientLevel level,float partial,
+            net.minecraft.world.phys.Vec3 eye,net.minecraft.client.renderer.state.level.WeatherRenderState state) {
+        if (!hides(NoRender.WEATHER)) return false;
+        state.reset();
+        return true;
+    }
+    @Patch(in="net.minecraft.client.renderer.WorldBorderRenderer",method="extract")
+    static boolean noBorder(net.minecraft.client.renderer.WorldBorderRenderer renderer,net.minecraft.world.level.border.WorldBorder border,float partial,
+            net.minecraft.world.phys.Vec3 eye,double distance,net.minecraft.client.renderer.state.level.WorldBorderRenderState state) {
+        if (!hides(NoRender.BORDER)) return false;
+        state.reset();
+        return true;
+    }
+    @Patch(in="net.minecraft.client.multiplayer.ClientLevel",method="addParticle")
+    static boolean noParticle(net.minecraft.client.multiplayer.ClientLevel level,net.minecraft.core.particles.ParticleOptions particle) {
+        return Panels.NO_RENDER.enabled && Panels.NO_RENDER.hides(particle);
+    }
+    @Patch(in="net.minecraft.client.multiplayer.ClientExplosionTracker",method="track")
+    static boolean noExplosion() { return hides(NoRender.EXPLOSIONS); }
+    @Patch(in="net.minecraft.client.multiplayer.ClientLevel",method="addDestroyBlockEffect")
+    static boolean noBlockPieces() { return hides(NoRender.BLOCKS); }
+    @Patch(in="net.minecraft.client.multiplayer.ClientLevel",method="addBreakingBlockEffects")
+    static boolean noBlockDust() { return hides(NoRender.BLOCKS); }
+    @Patch(in="net.minecraft.client.renderer.entity.EntityRenderDispatcher",method="shouldRender")
+    static Object noBottle(net.minecraft.client.renderer.entity.EntityRenderDispatcher renderers,net.minecraft.world.entity.Entity entity) {
+        return Panels.NO_RENDER.enabled && Panels.NO_RENDER.hides(entity)?Boolean.FALSE:null;
+    }
+    /** The bottle has always the same color. */
+    @Patch(in="net.minecraft.client.renderer.LevelEventHandler",method="potionSplashParticles")
+    static boolean noBottleSplash(net.minecraft.client.renderer.LevelEventHandler events,net.minecraft.core.particles.ParticleType<?> type,net.minecraft.core.BlockPos at,int color) {
+        return hides(NoRender.BOTTLES) && (color&0xffffff)==(net.minecraft.world.item.alchemy.PotionContents.BASE_POTION_COLOR&0xffffff);
+    }
+    @Patch(in="net.minecraft.client.gui.Hud$HeartType",method="forPlayer")
+    static Object hearts(net.minecraft.world.entity.player.Player player) { return Panels.NO_RENDER.enabled?Panels.NO_RENDER.hearts(player):null; }
+
     /** The hotbar on glass. The hearts, the food and the experience go up together with it. */
     @Patch(in="net.minecraft.client.gui.Hud",method="extractHotbarAndDecorations")
     static void liftHotbar(net.minecraft.client.gui.Hud hud,GuiGraphicsExtractor graphics) {
@@ -152,6 +279,7 @@ final class Patches {
     @Patch(in="net.minecraft.client.renderer.Lightmap",method="render")
     static void lightmap(Lightmap lightmap,LightmapRenderState state) {
         Fullbright.apply(state);
+        if (Panels.NO_RENDER.hides(NoRender.DARKNESS)) state.darknessEffectScale=0;
     }
 
     /** Zoom makes the angle of the camera smaller. */

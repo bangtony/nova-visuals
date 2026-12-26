@@ -1,4 +1,5 @@
 param(
+    [string]$Jdk='',
     [switch]$CompileOnly,
     [switch]$Light,
     [switch]$ShortView,
@@ -26,7 +27,7 @@ $game = Join-Path $PSScriptRoot 'arena-fabric'
 $classes = Join-Path $PSScriptRoot 'enemy-classes'
 $deps = Join-Path $PSScriptRoot 'enemy-compile'
 $mod = if($Jar){(Resolve-Path $Jar).Path}else{Join-Path (Split-Path $PSScriptRoot) "nova-visuals-$((Get-Content (Join-Path $PSScriptRoot '../../src/main/resources/fabric.mod.json') -Raw | ConvertFrom-Json).version).jar"}
-$jdk = (Get-Item "$env:USERPROFILE\.cache\codex-runtimes\language-servers\java-*\extension\jre\25*\bin" | Select-Object -First 1).FullName
+$jdk = if($Jdk){Join-Path $Jdk "bin"}else{(Get-Item "$env:USERPROFILE\.cache\codex-runtimes\language-servers\java-*\extension\jre\25*\bin" | Select-Object -First 1).FullName}
 $java = (Get-Item "$base\runtimes\java-25\*\bin\java.exe" | Select-Object -First 1).FullName
 $version = Get-Content "$base\versions\26.3\26.3.json" -Raw | ConvertFrom-Json
 $client = "$base\versions\26.3\26.3.jar"
@@ -180,6 +181,52 @@ public final class StandaloneSmoke {
                 on.setBoolean(panel,next); switched.invoke(panel);
             }
         }
+        private static Object member(Object o,String name) throws Exception { for(Class<?> c=o.getClass();c!=null;c=c.getSuperclass()) try { var f=c.getDeclaredField(name); f.setAccessible(true); return f.get(o); } catch(NoSuchFieldException up) {} throw new NoSuchFieldException(name); }
+        private static void member(Object o,String name,Object value) throws Exception { for(Class<?> c=o.getClass();c!=null;c=c.getSuperclass()) try { var f=c.getDeclaredField(name); f.setAccessible(true); f.set(o,value); return; } catch(NoSuchFieldException up) {} throw new NoSuchFieldException(name); }
+        private static final String[] MODULES={"SLOT_TIMER","NO_RENDER","NAME_PROTECT","AUCTION_HELPER","AUCTION_FILTER","KIT_COLLECTOR"};
+        /** The features of 0.5.1. slots0 and chest0 are the same views without them. */
+        private void modules(Minecraft mc,String scene) throws Exception {
+            if(!java.util.Arrays.stream(scenes).anyMatch(s->s.equals("slots0") || s.equals("chest0") || s.equals("names") || s.equals("norender") || s.equals("folk0") || s.equals("kit0"))) return;
+            crowd(mc,scene.startsWith("folk") || scene.startsWith("tab")); mc.options.keyPlayerList.setDown(scene.startsWith("tab"));
+            var type=Class.forName("nova.visuals.Panels"); var panels=new java.util.HashMap<String,Object>();
+            for(var n:MODULES) try { var f=type.getDeclaredField(n); f.setAccessible(true); panels.put(n,f.get(null)); member(f.get(null),"enabled",false); } catch(NoSuchFieldException old) {}
+            mc.gui.setScreen(null);
+            var bag=mc.player.getInventory(); if(full==null) { full=new net.minecraft.world.item.ItemStack[41]; for(int i=0;i<41;i++) full[i]=bag.getItem(i); }
+            for(int i=0;i<41;i++) bag.setItem(i,scene.startsWith("kit")?net.minecraft.world.item.ItemStack.EMPTY:full[i]);
+            var cool=mc.player.getCooldowns();
+            for(int i=0;i<9;i++) if(!bag.getItem(i).isEmpty()) if(scene.startsWith("slots")) cool.addCooldown(bag.getItem(i),20*(100+i)); else cool.removeCooldown(cool.getCooldownGroup(bag.getItem(i)));
+            if(scene.equals("slots")) member(panels.get("SLOT_TIMER"),"enabled",true);
+            if(scene.equals("norender")) { for(var o:(Object[])member(panels.get("NO_RENDER"),"rows")) java.util.Arrays.fill((boolean[])member(o,"on"),true); member(panels.get("NO_RENDER"),"enabled",true); }
+            if(scene.equals("names") || (scene.startsWith("folk") || scene.startsWith("tab")) && !scene.endsWith("0")) { var p=panels.get("NAME_PROTECT"); java.util.Arrays.fill((boolean[])member(member(p,"who"),"on"),true); member(member(p,"skins"),"value",scene.endsWith("n")?0:3); member(p,"enabled",true); }
+            if(!scene.startsWith("chest") && !scene.startsWith("kit")) return;
+            var c=new net.minecraft.world.SimpleContainer(54); var items=new net.minecraft.world.item.Item[]{net.minecraft.world.item.Items.ENDER_PEARL,net.minecraft.world.item.Items.GOLDEN_APPLE,net.minecraft.world.item.Items.DIAMOND,net.minecraft.world.item.Items.TORCH};
+            for(int i=0;i<45;i++) { var s=new net.minecraft.world.item.ItemStack(items[i%4],1+i%16); s.set(net.minecraft.core.component.DataComponents.LORE,new net.minecraft.world.item.component.ItemLore(java.util.List.of(net.minecraft.network.chat.Component.literal("Price: $"+(1200+i*317%2900))))); c.setItem(i,s); }
+            if(scene.equals("chestah")) member(panels.get("AUCTION_HELPER"),"enabled",true);
+            if(scene.equals("chestkit")) { var p=panels.get("KIT_COLLECTOR"); var piece=Class.forName("nova.visuals.KitCollector$Piece").getDeclaredConstructors()[0]; piece.setAccessible(true); var kit=((Object[][])member(p,"kits"))[0];
+                for(int i=0;i<36;i++) kit[i]=piece.newInstance(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(items[i%4]),16,""); member(p,"made",-1); member(p,"enabled",true); }
+            if(scene.equals("kit")) { var p=panels.get("KIT_COLLECTOR"); var piece=Class.forName("nova.visuals.KitCollector$Piece").getDeclaredConstructors()[0]; piece.setAccessible(true); var kit=((Object[][])member(p,"kits"))[0];
+                var all=net.minecraft.core.registries.BuiltInRegistries.ITEM.stream().filter(i->i!=net.minecraft.world.item.Items.AIR).toList();
+                for(int i=0;i<41;i++) { var item=all.get(i*29%all.size()); kit[i]=piece.newInstance(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item),2+i,""); } member(p,"made",-1); member(p,"enabled",true); }
+            mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.ContainerScreen(net.minecraft.world.inventory.ChestMenu.sixRows(99,bag,c),bag,net.minecraft.network.chat.Component.literal("Auction")));
+        }
+        private net.minecraft.world.item.ItemStack[] full;
+        private final java.util.ArrayList<net.minecraft.client.player.RemotePlayer> people=new java.util.ArrayList<>();
+        /** A busy server: 60 players before the eyes and 100 names in the list. Only this game knows them. */
+        @SuppressWarnings("unchecked")
+        private void crowd(Minecraft mc,boolean on) throws Exception {
+            if(on!=people.isEmpty()) return;
+            var net0=mc.getConnection(); var map=(java.util.Map<java.util.UUID,net.minecraft.client.multiplayer.PlayerInfo>)member(net0,"playerInfoMap"); var listed=(java.util.Set<net.minecraft.client.multiplayer.PlayerInfo>)member(net0,"listedPlayers");
+            if(!on) { for(var p:people) mc.level.removeEntity(p.getId(),net.minecraft.world.entity.Entity.RemovalReason.DISCARDED); people.clear(); map.keySet().removeIf(id->id.getMostSignificantBits()==77); listed.removeIf(i->i.getProfile().id().getMostSignificantBits()==77); return; }
+            var look=mc.player.getViewVector(1); double yaw=Math.atan2(look.z,look.x);
+            for(int i=0;i<100;i++) {
+                var profile=new com.mojang.authlib.GameProfile(new java.util.UUID(77,i),"Player_"+(char)('a'+i%26)+i); var info=new net.minecraft.client.multiplayer.PlayerInfo(profile,false); map.put(profile.id(),info); listed.add(info);
+                if(i%3==0) info.setTabListDisplayName(net.minecraft.network.chat.Component.literal("[VIP] ").withStyle(net.minecraft.ChatFormatting.GOLD).append(net.minecraft.network.chat.Component.literal(profile.name()).withStyle(net.minecraft.ChatFormatting.WHITE)));
+                if(i>=60) continue;
+                var p=new net.minecraft.client.player.RemotePlayer(mc.level,profile); p.setId(170010000+i); p.setNoGravity(true);
+                double far=6+i/10*2.2,side=(i%10-4.5)*1.5; p.snapTo(327.5+Math.cos(yaw)*far-Math.sin(yaw)*side,109+i/10*.5,291.5+Math.sin(yaw)*far+Math.cos(yaw)*side,0,0); p.setOldPosAndRot();
+                mc.level.addEntity(p); people.add(p);
+            }
+        }
         private void configure(Minecraft mc,String scene) throws Exception {
             boolean all=scene.equals("all");
             if(Boolean.getBoolean("nova.freeze")) {
@@ -254,13 +301,15 @@ public final class StandaloneSmoke {
             mc.player.setYRot(180); mc.player.setXRot(scene.endsWith("down")?60:15);
             // Builds before 0.3.0 do not have these. "target" is the same view without the light.
             for(var c:new String[]{"TargetEsp","FakePlayer","MotionBlur","SpawnerZone","BeaconRange"}) try { put(c,"enabled",false); } catch(ClassNotFoundException old) {}
-            if(scene.startsWith("target") || scene.startsWith("esp") || scene.startsWith("zone")) {
+            if(scene.startsWith("target") || scene.startsWith("esp") || scene.startsWith("zone") || scene.startsWith("enemy")) {
                 mc.player.setPos(327.5,120,300.5); mc.player.setXRot(8);
                 command(mc,"tp @a 327.5 120 300.5 180 8",scene.startsWith("zone")?"setblock 327 120 292 spawner":"setblock 327 120 292 air");
                 if(!scene.startsWith("zone")) put("FakePlayer","enabled",true);
                 if(scene.startsWith("esp")) { put("TargetEsp","enabled",true); put("TargetEsp","mode",scene.charAt(3)-'0'); ((int[])((java.lang.reflect.Field)field("TargetEsp","values")).get(null))[4]=scene.endsWith("dark")?0:100; }
                 if(scene.equals("zones")) put("SpawnerZone","enabled",true);
             }
+            // The card of the enemy tracker: "enemy" beside the target, "enemyscreen" on the screen. "target" is the same view without it.
+            if(scene.startsWith("enemy")) { put("HudSettings","tracking",true); put("TargetCard","anchored",scene.equals("enemy")); put("TargetCard","dock",-1); }
             if(scene.equals("turnblur")) put("MotionBlur","enabled",true);
             // The features made of panels. "held", "thrown" and "crowd" are the views of the others without them.
             panels(scene.equals("boxes")?"custom_hitbox":scene.equals("aim")?"prediction":scene.equals("arms")?"hands_3d":scene.equals("glow")?"hand_highlight"
@@ -349,7 +398,7 @@ public final class StandaloneSmoke {
                 long now=System.nanoTime();
                 if(start==0) {
                     if(++scene==scenes.length) { waitStep(200); return; }
-                    configure(mc,scenes[scene]);
+                    configure(mc,scenes[scene]); modules(mc,scenes[scene]);
                     start=now; mid=false;
                     gpuTotal=0; gpuCount=0;
                 }
@@ -357,6 +406,7 @@ public final class StandaloneSmoke {
                 if(moving && t<Integer.getInteger("nova.seconds")-1.2) mc.player.setPos(327.5+6*Math.cos(t*1.1),110,291.5+6*Math.sin(t*1.1));
                 String now0=scenes[scene];
                 if(now0.startsWith("turn")) mc.player.setYRot((float)(180+90*t));
+                if(now0.startsWith("enemy") && t>.5 && t-blow>.5) { blow=t; var dummy=((java.lang.reflect.Field)field("FakePlayer","dummy")).get(null); var m=Class.forName("nova.visuals.EnemyTracker").getDeclaredMethod("practiceHit",net.minecraft.world.entity.player.Player.class); m.setAccessible(true); if(dummy!=null) m.invoke(null,dummy); }
                 if(now0.endsWith("hit") && t-blow>.6) { blow=t; var h=(java.lang.reflect.Field)field("TargetEsp","hit"); var m=h.getType().getDeclaredMethod("hit",boolean.class); m.setAccessible(true); m.invoke(h.get(null),true); }
                 if(Boolean.getBoolean("nova.mid") && !mid && t>Integer.getInteger("nova.seconds")-1.) { mid=true; shot(mc,now0+"-mid"); }
                 if(now0.equals("churn")) {

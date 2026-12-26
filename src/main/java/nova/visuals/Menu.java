@@ -14,12 +14,12 @@ import nova.visuals.TrackerDialog.Widget;
 final class Menu {
     static final int WIDTH = 2150, HEIGHT = 1400;
     static final int HOME = 0, PLAYER = 1, VISUALS = 2, WORLD = 3, SETTINGS = 4, HUD = 5, COMBAT = 6, PLAYERS = 7, FIRST_PERSON = 8, STUDIO = 9, HELPER = 10;
-    static final int FRIENDS=11;
-    private static final String[] NAMES = {"Home", "Player", "Visuals", "World", "Settings", "HUD", "Combat", "Players", "First Person", "Studio", "Helper", "Friends"};
+    static final int FRIENDS=11, AUCTION=12;
+    private static final String[] NAMES = {"Home", "Player", "Visuals", "World", "Settings", "HUD", "Combat", "Players", "First Person", "Studio", "Helper", "Friends", "Auction"};
     // Reserve the footer above the FPS / GPU readout, independent of the list.
     static final int SETTINGS_Y = HEIGHT - 195, STUDIO_Y = SETTINGS_Y - 80, FRIENDS_Y = STUDIO_Y - 80;
     /** Friends, Studio and Settings stay at the bottom. The links above them scroll when they need more room, see Navigation. */
-    private static final int LIST_END = 854 + 80 + 75;
+    private static final int LIST_END = 1014 + 75;
     /** So much is too long. The three lie below the whole list on the picture, and higher by this on the screen. */
     static final int OVERFLOW = Math.max(0, LIST_END + 36 - FRIENDS_Y);
     static boolean pinned(int link) { return link==FRIENDS || link==STUDIO || link==SETTINGS; }
@@ -29,10 +29,11 @@ final class Menu {
         new Rectangle(25,SETTINGS_Y+OVERFLOW,480,75), new Rectangle(25,774,480,75),
         new Rectangle(25,854,480,75), new Rectangle(85,607,420,68),
         new Rectangle(85,679,420,68), new Rectangle(25,STUDIO_Y+OVERFLOW,480,75),
-        new Rectangle(25,934,480,75), new Rectangle(25,FRIENDS_Y+OVERFLOW,480,75)
+        new Rectangle(25,934,480,75), new Rectangle(25,FRIENDS_Y+OVERFLOW,480,75),
+        new Rectangle(25,1014,480,75)
     };
     static final int LINK_COUNT=LINKS.length;
-    private static final java.util.List<Integer> PAGE_ORDER=java.util.List.of(HOME,PLAYER,VISUALS,PLAYERS,FIRST_PERSON,HUD,COMBAT,HELPER,FRIENDS,STUDIO,SETTINGS);
+    private static final java.util.List<Integer> PAGE_ORDER=java.util.List.of(HOME,PLAYER,VISUALS,PLAYERS,FIRST_PERSON,HUD,COMBAT,HELPER,AUCTION,FRIENDS,STUDIO,SETTINGS);
     static int adjacentPage(int page,int step) {
         return PAGE_ORDER.get(Math.floorMod(PAGE_ORDER.indexOf(page)+step,PAGE_ORDER.size()));
     }
@@ -123,7 +124,7 @@ final class Menu {
                 "Look around yourself while you keep walking in the same direction. Hold the key, Left Alt at first."));
     private static final Row[] COMBAT_ROWS=rows(COMBAT,
         new Row(Widget.ENEMY,MenuIcon.TARGET,"Enemy tracker",
-                "A hit pins the player for 60 seconds. Use Edit layout to place the card by the target and choose what it shows."),
+                "See the health, the gear and the moves of your enemy. A hit pins the player for 60 seconds, and the card can stand beside them."),
         new Row(Widget.CONSTELLATIONS,MenuIcon.CONSTELLATIONS,"Constellations",
                 "Each hit lights a star around your enemy and lines join them into a figure. A kill sets it off in a burst of light."),
         new Row(Widget.SHATTER,MenuIcon.SHATTER,"Shatter",
@@ -136,7 +137,7 @@ final class Menu {
                 "Put a player in front of you that only you can see. Hit it to try the effects of a fight alone."),
         new Row(Widget.MACE_HELPER,MenuIcon.MACE,"Mace Helper",
                 "See how hard your mace would hit right now, below the crosshair. The chat can tell you the damage of every smash."));
-    private static final Row[] HELPER_ROWS=rows(HELPER);
+    private static final Row[] HELPER_ROWS=rows(HELPER),AUCTION_ROWS=rows(AUCTION);
     private static final int LONGEST=java.util.stream.IntStream.of(ROWS.length,HUD_ROWS.length,FIRST_ROWS.length,COMBAT_ROWS.length,HELPER_ROWS.length).max().getAsInt();
     private static final Row[] WIDGET_OPTIONS={
         new Row(MenuIcon.EXPAND,"Widget size",
@@ -215,7 +216,7 @@ final class Menu {
     static final int WORLD_BOTTOM=ROW_TOP+CELL_H;
     // The longest page decides how tall the painted layer is. A card below it would be cut off.
     static final int MAX_BOTTOM=Math.max(860,ROW_TOP+(LONGEST+COLUMNS-1)/COLUMNS*CELL_H);
-    static boolean widgetPage(int page) { return page==VISUALS || page==COMBAT || page==HUD || page==PLAYERS || page==FIRST_PERSON || page==HELPER; }
+    static boolean widgetPage(int page) { return page==VISUALS || page==COMBAT || page==HUD || page==PLAYERS || page==FIRST_PERSON || page==HELPER || page==AUCTION; }
     static boolean partialRow(int page) { return rowCount(page)>COLUMNS && rowCount(page)%COLUMNS!=0; }
     static int panelRight(int page) { return 2075-(COLUMNS-Math.min(COLUMNS,rowCount(page)))*CELL_W; }
     private static Row[] features(int page) {
@@ -225,6 +226,7 @@ final class Menu {
             case FIRST_PERSON -> FIRST_ROWS;
             case COMBAT -> COMBAT_ROWS;
             case HELPER -> HELPER_ROWS;
+            case AUCTION -> AUCTION_ROWS;
             case VISUALS -> ROWS;
             default -> APPEARANCE_ROWS;
         };
@@ -235,7 +237,7 @@ final class Menu {
     /** The icon of a feature by the name on its card. */
     static MenuIcon iconOf(String title) {
         for (int i=0;i<Studio.NAMES.length;i++) if (Studio.NAMES[i].equalsIgnoreCase(title)) return Studio.ICONS[i];
-        for (int page:new int[]{HUD,PLAYERS,FIRST_PERSON,COMBAT,VISUALS,HELPER})
+        for (int page:new int[]{HUD,PLAYERS,FIRST_PERSON,COMBAT,VISUALS,HELPER,AUCTION})
             for (var row:features(page)) if (row.title.equalsIgnoreCase(title)) return row.icon;
         return MenuIcon.SPARKLES;
     }
@@ -583,6 +585,7 @@ final class Menu {
             else if (page==FIRST_PERSON) panel(MenuIcon.TARGET,"First Person",bottom,panelRight(page),tail);
             else if (page==PLAYERS) panel(MenuIcon.PLAYERS,"Players",bottom,panelRight(page),tail);
             else if (page==HELPER) panel(MenuIcon.HELPER,"Helper",bottom,panelRight(page),tail);
+            else if (page==AUCTION) panel(MenuIcon.AUCTION,"Auction",bottom,panelRight(page),tail);
             else if (page==COMBAT) panel(MenuIcon.SWORDS,"Combat",bottom,panelRight(page),tail);
             else if (page==VISUALS) panel(MenuIcon.GLOBE,"World",bottom,panelRight(page),tail);
             else panel(MenuIcon.BRUSH,"Appearance",bottom,panelRight(page),tail);
@@ -1779,6 +1782,7 @@ final class Menu {
             if (!active) g.setComposite(AlphaComposite.SrcOver.derive(.32f));
             switch(part) {
                 case Panel.Options o -> options(cy,o.icons,o.names,o.on,over);
+                case Panel.Marks m -> marks(m,over);
                 case Panel.Choice c -> segments(32,cy,696,c.names,c.icons,c.size(),c.value,over);
                 case Panel.Slider s -> parameterSlider(s.label,s.display(),s.value,s.min,s.max,cy,
                         over==Panel.Slider.LESS?AuroraPanel.LESS-AuroraPanel.TRACK:over==Panel.Slider.MORE?AuroraPanel.MORE-AuroraPanel.TRACK:over==Panel.Slider.TRACK?0:-1,
@@ -1790,6 +1794,31 @@ final class Menu {
                 default -> {}
             }
             if (!active) g.setComposite(solid);
+        }
+    }
+    /** The names of the filter: needed with a check, not wanted with a cross. */
+    private void marks(Panel.Marks part,int over) {
+        int w=optionW(4),h=part.high();
+        var names=part.names;
+        var states=part.states;
+        for (int i=0;i<names.length && i<states.length;i++) {
+            int cx=part.x(i),cy=part.y(i),left=cx-w/2;
+            boolean needed=states[i]==Panel.Marks.NEEDED,unwanted=states[i]==Panel.Marks.UNWANTED;
+            box(left,cy-h/2,w,h,16,over==i?hotTile():tile());
+            if (needed) outline(left,cy-h/2,w,h,16);
+            int stop=HudPaint.warning(light);
+            if (unwanted) {
+                g.setColor(new Color(0x16000000|stop,true));
+                g.fillRoundRect(left,cy-h/2,w,h,32,32);
+            }
+            zone(left,cy-h/2,w,h);
+            if (needed) MenuIcon.CHECK.draw(g,left+21,cy,19,gearColor(over==i));
+            else if (unwanted) MenuIcon.CROSS.draw(g,left+21,cy,18,stop);
+            else {
+                g.setColor(new Color(light?0xb9bccb:0x5b5b63));
+                g.fillOval(left+17,cy-4,8,8);
+            }
+            fitted(names[i],left+37,cy,19,w-47,needed?text:unwanted?stop:secondary);
         }
     }
     /** A field for a line of text, with its name or with a key beside it. */
@@ -2946,6 +2975,7 @@ final class Menu {
             case FIRST_PERSON -> MenuIcon.TARGET;
             case COMBAT -> MenuIcon.SWORDS;
             case HELPER -> MenuIcon.HELPER;
+            case AUCTION -> MenuIcon.AUCTION;
             case FRIENDS -> MenuIcon.CHAT;
             case STUDIO -> MenuIcon.STUDIO;
             case HOME -> MenuIcon.HOME;

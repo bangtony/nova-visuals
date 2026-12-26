@@ -1,4 +1,5 @@
 param(
+    [string]$Jdk='',
     [switch]$CompileOnly,
     [switch]$Light,
     [switch]$ShortView,
@@ -26,7 +27,7 @@ $game = Join-Path $PSScriptRoot 'arena-fabric'
 $classes = Join-Path $PSScriptRoot 'menu-classes'
 $deps = Join-Path $PSScriptRoot 'enemy-compile'
 $mod = if($Jar){(Resolve-Path $Jar).Path}else{Join-Path (Split-Path $PSScriptRoot) "nova-visuals-$((Get-Content (Join-Path $PSScriptRoot '../../src/main/resources/fabric.mod.json') -Raw | ConvertFrom-Json).version).jar"}
-$jdk = (Get-Item "$env:USERPROFILE\.cache\codex-runtimes\language-servers\java-*\extension\jre\25*\bin" | Select-Object -First 1).FullName
+$jdk = if($Jdk){Join-Path $Jdk "bin"}else{(Get-Item "$env:USERPROFILE\.cache\codex-runtimes\language-servers\java-*\extension\jre\25*\bin" | Select-Object -First 1).FullName}
 $java = (Get-Item "$base\runtimes\java-25\*\bin\java.exe" | Select-Object -First 1).FullName
 $version = Get-Content "$base\versions\26.3\26.3.json" -Raw | ConvertFrom-Json
 $client = "$base\versions\26.3\26.3.jar"

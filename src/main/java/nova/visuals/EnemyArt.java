@@ -14,11 +14,11 @@ import net.minecraft.resources.Identifier;
  * The animation samples it without changing the pixels. */
 final class EnemyArt extends DynamicTexture {
     static final Identifier ID=Identifier.fromNamespaceAndPath("nova_visuals","enemy_panel");
-    static final int W=384,H=328;
+    static final int W=384,H=208;
     private final BufferedImage image=new BufferedImage(W*2,H*2,BufferedImage.TYPE_INT_ARGB_PRE);
     private final PixelPatch.Tracker pixels=new PixelPatch.Tracker();
-    private record Content(String name,Appearance style,int bonus,String title) {
-        boolean is(String n,Appearance s,int b,String t) { return b==bonus && n.equals(name) && t.equals(title) && s.equals(style); }
+    private record Content(String name,Appearance style,int bonus) {
+        boolean is(String n,Appearance s,int b) { return b==bonus && n.equals(name) && s.equals(style); }
     }
     private Content requested;
     private Future<PixelPatch> job;
@@ -31,16 +31,12 @@ final class EnemyArt extends DynamicTexture {
     }
 
     void prepare(String username,Appearance theme,int absorption) {
-        prepare(username,theme,absorption,"Enemy tracker");
-    }
-
-    void prepare(String username,Appearance theme,int absorption,String title) {
         if (job!=null && job.isDone()) {
             PixelPatch.result(job).upload(getTexture());
             job=null;
         }
-        if (job!=null || requested!=null && requested.is(username,theme,absorption,title)) return;
-        var content=requested=new Content(username,theme,absorption,title);
+        if (job!=null || requested!=null && requested.is(username,theme,absorption)) return;
+        var content=requested=new Content(username,theme,absorption);
         job=Workers.ART.submit(()->{
             draw(content);
             return pixels.changes(image);
@@ -64,7 +60,7 @@ final class EnemyArt extends DynamicTexture {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,RenderingHints.VALUE_FRACTIONALMETRICS_ON);
             g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_PURE);
-            paint(g,content.name,content.style,content.bonus,content.title);
+            paint(g,content.name,content.style,content.bonus);
         } finally { g.dispose(); }
     }
 
@@ -73,7 +69,7 @@ final class EnemyArt extends DynamicTexture {
         g.drawString(value,cx-metrics.stringWidth(value)*.5f,cy+(metrics.getAscent()-metrics.getDescent())*.5f);
     }
 
-    private static void paint(Graphics2D g,String name,Appearance style,int bonus,String editorTitle) {
+    private static void paint(Graphics2D g,String name,Appearance style,int bonus) {
         boolean light=style.light();
         Color ink=light?new Color(0x20212c):Color.WHITE;
         Color panel=new Color(light?0xf7fafafe:0xe9101014,true);
@@ -131,17 +127,5 @@ final class EnemyArt extends DynamicTexture {
         // Layout handles are only drawn by the editor.
         g.setColor(Color.WHITE);
         g.fillRoundRect(100,192,12,12,3,3);
-        g.setColor(panel);
-        g.fillRoundRect(116,192,262,82,26,26);
-        g.setColor(ink);
-        g.setFont(Menu.SEMIBOLD.deriveFont(19f));
-        center(g,editorTitle,215,214);
-        g.setFont(Menu.REGULAR.deriveFont(15f));
-        center(g,"Drag to move  ·  Scroll to resize",247,245);
-        g.setColor(panel);
-        g.fillRoundRect(0,288,374,38,18,18);
-        g.setColor(ink);
-        g.setFont(Menu.MEDIUM.deriveFont(16f));
-        center(g,"R   Reset       Esc   Save and return",187,307);
     }
 }

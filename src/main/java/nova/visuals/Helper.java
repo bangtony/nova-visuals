@@ -22,6 +22,11 @@ final class Helper {
         else player.connection.sendChat(line);
         return true;
     }
+    /** A card of the notifications, or the line above the hotbar when they are off. */
+    static void tell(String title,String words) {
+        if (NotificationsHud.enabled) NotificationsHud.info(title,words);
+        else Minecraft.getInstance().gui.hud.setOverlayMessage(net.minecraft.network.chat.Component.literal(title+": "+words),false);
+    }
     /** 45 s, 1:30. */
     static String time(int seconds) { return seconds<60?seconds+" s":seconds/60+(seconds%60<10?":0":":")+seconds%60; }
     static int seconds(double left) { return (int)Math.ceil(Math.max(0,left)-1e-3); }

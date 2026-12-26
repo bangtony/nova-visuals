@@ -41,6 +41,8 @@ final class HotbarHud extends Panel {
         lifted=g;
         g.pose().translate(0,-by);
     }
+    /** How far the hotbar stands above the edge of the screen. */
+    int edge() { return lift.value; }
     /** Always takes back exactly what lift has done. */
     void lower() {
         if (lifted==null) return;
@@ -77,7 +79,7 @@ final class HotbarHud extends Panel {
         pose.pushMatrix();
         pose.translate(g.guiWidth()/2-W/2,g.guiHeight()-H);
         draw(g,items,player,place,left,delta.getGameTimeDeltaPartialTick(false),1);
-        if (mc.options.attackIndicator().get()==AttackIndicatorStatus.HOTBAR && mc.player!=null) {
+        if (Patches.charge(mc.options.attackIndicator())==AttackIndicatorStatus.HOTBAR && mc.player!=null) {
             float ready=mc.player.getAttackStrengthScale(0);
             if (ready<1) {
                 int x=left?W+6:-22,high=(int)(ready*19);

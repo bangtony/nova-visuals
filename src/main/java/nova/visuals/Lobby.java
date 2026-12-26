@@ -105,7 +105,8 @@ final class Lobby {
                 if (game.getConnection()!=null) count=game.getConnection().getListedOnlinePlayers().size();
             }
         }
-        var skin=mine(game);
+        // Friends always get the real skin, whatever Name Protect shows here.
+        var skin=Panels.NAME_PROTECT.hidesSkin()?real(game):mine(game);
         // The game takes the picture of a new world some time after one has entered it.
         return new Here(kind,line(title),address,picture,picture instanceof byte[]?2:game.level!=null && now-entered>45*SECOND?1:0,game.getUser().getName(),hash(skin),
                 skin.model()==PlayerModelType.SLIM,count,most,owner.alerts[Friends.COSMETICS]?Outfit.own().sent(kept):Outfit.NOTHING,
@@ -243,7 +244,9 @@ final class Lobby {
     private static GameProfile known;
     private static Supplier<PlayerSkin> own;
     static PlayerSkin mine(Minecraft game) {
-        if (game.player!=null) return game.player.getSkin();
+        return game.player!=null?game.player.getSkin():real(game);
+    }
+    private static PlayerSkin real(Minecraft game) {
         var profile=game.getGameProfile();
         if (own==null || !profile.equals(known)) {
             known=profile;

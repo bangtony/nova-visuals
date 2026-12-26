@@ -49,7 +49,9 @@ if (!$Standalone) {
     if ($mark -ne 'D17D5D4859ED4343') { Write-Warning "The mixins or nova.boot have changed: this release will need a restart of the game." }
 }
 Copy-Item -Path src/shared/nova/visuals/* -Destination "$classes/nova/visuals" -Recurse -Force
-& "$bin/javac" --release 25 -proc:none -encoding UTF-8 -classpath ($cp -join ';') -d $classes $src
+# Windows allows 32767 characters in one command, and the paths of all sources are longer. Backslashes would be escapes there.
+[IO.File]::WriteAllText("$PWD/build/sources.txt",((@('-classpath',($cp -join ';'))+$src | ForEach-Object { '"'+$_.Replace('\','/')+'"' }) -join "`n"))
+& "$bin/javac" --release 25 -proc:none -encoding UTF-8 -d $classes '@build/sources.txt'
 if ($LASTEXITCODE) { throw 'Compilation failed' }
 $toolSources = @('tools/Contours.java')
 if ($Check -in 'NavigationMask','Full') { $toolSources += 'tools/NavigationMaskTest.java' }

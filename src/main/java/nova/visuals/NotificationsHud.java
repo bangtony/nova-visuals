@@ -166,7 +166,8 @@ public final class NotificationsHud {
             t.look=null;
             return;
         }
-        push(feature(name,on,values[0]*1_000_000_000L));
+        // The switch itself is heard already, a second sound on top of it is too much.
+        live.push(feature(name,on,values[0]*1_000_000_000L),values[1]);
     }
 
     public static void info(String title,String subtitle) {

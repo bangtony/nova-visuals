@@ -40,7 +40,7 @@ final class PvpSave extends Panel {
 
     private void fight() { fight.begin(lasts.value); }
     /** Only people count, not a doll or a bot. */
-    private static boolean person(Entity other) {
+    static boolean person(Entity other) {
         var player=Minecraft.getInstance().player;
         return other instanceof Player && other!=player && player.connection.getPlayerInfo(other.getUUID())!=null;
     }

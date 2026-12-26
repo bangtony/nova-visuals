@@ -75,6 +75,8 @@ final class UiSounds {
     private static int[][] buffers;
     private static int[] sources;
     private static int nextSource;
+    /** The sound system that the numbers above belong to. In another one they stand for sounds of the game. */
+    private static long context;
     private static long lastClickNs;
 
     private UiSounds() {}
@@ -228,6 +230,13 @@ final class UiSounds {
     }
 
     private static boolean ensureAl() {
+        long now=ALC10.alcGetCurrentContext();
+        if (now!=context) {
+            buffers=null;
+            sources=null;
+            nextSource=0;
+            context=now;
+        }
         if (buffers!=null) return true;
         int[][] bufs=new int[PACKS.length][KINDS.length];
         for (int p=0;p<PACKS.length;p++) {
@@ -252,10 +261,11 @@ final class UiSounds {
         return true;
     }
 
+    /** Also when the game closes its sound system: with every resource pack and another pair of headphones it makes a new one. */
     static void release() {
         if (buffers==null && sources==null) return;
         try {
-            if (ALC10.alcGetCurrentContext()!=0L) {
+            if (ALC10.alcGetCurrentContext()==context && context!=0L) {
                 if (sources!=null) {
                     for (int s:sources) {
                         if (s!=0) { AL10.alSourceStop(s); AL10.alDeleteSources(s); }

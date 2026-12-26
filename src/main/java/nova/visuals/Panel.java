@@ -114,6 +114,32 @@ abstract class Panel {
         @Override void save(Properties p,String name) { for (int i=0;i<on.length;i++) p.setProperty(name+i,Boolean.toString(on[i])); }
     }
 
+    /** Many names in rows of four. Each click makes one of them needed, not wanted, or neither again. */
+    static final class Marks extends Part {
+        static final int NEEDED=1,UNWANTED=2;
+        private static final int STEP=60,HIGH=50;
+        private volatile int rows=1;
+        // The feature owns the states and writes them down.
+        volatile String[] names={};
+        volatile byte[] states={};
+        Marks(String key) { super(key); }
+        void show(String[] names,byte[] states) {
+            this.states=states;
+            this.names=names;
+            rows=Math.max(1,(names.length+3)/4);
+        }
+        int x(int i) { return Menu.optionX(i%4,4); }
+        int y(int i) { return cy-half()+HIGH/2+i/4*STEP; }
+        int high() { return HIGH; }
+        @Override int half() { return ((rows-1)*STEP+HIGH)/2; }
+        @Override int at(double x,double y) {
+            int row=(int)Math.floor((y-cy+half())/STEP);
+            if (row<0 || row>=rows || Math.abs(y-(cy-half()+HIGH/2.+row*STEP))>HIGH/2.) return -1;
+            int column=Menu.optionAt(x,cy,cy,4),i=column<0?-1:row*4+column;
+            return i<names.length?i:-1;
+        }
+    }
+
     /** One of several. */
     static final class Choice extends Part {
         final String[] names;
@@ -283,7 +309,21 @@ abstract class Panel {
     private static boolean line(Part part) { return part instanceof Key || part instanceof Text || part instanceof Action; }
     /** Puts a part below the previous one. */
     final <T extends Part> T add(T part) {
-        var last=parts.isEmpty()?null:parts.getLast();
+        place(part,parts.isEmpty()?null:parts.getLast());
+        part.first=FIRST+parts.size()*ROOM;
+        parts.add(part);
+        if (part instanceof Tint color) tint=color;
+        return part;
+    }
+    /** Again, after a part has got another height. */
+    final void layout() {
+        Part last=null;
+        for (var part:parts) {
+            place(part,last);
+            last=part;
+        }
+    }
+    private void place(Part part,Part last) {
         int end=last==null?Menu.STAGE_Y+STAGE_H:last.cy+last.half();
         if (line(part)) {
             if (last!=null && line(last)) part.cy=last.cy+82;
@@ -293,11 +333,7 @@ abstract class Panel {
             }
         } else if (part instanceof Slider) part.cy=last instanceof Slider?last.cy+64:end+(last!=null && line(last)?56:46);
         else part.cy=end+(last instanceof Slider?28:last==null?24:20)+part.half();
-        part.first=FIRST+parts.size()*ROOM;
-        parts.add(part);
         height=part.cy+(line(part)?60:part instanceof Slider?56:part.half()+32);
-        if (part instanceof Tint color) tint=color;
-        return part;
     }
     final Tint tint() { return tint; }
     /** A part that only does something together with certain other settings. Otherwise it is pale and does not answer. */
@@ -330,6 +366,7 @@ abstract class Panel {
         switch (part(place)) {
             case Options options -> options.on[at]=!options.on[at];
             case Choice choice -> choice.value=at;
+            case Marks marks -> { if (at<marks.states.length) marks.states[at]=(byte)((marks.states[at]+1)%3); }
             case Key key -> listen(key);
             case Text text -> {
                 if (at==Text.KEY) listen(text.hot);

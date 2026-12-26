@@ -20,7 +20,9 @@ enum MenuIcon {
     COMMAND, HAMMER, HEAL, COIN, CART, COMBO, RADIUS, LOCK, REPORT, REGION,
     RISE, DROP, GLIDE, BOW, TRIDENT, MOB, THROW, SEND, SIGN_IN, SCOREBOARD, PLAYER_LIST, ADD_FRIEND, CHECK, BACK, DOWN, STAR, INVITE, CAPE,
     WIND, MASK, DICE, CHORUS, QUICK_PEARL, JITTER, LOSS, SESSION,
-    UPLOAD, FILL, FIT, STRETCH, TURN, TRASH, POWER, COMET, NIGHT, FIR, SNOWFLAKE, GARLAND, PALM, SUNSET, PLANET;
+    UPLOAD, FILL, FIT, STRETCH, TURN, TRASH, POWER, COMET, NIGHT, FIR, SNOWFLAKE, GARLAND, PALM, SUNSET, PLANET,
+    ALERT, SIDE_LEFT, SIDE_RIGHT, BEHIND, FRONT, DURABILITY,
+    FIRE, VIGNETTE, BLIND, BOSS_BAR, SHADOW, BUBBLES, TOTEM, SLOT_TIMER, AUCTION, PRICE_TAG, FILTER, KIT;
 
     private volatile Sketch sketch;
     /** The parts of the symbol. IconMotion moves them in this order. */
@@ -912,6 +914,213 @@ enum MenuIcon {
                 g.part();
                 g.drawLine(12,1.4,12,4.4);
                 g.drawLine(10.5,2.9,13.5,2.9);
+            }
+            case FIRE -> {
+                g.moveTo(12,2);
+                g.curveTo(12.6,6.4,19.4,8.6,19.4,14.6);
+                g.curveTo(19.4,19,16.2,22,12,22);
+                g.curveTo(7.8,22,4.6,19,4.6,14.8);
+                g.curveTo(4.6,12.2,5.8,10.2,7.4,8.6);
+                g.quadTo(7.8,11,9.6,11.6);
+                g.curveTo(9,7.6,10,4.2,12,2);
+                g.closePath();
+                g.part();
+                g.moveTo(12,13.6);
+                g.curveTo(14.6,15.4,15.2,16.6,15.2,18.2);
+                g.quadTo(15.2,21.8,12,22);
+                g.quadTo(8.8,21.8,8.8,18.2);
+                g.curveTo(8.8,16.6,9.4,15.4,12,13.6);
+                g.closePath();
+            }
+            case VIGNETTE -> {
+                g.drawRoundRect(2,3.4,20,17.2,5);
+                g.part();
+                g.drawOval(6.4,7,11.2,10);
+            }
+            case BLIND -> {
+                g.moveTo(2,10);
+                g.curveTo(6.4,17.4,17.6,17.4,22,10);
+                g.part();
+                g.drawLine(12,15.8,12,19.6);
+                g.drawLine(6.8,14.2,4.9,17.4);
+                g.drawLine(17.2,14.2,19.1,17.4);
+            }
+            // A skull over a bar.
+            case BOSS_BAR -> {
+                g.moveTo(8.4,12.6);
+                g.lineTo(8.4,10.8);
+                g.curveTo(4.4,8.8,5.6,2,12,2);
+                g.curveTo(18.4,2,19.6,8.8,15.6,10.8);
+                g.lineTo(15.6,12.6);
+                g.closePath();
+                g.fillOval(8.6,5.8,2.4);
+                g.fillOval(13,5.8,2.4);
+                g.part();
+                g.drawRoundRect(2,16.4,20,5.2,5.2);
+                g.part();
+                g.drawLine(5,19,13.4,19);
+            }
+            case SHADOW -> {
+                g.drawRoundRect(7.6,2.4,8.8,12.6,3.4);
+                g.part();
+                g.drawOval(3,15.8,18,5.8);
+            }
+            case BUBBLES -> {
+                g.drawOval(3,10.6,10.6,10.6);
+                g.part();
+                g.drawOval(14.2,8.4,6.4,6.4);
+                g.part();
+                g.drawOval(8.6,2.4,4.8,4.8);
+            }
+            case TOTEM -> {
+                g.drawRoundRect(7,2.2,10,8.6,4);
+                g.fillOval(8.8,5.2,2.2);
+                g.fillOval(13,5.2,2.2);
+                g.moveTo(8.6,14.8);
+                g.lineTo(8.6,18.6);
+                g.quadTo(8.6,21.8,12,21.8);
+                g.quadTo(15.4,21.8,15.4,18.6);
+                g.lineTo(15.4,14.8);
+                g.part();
+                g.moveTo(8.4,10.8);
+                g.lineTo(3.4,10.8);
+                g.quadTo(3.4,14.8,8.4,14.8);
+                g.part();
+                g.moveTo(15.6,10.8);
+                g.lineTo(20.6,10.8);
+                g.quadTo(20.6,14.8,15.6,14.8);
+            }
+            // A slot with a clock in its corner.
+            case SLOT_TIMER -> {
+                g.moveTo(9.4,21);
+                g.lineTo(5.6,21);
+                g.quadTo(2.6,21,2.6,18);
+                g.lineTo(2.6,5.6);
+                g.quadTo(2.6,2.6,5.6,2.6);
+                g.lineTo(18,2.6);
+                g.quadTo(21,2.6,21,5.6);
+                g.lineTo(21,8.4);
+                g.part();
+                g.drawOval(11,11,11,11);
+                g.part();
+                g.drawLine(16.5,13.8,16.5,16.5);
+                g.drawLine(16.5,16.5,18.6,17.5);
+            }
+            // The hammer of an auction.
+            case AUCTION -> {
+                g.rotate(-Math.PI/4,10.2,9.4);
+                g.drawRoundRect(5.6,5.4,9.2,8,2);
+                g.drawLine(4.2,3.8,4.2,15);
+                g.drawLine(16.2,3.8,16.2,15);
+                g.rotate(Math.PI/4,10.2,9.4);
+                g.drawLine(13.4,12.6,21,20.2);
+                g.part();
+                g.drawLine(3,21.4,13,21.4);
+            }
+            case PRICE_TAG -> {
+                g.moveTo(3,4.8);
+                g.lineTo(3,11);
+                g.quadTo(3,12.2,3.8,13);
+                g.lineTo(11.6,20.8);
+                g.quadTo(13,22,14.4,20.8);
+                g.lineTo(20.8,14.4);
+                g.quadTo(22,13,20.8,11.6);
+                g.lineTo(13,3.8);
+                g.quadTo(12.2,3,11,3);
+                g.lineTo(4.8,3);
+                g.quadTo(3,3,3,4.8);
+                g.closePath();
+                g.part();
+                g.drawOval(6.4,6.4,3.4,3.4);
+            }
+            case FILTER -> {
+                g.moveTo(2.8,3.4);
+                g.lineTo(21.2,3.4);
+                g.lineTo(14.4,11.8);
+                g.lineTo(14.4,17.6);
+                g.lineTo(9.6,21);
+                g.lineTo(9.6,11.8);
+                g.closePath();
+            }
+            case KIT -> {
+                g.moveTo(4.4,11);
+                g.curveTo(4.4,3.4,19.6,3.4,19.6,11);
+                g.lineTo(19.6,18.6);
+                g.quadTo(19.6,21.8,16.4,21.8);
+                g.lineTo(7.6,21.8);
+                g.quadTo(4.4,21.8,4.4,18.6);
+                g.closePath();
+                g.part();
+                g.moveTo(9.4,5.6);
+                g.quadTo(9.4,2.2,12,2.2);
+                g.quadTo(14.6,2.2,14.6,5.6);
+                g.part();
+                g.moveTo(8,21.8);
+                g.lineTo(8,15.4);
+                g.lineTo(16,15.4);
+                g.lineTo(16,21.8);
+                g.part();
+                g.drawLine(8.6,10.6,15.4,10.6);
+            }
+            case ALERT -> {
+                g.moveTo(10.2,3.9);
+                g.quadTo(12,.9,13.8,3.9);
+                g.lineTo(22,17.8);
+                g.quadTo(23.6,21,20.2,21);
+                g.lineTo(3.8,21);
+                g.quadTo(.4,21,2,17.8);
+                g.closePath();
+                g.part();
+                g.drawLine(12,8.6,12,13.4);
+                g.drawLine(12,17.1,12,17.2);
+            }
+            // A player with the card at one side.
+            case SIDE_LEFT, SIDE_RIGHT -> {
+                boolean left=this==SIDE_LEFT;
+                double x=left?16.4:7.6;
+                g.drawOval(x-3.2,3.4,6.4,6.4);
+                g.moveTo(x-5.4,20.6);
+                g.curveTo(x-5.4,15.6,x-3.4,13.2,x,13.2);
+                g.curveTo(x+3.4,13.2,x+5.4,15.6,x+5.4,20.6);
+                g.part();
+                g.drawRoundRect(left?1.6:15.2,7.6,7.2,5.2,2.6);
+            }
+            // Two sheets. The card is the one that is partly covered, or the one that covers.
+            case BEHIND -> {
+                g.drawRoundRect(2.4,7.4,12.4,14.2,4);
+                g.part();
+                g.moveTo(8.4,4.4);
+                g.quadTo(8.4,2.4,10.4,2.4);
+                g.lineTo(19.6,2.4);
+                g.quadTo(21.6,2.4,21.6,4.4);
+                g.lineTo(21.6,14.4);
+                g.quadTo(21.6,16.4,19.6,16.4);
+                g.lineTo(18.2,16.4);
+            }
+            case FRONT -> {
+                g.moveTo(5.6,16.4);
+                g.lineTo(4.4,16.4);
+                g.quadTo(2.4,16.4,2.4,14.4);
+                g.lineTo(2.4,4.4);
+                g.quadTo(2.4,2.4,4.4,2.4);
+                g.lineTo(13.6,2.4);
+                g.quadTo(15.6,2.4,15.6,4.4);
+                g.part();
+                g.drawRoundRect(9.2,7.4,12.4,14.2,4);
+            }
+            case DURABILITY -> {
+                g.moveTo(12,1.8);
+                g.quadTo(14.8,3.8,18.4,3.8);
+                g.lineTo(18.4,7.6);
+                g.curveTo(18.4,11.4,15.8,14.2,12,15.6);
+                g.curveTo(8.2,14.2,5.6,11.4,5.6,7.6);
+                g.lineTo(5.6,3.8);
+                g.quadTo(9.2,3.8,12,1.8);
+                g.closePath();
+                g.part();
+                g.drawLine(3,20.6,14.6,20.6);
+                g.part();
+                g.drawLine(18.6,20.6,21,20.6);
             }
             case PLANET -> {
                 g.drawOval(6.4,6.4,11.2,11.2);

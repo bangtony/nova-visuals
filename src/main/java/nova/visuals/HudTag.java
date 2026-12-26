@@ -30,6 +30,11 @@ final class HudTag {
         shown=HudText.toward(shown,visible,step,.14,.20);
         return shown>0;
     }
+    /** Half of its width, for a card whose end has to stand still. */
+    float half(String first,String second) {
+        if (!HudText.ready()) return 0;
+        return ((width==0?28+HudText.width(first,TEXT)+(second==null?0:23+HudText.width(second,SMALL)):width)+28)*.5f;
+    }
     void rest() {
         shown=width=0;
         last=0;
@@ -56,9 +61,10 @@ final class HudTag {
         g.nextStratum();
         TrackerGlass.card(pose,TrackerGlass.Card.TAG,w,opacity);
         g.nextStratum();
-        float at=(w-content)*.5f,cy=H*.5f;
+        // Long words swell less, so that they never reach the icon or the slash.
+        float at=(w-content)*.5f,cy=H*.5f,swell=Math.min(.14f,8/Math.max(1,one))*pulse;
         pen.clear();
-        HudText.put(pen,first,at+28-one*.07f*pulse,cy,TEXT*(1+.14f*pulse),Quads.fade(ink,1));
+        HudText.put(pen,first,at+28-one*.35f*swell,cy,TEXT*(1+swell),Quads.fade(ink,1));
         if (second!=null) {
             HudText.put(pen,"/",at+28+one+8.5f,cy,14,Quads.fade(HudPaint.ink(light),.34));
             HudText.put(pen,second,at+28+one+23,cy,SMALL,Quads.fade(HudPaint.dim(light),1));

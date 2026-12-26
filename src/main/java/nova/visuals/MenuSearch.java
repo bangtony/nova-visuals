@@ -98,12 +98,13 @@ final class MenuSearch {
         index.add(new Hit(Menu.COMBAT,Menu.rowCount(Menu.COMBAT),"Widget size","combat enemy tracker scale resize розмір масштаб размер віджет виджет"));
         index.add(new Hit(Menu.COMBAT,Menu.rowCount(Menu.COMBAT)+1,"Widget position","combat enemy tracker edit layout move position перемістити позиція віджет виджет"));
         index.add(new Hit(Menu.FRIENDS,0,"Friends","chat messages requests social status google microsoft add friend invite server notifications nickname online account друзі друзья повідомлення сообщения чат"));
-        for (int page:new int[]{Menu.HUD,Menu.FIRST_PERSON,Menu.COMBAT,Menu.VISUALS,Menu.HELPER}) {
+        for (int page:new int[]{Menu.HUD,Menu.FIRST_PERSON,Menu.COMBAT,Menu.VISUALS,Menu.HELPER,Menu.AUCTION}) {
             var panels=Panels.on(page);
             String words=switch(page) {
                 case Menu.HUD -> "hud ";
                 case Menu.FIRST_PERSON -> "visuals first person ";
                 case Menu.COMBAT -> "combat pvp ";
+                case Menu.AUCTION -> "auction ah аукцион аукціон ";
                 case Menu.HELPER -> "helper помічник хелпер помощник ";
                 default -> "world visuals ";
             };

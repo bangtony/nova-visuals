@@ -10,30 +10,45 @@ public final class TargetCardTest {
 
     public static void main(String[] args) {
         EnemyEvents events=new EnemyEvents();
-        events.clear();
-        assert events.state(0,20,20,false,null)==IDLE;
+        assert events.state(0,20,0,20,false,null)==IDLE;
+        // The number of health points comes after the hit, or shortly before it.
         events.hit(SECOND);
-        assert events.state(SECOND,16,20,false,null)==FIGHT;
+        assert events.state(SECOND+1,16,0,20,false,null)==FIGHT;
+        assert events.dealt()==4;
+        assert events.state(2*SECOND-1,13.5f,0,20,false,null)==FIGHT;
         events.hit(2*SECOND);
-        assert events.state(2*SECOND,14,20,false,null)==COMBO;
-        assert events.count().equals("x2");
-        events.hurt(2*SECOND+1);
-        events.hit(2*SECOND+2);
-        assert events.state(2*SECOND+3,13,20,false,null)==FIGHT;
-        assert events.state(3*SECOND,14,20,false,null)==HEAL;
-        assert events.state(3*SECOND,14,20,true,null)==DANGER;
-        assert events.state(6*SECOND,4,20,false,null)==LOW;
-        assert events.state(6*SECOND,4,20,false,APPLE)==APPLE;
-        events.flash(PEARL,6*SECOND);
-        assert events.state(7*SECOND,4,20,false,null)==PEARL;
-        events.flash(TOTEM,7*SECOND);
-        assert events.state(8*SECOND,1,20,false,null)==TOTEM;
-        assert events.state(9*SECOND,1,20,false,null)==LOW;
+        assert events.state(2*SECOND,13.5f,0,20,false,null)==COMBO;
+        assert events.hits()==2 && events.dealt()==6.5f;
+        // The combo is more important than a low target, and it ends when the target hits back.
+        events.hit(3*SECOND);
+        assert events.state(3*SECOND,3,0,20,false,null)==COMBO;
+        events.hurt(3*SECOND+1);
+        assert events.state(3*SECOND+2,3,0,20,false,null)==LOW;
+        assert events.hits()==0 && events.dealt()==0;
+        assert events.state(3*SECOND+3,3,0,20,true,null)==DANGER;
+        assert events.state(7*SECOND,3,0,20,true,null)==LOW;
+        assert events.state(7*SECOND,3,0,20,false,APPLE)==APPLE;
+        // Absorption is not health, and a hit takes it first.
+        assert events.state(7*SECOND+1,3,4,20,false,null)==LOW;
+        events.hit(8*SECOND);
+        assert events.state(8*SECOND,3,0,20,false,null)==LOW && events.dealt()==4;
+        // Slow healing is only food, quick healing is an event.
+        for (int i=1;i<=4;i++) assert events.state((8+2*i)*SECOND,3+i,0,20,false,null)!=HEAL;
+        for (int i=1;i<=3;i++) assert events.state(18*SECOND+i,7+i,0,20,false,null)==(i<3?IDLE:HEAL);
+        events.flash(PEARL,19*SECOND);
+        assert events.state(20*SECOND,10,0,20,false,null)==PEARL;
+        events.flash(TOTEM,20*SECOND);
+        assert events.state(21*SECOND,1,0,20,false,null)==TOTEM;
+        assert events.state(23*SECOND,1,0,20,false,null)==LOW;
         events.clear();
-        assert events.state(10*SECOND,20,20,false,null)==IDLE;
-        events.hit(11*SECOND);
-        events.hit(14*SECOND);
-        assert events.state(14*SECOND,20,20,false,null)==FIGHT;
+        assert events.state(24*SECOND,20,0,20,false,null)==IDLE;
+        events.hit(25*SECOND);
+        events.hit(28*SECOND);
+        assert events.state(28*SECOND,20,0,20,false,null)==FIGHT;
+        // The clock of the computer may begin below zero.
+        events.clear();
+        events.hit(-50*SECOND);
+        assert events.state(-50*SECOND+1,16,0,20,false,null)==FIGHT;
 
         var p=new Properties();
         load(p);
@@ -82,6 +97,31 @@ public final class TargetCardTest {
         p.setProperty("enemy.attach","invalid");
         load(p);
         assert dock==0;
+        // The editor only forgets the place.
+        toggle(PING);
+        behind=false;
+        set(TURN,20);
+        resetPlace();
+        assert !show[PING] && !behind && values[TURN]==0;
+        // Going back to the chosen side needs a little more room than leaving it.
+        reset();
+        dock=-1;
+        place(1920,1080,960,540,236,3,1.8f,1);
+        float need=shoulder+180*zoom+3;
+        place(1920,1080,need-1,540,236,3,1.8f,1);
+        assert x>need;
+        place(1920,1080,need+20,540,236,3,1.8f,1);
+        assert x>need;
+        place(1920,1080,need+60,540,236,3,1.8f,1);
+        assert x<need;
+        // The largest card still fits onto the stage of the window.
+        reset();
+        set(SIZE,200);
+        stage(696,200,348,120,190,2,1.8f,.8f);
+        assert zoom*184<=200 && Math.abs(y-100)<.01f;
+        set(SIZE,100);
+        stage(696,200,460,120,190,2,1.8f,.8f);
+        assert x+180*zoom<460-190*.5f && y+92*zoom<=200;
         reset();
         for(int param=0;param<values.length;param++) {
             set(param,Integer.MAX_VALUE);

@@ -22,11 +22,15 @@ public final class EnemyHud {
     private static int lastId,displayed=-1;
     private static final HudTag badge=new HudTag();
     private static Event lastEvent=Event.IDLE;
-    private static String lastCount;
+    private static String notice="",detail;
+    private static int noticed=-1;
     private static final Quads metrics=new Quads();
     private static Quads.Shape line=Quads.NONE;
     private static int distance=-1,latency=-1,metricInk;
-    static int scenario;
+    private static final Quads worn=new Quads();
+    private static Quads.Shape wear=Quads.NONE;
+    private static long wearKey=-1;
+    private static boolean sampled;
     private static String reading="";
     private static double fraction, gold;
     private static float previousHp, previousShield, remaining;
@@ -34,9 +38,14 @@ public final class EnemyHud {
     private static final EquipmentSlot[] SLOTS={EquipmentSlot.MAINHAND,EquipmentSlot.HEAD,
             EquipmentSlot.CHEST,EquipmentSlot.LEGS,EquipmentSlot.FEET,EquipmentSlot.OFFHAND};
     private static final class Example {
-        static final ItemStack[] gear={new ItemStack(Items.DIAMOND_SWORD),new ItemStack(Items.IRON_HELMET),
-                new ItemStack(Items.IRON_CHESTPLATE),new ItemStack(Items.IRON_LEGGINGS),
-                new ItemStack(Items.IRON_BOOTS),new ItemStack(Items.SHIELD)};
+        static final ItemStack[] gear={used(Items.DIAMOND_SWORD,.18f),used(Items.DIAMOND_HELMET,.42f),
+                used(Items.DIAMOND_CHESTPLATE,.30f),used(Items.DIAMOND_LEGGINGS,.55f),
+                used(Items.DIAMOND_BOOTS,.91f),new ItemStack(Items.GOLDEN_APPLE)};
+        private static ItemStack used(net.minecraft.world.item.Item item,float part) {
+            var stack=new ItemStack(item);
+            stack.setDamageValue(Math.round(stack.getMaxDamage()*part));
+            return stack;
+        }
     }
 
     static float unit(int width,int height) {
@@ -81,8 +90,8 @@ public final class EnemyHud {
             return;
         }
         if (anchored && !TargetCard.project(mc,player,g.guiWidth(),g.guiHeight())) return;
-        double alpha=EnemyTracker.opacity()*(anchored?TargetCard.edge:1);
-        draw(g,player,alpha,EnemyTracker.targetAmount(),now);
+        double alpha=EnemyTracker.opacity()*(anchored?TargetCard.fade:1);
+        place(g,player,alpha,EnemyTracker.targetAmount(),now);
         if (alpha>0 && TargetCover.active()) TargetCover.queue(g);
     }
 
@@ -90,63 +99,74 @@ public final class EnemyHud {
     private static float tab=TAG;
     static float tab() { return tab; }
 
-    static void prepareWidgetEditor(boolean chat,String title) {
+    static void prepareWidgetEditor(boolean chat) {
         // In chat the tracker may already have prepared these shared handles and digits.
         if (chat && art!=null) return;
         if (art==null) art=new EnemyArt();
-        art.prepare("",HudSettings.style(),0,title);
+        art.prepare("",HudSettings.style(),0);
     }
 
     static void endPreview() {
-        scenario=0;
+        if (!sampled) return;
+        sampled=false;
         badge.rest();
         updated=0;
+        EnemyPanel.Sample.rest();
     }
 
     static void layout(GuiGraphicsExtractor g,boolean chat) {
         long now=System.nanoTime();
         var player=chat?EnemyTracker.update(Minecraft.getInstance(),true,now):null;
-        draw(g,player,1,player==null?(scenario==0?0:1):EnemyTracker.targetAmount(),now);
+        // The chat only needs something that can be moved.
+        if (chat) { if (player==null) EnemyPanel.Sample.still(); }
+        else EnemyPanel.Sample.advance();
+        place(g,player,1,player==null?chat?0:1:EnemyTracker.targetAmount(),now);
+    }
+    /** The card of the example with its middle here, on the stage of a window. */
+    static void sample(GuiGraphicsExtractor g,float x,float y,float s,double opacity) { draw(g,null,opacity,1,System.nanoTime(),x,y,s,s); }
+
+    private static void place(GuiGraphicsExtractor g,Player player,double visibility,double lock,long now) {
+        if (visibility<=0) {
+            // It comes back with the health of then and does not count up to it.
+            updated=0;
+            return;
+        }
+        int width=g.guiWidth(),height=g.guiHeight();
+        float s=anchored?TargetCard.zoom:scale(width,height),zoom=s*(float)(.89+.11*visibility);
+        if (anchored) draw(g,player,visibility,lock,now,TargetCard.x,TargetCard.y,s,zoom);
+        else draw(g,player,visibility,lock,now,centerX(width,height),centerY(width,height)+(float)(12*s*(1-visibility)),s,zoom);
     }
 
-    private static void draw(GuiGraphicsExtractor g,Player player,double visibility,double lock,long now) {
+    private static void draw(GuiGraphicsExtractor g,Player player,double visibility,double lock,long now,float x,float y,float s,float zoom) {
         if (visibility<=0) return;
-        if (player!=null && (updated==0 || player.getId()!=lastId)) badge.rest();
-        var mc=Minecraft.getInstance();
         boolean preview=player==null;
+        boolean fresh=updated==0 || preview!=sampled || !preview && player.getId()!=lastId || now-updated>400_000_000L;
+        if (fresh) badge.rest();
+        sampled=preview;
+        var mc=Minecraft.getInstance();
         if (art==null) art=new EnemyArt();
         String name=!show[NAME]?"":preview?"Rival":Panels.NAME_PROTECT.mask(NameProtect.HUD,player.getGameProfile().name());
-        float hp=preview?switch(scenario) {
-            case 1 -> 12.5f;
-            case 2 -> 12+(float)(3*Math.sin(now*2e-9));
-            case 3 -> 3;
-            case 4 -> 18;
-            default -> 20;
-        }:player.getHealth();
+        float hp=preview?EnemyPanel.Sample.hp:player.getHealth();
         float max=preview?20:player.getMaxHealth();
-        float shield=preview?scenario==2?4:0:player.getAbsorptionAmount();
+        float shield=preview?EnemyPanel.Sample.shield:player.getAbsorptionAmount();
         art.prepare(name,HudSettings.style(),show[HEALTH]?Math.round(shield*10):0);
-        health(hp,max,shield,preview || updated==0 || player.getId()!=lastId,now);
-        updated=preview?0:now;
+        health(hp,max,shield,fresh,now);
+        updated=now;
         if (!preview) lastId=player.getId();
         int tenths=hp>0?Math.max(1,Math.round(hp*10)):0;
         if (displayed!=tenths) {
             reading=value(tenths);
             displayed=tenths;
         }
-        int width=g.guiWidth(),height=g.guiHeight();
-        float s=anchored?TargetCard.zoom:scale(width,height),zoom=s*(float)(.89+.11*visibility);
         var pose=g.pose();
         g.nextStratum();
         pose.pushMatrix();
-        if (anchored) {
-            pose.translate(TargetCard.x,TargetCard.y);
-            TargetCard.transform(pose);
-        } else pose.translate(centerX(width,height),centerY(width,height)+(float)(12*s*(1-visibility)));
+        pose.translate(x,y);
+        if (anchored) TargetCard.transform(pose);
         pose.scale(zoom,zoom).translate(-WIDTH*.5f,-HEIGHT*.5f);
         int tint=tint(visibility);
         tab=(float)(TAG*lock);
-        TrackerGlass.draw(pose,lock,visibility);
+        TrackerGlass.draw(pose,lock,visibility,preview && mc.gui.screen() instanceof NovaScreen);
         g.nextStratum();
         if (lock>0) {
             pose.pushMatrix();
@@ -155,12 +175,12 @@ public final class EnemyHud {
             slice(g,0,0,0,116,110,visible,tint(visibility*lock));
             pose.popMatrix();
         }
-        boolean info=show[RANGE] || show[PING],title=show[NAME] || show[HEALTH] && shield>0;
+        int ping=ping(player);
+        boolean info=show[RANGE] || ping>=0,title=show[NAME] || show[HEALTH] && shield>0;
         boolean middle=show[HEALTH] || show[GEAR];
         int rows=(title?1:0)+(middle?1:0)+(info?1:0);
         if (show[FACE]) {
-            var skin=player instanceof AbstractClientPlayer client?client.getSkin():
-                    mc.player!=null?mc.player.getSkin():DefaultPlayerSkin.get(mc.getGameProfile());
+            var skin=player instanceof AbstractClientPlayer client?client.getSkin():DefaultPlayerSkin.getDefaultSkin();
             boolean hat=preview || player.isModelPartShown(PlayerModelPart.HAT);
             g.blit(TrackerPipelines.face,skin.body().texturePath(),rows==0?140:16,16,hat?40:8,8,80,80,8,8,64,64,tint);
         }
@@ -168,7 +188,7 @@ public final class EnemyHud {
         else badge.rest();
         pose.pushMatrix();
         if (!show[FACE]) pose.translate(-49,0);
-        int row=rows==3?20:rows==2?34:56;
+        int row=rows==3?19:rows==2?34:56;
         int pitch=rows==3?36:44;
         if (title) {
             slice(g,108,row-25,108,0,246,43,tint);
@@ -181,7 +201,7 @@ public final class EnemyHud {
             pose.popMatrix();
             row+=pitch;
         }
-        if (info) telemetry(g,player,row,visibility);
+        if (info) telemetry(g,player,ping,rows==3?row+2:row,visibility);
         pose.popMatrix();
         pose.popMatrix();
     }
@@ -200,37 +220,62 @@ public final class EnemyHud {
             slice(g,right-8-advance/2,31,120+digit*16,120,16,30,number);
             right-=advance;
         }
+        // Room for the thin line with the durability between the gear and the bar.
+        boolean lines=show[GEAR] && show[WEAR];
         // R/G carry a 16-bit fill fraction, B carries phase, A is the card fade.
         int fill=(int)Math.round(65535*fraction);
         int phase=(int)Math.round(Math.floorMod(now,1_650_000_000L)*255.0/1_650_000_000L);
         int barData=(tint&0xff000000) | (fill<<8) | phase;
         // The local V range is -2..16. Its 32-unit band carries the extra width in 1/4096ths.
         float band=32f*Math.round(gold*4096);
-        if (show[HEALTH]) g.blit(TrackerPipelines.health,EnemyArt.ID,110,59,-2f,band-2f,238,18,238,18,1,1,barData);
+        if (show[HEALTH]) g.blit(TrackerPipelines.health,EnemyArt.ID,110,lines && show[HEALTH]?61:59,-2f,band-2f,238,18,238,18,1,1,barData);
         if (!show[GEAR]) return;
         int x=124;
+        long key=31L*right+(show[HEALTH]?7:3)+(HudSettings.style().light()?11:0);
+        float cy=show[HEALTH]?lines?43:46:lines?59:62;
+        boolean draws=lines && HudText.ready();
+        if (draws) worn.clear();
         for (int i=0;i<SLOTS.length;i++) {
             ItemStack stack=preview?Example.gear[i]:player.getItemBySlot(SLOTS[i]);
             if (stack.isEmpty()) continue;
             // Vanilla resolves the actual equipped model, including resource packs and glint.
-            float size=(float)Math.min(24,(right-114)/6.0-2);
+            float size=(float)Math.min(lines?22:24,(right-114)/6.0-2);
             var gear=items.get(i,stack,player,tint>>>24);
-            var itemPose=new Matrix3x2f(pose).translate(x,show[HEALTH]?46:62).scale(size/16).translate(-8,-8);
+            var itemPose=new Matrix3x2f(pose).translate(x,cy).scale(size/16).translate(-8,-8);
             mc.gameRenderer.gameRenderState().guiRenderState.addItem(new GuiItemRenderState(itemPose,gear,0,0,null));
+            int part=draws && stack.isDamageableItem() && stack.isDamaged()?Math.max(1,Math.round(100f*(stack.getMaxDamage()-stack.getDamageValue())/stack.getMaxDamage())):0;
+            key=key*131+part;
+            if (part>0) wear(x,cy+size*.5f+3.2f,size-4,part);
             x+=Math.min(27,(right-114)/6);
         }
+        if (!draws) return;
+        if (wearKey!=key) {
+            wearKey=key;
+            wear=worn.shape();
+        }
+        HudText.draw(g,wear,106,20,246,60,(tint>>>24)/255.);
+    }
+    /** What is left of one piece. The last sixth has the color of a warning. */
+    private static void wear(float cx,float cy,float wide,int part) {
+        boolean light=HudSettings.style().light();
+        int ink=HudPaint.ink(light);
+        HudText.bar(worn,cx-wide*.5f,cx+wide*.5f,cy,2.6f,Quads.fade(ink,.20));
+        HudText.bar(worn,cx-wide*.5f,cx-wide*.5f+Math.max(2.6f,wide*part*.01f),cy,2.6f,Quads.fade(part<=16?HudPaint.warning(light):ink,part<=16?1:.82));
     }
 
-    private static void telemetry(GuiGraphicsExtractor g,Player player,int cy,double alpha) {
+    /** Below 0 when it is not shown, or when the server does not tell it. */
+    private static int ping(Player player) {
+        if (!show[PING]) return -1;
+        if (player==null) return 38;
+        var connection=Minecraft.getInstance().getConnection();
+        var info=connection==null?null:connection.getPlayerInfo(player.getUUID());
+        return info==null || info.getLatency()<=0?-1:Math.min(9999,info.getLatency());
+    }
+
+    private static void telemetry(GuiGraphicsExtractor g,Player player,int ping,int cy,double alpha) {
         if (!HudText.ready()) return;
         var mc=Minecraft.getInstance();
         int d=!show[RANGE]?-1:player==null?31:Math.min(9999,Math.round(mc.player.distanceTo(player)*10));
-        int ping=-2;
-        if (show[PING]) {
-            var connection=mc.getConnection();
-            var info=player==null || connection==null?null:connection.getPlayerInfo(player.getUUID());
-            ping=player==null?38:info==null || info.getLatency()<=0?-1:Math.min(9999,info.getLatency());
-        }
         int ink=HudPaint.ink(HudSettings.style().light());
         if (distance!=d || latency!=ping || metricInk!=ink) {
             distance=d;
@@ -243,35 +288,39 @@ public final class EnemyHud {
                 HudText.put(metrics,(d/10)+"."+d%10+" m",x,0,18,color);
                 x+=120;
             }
-            if (ping!=-2) HudText.put(metrics,ping<0?"-- ms":ping+" ms",x,0,18,color);
+            if (ping>=0) HudText.put(metrics,ping+" ms",x,0,18,color);
             line=metrics.shape();
         }
         var pose=g.pose();
         pose.pushMatrix();
         pose.translate(TargetCard.tuckedLeft()?-6:0,cy);
         if (d>=0) slice(g,111,-13,111,57,26,26,tint(alpha));
-        if (ping!=-2) slice(g,d<0?111:231,-13,141,57,26,26,tint(alpha));
+        if (ping>=0) slice(g,d<0?111:231,-13,141,57,26,26,tint(alpha));
         HudText.draw(g,line,106,-18,246,36,alpha);
         pose.popMatrix();
     }
 
     private static void event(GuiGraphicsExtractor g,Player player,long now,double visibility) {
-        var event=player==null?switch(scenario) {
-            case 1 -> Event.COMBO;
-            case 2 -> Event.HEAL;
-            case 3 -> Event.LOW;
-            case 4 -> Event.DANGER;
-            default -> Event.IDLE;
-        }:EnemyEvents.live.read(player,Minecraft.getInstance().player,now);
+        var fight=EnemyEvents.live;
+        var event=player==null?EnemyPanel.Sample.event:fight.read(player,Minecraft.getInstance().player,now);
         if (event!=Event.IDLE) {
-            lastEvent=event;
-            lastCount=event==Event.COMBO?player==null?"x4":EnemyEvents.live.count():null;
+            // The hits in a row and the health they have cost.
+            int hits=event==Event.COMBO?player==null?EnemyPanel.Sample.hits:fight.hits():0;
+            int cost=event==Event.COMBO || event==Event.FIGHT?Math.round(10*(player==null?EnemyPanel.Sample.dealt:fight.dealt())):0;
+            int key=(hits*20011+cost)*16+event.ordinal();
+            if (noticed!=key) {
+                noticed=key;
+                lastEvent=event;
+                notice=hits>1?event.text+" x"+hits:event.text;
+                detail=cost>0?"-"+value(cost)+" HP":null;
+            }
         }
         if (!badge.follow(event!=Event.IDLE)) return;
         var style=HudSettings.style();
         boolean warning=lastEvent==Event.DANGER || lastEvent==Event.LOW;
-        badge.draw(g,lastEvent.icon,lastEvent.text,lastCount,warning?HudPaint.warning(style.light()):HudTag.accent(style),
-                HudPaint.ink(style.light()),237,-34,.76f,visibility,0);
+        // Its end stands above the end of the card.
+        badge.draw(g,lastEvent.icon,notice,detail,warning?HudPaint.warning(style.light()):HudTag.accent(style),
+                HudPaint.ink(style.light()),WIDTH-4-badge.half(notice,detail)*.78f,-34,.78f,visibility,0);
     }
 
     private static void health(float hp,float max,float shield,boolean reset,long now) {

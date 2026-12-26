@@ -20,6 +20,7 @@ import java.util.concurrent.Future;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.TextureSetup;
+import net.minecraft.client.renderer.state.gui.BlitRenderState;
 import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.core.component.DataComponents;
@@ -70,7 +71,7 @@ final class MiniWorld {
             .withCull(false).build();
 
     enum Scene {
-        LIGHT, BLUR, ZOOM, FREELOOK, PLAYER, SPAWNER, BEACON, FALL, RUN, HIT, TNT, CART, RADIUS, REGION, CHUNKS, ANGLE, GLOW, ARMS, SHOT, BOXES, CHORUS, NAME;
+        LIGHT, BLUR, ZOOM, FREELOOK, PLAYER, SPAWNER, BEACON, FALL, RUN, HIT, TNT, CART, RADIUS, REGION, CHUNKS, ANGLE, GLOW, ARMS, SHOT, BOXES, CHORUS, NAME, RIVAL, CLUTTER;
         private int land() {
             return switch(this) {
                 case SPAWNER -> DUNGEON;
@@ -103,6 +104,10 @@ final class MiniWorld {
     private int accent;
     private final HandStage hands=new HandStage();
     private TextureTarget layer;
+    /** The layer has the player of this scene. */
+    private boolean fronted;
+    /** Where the opponent stands on the stage. */
+    private float stand;
     private final HandHighlight.Passes glow=new HandHighlight.Passes();
     private long lastUse,previous;
     private double time;
@@ -137,6 +142,8 @@ final class MiniWorld {
             m.passes.forget();
             m.chorus.forget();
             m.follow[1]=0;
+            m.fronted=false;
+            m.stand=0;
             drop=0;
             fallen=0;
         }
@@ -177,7 +184,20 @@ final class MiniWorld {
         float across=m.projection.m00()*v.x/-v.z,down=m.projection.m11()*v.y/-v.z;
         out.x=32+W*(across*.5f+.5f);
         out.y=Menu.STAGE_Y+H*(down*.5f+.5f);
+        out.depth=-v.z;
+        out.block=Math.abs(m.projection.m11())*H*.5f/-v.z;
         return Math.abs(across)<=edge && Math.abs(down)<=edge;
+    }
+    /** The player of the scene alone, over what a window has drawn above the stage. */
+    static void front(GuiGraphicsExtractor g,double opacity) {
+        var m=world;
+        if (m==null || m.layer==null || !m.fronted) return;
+        var pose=new Matrix3x2f(g.pose());
+        g.nextStratum();
+        int alpha=(int)Math.round(255*opacity*smooth(m.shown));
+        Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState.addGuiElement(new BlitRenderState(TrackerPipelines.text,
+                TextureSetup.singleTexture(m.layer.getColorTextureView(),RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR)),
+                pose,32,Menu.STAGE_Y,32+W,Menu.STAGE_Y+H,0,1,0,1,alpha<<24|0xffffff,null));
     }
     /** How far a place is to the right of the view, clockwise. */
     static double turn(double x,double z) {
@@ -346,6 +366,18 @@ final class MiniWorld {
                 look(20.5f+.16f*(float)Math.sin(time*.7),GROUND+1.30f,17.6f+3.5f,.05*Math.sin(time*.45),-.06);
                 fov=52;
             }
+            case CLUTTER -> {
+                look(20.5f+.10f*(float)Math.sin(time*.7),GROUND+1.05f,17.6f+4.6f,.03*Math.sin(time*.45),.02);
+                fov=46;
+            }
+            case RIVAL -> {
+                float goal=EnemyPanel.figureX();
+                stand=stand==0?goal:stand+(goal-stand)*(float)(1-Math.exp(-dt*7));
+                // 190 pixels for a block: the head and the chest fill the stage.
+                fov=30;
+                float far=(float)(H/(2*Math.tan(Math.toRadians(fov)*.5)*190));
+                look(EnemyPanel.RIVAL_X-(stand-W*.5f)/190+.05f*(float)Math.sin(time*.8),GROUND+1.42f+.02f*(float)Math.sin(time*1.1),EnemyPanel.RIVAL_Z+far,0,0);
+            }
             case GLOW, ARMS -> look(17.2f,GROUND+EYES+.2f,27.5f,.40+.05*Math.sin(time*.5),.34);
             case REGION -> {
                 around(22.5f,GROUND+2.3f,11.5f,.48+.24*Math.sin(time*.30),.34,24);
@@ -375,7 +407,9 @@ final class MiniWorld {
         // A texture may only be loaded while nothing is being drawn.
         if (scene==Scene.PLAYER) dress(FakePlayer.options[2],FakePlayer.armorMode);
         else if (scene==Scene.FALL || scene==Scene.FREELOOK || scene==Scene.RUN || scene==Scene.RADIUS || scene==Scene.CHORUS || scene==Scene.NAME) dress(true,0);
+        else if (scene==Scene.CLUTTER) dress(false,0);
         else if (scene==Scene.HIT) dress(false,0);
+        else if (scene==Scene.RIVAL) dress(false,1);
         else if (scene==Scene.SHOT || scene==Scene.BOXES) {
             dress(false,0);
             other=body;
@@ -400,7 +434,7 @@ final class MiniWorld {
                 float turn=FakePlayer.options[0]?-yaw:.75f,breath=(float)Math.sin(time*1.7);
                 player(pass,20.5f,GROUND,17.6f,turn,0,.05f*breath,.03f*breath,lit);
             }
-            if (scene==Scene.NAME) player(pass,20.5f,GROUND,17.6f,.10f*(float)Math.sin(time*.6),.22f*(float)Math.sin(time*.9),.04f,.03f*(float)Math.sin(time*1.7),lit);
+            if (scene==Scene.NAME || scene==Scene.CLUTTER) player(pass,20.5f,GROUND,17.6f,.10f*(float)Math.sin(time*.6),.22f*(float)Math.sin(time*.9),.04f,.03f*(float)Math.sin(time*1.7),lit);
             if (scene==Scene.FALL) player(pass,20.5f,GROUND,20.5f,.3f,0,-.55f,.03f,lit);
             if (scene==Scene.RUN) {
                 double turn=walked/RING;
@@ -414,6 +448,7 @@ final class MiniWorld {
                 player(pass,20.5f,GROUND,17.6f-.30f*(float)IconMotion.arch(since/.6),0,0,.04f,.03f+.25f*(float)IconMotion.arch(since/.5),lit);
                 red=0;
             }
+            if (scene==Scene.RIVAL) rival(pass,lit);
             if (scene==Scene.RADIUS) {
                 player(pass,20.5f,GROUND,20.5f,.9f+.2f*(float)Math.sin(time*.5),0,.05f,.04f*(float)Math.sin(time*1.7),lit);
                 offset=new Vector3f(20.5f-eye.x,GROUND+.03f-eye.y,20.5f-eye.z);
@@ -445,18 +480,40 @@ final class MiniWorld {
         }
         if (held && scene==Scene.GLOW) {
             // The hands come from their own layer, as in the game.
-            if (layer==null || layer.width!=target.width || layer.height!=target.height) {
-                if (layer!=null) layer.destroyBuffers();
-                layer=new TextureTarget("Nova preview hands",target.width,target.height,GpuFormat.RGBA8_UNORM,GpuFormat.D32_FLOAT);
-            }
+            layer();
             try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova preview hands",layer.getColorTextureView(),EMPTY,
                     layer.getDepthTextureView(),OptionalDouble.of(0.))) { hands(pass,scene,aspect,light?1:.80f); }
             glow.draw(Panels.HAND_HIGHLIGHT,layer.getColorTextureView(),target.getColorTextureView(),target.width,target.height,target.height/(float)H*1.15f);
+        }
+        fronted=scene==Scene.RIVAL && TargetCard.anchored && TargetCard.behind;
+        if (fronted) {
+            layer();
+            try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova preview player",layer.getColorTextureView(),EMPTY,
+                    layer.getDepthTextureView(),OptionalDouble.of(0.))) {
+                pass.setPipeline(RenderSystem.getCompiledPipeline(PLAYER));
+                pass.setUniform("Projection",written);
+                rival(pass,light?1:.80f);
+            }
         }
         if (scene==Scene.BLUR) {
             motion.step((float)dt,(float)Math.toDegrees(yaw),(float)Math.toDegrees(pitch),way);
             passes.draw(target.getColorTextureView(),target.width,target.height,motion);
         }
+    }
+
+    private void layer() {
+        if (layer!=null && layer.width==target.width && layer.height==target.height) return;
+        if (layer!=null) layer.destroyBuffers();
+        layer=new TextureTarget("Nova preview layer",target.width,target.height,GpuFormat.RGBA8_UNORM,GpuFormat.D32_FLOAT);
+    }
+    /** The opponent in the window of the enemy tracker. Every blow of its fight throws them back a little. */
+    private void rival(RenderPass pass,float lit) {
+        double since=EnemyPanel.Sample.struck;
+        red=(float)(since<.26?.8*(1-since/.26):0);
+        flash=1.6f*red;
+        player(pass,EnemyPanel.RIVAL_X,GROUND,EnemyPanel.RIVAL_Z-.16f*(float)IconMotion.arch(since/.5),.10f*(float)Math.sin(time*.6),
+                .16f*(float)Math.sin(time*.9),.04f,.03f*(float)Math.sin(time*1.7)+.14f*(float)IconMotion.arch(since/.5),lit);
+        red=flash=0;
     }
 
     // ---- The hands of the first person ----
@@ -517,6 +574,8 @@ final class MiniWorld {
     private static final float RING=2.7f;
     private double walked;
     private float pace=1,red;
+    /** More red than the picture has, for armor that has none. */
+    private float flash;
     /** How high both arms are held in front of the body. Zero lets them hang. */
     private float aim;
 
@@ -640,7 +699,7 @@ final class MiniWorld {
     private void player(RenderPass pass,float x,float y,float z,float turn,float headYaw,float headPitch,float swing,float lit) {
         var uniforms=RenderSystem.getDynamicUniforms();
         var place=new Vector3f(x-eye.x,y-eye.y,z-eye.z);
-        var color=new Vector4f(lit,lit*(1-.55f*red),(light?lit:lit*1.06f)*(1-.55f*red),1);
+        var color=new Vector4f(lit*(1+flash),lit*(1-.55f*red),(light?lit:lit*1.06f)*(1-.55f*red),1);
         pass.setPipeline(RenderSystem.getCompiledPipeline(PLAYER));
         var nearest=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
         pass.setUniform("DynamicTransforms",uniforms.writeTransform(view,color,place,new Matrix4f().zero()

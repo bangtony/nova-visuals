@@ -155,6 +155,7 @@ A new feature is a `Panel`: a list of ready parts (`Options`, `Choice`, `Slider`
 ## The sidebar
 
 - Friends, Studio and Settings are one block at the bottom and always stay there. Every other page belongs into the list above. When it does not fit, the whole block scrolls together with its heading (`Navigation`), from the search down to Friends, with soft ends and a thin bar. It rests on whole links.
+- A page holds five rows of three cards and does not scroll. The sixteenth card needs another page, like the four of Auction.
 
 ## Friends
 

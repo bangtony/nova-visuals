@@ -120,13 +120,14 @@ public final class TrackerGlass {
         return edges&(stack?HudPiece.LEFT|HudPiece.RIGHT:pins);
     }
 
-    static void draw(Matrix3x2f pose,double lock,double visibility) {
-        var merged=TargetCard.anchored?null:HudMerge.take(HudPiece.ENEMY,pose,EnemyHud.WIDTH,EnemyHud.HEIGHT,19,visibility);
+    static void draw(Matrix3x2f pose,double lock,double visibility,boolean alone) {
+        alone|=TargetCard.anchored;
+        var merged=alone?null:HudMerge.take(HudPiece.ENEMY,pose,EnemyHud.WIDTH,EnemyHud.HEIGHT,19,visibility);
         if (merged!=null) {
             merged.tab=(float)(EnemyHud.TAG*lock)*pose.m00();
             return;
         }
-        draw(pose,lock,visibility,0,-3,-37,363,115,-1,TargetCard.anchored?0:touching(HudPiece.ENEMY,pose,360,112,(float)(EnemyHud.TAG*lock)));
+        draw(pose,lock,visibility,0,-3,-37,363,115,-1,alone?0:touching(HudPiece.ENEMY,pose,360,112,(float)(EnemyHud.TAG*lock)));
     }
 
     static void minimap(Matrix3x2f pose,float alpha) {

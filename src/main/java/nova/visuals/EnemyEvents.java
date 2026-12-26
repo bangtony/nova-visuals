@@ -12,7 +12,7 @@ import net.minecraft.world.item.Items;
 final class EnemyEvents {
     enum Event {
         IDLE("Idle",MenuIcon.TARGET), FIGHT("In combat",MenuIcon.SWORDS), HEAL("Healing",MenuIcon.HEAL),
-        LOW("Target low",MenuIcon.HEART), DANGER("Low on HP",MenuIcon.REPORT),
+        LOW("Target low",MenuIcon.HEART), DANGER("You are low",MenuIcon.ALERT),
         PEARL("Pearl thrown",MenuIcon.PEARL), TOTEM("Totem used",MenuIcon.STAR),
         APPLE("Eating apple",MenuIcon.HEAL), POTION("Drinking",MenuIcon.POTION), COMBO("Combo",MenuIcon.COMBO);
         final String text;
@@ -21,50 +21,83 @@ final class EnemyEvents {
     }
 
     static final EnemyEvents live=new EnemyEvents();
-    private long lastHit,until,combatUntil;
-    private float previous=Float.NaN;
+    private static final long SECOND=1_000_000_000L,COMBO=2*SECOND,FIGHT=3*SECOND,NOTICE=2*SECOND;
+    /** The damage of a hit and its number of health points come one shortly after the other, in either order. */
+    private static final long LATE=SECOND/4;
+    /** So much health within a short time is healing. Less is what everybody gets back by being fed. */
+    private static final float HEALED=3;
+    private long lastHit,until,combatUntil,lastGain,lastLoss;
+    private float previous=Float.NaN,shield,gain,loss,dealt;
     private Event notice;
     private int hits;
-    private String combo="";
+
+    EnemyEvents() { clear(); }
     void clear() {
         hits=0;
         previous=Float.NaN;
+        shield=gain=loss=dealt=0;
         notice=null;
-        lastHit=until=combatUntil=0;
+        // The clock of the computer may begin below zero.
+        lastHit=until=combatUntil=lastGain=lastLoss=Long.MIN_VALUE/2;
     }
     void hit(long now) {
-        hits=hits>0 && now-lastHit<=2_000_000_000L?hits+1:1;
-        if (hits>1) combo="x"+hits;
+        boolean goes=hits>0 && now-lastHit<=COMBO;
+        hits=goes?hits+1:1;
+        float early=now-lastLoss<=LATE?loss:0;
+        dealt=goes?dealt+early:early;
+        loss=0;
         lastHit=now;
-        combatUntil=now+3_000_000_000L;
+        combatUntil=now+FIGHT;
     }
+    /** The target has hit back. */
     void hurt(long now) {
         hits=0;
-        combatUntil=now+3_000_000_000L;
+        dealt=0;
+        combatUntil=now+FIGHT;
     }
     void flash(Event event,long now) {
         notice=event;
-        until=now+2_000_000_000L;
+        until=now+NOTICE;
         if (event==Event.TOTEM) hits=0;
     }
-    String count() { return combo; }
-    Event state(long now,float hp,float max,boolean danger,Event using) {
-        boolean healed=hp>previous+.01f;
+    /** The hits in a row, and how many health points they have taken. Zero when the server does not tell the health. */
+    int hits() { return hits; }
+    float dealt() { return dealt; }
+
+    Event state(long now,float hp,float absorption,float max,boolean danger,Event using) {
+        if (hp>previous+.01f) {
+            gain=now-lastGain<=1.5*SECOND?gain+hp-previous:hp-previous;
+            lastGain=now;
+        }
+        // Absorption that runs out is no hit, but a hit takes it first.
+        float lost=previous+shield-hp-absorption;
+        if (lost>.01f) {
+            if (now-lastHit<=LATE) dealt+=lost;
+            else {
+                loss=lost;
+                lastLoss=now;
+            }
+        }
         previous=hp;
-        if (notice!=null && now<until && notice!=Event.HEAL) return notice;
-        if (danger) return Event.DANGER;
+        shield=absorption;
+        if (gain>=HEALED) {
+            gain=0;
+            if (notice==null || now>=until) flash(Event.HEAL,now);
+        }
+        boolean fighting=now<combatUntil,noted=notice!=null && now<until;
+        if (noted && notice!=Event.HEAL) return notice;
+        if (danger && fighting) return Event.DANGER;
         if (using!=null) return using;
-        if (healed) flash(Event.HEAL,now);
-        if (now<until && notice==Event.HEAL) return notice;
+        if (noted) return notice;
+        if (hits>1 && now-lastHit<=COMBO) return Event.COMBO;
         if (max>0 && hp<=max*.25f) return Event.LOW;
-        if (hits>1 && now-lastHit<=2_000_000_000L) return Event.COMBO;
-        return now<combatUntil?Event.FIGHT:Event.IDLE;
+        return fighting?Event.FIGHT:Event.IDLE;
     }
     Event read(Player target,Player self,long now) {
         var stack=target.getUseItem();
         Event using=stack.is(Items.GOLDEN_APPLE) || stack.is(Items.ENCHANTED_GOLDEN_APPLE)?Event.APPLE:
                 stack.is(Items.POTION)?Event.POTION:null;
-        return state(now,target.getHealth(),target.getMaxHealth(),
+        return state(now,target.getHealth(),target.getAbsorptionAmount(),target.getMaxHealth(),
                 self.getHealth()+self.getAbsorptionAmount()<=self.getMaxHealth()*.25f,using);
     }
     static void added(Entity entity) {

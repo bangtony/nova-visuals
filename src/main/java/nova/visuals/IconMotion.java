@@ -66,6 +66,9 @@ final class IconMotion {
             case SEND,SIGN_IN,SCOREBOARD,PLAYER_LIST -> 3.1;
             case HEART,BELL,HANDS,BARS,GRAPHICS_CARD -> 1.9;
             case GLOBE,WORLD,WINGS,DEMON_WINGS,BAT,PIN,EXPAND,CURSOR,CROSS,COPY,SWAP -> 2.4;
+            case SIDE_LEFT,SIDE_RIGHT,BEHIND,FRONT,DURABILITY,VIGNETTE,BLIND,BOSS_BAR,SHADOW,BUBBLES,TOTEM,AUCTION,PRICE_TAG,KIT -> 3.3;
+            case FIRE -> 1.9;
+            case SLOT_TIMER -> 5;
             case CLOCK -> 8;
             case GEAR,SUN,SPIRAL,HEXAGRAM -> 4.4;
             case RESET,KNIFE,MAP_ROTATE,FOG,CONSTELLATIONS,HOTBAR,EYE,PEARL,WEATHER,MINIMAP,SLIDERS,FREELOOK,FAKE_PLAYER,SPAWNER,BEACON,HOURGLASS,RADIUS -> 3.8;
@@ -149,6 +152,24 @@ final class IconMotion {
                 if (part==0) p.turn(.05*sway(t),12,22);
                 else p.turn(Math.PI/2*glide(t),12,2.9).grow(1+.35*arch(t),12,2.9);
             }
+            case FIRE -> { if (part==0) p.turn(.05*sway(t),12,22).grow(1-.04*arch(t),1+.05*arch(t),12,22); else p.grow(1+.10*arch(2*t%1),1+.24*arch(2*t%1),12,22); }
+            case VIGNETTE -> { if (part==1) p.grow(1-.24*arch(t),12,12); }
+            case BLIND -> p.move(0,(part==0?.8:1.5)*arch(t));
+            case BOSS_BAR -> { if (part==0) p.move(0,-.8*arch(2*t%1)); else if (part==2) p.grow(1-.7*arch(t),1,5,19); }
+            case SHADOW -> { if (part==0) p.move(0,-1.4*arch(t)); else p.grow(1-.26*arch(t),12,18.7); }
+            case BUBBLES -> p.move(.5*sway(t+.2*part),-1.5*arch(t,.14*part,.14*part+.62));
+            case TOTEM -> { if (part==0) p.move(0,-.6*arch(t)); else p.move(0,-.6*arch(t)).turn((part==1?.42:-.42)*arch(t),part==1?8.4:15.6,12.8); }
+            case SLOT_TIMER -> { if (part==2) p.turn(2*Math.PI*glide(t),16.5,16.5); }
+            case AUCTION -> { if (part==0) p.turn(-.30*arch(t,0,.42)+.10*arch(t,.42,.6),21,20.2); else p.grow(1+.14*arch(t,.40,.62),1,8,21.4); }
+            case PRICE_TAG -> p.turn(.17*sway(t),8.1,8.1);
+            case FILTER -> p.grow(1,1+.07*arch(t),12,3.4);
+            case KIT -> { if (part==1) p.move(0,-.8*arch(t)); else if (part==2) p.move(0,.0).grow(1,1-.24*arch(t),12,21.8); else if (part==3) p.grow(1-.5*arch(t),1,12,10.6); }
+            case ALERT -> { if (part==1) p.grow(1+.16*arch(2*t%1),12,12.6); }
+            case SIDE_LEFT -> { if (part==1) p.move(1.6*arch(t),0); }
+            case SIDE_RIGHT -> { if (part==1) p.move(-1.6*arch(t),0); }
+            case BEHIND -> { if (part==1) p.move(-1.5*arch(t),1.5*arch(t)); }
+            case FRONT -> { if (part==1) p.move(-1.5*arch(t),-1.5*arch(t)); }
+            case DURABILITY -> { if (part==0) p.move(0,-.6*arch(t)); else if (part==1) p.grow(1-.42*arch(t),1,3,20.6); }
             case PLANET -> { if (part==0) p.move(0,.5*sway(t)); else p.turn(.10*sway(t),12,12); }
             case PALM -> { if (part==0) p.turn(.10*sway(t),13,8.2); else p.turn(.02*sway(t),9.4,21.4); }
             case SUNSET -> {
