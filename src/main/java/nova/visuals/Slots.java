@@ -61,9 +61,18 @@ final class Slots {
         if (Panels.AUCTION_HELPER.enabled) Panels.AUCTION_HELPER.front(screen,g);
         if (Panels.SLOT_TIMER.enabled) Panels.SLOT_TIMER.front(screen,g);
     }
-    static boolean clicked(AbstractContainerScreen<?> screen,double x,double y) {
-        return Panels.KIT_COLLECTOR.enabled && Panels.KIT_COLLECTOR.clicked(screen,x,y)
-                || Panels.AUCTION_HELPER.enabled && Panels.AUCTION_HELPER.clicked(screen,x,y);
+    /** The last button of the mouse went down on one of our cards. */
+    private static boolean held;
+    /** Every click beside the slots. The other buttons of the mouse do nothing on a card. */
+    static boolean clicked(AbstractContainerScreen<?> screen,double x,double y,boolean left) {
+        return held=Panels.KIT_COLLECTOR.enabled && (left?Panels.KIT_COLLECTOR.clicked(screen,x,y):Panels.KIT_COLLECTOR.over(screen,x,y))
+                || Panels.AUCTION_HELPER.enabled && (left?Panels.AUCTION_HELPER.clicked(screen,x,y):Panels.AUCTION_HELPER.over(screen,x,y));
+    }
+    /** The game throws away what the cursor holds when the button comes up outside of the window. Not on our cards. */
+    static boolean released() {
+        boolean ours=held;
+        held=false;
+        return ours;
     }
 
     /** An item of 16 pixels with its corner at x and y, as pale as wanted. */

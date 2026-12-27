@@ -62,7 +62,7 @@ final class PvpSave extends Panel {
         }
         asked=now;
         held=word;
-        Minecraft.getInstance().gui.hud.setOverlayMessage(Component.literal("You are fighting. "+word+" again to leave").withColor(HudSettings.style().visibleAccent()&0xffffff),false);
+        Minecraft.getInstance().gui.hud.setOverlayMessage(Component.literal(Lang.of("You are fighting.")+" "+Lang.of(word+" again to leave")).withColor(HudSettings.style().visibleAccent()&0xffffff),false);
         NotificationsHud.info(title,word+" again to leave");
         return true;
     }

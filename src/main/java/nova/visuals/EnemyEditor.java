@@ -18,7 +18,7 @@ final class EnemyEditor extends Screen {
     private final TargetEditor target;
 
     EnemyEditor(Screen parent,TrackerDialog.Widget widget) {
-        super(Component.literal(TrackerLayout.title(widget)));
+        super(Component.literal(Lang.of(TrackerLayout.title(widget))));
         layout=new TrackerLayout(false,widget);
         piece=HudPiece.of(widget);
         target=widget==TrackerDialog.Widget.ENEMY && TargetCard.anchored?new TargetEditor(layout):null;

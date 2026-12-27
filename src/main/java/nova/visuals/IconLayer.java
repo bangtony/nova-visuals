@@ -73,8 +73,21 @@ final class IconLayer {
         private float[] zone;
         private Icon[] given;
         Object extra;
+        /** The texts of the painting, only when somebody asks for them. */
+        ArrayList<Letters.Line> lines;
+        private Letters.Line[] givenLines;
+        /** The texts are only written down and not painted. */
+        boolean mute;
+        /** The icons stay in the picture. */
+        private boolean words;
 
         Places(BufferedImage target) { this.target=target; }
+        Places listen(boolean silent) {
+            lines=new ArrayList<>();
+            mute=silent;
+            return this;
+        }
+        Letters.Line[] lines() { return givenLines!=null?givenLines:lines==null?Letters.NONE:lines.toArray(Letters.Line[]::new); }
 
         void run(Runnable painter) {
             var outer=OPEN.get();
@@ -113,6 +126,37 @@ final class IconLayer {
         places.given=icons;
         places.extra=extra;
     }
+    static void give(Letters.Line[] lines) {
+        var places=OPEN.get();
+        if (places!=null) places.givenLines=lines;
+    }
+    /** A text is about to be painted with its base line here. True when it must stay out of the picture. */
+    static boolean text(Graphics2D g,String text,float x,float y) {
+        var places=OPEN.get();
+        if (places==null || places.lines==null || places.units==null) return false;
+        places.lines.add(Letters.line(g,text,x,y));
+        return places.mute;
+    }
+    /** Paints a picture that later lies under the one that is open now, and gives its texts. */
+    static Letters.Line[] below(BufferedImage image,Runnable painter) {
+        var over=OPEN.get();
+        if (over==null || over.lines==null) {
+            painter.run();
+            return Letters.NONE;
+        }
+        var places=new Places(image).listen(over.mute);
+        places.words=true;
+        places.run(painter);
+        return places.lines();
+    }
+    static void add(Letters.Line[] lines) {
+        var places=OPEN.get();
+        if (places!=null && places.lines!=null) places.lines.addAll(java.util.Arrays.asList(lines));
+    }
+    static boolean silent() {
+        var places=OPEN.get();
+        return places!=null && places.mute;
+    }
     private static float[] rectangle(Graphics2D g,double[] units,double left,double top,double right,double bottom) {
         var t=g.getTransform();
         double x0=(left*t.getScaleX()+t.getTranslateX())*units[0],x1=(right*t.getScaleX()+t.getTranslateX())*units[0];
@@ -123,7 +167,7 @@ final class IconLayer {
     /** False where icons are still pictures: in the HUD and in its previews. */
     static boolean collect(MenuIcon symbol,Graphics2D g,double cx,double cy,double size,int ink) {
         var places=OPEN.get();
-        if (places==null || places.units==null) return false;
+        if (places==null || places.units==null || places.words) return false;
         var units=places.units;
         var at=rectangle(g,units,cx-size*.5,cy-size*.5,cx+size*.5,cy+size*.5);
         var zone=places.zone;

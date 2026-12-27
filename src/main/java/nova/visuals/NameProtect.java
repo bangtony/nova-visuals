@@ -118,7 +118,7 @@ final class NameProtect extends Panel {
                     if (!friend.friend()) continue;
                     if (friend.game()!=null) friends.add(friend.game().toLowerCase(Locale.ROOT));
                     if (!who.on(FRIENDS)) continue;
-                    String name="Friend "+ ++n;
+                    String name=Lang.with("Friend {0}",++n);
                     add(next,friend.game(),name);
                     add(next,friend.name(),name);
                 }
@@ -151,7 +151,7 @@ final class NameProtect extends Panel {
             if (profile.name().length()<3 || !used.add(profile.name().toLowerCase(Locale.ROOT)) || own(profile.id()) || friends.contains(profile.name().toLowerCase(Locale.ROOT))) continue;
             Integer number=numbers.get(profile.id());
             if (number==null) numbers.put(profile.id(),number=numbers.size()+1);
-            all.add(new NameMask.Pair(profile.name(),"Player "+number));
+            all.add(new NameMask.Pair(profile.name(),Lang.with("Player {0}",number)));
         }
     }
     private static boolean own(UUID id) {
@@ -296,8 +296,8 @@ final class NameProtect extends Panel {
             // One place after the other gets the new name, letter by letter, and at the end the old one comes back.
             double begin=.55+i*.22,part=t<ROUND-.6?(t-begin)/.55:1-(t-ROUND+.6)/.5;
             float way=where.on(i)?(float)Math.clamp(part,0.,1.):0,pulse=where.on(i)?(float)IconMotion.arch((t-begin)/.7):0;
-            String own=letters(REAL,who.on(YOU)?alias():REAL,way),friend=letters(OTHER,who.on(FRIENDS)?"Friend 1":OTHER,way),
-                    other=letters(STRANGER,who.on(OTHERS)?"Player 7":STRANGER,way);
+            String own=letters(REAL,who.on(YOU)?alias():REAL,way),friend=letters(OTHER,who.on(FRIENDS)?Lang.with("Friend {0}",1):OTHER,way),
+                    other=letters(STRANGER,who.on(OTHERS)?Lang.with("Player {0}",7):STRANGER,way);
             tags[i].follow(i!=NAMETAGS || standing);
             float x=i==NAMETAGS?head.x:i==CHAT?158:TrackerDialog.W-158,y=i==NAMETAGS?Math.max(head.y-44,Menu.STAGE_Y+10):Menu.STAGE_Y+(i==HUD?18:STAGE_H-HudTag.H*1.05f-18);
             int color=Wings.mix(ink,accent,way);

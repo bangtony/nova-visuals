@@ -50,7 +50,7 @@ final class AutoSetHome extends Panel {
     }
     @Override void preview(GuiGraphicsExtractor g,double opacity,Appearance style) {
         float reach=Math.max(from.value*1.6f,400);
-        var trigger=when.on(TELEPORT)?new HelperStage.Trigger(MenuIcon.PIN,0,.86f,from.value/reach,way->Math.round(way*reach)+" m")
+        var trigger=when.on(TELEPORT)?new HelperStage.Trigger(MenuIcon.PIN,0,.86f,from.value/reach,way->Lang.unit(Math.round(way*reach)+" m"))
                 :when.on(WORLD)?new HelperStage.Trigger(MenuIcon.WORLD,0,1,-1,way->Math.round(way*100)+"%")
                 :HelperStage.Trigger.key(key.name(false));
         HelperStage.draw(g,opacity,style,trigger,command.value,false);

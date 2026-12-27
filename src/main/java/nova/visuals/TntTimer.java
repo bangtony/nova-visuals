@@ -29,12 +29,12 @@ final class TntTimer extends Panel {
         void words(int tenths,int extra,boolean many) {
             if (tenths!=this.tenths) {
                 this.tenths=tenths;
-                time=tenths/10+"."+tenths%10+" s";
+                time=tenths/10+"."+tenths%10+(Lang.cyrillic()?" с":" s");
             }
             int key=many?-extra-2:extra;
             if (key!=this.extra || extra<0) {
                 this.extra=key;
-                more=extra<0?null:many?"\u00d7"+extra:extra+" m";
+                more=extra<0?null:many?"\u00d7"+extra:extra+(Lang.cyrillic()?" м":" m");
             }
         }
     }

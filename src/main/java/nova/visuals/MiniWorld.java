@@ -71,7 +71,7 @@ final class MiniWorld {
             .withCull(false).build();
 
     enum Scene {
-        LIGHT, BLUR, ZOOM, FREELOOK, PLAYER, SPAWNER, BEACON, FALL, RUN, HIT, TNT, CART, RADIUS, REGION, CHUNKS, ANGLE, GLOW, ARMS, SHOT, BOXES, CHORUS, NAME, RIVAL, CLUTTER;
+        LIGHT, BLUR, ZOOM, FREELOOK, PLAYER, SPAWNER, BEACON, FALL, RUN, HIT, TNT, CART, RADIUS, REGION, CHUNKS, ANGLE, GLOW, ARMS, SHOT, BOXES, CHORUS, NAME, RIVAL, CLUTTER, FOG;
         private int land() {
             return switch(this) {
                 case SPAWNER -> DUNGEON;
@@ -79,6 +79,7 @@ final class MiniWorld {
                 case TNT -> ISLAND_TNT;
                 case CART -> ISLAND_CART;
                 case CHUNKS -> ISLAND_CHUNKS;
+                case FOG -> VALLEY;
                 default -> ISLAND;
             };
         }
@@ -87,7 +88,7 @@ final class MiniWorld {
 
     /** The stage of these windows. */
     static final int W=696,H=200;
-    private static final int ISLAND=0,ISLAND_BEACON=1,DUNGEON=2,ISLAND_TNT=3,ISLAND_CART=4,ISLAND_CHUNKS=5;
+    private static final int ISLAND=0,ISLAND_BEACON=1,DUNGEON=2,ISLAND_TNT=3,ISLAND_CART=4,ISLAND_CHUNKS=5,VALLEY=6;
     private static final long KEEP=6_000_000_000L;
     private static final float FOV=70;
     private static final Optional<Vector4fc> EMPTY=Optional.of(new Vector4f(0,0,0,0));
@@ -97,7 +98,7 @@ final class MiniWorld {
     private static double fallen;
     private static float drop;
 
-    private final Land[] lands=new Land[6];
+    private final Land[] lands=new Land[7];
     private TextureTarget target;
     private Scene scene,wanted;
     private boolean light;
@@ -123,6 +124,7 @@ final class MiniWorld {
     private final ZoneOverlay.Layer zone=new ZoneOverlay.Layer("Nova zone preview");
 
     private final ChorusZone.Look chorus=new ChorusZone.Look();
+    private final FogStage air=new FogStage();
 
     private MiniWorld() {}
 
@@ -141,6 +143,7 @@ final class MiniWorld {
             m.motion.stop();
             m.passes.forget();
             m.chorus.forget();
+            m.air.begin();
             m.follow[1]=0;
             m.fronted=false;
             m.stand=0;
@@ -222,6 +225,7 @@ final class MiniWorld {
         world.zone.close();
         world.hands.close();
         world.glow.close();
+        world.air.close();
         if (world.layer!=null) world.layer.destroyBuffers();
         for (var land:world.lands) if (land!=null) land.close();
         world=null;
@@ -266,7 +270,7 @@ final class MiniWorld {
         previous=now;
         if (!land.prepare()) return;
         time+=dt;
-        float fov=FOV,split=0,before=.5f,after=.5f,night=0,haze=11,wide=6;
+        float fov=FOV,split=0,before=.5f,after=.5f,night=0,haze=11,wide=6,cx=MIDDLE,cz=MIDDLE,day=1;
         float[][] sky=light?DAY:EVENING;
         double way=0;
         switch (scene) {
@@ -378,6 +382,18 @@ final class MiniWorld {
                 float far=(float)(H/(2*Math.tan(Math.toRadians(fov)*.5)*190));
                 look(EnemyPanel.RIVAL_X-(stand-W*.5f)/190+.05f*(float)Math.sin(time*.8),GROUND+1.42f+.02f*(float)Math.sin(time*1.1),EnemyPanel.RIVAL_Z+far,0,0);
             }
+            case FOG -> {
+                air.step(dt);
+                look(FogValley.X,FogValley.Y,FogValley.Z,-Math.PI/2+.10*Math.sin(time*.21),.035+.012*Math.sin(time*.33));
+                fov=41;
+                sky=air.sky;
+                cx=FogValley.X;
+                cz=FogValley.Z;
+                haze=118;
+                wide=(float)FogValley.FAR-119;
+                day=air.code();
+                before=after=.35f;
+            }
             case GLOW, ARMS -> look(17.2f,GROUND+EYES+.2f,27.5f,.40+.05*Math.sin(time*.5),.34);
             case REGION -> {
                 around(22.5f,GROUND+2.3f,11.5f,.48+.24*Math.sin(time*.30),.34,24);
@@ -402,8 +418,8 @@ final class MiniWorld {
         var numbers=new Matrix4f().m00(sky[0][0]).m01(sky[0][1]).m02(sky[0][2]).m03(before)
                 .m10(sky[1][0]).m11(sky[1][1]).m12(sky[1][2]).m13(after)
                 .m20(sky[2][0]).m21(sky[2][1]).m22(sky[2][2]).m23(night)
-                .m30(split*target.width).m31(sky==NIGHT?1:sky==EVENING?.35f:0).m32(haze).m33((float)(time%3600));
-        var middle=new Vector4f(MIDDLE,MIDDLE,wide,1);
+                .m30(split*target.width).m31(scene==Scene.FOG?air.stars:sky==NIGHT?1:sky==EVENING?.35f:0).m32(haze).m33((float)(time%3600));
+        var middle=new Vector4f(cx,cz,wide,day);
         // A texture may only be loaded while nothing is being drawn.
         if (scene==Scene.PLAYER) dress(FakePlayer.options[2],FakePlayer.armorMode);
         else if (scene==Scene.FALL || scene==Scene.FREELOOK || scene==Scene.RUN || scene==Scene.RADIUS || scene==Scene.CHORUS || scene==Scene.NAME) dress(true,0);
@@ -424,7 +440,7 @@ final class MiniWorld {
             pass.setUniform("Blocks",atlas.getTextureView(),atlas.getSampler());
             pass.setUniform("DynamicTransforms",uniforms.writeTransform(view,middle,offset,numbers));
             pass.setVertexBuffer(0,land.buffer.slice());
-            if (land.pieces==null) EffectQuads.draw(pass,6*land.quads);
+            if (land.pieces==null) EffectQuads.draw(pass,6*land.rain);
             else pieces(pass,land,middle,offset,numbers);
             float lit=light?1:.80f;
             if (scene==Scene.FREELOOK && Freelook.options[1])
@@ -483,7 +499,7 @@ final class MiniWorld {
             layer();
             try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova preview hands",layer.getColorTextureView(),EMPTY,
                     layer.getDepthTextureView(),OptionalDouble.of(0.))) { hands(pass,scene,aspect,light?1:.80f); }
-            glow.draw(Panels.HAND_HIGHLIGHT,layer.getColorTextureView(),target.getColorTextureView(),target.width,target.height,target.height/(float)H*1.15f);
+            glow.draw(Panels.HAND_HIGHLIGHT,layer.getColorTextureView(),target.getColorTextureView(),target.width,target.height,target.height/(float)H*1.15f,false);
         }
         fronted=scene==Scene.RIVAL && TargetCard.anchored && TargetCard.behind;
         if (fronted) {
@@ -493,6 +509,24 @@ final class MiniWorld {
                 pass.setPipeline(RenderSystem.getCompiledPipeline(PLAYER));
                 pass.setUniform("Projection",written);
                 rival(pass,light?1:.80f);
+            }
+        }
+        if (scene==Scene.FOG) {
+            air.fog(target,written,view,eye,land.surface);
+            // The rain comes after the fog. Its threads would be holes in it.
+            if (air.wet>.02f) try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova preview rain",target.getColorTextureView(),Optional.empty(),
+                    target.getDepthTextureView(),OptionalDouble.empty())) {
+                pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
+                pass.setUniform("Projection",written);
+                var atlas=game.getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
+                pass.setUniform("Blocks",atlas.getTextureView(),atlas.getSampler());
+                pass.setVertexBuffer(0,land.buffer.slice());
+                float fall=(float)(time*17%FogValley.RAIN);
+                int drops=Math.round((land.quads-land.rain)*Math.min(1,air.wet));
+                for (int i=0;i<2;i++) {
+                    pass.setUniform("DynamicTransforms",uniforms.writeTransform(view,middle,new Vector3f(offset).add(0,i*FogValley.RAIN-fall,0),numbers));
+                    EffectQuads.draw(pass,land.rain,drops);
+                }
             }
         }
         if (scene==Scene.BLUR) {
@@ -682,7 +716,7 @@ final class MiniWorld {
     private void dress(boolean own,int mode) {
         var game=Minecraft.getInstance();
         var textures=game.getTextureManager();
-        var skin=!own?DefaultPlayerSkin.getDefaultSkin():game.player==null?DefaultPlayerSkin.get(game.getGameProfile()):game.player.getSkin();
+        var skin=!own?DefaultPlayerSkin.getDefaultSkin():Lobby.mine(game);
         body=textures.getTexture(skin.body().texturePath()).getTextureView();
         slim=skin.model()==PlayerModelType.SLIM;
         for (int i=0;i<WORN.length;i++) {
@@ -732,13 +766,19 @@ final class MiniWorld {
     /** Finished blocks on the graphics card. They are built in the background once. */
     private static final class Land {
         private final Future<Builder> job;
-        private GpuBuffer buffer;
+        private static final int PART=512*1024;
+        private GpuBuffer buffer,filling;
         private int quads;
         private byte[] cells;
         private ZoneOverlay.Mesh spots;
         /** Where the quads of every piece begin, first the solid ones. Null for a land that stays in one piece. */
         private int[] pieces;
+        /** Where the quads of the rain begin. The end for a land without any. */
+        private int rain;
+        private short[] surface;
         private boolean closed;
+        private Builder coming;
+        private int sent;
 
         Land(int kind) {
             var atlas=Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
@@ -752,34 +792,47 @@ final class MiniWorld {
         boolean prepare() {
             if (buffer!=null) return true;
             if (closed || !job.isDone()) return false;
-            Builder done;
-            try { done=job.get(); }
-            catch (Exception failed) {
-                closed=true;
-                return false;
-            }
             var device=RenderSystem.getDevice();
-            buffer=device.createBuffer(()->"Nova preview land",GpuBuffer.USAGE_VERTEX|GpuBuffer.USAGE_COPY_DST,4L*done.at);
-            ByteBuffer bytes=MemoryUtil.memAlloc(4*done.at);
+            if (coming==null) {
+                try { coming=job.get(); }
+                catch (Exception failed) {
+                    closed=true;
+                    return false;
+                }
+                filling=device.createBuffer(()->"Nova preview land",GpuBuffer.USAGE_VERTEX|GpuBuffer.USAGE_COPY_DST,4L*coming.at);
+            }
+            var done=coming;
+            // A large land goes to the graphics card in parts, one in a frame.
+            int part=Math.min(PART,done.at-sent);
+            ByteBuffer bytes=MemoryUtil.memAlloc(4*part);
             try {
-                bytes.asIntBuffer().put(done.data,0,done.at);
-                device.createCommandEncoder().writeToBuffer(buffer.slice(),bytes);
+                bytes.asIntBuffer().put(done.data,sent,part);
+                device.createCommandEncoder().writeToBuffer(filling.slice(4L*sent,4L*part),bytes);
             } finally { MemoryUtil.memFree(bytes); }
+            sent+=part;
+            if (sent<done.at) return false;
+            buffer=filling;
+            filling=null;
+            coming=null;
             quads=done.at/(4*Builder.VERTEX);
             cells=done.cells;
             spots=done.spots;
             pieces=done.pieces;
+            rain=done.rain<0?quads:done.rain;
+            surface=done.surface;
             return true;
         }
         void close() {
             closed=true;
             job.cancel(false);
             if (buffer!=null) buffer.close();
-            buffer=null;
+            if (filling!=null) filling.close();
+            buffer=filling=null;
+            coming=null;
         }
     }
 
-    private enum Sprite {
+    enum Sprite {
         GRASS_BLOCK_TOP, GRASS_BLOCK_SIDE, DIRT, STONE, COBBLESTONE, MOSSY_COBBLESTONE, STONE_BRICKS, OAK_PLANKS, SPRUCE_PLANKS, OAK_LOG, OAK_LOG_TOP,
         OAK_LEAVES, WATER_STILL, GLASS, DIRT_PATH_TOP, DIRT_PATH_SIDE, SAND, LANTERN, REDSTONE_TORCH, SHORT_GRASS, POPPY, DANDELION, SPAWNER, IRON_BLOCK,
         TNT_TOP, TNT_SIDE, TNT_BOTTOM, RAIL, HOPPER_OUTSIDE, HOPPER_INSIDE,
@@ -812,15 +865,16 @@ final class MiniWorld {
     private static final int BEACON_X=17,BEACON_Z=19;
 
     /** Builds the blocks, their light and their faces. Worker thread. */
-    private static final class Builder {
-        private static final int VERTEX=7;
+    static final class Builder {
+        static final int VERTEX=7;
         private static final int GREEN=0x86c25a,LEAF=0x5fa03c,BLUE=0x4a7fe0,WHITE=0xffffff;
         private final int kind;
-        private final TextureAtlasSprite[] sprites;
+        final TextureAtlasSprite[] sprites;
         private final Block[] blocks=new Block[SIDE*SIDE*TALL];
         private final byte[] lamps=new byte[SIDE*SIDE*TALL],open=new byte[SIDE*SIDE*TALL];
         private int[] data=new int[6000*4*VERTEX];
-        private int at;
+        int at,rain=-1;
+        short[] surface;
         private byte[] cells;
         private ZoneOverlay.Mesh spots;
         private int[] pieces;
@@ -842,6 +896,10 @@ final class MiniWorld {
         }
 
         Builder build() {
+            if (kind==VALLEY) {
+                new FogValley(this).build();
+                return this;
+            }
             if (kind==DUNGEON) dungeon();
             else island();
             light();
@@ -1041,13 +1099,13 @@ final class MiniWorld {
         private static final int[][] FACES={{0,1,0},{0,-1,0},{0,0,1},{0,0,-1},{1,0,0},{-1,0,0}};
         private static final float[] SHADE={1,.5f,.8f,.8f,.6f,.6f},CORNER={1,.80f,.64f,.50f};
         /** The corners of each face, from the upper left one of its picture against the clock. */
-        private static final int[][][] CORNERS={
+        static final int[][][] CORNERS={
                 {{0,1,0},{0,1,1},{1,1,1},{1,1,0}},{{0,0,1},{0,0,0},{1,0,0},{1,0,1}},
                 {{0,1,1},{0,0,1},{1,0,1},{1,1,1}},{{1,1,0},{1,0,0},{0,0,0},{0,1,0}},
                 {{1,1,1},{1,0,1},{1,0,0},{1,1,0}},{{0,1,0},{0,0,0},{0,0,1},{0,1,1}}};
-        private static final int[][] PICTURE={{0,0},{0,1},{1,1},{1,0}};
+        static final int[][] PICTURE={{0,0},{0,1},{1,1},{1,0}};
 
-        private void vertex(float x,float y,float z,float u,float v,int rgb,float opacity,float lamp,float sky,float shade,int what) {
+        void vertex(float x,float y,float z,float u,float v,int rgb,float opacity,float lamp,float sky,float shade,int what) {
             if (at+VERTEX>data.length) data=Arrays.copyOf(data,2*data.length);
             data[at++]=Float.floatToRawIntBits(x);
             data[at++]=Float.floatToRawIntBits(y);
@@ -1178,10 +1236,12 @@ final class MiniWorld {
             }
         }
         /** A box around the camera, see mini_world.vsh. It is drawn first. */
-        private void sky() {
+        void sky() { sky(90); }
+        /** The land has to end before the sky. */
+        void sky(float far) {
             for (int face=0;face<6;face++) for (int i=0;i<4;i++) {
                 var c=CORNERS[face][i];
-                vertex((c[0]*2-1)*90,(c[1]*2-1)*90,(c[2]*2-1)*90,0,0,WHITE,1,0,0,1,255);
+                vertex((c[0]*2-1)*far,(c[1]*2-1)*far,(c[2]*2-1)*far,0,0,WHITE,1,0,0,1,255);
             }
         }
     }

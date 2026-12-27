@@ -105,6 +105,8 @@ final class HomePage {
     private static int glyph(char c) { return c>='0' && c<='9'?c-'0':c==':'?10:c=='/'?11:12; }
     /** The own widths of the glyphs. They are measured when the page is painted. */
     static volatile float[] widths=new float[GLYPHS.length()];
+    /** The word before the number of the day, in the language of the menu. */
+    static volatile float dayWidth=46;
     private static final Digits LARGE=new Digits(0,1352,46,86,64,false,false),CLOCK=new Digits(610,1352,42,86,58,true,false),
             MIDDLE=new Digits(0,1442,32,56,43,true,false),SMALL=new Digits(430,1442,22,56,29,false,false),
             COUNT=new Digits(730,1442,20,56,25,false,true),DAY=new Digits(1000,1442,20,56,25,true,false);
@@ -518,7 +520,7 @@ final class HomePage {
         if (world.real) {
             word(DAYS,p.x+TEXT+2,p.y+112,1);
             write(Math.round(day.value(now)));
-            digits(DAY,p.x+TEXT+56,p.y+112,false,1,false);
+            digits(DAY,p.x+TEXT+10+dayWidth,p.y+112,false,1,false);
         } else word(YOURS,p.x+TEXT+2,p.y+112,1);
         // One word leaves before the next one comes.
         double wet=Math.clamp(6*rain-3,-1.,1.),storm=Math.clamp(6*thunder-3,-1.,1.);

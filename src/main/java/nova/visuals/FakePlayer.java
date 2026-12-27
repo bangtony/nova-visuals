@@ -7,11 +7,13 @@ import java.util.UUID;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.RemotePlayer;
+import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -25,6 +27,7 @@ final class FakePlayer {
     static final int STAGE_H=MiniWorld.H, ARMOR_Y=Menu.STAGE_Y+STAGE_H+52, OPT_Y=ARMOR_Y+92, DIST_Y=OPT_Y+110, MOVE_Y=DIST_Y+84, HEIGHT=MOVE_Y+60;
     static final int ARMOR_ID=8500, OPT=8510, TRACK=8520, LESS=8521, MORE=8522, MOVE=8530;
 
+    private static final int COPY=3;
     static volatile boolean enabled;
     static volatile int armorMode=2; // 0=None, 1=Diamond, 2=Netherite, 3=Copy me
     static final boolean[] options={true,true,true}; // 0=lookAtYou, 1=autoHeal, 2=copySkin
@@ -47,7 +50,6 @@ final class FakePlayer {
 
     private static ClientLevel owner;
     private static Dummy dummy,fallen;
-    private static boolean lastCopySkin=true;
     private static int lastArmor=-1;
     private static boolean pendingMove;
     /** Ticks until a new one takes the place of the one that has died. */
@@ -57,6 +59,12 @@ final class FakePlayer {
 
     static final class Dummy extends RemotePlayer {
         int cooldown, healDelay;
+        /** It is not in the list of players, from which the game takes the skins. */
+        @Override public PlayerSkin getSkin() {
+            return options[2] || armorMode==COPY?Lobby.mine(Minecraft.getInstance()):DefaultPlayerSkin.get(getUUID());
+        }
+        /** The same layers of clothes as the player. */
+        void dress(Player self) { entityData.set(DATA_PLAYER_MODE_CUSTOMISATION,self.getEntityData().get(DATA_PLAYER_MODE_CUSTOMISATION)); }
         Dummy(ClientLevel level,GameProfile profile) {
             super(level,profile);
             int id=170003100;
@@ -67,14 +75,25 @@ final class FakePlayer {
     }
 
     static void moveHere() { pendingMove=true; }
+    /** The world that is known already. In a new one nobody stands around until the player asks for it. */
+    private static ClientLevel met;
 
     static void tick(Minecraft mc) {
+        ClientLevel level=mc.level;
+        Player self=mc.player;
+        if (level==null) met=null;
+        else if (self!=null && met!=level) {
+            met=level;
+            // After an update of the mod the player has been here for a while.
+            if (enabled && self.tickCount<100) {
+                enabled=false;
+                HudSettings.save();
+            }
+        }
         if (!enabled) {
             remove();
             return;
         }
-        ClientLevel level=mc.level;
-        Player self=mc.player;
         if (level==null || self==null) {
             remove();
             return;
@@ -92,17 +111,12 @@ final class FakePlayer {
             gone=35;
         }
         if (gone>0 && --gone>0) return;
-        boolean respawn=dummy==null || dummy.isRemoved() || lastCopySkin!=options[2];
+        boolean respawn=dummy==null || dummy.isRemoved();
         if (respawn) {
             remove();
             owner=level;
-            lastCopySkin=options[2];
             UUID dummyId=UUID.nameUUIDFromBytes("NovaVisuals:FakePlayer".getBytes(StandardCharsets.UTF_8));
-            GameProfile selfProfile=self.getGameProfile();
-            GameProfile profile=options[2]
-                    ?new GameProfile(dummyId,"Fake Player",selfProfile.properties())
-                    :new GameProfile(dummyId,"Fake Player");
-            dummy=new Dummy(level,profile);
+            dummy=new Dummy(level,new GameProfile(dummyId,"Fake Player"));
             // After a fight it comes back to the same place.
             if (fallen==null || pendingMove || fallen.distanceToSqr(self)>32*32) placeInFront(dummy,self);
             else dummy.snapTo(fallen.getX(),fallen.getY(),fallen.getZ(),fallen.getYRot(),0);
@@ -116,11 +130,12 @@ final class FakePlayer {
                 placeInFront(dummy,self);
                 pendingMove=false;
             }
-            if (lastArmor!=armorMode) {
+            if (lastArmor!=armorMode || armorMode==COPY) {
                 applyArmor(dummy,self);
                 lastArmor=armorMode;
             }
         }
+        dummy.dress(self);
         if (dummy.cooldown>0) dummy.cooldown--;
         if (options[1] && dummy.healDelay>0 && --dummy.healDelay==0) {
             dummy.setHealth(dummy.getMaxHealth());
@@ -151,8 +166,12 @@ final class FakePlayer {
     }
 
     private static void applyArmor(Dummy bot,Player self) {
-        if (armorMode==3) {
-            for (EquipmentSlot slot:Gear.SLOTS) bot.setItemSlot(slot,self.getItemBySlot(slot).copy());
+        if (armorMode==COPY) {
+            // Whatever the player puts on later as well.
+            for (EquipmentSlot slot:Gear.SLOTS) {
+                var item=self.getItemBySlot(slot);
+                if (!ItemStack.matches(item,bot.getItemBySlot(slot))) bot.setItemSlot(slot,item.copy());
+            }
             return;
         }
         Item[] set=armorMode==1?Gear.DIAMOND_SET:armorMode==2?Gear.NETHERITE_SET:null;

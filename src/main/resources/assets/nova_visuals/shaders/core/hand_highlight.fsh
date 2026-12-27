@@ -4,7 +4,7 @@
 // Puts the hands onto the picture, with light behind them. See HandHighlight.
 layout(std140) uniform DynamicTransforms {
     mat4 ModelViewMat;
-    mat4 TextureMat; // [0] the color and the strength, [1] width of the outline in pixels of the layer, glow, fill
+    mat4 TextureMat; // [0] the color and the strength, [1] width of the outline in pixels of the layer, glow, fill, only the light
     vec4 Pixel;      // one pixel of the picture, one of the layer
     vec3 ModelOffset;
 };
@@ -39,12 +39,15 @@ void main() {
             behind=max(behind,line*(0.35+0.65*strength));
         }
     }
-    if (TextureMat[1].z>0.0 && hand.a>0.0) {
+    float shape=hand.a,veil=0.0;
+    if (TextureMat[1].z>0.0 && shape>0.0) {
         // A veil that gets brighter towards the edges.
-        float edge=1.0-smoothstep(0.45,1.0,soft),veil=(0.22+0.55*edge)*strength;
-        hand.rgb=mix(hand.rgb,color*hand.a,veil);
+        float edge=1.0-smoothstep(0.45,1.0,soft);
+        veil=(0.22+0.55*edge)*strength;
+        hand.rgb=mix(hand.rgb,color*shape,veil);
     }
+    if (TextureMat[1].w>0.5) hand=vec4(color,1.0)*shape*veil;
     float noise=fract(sin(dot(gl_FragCoord.xy,vec2(12.9898,78.233)))*43758.5453)-0.5;
     behind=clamp(behind+noise/255.0*step(0.002,behind),0.0,1.0);
-    fragColor=hand+(1.0-hand.a)*behind*vec4(color,1.0);
+    fragColor=hand+(1.0-shape)*behind*vec4(color,1.0);
 }

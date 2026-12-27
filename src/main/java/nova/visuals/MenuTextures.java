@@ -48,8 +48,8 @@ public final class MenuTextures implements AutoCloseable {
     }
 
     // Only the static artwork is shared. The game's texture manager stays on the render thread.
-    private record Opening(Size size,boolean light,int[] shell,IconLayer.Icon[] shellIcons,PageKey key,int[] page,IconLayer.Icon[] pageIcons,
-                           Menu.NavigationArt labels) {}
+    private record Opening(Size size,int words,boolean light,int[] shell,IconLayer.Icon[] shellIcons,PageKey key,int[] page,IconLayer.Icon[] pageIcons,
+                           Menu.NavigationArt labels,Letters.Line[] shellLines,Letters.Line[] pageLines) {}
     private static volatile SoftReference<Opening> prepared=new SoftReference<>(null);
 
     public static void warmUp(Minecraft client) {
@@ -58,22 +58,24 @@ public final class MenuTextures implements AutoCloseable {
         var config=client.gameDirectory.toPath().resolve("config/nova-visuals.properties");
         var words=words(client);
         Workers.PAGES.execute(() -> {
+            // The language comes with the settings, so they are read before anything is painted.
+            HudSettings.style();
+            int language=Lang.revision();
             var style=Appearance.load(config);
             IconLayer.geometry();
             var shell=size.image(Menu.WIDTH,Menu.HEIGHT);
-            var shellIcons=new IconLayer.Places(shell);
+            var shellIcons=new IconLayer.Places(shell).listen(false);
             shellIcons.run(()->Menu.paintShell(shell,style));
             HomePage.warmUp();
             // The menu opens on the page where it was closed.
-            HudSettings.style();
             var key=key(HudSettings.menu.page(),style,words);
             var page=size.image(Menu.LAYER_W,Menu.LAYER_H);
-            var pageIcons=new IconLayer.Places(page);
+            var pageIcons=new IconLayer.Places(page).listen(false);
             pageIcons.run(()->paint(page,key,style));
             var labels=new Menu.NavigationArt(size.image(Navigation.MASK_W,Navigation.MASK_H),style);
             Menu.paintThemeButton(size.image(80,80),style.light()?1:0);
-            prepared=new SoftReference<>(new Opening(size,style.light(),PixelPatch.argb(shell),shellIcons.icons(),
-                    key,PixelPatch.argb(page),pageIcons.icons(),labels));
+            prepared=new SoftReference<>(new Opening(size,language,style.light(),PixelPatch.argb(shell),shellIcons.icons(),
+                    key,PixelPatch.argb(page),pageIcons.icons(),labels,shellIcons.lines(),pageIcons.lines()));
             FriendsAtlas.warmUp();
             MapLabels.warmUp();
             ShatterRenderer.warmUp();
@@ -128,11 +130,20 @@ public final class MenuTextures implements AutoCloseable {
         private final PixelPatch.Tracker pixels=new PixelPatch.Tracker();
         private Future<PixelPatch> job;
         private Object next,shown;
+        private int nextWords,shownWords;
         private long started;
         private IconLayer.Places places;
         /** The icons that belong on the last finished painting, and what it says about them. */
         IconLayer.Icon[] icons=IconLayer.NONE;
         Object extra;
+        /** The texts on the last finished painting, only on the pages of the menu. */
+        Letters.Line[] lines=Letters.NONE;
+        private boolean listens,mute;
+        Canvas listen(boolean silent) {
+            listens=true;
+            mute=silent;
+            return this;
+        }
 
         Canvas(String name,int width,int height) {
             slot=new Slot(name,width,height);
@@ -142,15 +153,18 @@ public final class MenuTextures implements AutoCloseable {
         /** Starts a repaint when the key is new. True once the texture holds a painting. */
         boolean update(Object key,Supplier<Runnable> painter) {
             poll(false);
-            if (job==null && !key.equals(shown)) {
+            int words=Lang.revision();
+            if (job==null && (!key.equals(shown) || words!=shownWords)) {
                 long now=System.nanoTime();
                 if (shown==null || now-started>=REPAINT) {
                     // The painter meets its icons either while it is recorded here or later, on the artwork thread.
                     var found=places=new IconLayer.Places(image);
+                    if (listens) found.listen(mute);
                     var work=new Runnable[1];
                     found.run(()->work[0]=painter.get());
                     started=now;
                     next=key;
+                    nextWords=words;
                     job=Workers.ART.submit(()->{
                         IconLayer.geometry();
                         found.run(work[0]);
@@ -166,12 +180,15 @@ public final class MenuTextures implements AutoCloseable {
             var patch=PixelPatch.result(job);
             job=null;
             shown=next;
+            shownWords=nextWords;
             icons=places.icons();
+            lines=places.lines();
             extra=places.extra;
             places=null;
             patch.upload(slot.texture.getTexture());
         }
 
+        boolean fresh() { return job==null && shown!=null && shownWords==Lang.revision(); }
         void finish() {
             poll(true);
             started=System.nanoTime()-REPAINT;
@@ -189,7 +206,7 @@ public final class MenuTextures implements AutoCloseable {
     private static final int QUIET=1<<19, URGENT=1<<22;
     private int allowance;
 
-    private record Painted(ByteBuffer pixels,IconLayer.Icon[] icons) {}
+    private record Painted(ByteBuffer pixels,IconLayer.Icon[] icons,Letters.Line[] lines) {}
 
     /** A large layer that never changes while visible. Copied to the GPU over several frames. */
     final class Sheet {
@@ -198,10 +215,13 @@ public final class MenuTextures implements AutoCloseable {
         private Future<Painted> job;
         /** The icons that belong on the finished layer. */
         IconLayer.Icon[] icons=IconLayer.NONE;
+        Letters.Line[] lines=Letters.NONE;
         private IconLayer.Icon[] nextIcons;
+        private Letters.Line[] nextLines;
         private ByteBuffer pixels;
         private int row;
         private Object next,shown;
+        private int nextWords,shownWords;
 
         Sheet(String name,int w,int h) {
             width=size.width(w);
@@ -209,11 +229,12 @@ public final class MenuTextures implements AutoCloseable {
             slot=new Slot(name,width,height);
         }
 
-        boolean holds(Object key) { return key.equals(shown); }
+        boolean holds(Object key) { return key.equals(shown) && shownWords==Lang.revision(); }
 
         void request(Object key,Callable<Painted> painter) {
             if (job!=null || pixels!=null || holds(key)) return;
             next=key;
+            nextWords=Lang.revision();
             job=Workers.PAGES.submit(painter);
         }
 
@@ -222,6 +243,7 @@ public final class MenuTextures implements AutoCloseable {
                 var painted=PixelPatch.result(job);
                 pixels=painted.pixels;
                 nextIcons=painted.icons;
+                nextLines=painted.lines;
                 job=null;
                 row=0;
                 shown=null;
@@ -237,7 +259,9 @@ public final class MenuTextures implements AutoCloseable {
             MemoryUtil.memFree(pixels);
             pixels=null;
             shown=next;
+            shownWords=nextWords;
             icons=nextIcons;
+            lines=nextLines;
         }
 
         void release() {
@@ -282,14 +306,22 @@ public final class MenuTextures implements AutoCloseable {
         // Artwork thread only.
         private Menu.NavigationArt labels;
         private BufferedImage controlBase;
-        private int controlHover;
+        private int controlHover,controlWords,labelWords;
+        private Letters.Line[] controlLines=Letters.NONE;
         private int current=-1,displayed=-1;
         private Appearance style;
 
-        Palette(String prefix) {
+        /** Its pictures have no texts, they only say where the texts belong. */
+        private final boolean mute;
+        /** Keeps what it shows, whatever happens. */
+        boolean frozen;
+
+        Palette(String prefix) { this(prefix,false); }
+        Palette(String prefix,boolean silent) {
             this.prefix=prefix;
+            mute=silent;
             background=new Sheet(prefix+"_shell",Menu.WIDTH,Menu.HEIGHT);
-            nav=surface("navigation",Navigation.MASK_W,Navigation.MASK_H);
+            nav=surface("navigation",Navigation.MASK_W,Navigation.MASK_H).listen(mute);
             switches=surface("switches",Menu.STRIP_W,Menu.STRIP_H);
             stats=surface("stats",FrameStats.WIDTH,FrameStats.HEIGHT);
         }
@@ -328,6 +360,20 @@ public final class MenuTextures implements AutoCloseable {
                 default -> IconLayer.NONE;
             };
         }
+        /** The texts on a surface, with their places in its pixels. */
+        Letters.Line[] lines(PageMotion.Surface surface) {
+            return switch(surface) {
+                case SHELL -> background.lines;
+                case NAV -> nav.lines;
+                case PAGE -> sheet(displayed<0?current:displayed).lines;
+                case CONTROLS -> settings==null?Letters.NONE:settings.lines;
+                case SHORTCUT -> shortcut==null?Letters.NONE:shortcut.lines;
+                case BLUR -> blur==null?Letters.NONE:blur.lines;
+                default -> Letters.NONE;
+            };
+        }
+        /** How many pixels of a surface make one unit of the menu. */
+        double density(PageMotion.Surface surface) { return (double)get(surface).texture.getTexture().getHeight(0)/surface.height; }
         IconLayer.Selection selection() { return (IconLayer.Selection)nav.extra; }
 
         private Canvas gears() {
@@ -335,15 +381,15 @@ public final class MenuTextures implements AutoCloseable {
             return gears;
         }
         private Canvas settings() {
-            if (settings==null) settings=surface("controls",Menu.CONTROLS_W,Menu.CONTROLS_H);
+            if (settings==null) settings=surface("controls",Menu.CONTROLS_W,Menu.CONTROLS_H).listen(mute);
             return settings;
         }
         private Canvas shortcut() {
-            if (shortcut==null) shortcut=surface("shortcut",Menu.LAYER_W,Menu.SHORTCUT_H);
+            if (shortcut==null) shortcut=surface("shortcut",Menu.LAYER_W,Menu.SHORTCUT_H).listen(mute);
             return shortcut;
         }
         private Canvas blur() {
-            if (blur==null) blur=surface("blur",Menu.CONTROLS_W,Menu.GLASS_H);
+            if (blur==null) blur=surface("blur",Menu.CONTROLS_W,Menu.GLASS_H).listen(mute);
             return blur;
         }
         private Canvas back() {
@@ -365,23 +411,28 @@ public final class MenuTextures implements AutoCloseable {
             sheet(page).request(key,()->{
                 var art=prepared.get();
                 int w=size.width(Menu.LAYER_W),h=size.height(Menu.LAYER_H);
-                if (art!=null && art.key.equals(key) && art.size.equals(size) && art.light==look.light())
-                    return new Painted(PixelPatch.pack(art.page,w,0,0,w,h),art.pageIcons);
+                if (!mute && art!=null && art.words==Lang.revision() && art.key.equals(key) && art.size.equals(size) && art.light==look.light())
+                    return new Painted(PixelPatch.pack(art.page,w,0,0,w,h),art.pageIcons,art.pageLines);
                 if (layers==null) layers=image(Menu.LAYER_W,Menu.LAYER_H);
-                var places=new IconLayer.Places(layers);
+                var places=new IconLayer.Places(layers).listen(mute);
                 places.run(()->paint(layers,key,look));
-                return new Painted(PixelPatch.pack(PixelPatch.argb(layers),w,0,0,w,h),places.icons());
+                return new Painted(PixelPatch.pack(PixelPatch.argb(layers),w,0,0,w,h),places.icons(),places.lines());
             });
         }
 
         /** The shell, the page and its controls all show their own pixels. Until then the previous page stays. */
         boolean ready(int page) {
+            if (frozen) return true;
             boolean ready=page==current && background.holds(prefix) && sheet(page).holds(key(page))
                     && nav.shown!=null && stats.shown!=null && iconCanvas.shown!=null && controlsReady(page);
             if (ready) displayed=page;
             return ready;
         }
 
+        /** Everything on the page of the settings is painted in the language of now. */
+        boolean fresh(int page) {
+            return !frozen && ready(page) && nav.fresh() && stats.fresh() && settings().fresh() && shortcut().fresh() && blur().fresh();
+        }
         private boolean controlsReady(int page) {
             if (Menu.hasBack(page) && back().shown==null) return false;
             if (page==Menu.SETTINGS) return settings().shown!=null && shortcut().shown!=null && blur().shown!=null;
@@ -393,16 +444,17 @@ public final class MenuTextures implements AutoCloseable {
         boolean detached() { return shortcut!=null && shortcut.shown instanceof ShortcutKey s && s.detached; }
 
         void update(int page,int control,Appearance look,Toggle[] toggles,double scale,boolean detach) {
+            if (frozen) return;
             style=look;
             current=page;
             background.request(prefix,()->{
                 var art=prepared.get();
-                if (art!=null && art.size.equals(size) && art.light==look.light())
-                    return new Painted(PixelPatch.pack(art.shell,size.pw(),0,0,size.pw(),size.ph()),art.shellIcons);
+                if (!mute && art!=null && art.words==Lang.revision() && art.size.equals(size) && art.light==look.light())
+                    return new Painted(PixelPatch.pack(art.shell,size.pw(),0,0,size.pw(),size.ph()),art.shellIcons,art.shellLines);
                 var shell=image(Menu.WIDTH,Menu.HEIGHT);
-                var places=new IconLayer.Places(shell);
+                var places=new IconLayer.Places(shell).listen(mute);
                 places.run(()->Menu.paintShell(shell,look));
-                return new Painted(PixelPatch.pack(PixelPatch.argb(shell),size.pw(),0,0,size.pw(),size.ph()),places.icons());
+                return new Painted(PixelPatch.pack(PixelPatch.argb(shell),size.pw(),0,0,size.pw(),size.ph()),places.icons(),places.lines());
             });
             request(page);
             background.advance(false);
@@ -434,11 +486,13 @@ public final class MenuTextures implements AutoCloseable {
                         || control==Menu.PALETTE || control==Menu.PALETTE_OPEN;
                 var controls=new ControlKey(own?control:-1,look,scale);
                 settings().update(controls,()->()->{
-                    if (controlBase==null || controlHover!=controls.hover) {
+                    if (controlBase==null || controlHover!=controls.hover || controlWords!=Lang.revision()) {
                         if (controlBase==null) controlBase=image(Menu.CONTROLS_W,Menu.CONTROLS_H);
-                        Menu.paintControlBackground(controlBase,controls.hover,look);
+                        controlLines=IconLayer.below(controlBase,()->Menu.paintControlBackground(controlBase,controls.hover,look));
                         controlHover=controls.hover;
+                        controlWords=Lang.revision();
                     }
+                    IconLayer.add(controlLines);
                     Menu.paintControls(settings.image,controlBase,controls.hover,look,controls.scale,false);
                 });
             } else if (PageMotion.list(page)) {
@@ -451,25 +505,30 @@ public final class MenuTextures implements AutoCloseable {
         }
 
         void updateSidebar(Navigation motion) {
+            if (frozen) return;
             nav.update(motion.revision(),()->{
                 var look=style;
                 double sub=motion.sub;
                 var child=motion.subOutline();
                 var outline=motion.outline();
                 return ()->{
-                    if (labels==null) {
+                    int words=Lang.revision();
+                    if (labels==null || labelWords!=words) {
                         var art=prepared.get();
-                        labels=art!=null && art.size.equals(size) && art.light==look.light()?art.labels:
+                        labels=!mute && art!=null && art.words==words && art.size.equals(size) && art.light==look.light()?art.labels:
                                 new Menu.NavigationArt(nav.image,look);
+                        labelWords=words;
                     }
                     labels.paint(nav.image,sub,child,outline);
                     IconLayer.give(labels.icons,Menu.selection(look,sub,child,outline));
+                    IconLayer.give(labels.lines());
                 };
             });
         }
 
         /** Loads the other pages, one at a time, so that switching tabs needs no painting. */
         void prefetch() {
+            if (frozen || mute) return;
             for (int page=0;page<pages.length;page++) {
                 if (page==current || Menu.pageFor(page)!=page) continue;
                 if (pages[page]!=null && pages[page].holds(key(page))) continue;
@@ -481,6 +540,7 @@ public final class MenuTextures implements AutoCloseable {
 
         /** Catch up at once. Needed only when the window changes under a visible menu. */
         void finish() {
+            if (frozen) return;
             background.advance(true);
             sheet(current).advance(true);
             for (var canvas:new Canvas[]{nav,stats,switches,gears,settings,shortcut,blur,back,iconCanvas})
@@ -517,6 +577,12 @@ public final class MenuTextures implements AutoCloseable {
         if (!isLight && dark==null) dark=new Palette("dark");
         return isLight?light:dark;
     }
+    /** The same page without its texts. It belongs to the caller. */
+    Palette silent(boolean isLight) { return new Palette(isLight?"light_silent":"dark_silent",true); }
+    /** Everything that waits for the pixels of this frame may take more of them. */
+    void hurry() { allowance=URGENT; }
+    /** How many pixels make one unit of the menu. */
+    double density() { return (double)size.ph()/Menu.HEIGHT; }
     void invalidateSwitches() { switchRevision++; }
 
     void updateIcon(double progress) {

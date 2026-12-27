@@ -7,6 +7,7 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.AbstractContainerScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.client.gui.screens.inventory.ContainerScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.client.gui.screens.inventory.ShulkerBoxScreen;
@@ -22,7 +23,9 @@ import net.minecraft.world.item.Items;
 final class KitCollector extends Panel {
     private static final int KITS=4,PLACES=41;
     private static final int GHOSTS=0,CHESTS=1,AUCTION=2,POTIONS=3;
-    private final Choice realm=add(new Choice("realm",names("FT","ST","HW"),icons(MenuIcon.GLOBE,MenuIcon.GLOBE,MenuIcon.GLOBE),0));
+    /** The names of the servers in the settings, and a part of their addresses. */
+    private static final String[] REALMS={"FT","ST","HW"},ADDRESSES={"funtime","spookytime","holyworld"};
+    private final Choice realm=add(new Choice("realm",names("FunTime","SpookyTime","HolyWorld"),icons(MenuIcon.GLOBE,MenuIcon.GLOBE,MenuIcon.GLOBE),0));
     private final Choice kit=add(new Choice("kit",names("Kit 1","Kit 2","Kit 3","Kit 4"),icons(MenuIcon.KIT,MenuIcon.KIT,MenuIcon.KIT,MenuIcon.KIT),0));
     private final Options show=add(new Options("show",names("Missing items","Chest button","Search button","Same potions"),
             icons(MenuIcon.EYE,MenuIcon.CUBE,MenuIcon.SEARCH,MenuIcon.POTION),true,true,true,true));
@@ -31,7 +34,7 @@ final class KitCollector extends Panel {
     private final Slider pale=add(only(()->show.on(GHOSTS),new Slider("pale","Missing items","%",10,90,45,5)));
     private final Slider wear=add(new Slider("wear","Least durability","%",0,95,0,5));
     private final Text search=add(only(()->show.on(AUCTION),new Text("search","Search",MenuIcon.SEARCH,"/ah search {item}","/ah search {item}",100)));
-    private final Action save=add(new Action("Current inventory",MenuIcon.INVENTORY,MenuIcon.UPLOAD,()->!hasKit()?"Save inventory":"Replace kit",this::keep));
+    private final Action save=add(new Action("Current inventory",MenuIcon.INVENTORY,MenuIcon.UPLOAD,()->hasKit()?"Replace":"Save my bag",this::keep));
     private final Action empty=add(new Action("Empty the kit",MenuIcon.ERASER,MenuIcon.CROSS,()->!hasKit()?"Empty":"Clear",this::forget));
 
     private final String[][] layouts=new String[3][KITS];
@@ -46,17 +49,19 @@ final class KitCollector extends Panel {
     private final Quads pen=new Quads();
     private final Slots.Button button=new Slots.Button();
     private AbstractContainerScreen<?> window,shownWindow;
-    private boolean own,storage,find,running;
+    private boolean own,storage,known,offered,find,running,asked;
+    /** The connection for which the server was looked up. */
+    private Object joined;
     private int ticks,moves;
     private Slot lastTarget;
     private ItemStack lastResult;
     private long confirm;
-    private String label,searchLabel;
+    private String searchLabel;
     private final int[] previousMissing=new int[PLACES];
 
     KitCollector() {
         super("kit_collector","Kit Collector",MenuIcon.KIT,
-                "Save your inventory. Auto collect takes missing items from storage. Auto arrange restores slots when you open your inventory.",
+                "Save a filled bag as a kit. It shows what is missing, takes it out of chests, puts everything in its place and finds the rest on the auction.",
                 "kit collector loadout inventory chest missing layout auction кит набор набір інвентар сундук скриня собрать зібрати раскладка розкладка недостающее автосбор сохранение");
     }
 
@@ -103,12 +108,12 @@ final class KitCollector extends Panel {
         renew();
     }
     @Override void restored() { previous=0; java.util.Arrays.fill(active,0); renew(); }
-    private String key(int r,int k) { return id+"."+(r==0?"":realm.names[r]+".")+"kit"+k; }
+    private String key(int r,int k) { return id+"."+(r==0?"":REALMS[r]+".")+"kit"+k; }
     @Override void loaded(Properties p) {
         for (int r=0;r<layouts.length;r++) {
             active[r]=number(p,id+".active."+r,0,0,KITS-1);
             for (int k=0;k<KITS;k++) {
-                String value=p.getProperty(key(r,k),p.getProperty("collector."+realm.names[r]+"."+k,""));
+                String value=p.getProperty(key(r,k),p.getProperty("collector."+REALMS[r]+"."+k,""));
                 layouts[r][k]=value.isBlank()?null:value;
             }
         }
@@ -126,6 +131,9 @@ final class KitCollector extends Panel {
     private boolean fits(ItemStack stack,ItemStack wanted) { return plan.accepts(wanted,stack); }
     private void check() {
         plan.count();
+        // The things come after the window. A menu of the server explains its things with lines below the name, a named chest does not.
+        if (!own && !known) storage=window instanceof ContainerScreen && plain();
+        offered=storage && plan.offered();
         if (java.util.Arrays.equals(previousMissing,plan.missing)) return;
         System.arraycopy(plan.missing,0,previousMissing,0,PLACES);
         missing.clear();
@@ -136,10 +144,18 @@ final class KitCollector extends Panel {
             if (j==missing.size()) missing.add(wanted.copyWithCount(plan.missing[i]));
             else missing.get(j).grow(plan.missing[i]);
         }
-        searchLabel=missing.isEmpty()?"":"Find "+name(missing.getFirst());
+        searchLabel=missing.isEmpty()?"":Lang.with("Find {0}",name(missing.getFirst()));
     }
 
-    private static boolean storage(AbstractContainerScreen<?> screen) {
+    private boolean plain() {
+        for (int i=0;i<plan.storage.size();i++) {
+            var lore=plan.storage.get(i).getItem().get(DataComponents.LORE);
+            if (lore!=null && !lore.lines().isEmpty()) return false;
+        }
+        return true;
+    }
+    /** The storage of the game under its own name. Only there things are taken without a click. */
+    private static boolean known(AbstractContainerScreen<?> screen) {
         if (screen instanceof ShulkerBoxScreen) return true;
         if (!(screen instanceof ContainerScreen) || !(screen.getTitle().getContents() instanceof TranslatableContents title)) return false;
         return switch(title.getKey()) {
@@ -151,18 +167,34 @@ final class KitCollector extends Panel {
     private void open(AbstractContainerScreen<?> screen,LocalPlayer player) {
         window=screen;
         own=screen instanceof InventoryScreen && screen.getMenu()==player.inventoryMenu;
-        storage=storage(screen);
-        label=realm.names[realm.value]+" / "+kit.names[kit.value];
+        storage=known=known(screen);
         stacks();
         plan.variants=collect.on(3);
         plan.potions=show.on(POTIONS);
         plan.durability=wear.value;
-        if (!plan.bind(screen.getMenu(),player.getInventory())) { plan.bag=null; own=storage=false; return; }
-        if (hasKit() && !invalid && (own && collect.on(1) || storage && collect.on(0))) start();
+        if (!plan.bind(screen.getMenu(),player.getInventory())) { plan.bag=null; own=storage=known=false; return; }
+        if (hasKit() && !invalid && (own && collect.on(1) || known && collect.on(0))) start(false);
     }
+    /** The kits of the server that was joined. Whoever chooses another one there keeps it. */
+    private void follow(Minecraft mc,LocalPlayer player) {
+        if (joined==player.connection) return;
+        joined=player.connection;
+        var server=mc.getCurrentServer();
+        if (server==null) return;
+        String address=server.ip.toLowerCase(java.util.Locale.ROOT);
+        for (int r=0;r<REALMS.length;r++) if (address.contains(ADDRESSES[r]) && realm.value!=r) {
+            realm.value=r;
+            changed();
+            HudSettings.save();
+            Helper.tell(title,realm.names[r]+", "+Lang.of(kit.names[kit.value]));
+            return;
+        }
+    }
+    private String label() { return kit.names[kit.value]; }
     private void closeWindow() {
         finish(null);
         window=shownWindow=null;
+        offered=false;
         confirm=0;
         list.clear();
         button.rest();
@@ -182,16 +214,17 @@ final class KitCollector extends Panel {
         if (show.on(GHOSTS)) ghosts(screen,g,stacks);
         shownWindow=screen;
         find=(own || shop) && !missing.isEmpty() && show.on(AUCTION) && !search.value.isBlank();
-        boolean take=storage && !shop && show.on(CHESTS) && !missing.isEmpty();
+        boolean take=!shop && show.on(CHESTS) && offered;
         int left=Slots.left(screen),top=Slots.top(screen);
         var pose=g.pose();
         pose.pushMatrix();
         pose.translate(-left,-top);
         float s=Slots.Button.scale(g);
-        String words=running?"Stop":find?searchLabel:"Take the kit";
+        String words=find && !running?searchLabel:Lang.of(running?"Stop":"Take the kit");
         button.draw(g,running?MenuIcon.CROSS:find?MenuIcon.SEARCH:MenuIcon.KIT,words,left+Slots.width(screen)*.5f,
                 Math.max(2,top-HudTag.H*s-5),running || find || take,true,Slots.mouseX(),Slots.mouseY());
-        if (!shop && (own || collect.on(2))) list.draw(screen,g,label,missing,collect.on(2),own,hasKit(),running,System.nanoTime()<confirm);
+        if (!shop && (own || collect.on(2))) list.draw(screen,g,missing,
+                new KitList.State(label(),hasKit()?plan.full():0,collect.on(2),own,hasKit(),running,System.nanoTime()<confirm));
         else list.clear();
         pose.popMatrix();
     }
@@ -232,6 +265,9 @@ final class KitCollector extends Panel {
     boolean scroll(AbstractContainerScreen<?> screen,double x,double y,double delta) {
         return screen==shownWindow && list.scroll(x,y,delta);
     }
+    boolean over(AbstractContainerScreen<?> screen,double x,double y) {
+        return screen==shownWindow && (button.inside(x,y) || list.at(x,y)>=0);
+    }
     boolean clicked(AbstractContainerScreen<?> screen,double x,double y) {
         if (screen!=shownWindow) return false;
         int action=list.at(x,y);
@@ -250,13 +286,14 @@ final class KitCollector extends Panel {
             if (hasKit() && System.nanoTime()>=confirm) confirm=System.nanoTime()+3_000_000_000L;
             else { keep(); HudSettings.save(); }
         } else if (hasKit() && (top && storage || own && action==KitList.ARRANGE)) {
-            start();
+            start(true);
         } else return true;
         UiSounds.play(UiSounds.Kind.CLICK);
         return true;
     }
-    private void start() {
+    private void start(boolean asked) {
         running=true;
+        this.asked=asked;
         confirm=0;
         ticks=moves=0;
         lastTarget=null;
@@ -265,7 +302,8 @@ final class KitCollector extends Panel {
         running=false;
         lastTarget=null;
         lastResult=null;
-        if (words!=null) Helper.tell(label,words);
+        // What begins by itself and finds nothing to do says nothing.
+        if (words!=null && (asked || moves>0)) Helper.tell(label(),words);
     }
     @Override void tick(Minecraft mc) {
         var player=Helper.player(mc);
@@ -274,9 +312,10 @@ final class KitCollector extends Panel {
                 || on instanceof CreativeModeInventoryScreen || player.containerMenu!=on.getMenu()
                 || !(on instanceof InventoryScreen || on instanceof ShulkerBoxScreen || on instanceof ContainerScreen)) {
             if (window!=null) closeWindow();
+            if (player!=null) follow(mc,player);
             return;
         }
-        if (window!=on) { closeWindow(); open(on,player); }
+        if (window!=on) { closeWindow(); follow(mc,player); open(on,player); }
         if (plan.bag==null || invalid || !hasKit()) return;
         check();
         if (!running) return;
@@ -288,7 +327,7 @@ final class KitCollector extends Panel {
         if (move==null) {
             boolean ready=true;
             for (int n:plan.need) if (n>0) ready=false;
-            finish(!missing.isEmpty()?"Still need "+name(missing.getFirst())+(missing.size()>1?" +"+(missing.size()-1):""):
+            finish(!missing.isEmpty()?Lang.with("Still need {0}",name(missing.getFirst()))+(missing.size()>1?" +"+(missing.size()-1):""):
                     ready?"Kit ready":own?"Check blocked slots":"Open inventory to arrange");
         } else if (++moves>256 || !transfer(mc,move)) finish("Check blocked slots");
     }
@@ -321,7 +360,11 @@ final class KitCollector extends Panel {
         mc.gameMode.handleContainerInput(window.getMenu().containerId,slot.index,button,ContainerInput.PICKUP,mc.player);
     }
     @Override void switched() { closed(); }
-    @Override void closed() { renew(); previewClosed(); }
+    @Override void closed() {
+        renew();
+        joined=null;
+        previewClosed();
+    }
 
     // ---- The window ----
     private static final class Sample {
@@ -336,7 +379,13 @@ final class KitCollector extends Panel {
         }
     }
     private final HudItems stage=new HudItems(PLACES);
-    private final HudTag tag=new HudTag(),left=new HudTag();
+    private final HudTag tag=new HudTag();
+    private final KitList card=new KitList();
+    private final ArrayList<ItemStack> rest=new ArrayList<>();
+    private int counted=-1;
+    /** Where the button and the card begin on the stage. They move when the list gets shorter. */
+    private float middle=-1;
+    private boolean button() { return show.on(CHESTS) || show.on(AUCTION); }
     private double time;
     private long last;
     private int drawn=-2;
@@ -347,13 +396,18 @@ final class KitCollector extends Panel {
         if (now-last>400_000_000L) {
             time=0;
             tag.rest();
-            left.rest();
+            card.clear();
+            middle=-1;
         }
-        time+=Math.clamp((now-last)*1e-9,0.,.05);
+        double dt=Math.clamp((now-last)*1e-9,0.,.05);
+        time+=dt;
         last=now;
         if (!HudText.ready()) return;
         int which=!hasKit()?-1:kit.value;
-        if (which!=drawn || which>=0 && !decoded) stage.clear();
+        if (which!=drawn || which>=0 && !decoded) {
+            stage.clear();
+            counted=-1;
+        }
         drawn=which;
         var bag=which<0?Sample.KIT:stacks();
         int all=0;
@@ -372,12 +426,16 @@ final class KitCollector extends Panel {
         for (int i=0;i<36;i++) TrackerGlass.tile(pose,i%9*18+1,row(i),16,16,false,Quads.fade(ink,opacity*.07));
         g.nextStratum();
         int n=0,done=0;
+        long there=0;
         for (int row=1;row<=4;row++) for (int c=0;c<9;c++) {
             int i=row%4*9+c;
             if (bag[i].isEmpty()) continue;
             double way=Math.clamp((t-begin-n++*each)/.22,0.,1.),out=Math.clamp((round-t)/.3,0.,1.);
             way*=out;
-            if (way>.5) done++;
+            if (way>.5) {
+                done++;
+                there|=1L<<i;
+            }
             double ghost=show.on(GHOSTS)?pale.value/100.:0,seen=ghost+(1-ghost)*way;
             float zoom=1+.18f*(float)IconMotion.arch(way);
             Slots.item(g,stage,i,bag[i],c*18+9-8*zoom,row(i)+8-8*zoom,zoom,opacity*seen);
@@ -386,16 +444,33 @@ final class KitCollector extends Panel {
         g.nextStratum();
         if (InventoryHud.numbers()) for (int i=0;i<36;i++) if (!bag[i].isEmpty()) Slots.count(g,i%9*18+1,row(i),bag[i].getCount(),opacity*shades[i]);
         pose.popMatrix();
+        if (counted!=done) {
+            counted=done;
+            rest.clear();
+            for (int row=1;row<=4;row++) for (int c=0;c<9;c++) {
+                int i=row%4*9+c;
+                if (!bag[i].isEmpty() && (there&1L<<i)==0) rest.add(bag[i]);
+            }
+        }
+        // The same card as beside a chest, and the button above it.
+        final float zoom=.84f,head=button()?HudTag.H*.95f+6:0;
+        float goal=(STAGE_H-head-card.height()*zoom)*.5f;
+        middle=middle<0?goal:middle+(goal-middle)*(float)-Math.expm1(-9*dt);
         float cx=(x+9*18*s+728)*.5f;
-        tag.follow(show.on(CHESTS) || show.on(AUCTION));
-        tag.draw(g,show.on(CHESTS)?MenuIcon.KIT:MenuIcon.SEARCH,collect.on(0)?"Auto collect":show.on(CHESTS)?"Take the kit":"Find the rest",null,accent,ink,cx,Menu.STAGE_Y+STAGE_H*.5f-HudTag.H*1.15f-6,1.15f,opacity,(float)IconMotion.arch((t-begin+.3)/.4));
-        left.follow(true);
-        left.draw(g,done==all?MenuIcon.CHECK:MenuIcon.INVENTORY,done+" of "+all,null,accent,done==all?accent:ink,cx,Menu.STAGE_Y+STAGE_H*.5f+6,1.05f,opacity,0);
+        if (tag.follow(button())) tag.draw(g,show.on(CHESTS)?MenuIcon.KIT:MenuIcon.SEARCH,Lang.of(collect.on(0)?"Auto collect":show.on(CHESTS)?"Take the kit":"Find the rest"),null,accent,ink,
+                cx,Menu.STAGE_Y+middle,.95f,opacity,(float)IconMotion.arch((t-begin+.3)/.4));
+        pose.pushMatrix();
+        pose.translate(cx-KitList.W*.5f*zoom,Menu.STAGE_Y+middle+head).scale(zoom,zoom);
+        card.preview(g,rest,new KitList.State(label(),all==0?0:done/(float)all,collect.on(2),false,true,false,false),3,opacity);
+        pose.popMatrix();
     }
     /** The hotbar is the last row, a little below the others. */
     private static int row(int i) { return i<9?3*18+5:(i/9-1)*18+1; }
     @Override void previewClosed() {
         stage.clear();
+        card.clear();
+        rest.clear();
+        counted=-1;
         drawn=-2;
     }
 }

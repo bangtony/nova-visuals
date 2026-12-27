@@ -116,7 +116,7 @@ final class AuctionSell extends Panel {
             case NEXT -> {
                 if (screen!=null) return;
                 if (places.isEmpty()) {
-                    end(sold==1?"1 lot is on the auction":sold+" lots are on the auction");
+                    end(Lang.count(sold,"1 lot is on the auction","{0} lots are on the auction"));
                     return;
                 }
                 int place=places.poll();
@@ -157,7 +157,7 @@ final class AuctionSell extends Panel {
                 double one=Auction.choose(lots.stream().filter(lot->alike(lot.stack(),held)).mapToDouble(Auction.Lot::unit).toArray(),mode.value);
                 player.closeContainer();
                 if (one<=0) {
-                    end("No price for "+held.getHoverName().getString());
+                    end(Lang.with("No price for {0}",held.getHoverName().getString()));
                     return;
                 }
                 known.put(name(held),one);
@@ -192,7 +192,7 @@ final class AuctionSell extends Panel {
                 var now=player.getMainHandItem();
                 if (now.isEmpty() || !ItemStack.isSameItemSameComponents(now,held) || now.getCount()<count) {
                     sold++;
-                    Helper.tell(title,Auction.text(price)+" for "+held.getHoverName().getString());
+                    Helper.tell(title,Lang.with("{0} for {1}",Auction.text(price),held.getHoverName().getString()));
                     step=Step.NEXT;
                     rest.begin(.8);
                 } else if (pause.over()) end("The server did not take it");

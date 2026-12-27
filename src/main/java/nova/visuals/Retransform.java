@@ -24,7 +24,7 @@ import org.lwjgl.system.jni.JNINativeInterface;
 final class Retransform {
     // Numbers from the JVMTI specification.
     private static final int VERSION=0x30010000,CLASS_FILE=54,ENABLE=1,DISABLE=0,CAN_RETRANSFORM=37;
-    private static final int SET_EVENT=2,ALLOCATE=46,SET_CALLBACKS=122,DISPOSE=127,ADD_CAPABILITIES=142,RETRANSFORM=152;
+    private static final int SET_EVENT=2,ALLOCATE=46,EXPORT=95,SET_CALLBACKS=122,DISPOSE=127,ADD_CAPABILITIES=142,RETRANSFORM=152;
 
     private final MemorySegment env,functions;
     private final Map<String,UnaryOperator<byte[]>> changes;
@@ -37,7 +37,20 @@ final class Retransform {
     }
 
     /** Any thread. Each function gets the bytes of its class and returns new ones, or null to leave it as it is. */
-    static void run(Class<?>[] types,Map<String,UnaryOperator<byte[]>> changes) throws Throwable {
+    static void run(Class<?>[] types,Map<String,UnaryOperator<byte[]>> changes) throws Throwable { with(changes,(tool,arena)->tool.apply(arena,types)); }
+    /** Any thread. Lets one module use a package that another one keeps for itself. */
+    static void export(Module from,String pack,Module to) throws Throwable {
+        with(Map.of(),(tool,arena)->{
+            long a=JNINativeInterface.NewGlobalRef(from),b=JNINativeInterface.NewGlobalRef(to);
+            try { tool.need(EXPORT,MemorySegment.ofAddress(a),arena.allocateFrom(pack),MemorySegment.ofAddress(b)); }
+            finally {
+                JNINativeInterface.DeleteGlobalRef(a);
+                JNINativeInterface.DeleteGlobalRef(b);
+            }
+        });
+    }
+    private interface Use { void use(Retransform tool,Arena arena) throws Throwable; }
+    private static void with(Map<String,UnaryOperator<byte[]>> changes,Use use) throws Throwable {
         long vm;
         try(var stack=MemoryStack.stackPush()) {
             var out=stack.mallocPointer(1);
@@ -52,7 +65,7 @@ final class Retransform {
                     .invokeWithArguments(pointer,out,VERSION);
             if(error!=0) throw new IllegalStateException("no tool interface, error "+error);
             var tool=new Retransform(out.get(ADDRESS,0),changes);
-            try { tool.apply(arena,types); }
+            try { use.use(tool,arena); }
             finally { tool.call(DISPOSE); }
             if(tool.problem!=null) throw tool.problem;
         }

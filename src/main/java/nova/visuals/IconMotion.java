@@ -66,7 +66,7 @@ final class IconMotion {
             case SEND,SIGN_IN,SCOREBOARD,PLAYER_LIST -> 3.1;
             case HEART,BELL,HANDS,BARS,GRAPHICS_CARD -> 1.9;
             case GLOBE,WORLD,WINGS,DEMON_WINGS,BAT,PIN,EXPAND,CURSOR,CROSS,COPY,SWAP -> 2.4;
-            case SIDE_LEFT,SIDE_RIGHT,BEHIND,FRONT,DURABILITY,VIGNETTE,BLIND,BOSS_BAR,SHADOW,BUBBLES,TOTEM,AUCTION,PRICE_TAG,KIT -> 3.3;
+            case SIDE_LEFT,SIDE_RIGHT,BEHIND,FRONT,DURABILITY,VIGNETTE,BLIND,BOSS_BAR,SHADOW,BUBBLES,TOTEM,AUCTION,PRICE_TAG,KIT,XP_ORB,AIR_METER,LANGUAGE,SHADER -> 3.3;
             case FIRE -> 1.9;
             case SLOT_TIMER -> 5;
             case CLOCK -> 8;
@@ -158,6 +158,12 @@ final class IconMotion {
             case BOSS_BAR -> { if (part==0) p.move(0,-.8*arch(2*t%1)); else if (part==2) p.grow(1-.7*arch(t),1,5,19); }
             case SHADOW -> { if (part==0) p.move(0,-1.4*arch(t)); else p.grow(1-.26*arch(t),12,18.7); }
             case BUBBLES -> p.move(.5*sway(t+.2*part),-1.5*arch(t,.14*part,.14*part+.62));
+            case XP_ORB -> { if (part<2) p.move(0,-1.1*arch(t)); else p.grow(1-.55*arch(t,.25*(part-2),.25*(part-2)+.6),part==2?3.2:20.6,part==2?3.9:20.1); }
+            // The ray comes in, and the colors leave one after another.
+            case SHADER -> { if (part==0) p.shimmer(t); else if (part==1) p.move(1.2*arch(t,0,.4),-.55*arch(t,0,.4)); else p.move(1.3*arch(t,.22+.12*(part-2),.72+.12*(part-2)),(part-3)*.6*arch(t,.22+.12*(part-2),.72+.12*(part-2))); }
+            // The sheets rise one after another.
+            case LANGUAGE -> { if (part==0) p.move(0,-1.5*arch(t,0,.5)); else p.move(0,-1.7*arch(t,.32,.86)); }
+            case AIR_METER -> { if (part>0) p.grow(1-.10*arch(t),part==1?9.4:14.6,12.5); }
             case TOTEM -> { if (part==0) p.move(0,-.6*arch(t)); else p.move(0,-.6*arch(t)).turn((part==1?.42:-.42)*arch(t),part==1?8.4:15.6,12.8); }
             case SLOT_TIMER -> { if (part==2) p.turn(2*Math.PI*glide(t),16.5,16.5); }
             case AUCTION -> { if (part==0) p.turn(-.30*arch(t,0,.42)+.10*arch(t,.42,.6),21,20.2); else p.grow(1+.14*arch(t,.40,.62),1,8,21.4); }

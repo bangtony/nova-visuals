@@ -52,7 +52,7 @@ final class AuctionHelper extends Panel {
             unit=price/(double)Math.max(1,stack.getCount());
             name=stack.getHoverName().getString().strip();
             cost=Auction.text(price);
-            piece=stack.getCount()>1?Auction.text(unit)+" each":"";
+            piece=stack.getCount()>1?Lang.with("{0} each",Auction.text(unit)):"";
             count=stack.getCount()>1?"x"+stack.getCount():"";
         }
     }
@@ -79,7 +79,7 @@ final class AuctionHelper extends Panel {
     // ---- The open window ----
     private List<Auction.Lot> lots=List.of();
     private AbstractContainerScreen<?> drawn;
-    private int first,drawnFirst,state;
+    private int first,state;
     private long nextClick;
     private final ArrayList<Row> rows=new ArrayList<>();
     private final ArrayList<Slot> rest=new ArrayList<>();
@@ -164,20 +164,20 @@ final class AuctionHelper extends Panel {
         pose.pushMatrix();
         pose.translate(x-left,y-top).scale(s,s);
         first=Math.clamp(first,0,rows.size()-n);
-        paper.draw(g,rows,first,n,1,(Slots.mouseX()-x)/s,(Slots.mouseY()-y)/s,color.rgb());
+        paper.scroll(first,rows.size()-n);
+        paper.draw(g,rows,n,1,(Slots.mouseX()-x)/s,(Slots.mouseY()-y)/s,color.rgb());
         pose.popMatrix();
         paper.place(x,y,s,n);
         drawn=screen;
         state=screen.getMenu().getStateId();
-        drawnFirst=first;
-        if (paper.over>=0) pointed=rows.get(first+paper.over).slot;
+        if (paper.over>=0) pointed=rows.get(paper.over).slot;
     }
     boolean scroll(AbstractContainerScreen<?> screen,double x,double y,double delta) {
         if (drawn!=screen || paper.at(x,y)<0) return false;
-        first=Math.clamp(first-(int)Math.signum(delta),0,rows.size()-paper.count);
-        for (var row:rows) row.y=-1;
+        first=Math.clamp(first-(int)Math.signum(delta),0,Math.max(0,rows.size()-paper.count));
         return true;
     }
+    boolean over(AbstractContainerScreen<?> screen,double x,double y) { return drawn==screen && list.on(LIST) && !rows.isEmpty() && paper.at(x,y)>=0; }
     boolean clicked(AbstractContainerScreen<?> screen,double x,double y) {
         if (drawn!=screen || !list.on(LIST) || rows.isEmpty()) return false;
         int row=paper.at(x,y);
@@ -185,11 +185,11 @@ final class AuctionHelper extends Panel {
         // A click between the lines does nothing, but it is not one outside of the window either.
         var mc=Minecraft.getInstance();
         var menu=screen.getMenu();
-        if (first!=drawnFirst || row>=paper.count || !list.on(CLICK) || System.nanoTime()<nextClick
+        if (paper.at!=first || row>=paper.count || !list.on(CLICK) || System.nanoTime()<nextClick
                 || mc.gui.screen()!=screen || mc.player==null || mc.player.containerMenu!=menu || mc.player.isSpectator()
                 || menu.getStateId()!=state || !menu.getCarried().isEmpty()) return true;
         var offer=rows.get(first+row);
-        if (Math.abs(offer.y-(Paper.HEAD+(row+.5f)*Paper.ROW))>2 || !ItemStack.matches(offer.snapshot,offer.slot.getItem())) return true;
+        if (Math.abs(offer.y-(first+row+.5f)*Paper.ROW)>2 || !ItemStack.matches(offer.snapshot,offer.slot.getItem())) return true;
         nextClick=System.nanoTime()+350_000_000L;
         UiSounds.play(UiSounds.Kind.CLICK);
         Slots.click(screen,offer.slot,0,ContainerInput.PICKUP);
@@ -200,9 +200,11 @@ final class AuctionHelper extends Panel {
     private static final class Paper {
         static final int W=258,HEAD=40,ROW=37;
         private static final float NAME=14.5f,COST=16,SMALL=12;
-        final HudItems items=new HudItems(8);
+        final HudItems items=new HudItems(9);
         private final Quads pen=new Quads();
-        private final float[] hot=new float[8];
+        private final float[] hot=new float[9];
+        /** The first line, also between two of them while the list moves. */
+        private float at;
         private float shown,x,y,s;
         private int count,over=-1;
         private long last;
@@ -220,13 +222,17 @@ final class AuctionHelper extends Panel {
             this.s=s;
             this.count=count;
         }
+        void scroll(int first,int most) {
+            at=Math.clamp(at+(first-at)*(float)-Math.expm1(-14*dt),0f,(float)most);
+            if (Math.abs(at-first)<.004f) at=first;
+        }
         /** The line at this place of the screen, a large number on the rest of the list, below 0 outside. */
         int at(double px,double py) {
             if (shown<.5f || s<=0 || px<x || px>x+W*s || py<y || py>y+(HEAD+count*ROW+8)*s) return -1;
             int row=(int)Math.floor((py-y)/s-HEAD)/ROW;
             return (py-y)/s<HEAD || row>=count?1000:row;
         }
-        void draw(GuiGraphicsExtractor g,ArrayList<Row> rows,int first,int n,double opacity,double mx,double my,int accentColor) {
+        void draw(GuiGraphicsExtractor g,ArrayList<Row> rows,int n,double opacity,double mx,double my,int accentColor) {
             var style=HudSettings.style();
             boolean light=style.light();
             int ink=HudPaint.ink(light),dim=HudPaint.dim(light),accent=HudTag.accent(style,accentColor),gold=HudTag.accent(style,GOLD),h=HEAD+n*ROW+8;
@@ -239,37 +245,50 @@ final class AuctionHelper extends Panel {
             g.nextStratum();
             TrackerGlass.sheet(pose,W,h,18,opacity,light);
             g.nextStratum();
-            over=mx>=6 && mx<=W-6 && my>=HEAD && my<HEAD+n*ROW?(int)((my-HEAD)/ROW):-1;
-            for (int i=0;i<n;i++) {
-                hot[i]=HudText.toward(hot[i],i==over,dt,.10,.14);
-                if (hot[i]>0) TrackerGlass.tile(pose,6,HEAD+i*ROW+1,W-12,ROW-2,false,Quads.fade(ink,opacity*.13*hot[i]));
+            boolean longer=rows.size()>n;
+            float edge=longer?W-20:W-14;
+            over=at==(int)at && mx>=6 && mx<=W-6 && my>=HEAD && my<HEAD+n*ROW?(int)at+(int)((my-HEAD)/ROW):-1;
+            for (int i=(int)at;i<rows.size() && i<at+n;i++) {
+                int k=i%hot.length;
+                hot[k]=HudText.toward(hot[k],i==over,dt,.10,.14);
+                if (hot[k]>0) TrackerGlass.tile(pose,6,Math.round(HEAD+(i-at)*ROW)+1,longer?W-22:W-12,ROW-2,false,Quads.fade(ink,opacity*.13*hot[k]*part(i,n)));
             }
             g.nextStratum();
             pen.clear();
-            HudText.put(pen,"Best offers",38,21,16,Quads.fade(ink,1));
-            String all=n==rows.size()?Integer.toString(n):(first+1)+"-"+(first+n)+" / "+rows.size();
+            HudText.put(pen,Lang.of("Best offers"),38,21,16,Quads.fade(ink,1));
+            String all=Integer.toString(rows.size());
             HudText.put(pen,all,W-14-HudText.width(all,13),21,13,Quads.fade(dim,1));
-            for (int i=0;i<n;i++) {
-                var row=rows.get(first+i);
-                float goal=HEAD+(i+.5f)*ROW;
+            for (int i=0;i<rows.size();i++) {
+                var row=rows.get(i);
+                float goal=(i+.5f)*ROW;
                 row.y=row.y<0?goal:row.y+(goal-row.y)*(float)-Math.expm1(-12*dt);
-                float cy=row.y;
+                if (i<(int)at || i>=at+n) continue;
+                float cy=HEAD+row.y-at*ROW;
+                double part=part(i,n);
                 int shade=row.cheapest?accent:row.best?gold:ink;
                 boolean two=!row.piece.isEmpty();
-                float cost=HudText.width(row.cost,COST),room=W-46-14-cost-10;
-                HudText.put(pen,row.cost,W-14-cost,two?cy-6:cy,COST,Quads.fade(shade,1));
-                HudText.put(pen,fit(row.name,room),46,two?cy-6:cy,NAME,Quads.fade(ink,1));
+                float cost=HudText.width(row.cost,COST),room=edge-46-cost-10;
+                HudText.put(pen,row.cost,edge-cost,two?cy-6:cy,COST,Quads.fade(shade,part));
+                HudText.put(pen,fit(row.name,room),46,two?cy-6:cy,NAME,Quads.fade(ink,part));
                 if (two) {
-                    HudText.put(pen,row.count,46,cy+9,SMALL,Quads.fade(dim,1));
-                    HudText.put(pen,row.piece,W-14-HudText.width(row.piece,SMALL),cy+9,SMALL,Quads.fade(row.best?gold:dim,1));
+                    HudText.put(pen,row.count,46,cy+9,SMALL,Quads.fade(dim,part));
+                    HudText.put(pen,row.piece,edge-HudText.width(row.piece,SMALL),cy+9,SMALL,Quads.fade(row.best?gold:dim,part));
                 }
+            }
+            if (longer) {
+                float top=HEAD+3,run=n*ROW-6,thumb=run*n/rows.size(),from=top+(run-thumb)*at/(rows.size()-n);
+                HudText.column(pen,W-9,top,top+run,4,Quads.fade(ink,.10));
+                HudText.column(pen,W-9,from,from+thumb,4,Quads.fade(accent,.85));
             }
             HudText.draw(g,pen.shape(),0,0,W,h,opacity);
             HudText.icons(g,new IconLayer.Icon[]{HudText.icon(MenuIcon.AUCTION,23,21,19,accent)},0,0,W,h,opacity);
-            for (int i=0;i<n;i++) Slots.item(g,items,i,rows.get(first+i).stack,13,rows.get(first+i).y-12,1.5f,opacity);
+            for (int i=(int)at;i<rows.size() && i<at+n;i++)
+                Slots.item(g,items,i%hot.length,rows.get(i).stack,13,HEAD+rows.get(i).y-at*ROW-12,1.5f,opacity*part(i,n));
             g.nextStratum();
             pose.popMatrix();
         }
+        /** A line that leaves or comes in is pale. */
+        private double part(int i,int n) { return Math.clamp(Math.min(1+1.6*(i-at),1+1.6*(n-1-i+at)),0.,1.); }
         private static String fit(String name,float room) {
             if (HudText.width(name,NAME)<=room) return name;
             int end=name.length();
@@ -277,7 +296,7 @@ final class AuctionHelper extends Panel {
             return name.substring(0,end).stripTrailing()+"..";
         }
         void rest() {
-            shown=s=0;
+            shown=s=at=0;
             last=0;
             over=-1;
             items.clear();
@@ -350,7 +369,7 @@ final class AuctionHelper extends Panel {
         float zoom=1.12f*Math.min(1.09f,.85f+.15f*size.value/100f);
         pose.pushMatrix();
         pose.translate(TrackerDialog.W-62-Paper.W*zoom,Menu.STAGE_Y+(STAGE_H-(Paper.HEAD+n*Paper.ROW+8)*zoom)*.5f).scale(zoom,zoom);
-        stage.draw(g,stageRows,0,n,opacity,-1,-1,color.rgb());
+        stage.draw(g,stageRows,n,opacity,-1,-1,color.rgb());
         pose.popMatrix();
     }
     @Override void previewClosed() {

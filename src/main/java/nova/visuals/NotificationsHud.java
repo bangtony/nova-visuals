@@ -106,7 +106,7 @@ public final class NotificationsHud {
                 // The switch turns once the card has arrived.
                 boolean moved=t.toggle!=null && t.startNs!=0 && now-t.startNs>FLIP && t.toggle.advance(dt,false);
                 if (moved || t.look==null || !t.look.style.equals(style))
-                    t.look=new Look(t.icon,t.title,t.subtitle,t.value,t.calm,t.toggle==null?null:t.toggle.still(),style.visibleAccent(),style);
+                    t.look=new Look(t.icon,Lang.of(t.title),t.news && t.icon==MenuIcon.CHAT?t.subtitle:Lang.of(t.subtitle),t.value,t.calm,t.toggle==null?null:t.toggle.still(),style.visibleAccent(),style);
                 var look=t.look;
                 t.card.request(look,paper->paint(paper,look));
                 if (t.startNs==0) {
@@ -196,6 +196,7 @@ public final class NotificationsHud {
     /** News from Friends. That page has its own switches, so the cards come also while this feature is off. */
     static void friend(MenuIcon icon,String title,String subtitle) {
         long now=System.nanoTime(),duration=(values[0]+1)*1_000_000_000L;
+        if (icon!=MenuIcon.CHAT) subtitle=Lang.of(subtitle);
         // A long message is cut, or its letters would get too narrow to read.
         if (subtitle.codePointCount(0,subtitle.length())>34) subtitle=subtitle.substring(0,subtitle.offsetByCodePoints(0,32)).stripTrailing()+"…";
         // Another message of the same friend changes the card that is still there.
@@ -347,7 +348,7 @@ public final class NotificationsHud {
     }
 
     private static Toast worn(int slot,int percent,long duration) {
-        return new Toast(MenuIcon.ARMOR,"Low armor",SLOT_NAMES[slot]+" is wearing out",percent+"%",null,duration);
+        return new Toast(MenuIcon.ARMOR,"Low armor",Lang.with("{0} is wearing out",Lang.of(SLOT_NAMES[slot])),percent+"%",null,duration);
     }
 
     private static void checkLowArmor() {

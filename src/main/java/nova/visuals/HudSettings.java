@@ -30,6 +30,7 @@ final class HudSettings {
     private static int armorScale=100;
     private static double x=.5,y=.68;
     private static Appearance style;
+    private static int language=Lang.ENGLISH;
 
     static { load(); }
 
@@ -79,6 +80,7 @@ final class HudSettings {
                 EnchantHelper.load(values);
                 Panels.load(values);
                 UiSounds.load(values);
+                language=Lang.find(values.getProperty("language","en"));
                 inventory=Boolean.parseBoolean(values.getProperty("inventory","false"));
                 inventoryScale(Integer.parseInt(values.getProperty("inventoryScale","100")));
                 inventoryPosition(Double.parseDouble(values.getProperty("inventoryX",Double.toString(INVENTORY_X))),
@@ -107,6 +109,7 @@ final class HudSettings {
                 System.err.println("[Nova Visuals] Invalid HUD settings: "+e);
             }
         }
+        if (language!=Lang.now()) Lang.use(language,Lang.read(language));
     }
 
     static boolean playerArrows() { return ArrowPanel.enabled; }
@@ -160,6 +163,9 @@ final class HudSettings {
     static void blur(int value) { blur=Math.clamp(value,0,100); }
     static int scale() { return size; }
     static void scale(int value) { size=Math.clamp(value,MIN,MAX); }
+    /** The language of the mod. Lang holds its words, LetterStorm brings them onto the page. */
+    static int language() { return language; }
+    static void language(int value) { language=value; }
     static Appearance style() { return style; }
     static void style(Appearance value) { style=value; }
     static double x() { return x; }
@@ -213,6 +219,7 @@ final class HudSettings {
         EnchantHelper.save(values);
         Panels.save(values);
         UiSounds.save(values);
+        values.setProperty("language",Lang.CODES[language]);
         values.setProperty("enemyTracker",Boolean.toString(tracking));
         values.setProperty("inventory",Boolean.toString(inventory));
         values.setProperty("inventoryScale",Integer.toString(inventoryScale));

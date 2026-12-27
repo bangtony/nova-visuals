@@ -109,6 +109,7 @@ final class TrackerDialog {
             case SPAWNER_ZONE -> MiniWorld.Scene.SPAWNER;
             case BEACON_RANGE -> MiniWorld.Scene.BEACON;
             case MACE_HELPER -> MiniWorld.Scene.FALL;
+            case FOG -> MiniWorld.Scene.FOG;
             default -> panel()==null?null:panel().scene();
         };
     }
@@ -240,6 +241,12 @@ final class TrackerDialog {
         progress=amount=0;
     }
     double amount() { return amount; }
+    /** The line that is being written, in the menu: left, top, right and bottom. */
+    double[] typing() {
+        var line=Panel.focused;
+        double x0=line==null?0:line.left(),x1=line==null?W:line.right(),cy=line==null?0:line.cy;
+        return new double[]{left()+x0*zoom(),top()+(cy-32)*zoom(),left()+x1*zoom(),top()+(cy+32)*zoom()};
+    }
     double zoom() { return (.89+.11*amount())*size(); }
     double left() { return x+width()*.5*(1-zoom()); }
     double top() { return y+height()*.5*(1-zoom())+24*(1-amount()); }

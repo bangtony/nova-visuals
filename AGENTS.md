@@ -40,6 +40,7 @@ Players get a new version inside the running game, by pressing **U**. Every new 
 - Do not change `Live.java` either. `build.ps1` does not notice it, but a running game keeps the old one.
 - Do not remove or change a method of `Hooks`, and do not remove its implementation from `Core`. The mixins in the running game still call it.
 - Do not add libraries, entry points, access wideners or packages outside `nova.visuals`. A running game does not load them.
+- The one exception, by the decision of the owner: Iris and Sodium lie unchanged in `META-INF/jars`, with their licenses in `META-INF/licenses`. Fabric loads them only when the game starts, so after an update with **U** they are missing until the next start. Every use of them asks `Guests` first, and only `IrisBridge`, `IrisPatches` and `SodiumPatches` name their classes. `build.ps1` puts these three into `assets/nova_visuals/guests`, because an update checks every other class in games without the two.
 - Do not add sounds, translations, models or textures that the game itself reads from the JAR. A running game does not see them there. Load the file with your own code.
 - Do not touch the game, its textures or the graphics card in `prepare` or in a static initializer. The old version is still drawing.
 - Do not ignore the warning of `build.ps1` that the mixins or `nova.boot` have changed. Undo that change. If a feature is really impossible without it, explain why and ask the user before doing it.

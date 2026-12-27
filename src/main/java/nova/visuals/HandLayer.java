@@ -38,12 +38,20 @@ public final class HandLayer {
     private static long lastUse;
     /** Hand Highlight draws the finished layer. */
     private static boolean light;
+    /** A pack has drawn the hands, and only the light comes from here. */
+    private static boolean over;
+    private static boolean hands;
     private HandLayer() {}
+
+    /** The hands of the game are about to be put together, see Patches. */
+    static void hands(boolean now) { hands=now; }
+    static boolean shape() { return hands && Panels.HAND_HIGHLIGHT.enabled; }
 
     public static RenderPass begin(CommandEncoder encoder,Supplier<String> name,GpuTextureView color,
             Optional<Vector4fc> clear,GpuTextureView depth,OptionalDouble depthClear) {
         output=null;
         light=Panels.HAND_HIGHLIGHT.enabled;
+        over=light && WorldShader.paints() && !Hands.pending();
         if (!Hands.pending() && !light) return encoder.createRenderPass(name,color,clear,depth,depthClear);
         int w=color.getWidth(0), h=color.getHeight(0);
         // Limit the combined temporary color/depth surfaces to 128 MiB on large displays.
@@ -63,11 +71,12 @@ public final class HandLayer {
     }
 
     public static void resolve() {
+        hands=false;
         if (output==null) return;
         var destination=output;
         output=null;
         if (light) {
-            Panels.HAND_HIGHLIGHT.finish(layer.getColorTextureView(),destination);
+            Panels.HAND_HIGHLIGHT.finish(layer.getColorTextureView(),destination,over);
             return;
         }
         var transform=RenderSystem.getDynamicUniforms().writeTransform(identity,pixel,zero,identity);

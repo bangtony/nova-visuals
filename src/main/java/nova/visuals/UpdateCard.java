@@ -370,19 +370,26 @@ final class UpdateCard {
 
     static Font font(Font base,double size) { return base.deriveFont((float)size); }
     static void text(Graphics2D g,Font font,Color color,String text,double x,double y,double width) {
-        // The fonts of the menu have Latin letters only.
+        text=Lang.of(text);
+        // A name can have letters that the fonts of the menu do not know.
         if(font.canDisplayUpTo(text)>=0) font=new Font(Font.SANS_SERIF,Font.PLAIN,1).deriveFont(font.getSize2D());
         g.setFont(font);
         g.setColor(color);
         var context=g.getFontRenderContext();
-        if(font.getStringBounds(text,context).getWidth()>width) {
+        double wide=font.getStringBounds(text,context).getWidth();
+        // A longer language gets a little smaller first.
+        if(wide>width) {
+            font=font.deriveFont((float)(font.getSize2D()*Math.max(.84,width/wide)));
+            g.setFont(font);
+        }
+        if(font.getStringBounds(text,context).getWidth()>width+.5) {
             int end=text.length();
             while(end>1 && font.getStringBounds(text.substring(0,end)+"…",context).getWidth()>width) end--;
             text=text.substring(0,end).stripTrailing()+"…";
         }
         g.drawString(text,(float)x,(float)y);
     }
-    static double width(Graphics2D g,Font font,String text) { return font.getStringBounds(text,g.getFontRenderContext()).getWidth(); }
+    static double width(Graphics2D g,Font font,String text) { return font.getStringBounds(Lang.of(text),g.getFontRenderContext()).getWidth(); }
     static RoundRectangle2D round(double x,double y,double w,double h,double r) { return new RoundRectangle2D.Double(x,y,w,h,r*2,r*2); }
 
     private static void paintShell(Graphics2D g,Look look) {
@@ -463,16 +470,16 @@ final class UpdateCard {
         int x=LOGO_X+LOGO+16,room=W-x-20;
         String title=switch(page) {
             case OFFER -> "Nova Visuals "+version;
-            case WORK -> "Updating to "+version;
-            case DONE -> "Updated to "+version;
-            case RESTART -> version+" is downloaded";
+            case WORK -> Lang.with("Updating to {0}",version);
+            case DONE -> Lang.with("Updated to {0}",version);
+            case RESTART -> Lang.with("{0} is downloaded",version);
             case FAILED -> "The update did not work";
         },about=switch(page) {
-            case OFFER -> "New version available, you have "+old;
+            case OFFER -> Lang.with("New version available, you have {0}",old);
             case WORK -> "Keep playing, it will not interrupt you";
             case DONE -> "The game did not have to restart";
             case RESTART -> "It turns on when you restart the game";
-            case FAILED -> "Version "+old+" keeps working";
+            case FAILED -> Lang.with("Version {0} keeps working",old);
         };
         text(g,font(Menu.SEMIBOLD,18),look.text(),title,x,41,room);
         text(g,font(Menu.REGULAR,13),look.muted(),about,x,61,room);
@@ -483,7 +490,7 @@ final class UpdateCard {
                     double y=99+i*20;
                     g.setColor(look.accent(255));
                     g.fill(star(28,y-4.5,5.5,1.4));
-                    String more=i==1 && lines.size()>2?"  +"+(lines.size()-2)+" more":"";
+                    String more=i==1 && lines.size()>2?"  +"+Lang.with("{0} more",lines.size()-2):"";
                     double tail=width(g,font(Menu.REGULAR,13),more);
                     text(g,font(Menu.REGULAR,13),look.text(),lines.get(i),41,y,W-41-22-tail);
                     if(tail>0) text(g,font(Menu.REGULAR,13),look.muted(),more,W-22-tail,y,tail+4);
@@ -501,7 +508,7 @@ final class UpdateCard {
                 String value=percent+"%";
                 text(g,font(Menu.MEDIUM,13.5),look.text(),loading?percent>=99?"Switching":"Preparing effects":"Downloading",BAR_X,111,200);
                 text(g,number,look.text(),value,W-22-width(g,number,value),112,90);
-                String amount=String.format(Locale.ROOT,"%.1f of %.1f MB",received/1048576.0,size/1048576.0);
+                String amount=Lang.with("{0} of {1} MB",String.format(Locale.ROOT,"%.1f",received/1048576.0),String.format(Locale.ROOT,"%.1f",size/1048576.0));
                 text(g,font(Menu.REGULAR,12.5),look.muted(),amount,BAR_X,156,W-44);
             }
             case DONE -> {
@@ -568,6 +575,7 @@ final class UpdateCard {
         private final PixelPatch.Tracker pixels=new PixelPatch.Tracker();
         private Future<PixelPatch> job;
         private Object next,shown;
+        private int nextWords,shownWords;
 
         Art(String name,int width,int height,double scale) {
             this.scale=scale;
@@ -585,8 +593,10 @@ final class UpdateCard {
         }
         void request(Object key,Consumer<Graphics2D> painter) {
             collect();
-            if(job!=null || key.equals(shown)) return;
+            int words=Lang.revision();
+            if(job!=null || key.equals(shown) && words==shownWords) return;
             next=key;
+            nextWords=words;
             double k=scale;
             job=Workers.ART.submit(()->{
                 var g=image.createGraphics();
@@ -608,6 +618,7 @@ final class UpdateCard {
             PixelPatch.result(job).upload(texture);
             job=null;
             shown=next;
+            shownWords=nextWords;
         }
         boolean ready() {
             collect();

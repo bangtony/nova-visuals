@@ -22,7 +22,7 @@ enum MenuIcon {
     WIND, MASK, DICE, CHORUS, QUICK_PEARL, JITTER, LOSS, SESSION,
     UPLOAD, FILL, FIT, STRETCH, TURN, TRASH, POWER, COMET, NIGHT, FIR, SNOWFLAKE, GARLAND, PALM, SUNSET, PLANET,
     ALERT, SIDE_LEFT, SIDE_RIGHT, BEHIND, FRONT, DURABILITY,
-    FIRE, VIGNETTE, BLIND, BOSS_BAR, SHADOW, BUBBLES, TOTEM, SLOT_TIMER, AUCTION, PRICE_TAG, FILTER, KIT;
+    FIRE, VIGNETTE, BLIND, BOSS_BAR, SHADOW, BUBBLES, TOTEM, SLOT_TIMER, AUCTION, PRICE_TAG, FILTER, KIT, XP_ORB, AIR_METER, LANGUAGE, SHADER;
 
     private volatile Sketch sketch;
     /** The parts of the symbol. IconMotion moves them in this order. */
@@ -971,6 +971,70 @@ enum MenuIcon {
                 g.drawOval(14.2,8.4,6.4,6.4);
                 g.part();
                 g.drawOval(8.6,2.4,4.8,4.8);
+            }
+            case XP_ORB -> {
+                g.drawOval(5.2,5.2,13.6,13.6);
+                g.part();
+                g.moveTo(8.7,11.4);
+                g.quadTo(9.2,8.9,11.6,8.6);
+                g.part();
+                g.drawLine(3.2,2.4,3.2,5.4);
+                g.drawLine(1.7,3.9,4.7,3.9);
+                g.part();
+                g.drawLine(20.6,18.4,20.6,21.8);
+                g.drawLine(18.9,20.1,22.3,20.1);
+            }
+            case LANGUAGE -> {
+                // Two letters of two languages.
+                g.drawLine(2.6,5.6,13.4,5.6);
+                g.drawLine(8,3,8,5.6);
+                g.moveTo(11.2,5.6);
+                g.quadTo(9.9,11.2,3.4,14.2);
+                g.moveTo(5.2,8.8);
+                g.quadTo(7,12.4,11.2,14);
+                g.part();
+                g.moveTo(12,21);
+                g.lineTo(16.8,10.6);
+                g.lineTo(21.6,21);
+                g.drawLine(13.7,17.4,19.9,17.4);
+            }
+            case SHADER -> {
+                // A glass that takes light apart.
+                g.moveTo(11,4.4);
+                g.lineTo(17.6,16.2);
+                g.quadTo(18.4,17.8,16.6,17.8);
+                g.lineTo(5.4,17.8);
+                g.quadTo(3.6,17.8,4.4,16.2);
+                g.closePath();
+                g.part();
+                g.drawLine(1.4,13.8,6.6,11.4);
+                g.part();
+                g.drawLine(15.4,8.2,22,5.2);
+                g.part();
+                g.drawLine(17.2,11.2,22.6,10.6);
+                g.part();
+                g.drawLine(19,14.4,22.6,15.6);
+            }
+            case AIR_METER -> {
+                // The windpipe between both lungs.
+                g.drawLine(12,2.4,12,8.6);
+                g.moveTo(9.4,11.4);
+                g.lineTo(12,8.6);
+                g.lineTo(14.6,11.4);
+                g.part();
+                g.moveTo(9.4,18.2);
+                g.lineTo(9.4,7.6);
+                g.quadTo(9.2,5,7.2,6.4);
+                g.curveTo(4.2,9,2.2,13.4,2.2,18);
+                g.quadTo(2.2,21.4,5.2,20.6);
+                g.quadTo(9.2,20,9.4,18.2);
+                g.part();
+                g.moveTo(14.6,18.2);
+                g.lineTo(14.6,7.6);
+                g.quadTo(14.8,5,16.8,6.4);
+                g.curveTo(19.8,9,21.8,13.4,21.8,18);
+                g.quadTo(21.8,21.4,18.8,20.6);
+                g.quadTo(14.8,20,14.6,18.2);
             }
             case TOTEM -> {
                 g.drawRoundRect(7,2.2,10,8.6,4);

@@ -200,7 +200,7 @@ final class SlotTimer extends Panel {
         boolean fighting=where.on(FIGHT) && round>4.5,wrote=where.on(SERVER) && round<4.5;
         int accent=HudTag.accent(style),ink=HudPaint.ink(style.light());
         tag.follow(fighting || wrote);
-        tag.draw(g,fighting?MenuIcon.SWORDS:MenuIcon.CHAT,fighting?"In a fight":"Wait 1 min 35 sec",null,accent,ink,TrackerDialog.W*.5f,Menu.STAGE_Y+20,1.15f,opacity,(float)IconMotion.arch(round/.6));
+        tag.draw(g,fighting?MenuIcon.SWORDS:MenuIcon.CHAT,Lang.of(fighting?"In a fight":"Wait 1 min 35 sec"),null,accent,ink,TrackerDialog.W*.5f,Menu.STAGE_Y+20,1.15f,opacity,(float)IconMotion.arch(round/.6));
         if (!where.on(HOTBAR) && !where.on(INVENTORY)) opacity*=.45;
         final float s=3;
         float x=TrackerDialog.W*.5f-(182-29)*.5f*s,y=Menu.STAGE_Y+STAGE_H-66-28;

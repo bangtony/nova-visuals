@@ -213,9 +213,9 @@ final class AuctionFilter extends Panel {
             pen.clear();
             for (int n=0;n<Samples.HAS[k][i].length;n++) {
                 int mark=Samples.HAS[k][i][n];
-                String name=MARKS[k][mark].name;
+                String name=Lang.of(MARKS[k][mark].name);
                 int state=uses[k]==0?0:states[k][mark];
-                HudText.put(pen,name,18,64+n*20,14.5f,Quads.fade(state==1?accent:state==2?stop:dim,1));
+                HudText.put(pen,name,18,64+n*20,14.5f*Math.min(1,(CARD-30)/HudText.width(name,14.5f)),Quads.fade(state==1?accent:state==2?stop:dim,1));
             }
             HudText.bar(pen,18,CARD-18,HIGH-34,1.6f,Quads.fade(ink,.14));
             HudText.put(pen,Auction.text(Samples.PRICE[i]),18,HIGH-17,17,Quads.fade(cheap?ink:stop,1));

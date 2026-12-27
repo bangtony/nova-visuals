@@ -27,6 +27,10 @@ final class Cloth {
     private static final float WIDTH=10,HEIGHT=16;
     private static final double STEP=1/120.,GRAVITY=13.5;
     private static final int MOST=10,ROUNDS=6;
+    /** The cosine of the angle by which a body never leans within one frame, except when it takes another pose. */
+    private static final double BEND=Math.cos(.12);
+    /** So far, in pixels, a leg can throw the cloth within one step. A push that is longer only moves it aside. */
+    private static final double THROW=.45;
     /** The distance of the cloth from the back at the shoulders and at the hem. */
     private static final float OFF=2.35f,HEM=2.95f;
 
@@ -119,6 +123,8 @@ final class Cloth {
             hung=true;
             left=0;
         } else {
+            // The body bends at once when somebody crouches. The cloth bends with it, or the back would throw it into the air.
+            if (last.m10()*next.m10()+last.m11()*next.m11()+last.m12()*next.m12()<scale*scale*BEND) carry();
             double mx=next.m30()-last.m30(),my=next.m31()-last.m31(),mz=next.m32()-last.m32(),far=square(mx,my,mz);
             // Another place at once: the cloth comes along as it is. With little inertia it comes along a little all the time.
             double along=far>9?1:Math.clamp(1-look.inertia()*.01,0.,1.);
@@ -146,6 +152,21 @@ final class Cloth {
             shown[3*i+1]=seamY(i);
             shown[3*i+2]=OFF+shift+seamZ(i);
         }
+    }
+    /** Everything moves with the body from the last frame to this one, without getting any faster. */
+    private void carry() {
+        last.invertAffine(inverse);
+        next.mulAffine(inverse,at);
+        for (int i=0;i<COUNT;i++) {
+            double ax=x[i],ay=y[i],az=z[i],vx=ax-px[i],vy=ay-py[i],vz=az-pz[i];
+            x[i]=at.m00()*ax+at.m10()*ay+at.m20()*az+at.m30();
+            y[i]=at.m01()*ax+at.m11()*ay+at.m21()*az+at.m31();
+            z[i]=at.m02()*ax+at.m12()*ay+at.m22()*az+at.m32();
+            px[i]=x[i]-vx;
+            py[i]=y[i]-vy;
+            pz[i]=z[i]-vz;
+        }
+        last.set(next);
     }
     /** The stiff cape of the game: a board that turns at the shoulders, as in PlayerCapeModel. */
     void board(float lean,float sway,Outfit.Cape look,float shift) {
@@ -399,9 +420,13 @@ final class Cloth {
             if (beside>0) most-=beside*1.5f;
             if (sz<most) {
                 double push=most-sz;
+                double still=Math.max(0,push-THROW);
                 x[i]+=at.m20()*push;
                 y[i]+=at.m21()*push;
                 z[i]+=at.m22()*push;
+                px[i]+=at.m20()*still;
+                py[i]+=at.m21()*still;
+                pz[i]+=at.m22()*still;
                 // The clothes hold it a little.
                 px[i]+=(x[i]-px[i])*.06;
                 py[i]+=(y[i]-py[i])*.06;

@@ -54,7 +54,7 @@ final class ClickPearl extends Panel {
         }
         var pearls=second?player.getOffhandItem():bag.getItem(found);
         if (player.getCooldowns().isOnCooldown(pearls)) {
-            tell("Not ready yet",String.format(Locale.ROOT,"%.1f s",CooldownHud.left(player,pearls)),false);
+            tell("Not ready yet",Lang.unit(String.format(Locale.ROOT,"%.1f s",CooldownHud.left(player,pearls))),false);
             return;
         }
         if (!second && found!=now) {
@@ -63,7 +63,7 @@ final class ClickPearl extends Panel {
             thrown=found;
             bag.setSelectedSlot(found);
         }
-        if (use(game,player,second?InteractionHand.OFF_HAND:InteractionHand.MAIN_HAND)) tell("Pearl thrown",count(player)+" left",true);
+        if (use(game,player,second?InteractionHand.OFF_HAND:InteractionHand.MAIN_HAND)) tell("Pearl thrown",Lang.with("{0} left",count(player)),true);
     }
     /** As in the game: the hand only moves when the item has been used. */
     private static boolean use(Minecraft game,LocalPlayer player,InteractionHand hand) {
@@ -122,7 +122,7 @@ final class ClickPearl extends Panel {
         String name=key.code==0?"Key":ShortcutDialog.key(key.code);
         note.follow(options.on(NOTIFY) && since>.18 && since<2.1);
         HelperStage.cap(g,opacity,style,name,Menu.STAGE_Y+24,0,(float)IconMotion.arch((since+.14)/.42));
-        note.draw(g,icon,"Pearl thrown","15 left",HudTag.accent(style),HudPaint.ink(style.light()),TrackerDialog.W*.5f+206,Menu.STAGE_Y+31,1.05f,opacity,(float)IconMotion.arch((since-.2)/.5));
+        note.draw(g,icon,Lang.of("Pearl thrown"),Lang.with("{0} left",15),HudTag.accent(style),HudPaint.ink(style.light()),TrackerDialog.W*.5f+206,Menu.STAGE_Y+31,1.05f,opacity,(float)IconMotion.arch((since-.2)/.5));
         // The pearl flies up from its slot in the curve of a throw.
         double fly=since/.95;
         if (fly<=0 || fly>=1) return;

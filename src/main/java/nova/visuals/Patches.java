@@ -96,6 +96,18 @@ final class Patches {
         return why==FramerateLimitTracker.FramerateThrottleReason.OUT_OF_LEVEL_MENU?FramerateLimitTracker.FramerateThrottleReason.NONE:why;
     }
 
+    /** The pictures of the Shader Editor are taken after the world and the hands. */
+    @Patch(in="net.minecraft.client.renderer.GameRenderer",method="render",at=Patch.At.AFTER,call="net.minecraft.client.renderer.GameRenderer.applyPostEffects")
+    static void shader(net.minecraft.client.renderer.GameRenderer renderer) { ShaderLab.world(renderer); }
+    /** The game learns of a file only when it falls. The Shader Editor shows before that where it can fall. */
+    @Patch(in="com.mojang.blaze3d.platform.SDLEventHandler",method="pollEvents",at=Patch.At.REPLACE,call="org.lwjgl.sdl.SDLEvents.SDL_PollEvent")
+    static boolean event(com.mojang.blaze3d.platform.SDLEventHandler handler,org.lwjgl.sdl.SDL_Event event) {
+        if (!org.lwjgl.sdl.SDLEvents.SDL_PollEvent(event)) return false;
+        int type=event.type();
+        if (type>=org.lwjgl.sdl.SDLEvents.SDL_EVENT_DROP_FILE && type<=org.lwjgl.sdl.SDLEvents.SDL_EVENT_DROP_POSITION) ShaderLab.falling(event);
+        return true;
+    }
+
     /** The galaxy instead of the panorama, behind every menu outside of a world. */
     @Patch(in="net.minecraft.client.gui.screens.Screen",method="extractPanorama")
     static boolean panorama(Screen screen,GuiGraphicsExtractor graphics,float delta) {
@@ -124,9 +136,10 @@ final class Patches {
         if (TargetCover.active()) EnemyHud.render(graphics);
     }
 
-    // ---- Name Protect: skins and passwords ----
+    // ---- Skins that the server does not tell, Name Protect: skins and passwords ----
     @Patch(in="net.minecraft.client.multiplayer.PlayerInfo",method="getSkin",at=Patch.At.RETURN)
     static net.minecraft.world.entity.player.PlayerSkin skin(net.minecraft.client.multiplayer.PlayerInfo player,net.minecraft.world.entity.player.PlayerSkin skin) {
+        if (!Skins.own(skin)) skin=Skins.of(player,skin);
         return Panels.NAME_PROTECT.enabled?Panels.NAME_PROTECT.skin(player,skin):skin;
     }
     @Patch(in="net.minecraft.client.gui.components.EditBox",method="applyFormat")
@@ -146,7 +159,11 @@ final class Patches {
     static void beforeSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,GuiGraphicsExtractor graphics) { Slots.front(screen,graphics); }
     @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="mouseClicked")
     static Object clickBesideSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,MouseButtonEvent event) {
-        return event.button()==com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT && Slots.clicked(screen,event.x(),event.y())?Boolean.TRUE:null;
+        return Slots.clicked(screen,event.x(),event.y(),event.button()==com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT)?Boolean.TRUE:null;
+    }
+    @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="mouseReleased")
+    static Object releaseBesideSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,MouseButtonEvent event) {
+        return Slots.released()?Boolean.TRUE:null;
     }
     /** Slot Timer remembers what a message about waiting can mean. */
     @Patch(in="net.minecraft.client.multiplayer.MultiPlayerGameMode",method="useItem")
@@ -210,6 +227,12 @@ final class Patches {
         var value=option.get();
         return value instanceof net.minecraft.client.AttackIndicatorStatus && hides(NoRender.ATTACK)?net.minecraft.client.AttackIndicatorStatus.OFF:value;
     }
+    @Patch(in="net.minecraft.client.renderer.GameRenderer",method="render3dHud")
+    static void lines(net.minecraft.client.renderer.GameRenderer renderer,net.minecraft.client.renderer.state.level.CameraRenderState camera) {
+        if (nova.boot.Boot.mod instanceof Core core) core.lines(camera);
+    }
+    @Patch(in="net.minecraft.client.renderer.GameRenderer",method="renderItemInHand")
+    static void hands(net.minecraft.client.renderer.GameRenderer renderer) { HandLayer.hands(true); }
     @Patch(in="net.minecraft.client.renderer.GameRenderer",method="bobView")
     static boolean noBobbing() { return hides(NoRender.BOBBING); }
     @Patch(in="net.minecraft.client.renderer.GameRenderer",method="bobHurt")
@@ -488,7 +511,7 @@ final class Patches {
     static float sectionVisibility(LevelRenderer renderer,SectionRenderDispatcher.RenderSection section,long now,long fade) {
         return ChunkAnimator.visibility(section,now,fade);
     }
-    @Patch(in="net.minecraft.client.renderer.LevelRenderer",method="isSectionCompiledAndVisible",at=Patch.At.REPLACE,
+    @Patch(in="net.minecraft.client.renderer.LevelRenderer",method="isSectionCompiledAndVisible",at=Patch.At.REPLACE,maybe=true,
             call="net.minecraft.client.renderer.chunk.SectionRenderDispatcher$RenderSection.getVisibility")
     static float sectionReady(LevelRenderer renderer,SectionRenderDispatcher.RenderSection section,long now,long fade) {
         return ChunkAnimator.ready(section,now,fade);

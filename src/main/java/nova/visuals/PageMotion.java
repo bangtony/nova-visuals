@@ -106,6 +106,10 @@ final class PageMotion {
     /** The stage of the studio comes in together with the title. */
     static double stageOpacity(double ms,boolean opening) { return fade(time(ms-(opening?OPEN_DELAY:0),0,240)); }
 
+    /** How much of a card is there, and how far below its place it still is. */
+    static double rowOpacity(int page,int index,double ms,boolean opening) { return fade(time(clock(ms,opening)-rowDelay(page,index),0,130)); }
+    static double rowDrop(int page,int index,double ms,boolean opening) { return 10*(1-glide(time(clock(ms,opening)-rowDelay(page,index),0,ROW_TIME))); }
+
     static double rowReadyMs(MenuSearch.Hit hit,boolean opening) {
         int last=Menu.rowCount(hit.page())-1;
         int index=hit.cell()<0?last:Math.min(hit.cell(),last);
@@ -132,7 +136,7 @@ final class PageMotion {
         out.slice(Surface.PAGE,0,120,Menu.LAYER_X+direction*24*(1-title),0,1,fade(time(clock,0,165)));
         if (Menu.hasBack(page)) back(out,direction*24*(1-title),fade(time(clock,0,165)));
         // HomePage and the Studio draw the rest themselves.
-        if (page==Menu.STUDIO || page==Menu.HOME || page==Menu.FRIENDS) return;
+        if (page==Menu.STUDIO || page==Menu.HOME || page==Menu.FRIENDS || page==Menu.SHADERS) return;
         if (!list(page)) {
             double p=glide(time(clock,0,290));
             out.slice(Surface.PAGE,550,320,Menu.LAYER_X,550+32*(1-p),1,fade(time(clock,0,195)));
@@ -181,6 +185,8 @@ final class PageMotion {
             int limit=Math.min(first+Menu.COLUMNS,count);
             for (int i=first;i<limit;i++) {
                 if (page==Menu.SETTINGS) {
+                    // This card is alive, see LanguageCard.
+                    if (i==Menu.LANGUAGE_CELL) continue;
                     int h=Menu.CONTROLS_H/2;
                     out.slice(i>=2?Surface.BLUR:Surface.CONTROLS,(i>=2?i-2:i)*h,h,Menu.actionX(i),y+Menu.ACTION_Y-h/2,1,alpha);
                 } else {

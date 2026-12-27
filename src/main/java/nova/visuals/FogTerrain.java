@@ -18,7 +18,7 @@ import org.joml.Matrix4f;
 /** Project the local skyline along the sun's east-west path. Loaded chunks are
  * sampled and projected by the worker threads, the renderer only copies the result. */
 public final class FogTerrain implements AutoCloseable {
-    private static final int CHUNKS=20, SAMPLES=8, SIZE=CHUNKS*SAMPLES, WIDTH=CHUNKS*16;
+    static final int CHUNKS=20, SAMPLES=8, SIZE=CHUNKS*SAMPLES, WIDTH=CHUNKS*16;
     private static final short UNKNOWN=Short.MIN_VALUE;
     private record Field(int x,int z,short[] surface) {}
     private static volatile Field current;
@@ -90,6 +90,10 @@ public final class FogTerrain implements AutoCloseable {
         if (moved || !Arrays.equals(scratch,old.surface)) current=new Field(x0*16,z0*16,scratch.clone());
     }
 
+    /** The land of the settings window. Null for the world around the player. */
+    private Field own;
+    void land(short[] surface) { if (own==null || own.surface!=surface) own=new Field(0,0,surface); }
+
     private GpuTexture texture;
     private GpuTextureView view;
     private NativeImage pixels;
@@ -112,7 +116,7 @@ public final class FogTerrain implements AutoCloseable {
         // Quantizing the slope keeps the same texture between visible changes.
         int slope=Math.round(128*Math.clamp(sunY/Math.max(.01f,Math.abs(sunX)),.04f,4f));
         if (sunX<0) slope=-slope;
-        Field field=current;
+        Field field=own==null?current:own;
         if (projecting!=null && projecting.isDone()) {
             var ready=PixelPatch.result(projecting);
             projecting=null;

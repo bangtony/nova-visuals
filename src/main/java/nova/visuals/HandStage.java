@@ -9,7 +9,6 @@ import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
 import java.nio.ByteBuffer;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerModelType;
 import org.joml.Matrix4f;
@@ -48,7 +47,7 @@ final class HandStage {
     /** Main thread, outside of a render pass. False while the pictures are being read. */
     boolean prepare() {
         var game=Minecraft.getInstance();
-        var own=game.player==null?DefaultPlayerSkin.get(game.getGameProfile()):game.player.getSkin();
+        var own=Lobby.mine(game);
         var name=own.body().texturePath();
         if (skin==null || !skin.of(name)) skin=new HandMesh.Picture(name);
         var pixels=skin.pixels();

@@ -168,7 +168,7 @@ public final class TrackerLayout {
         var style=HudSettings.style();
         boolean deep=beside();
         int ink=0xff000000|HudPaint.ink(style.light()),dim=0xff000000|HudPaint.dim(style.light()),accent=HudTag.accent(style);
-        String name=title(widget),size=(deep?TargetCard.scale():percent())+"%";
+        String name=Lang.of(title(widget)),size=(deep?TargetCard.scale():percent())+"%";
         // The name keeps its place while the number changes.
         float head=HudText.width(name,20)+12+HudText.width("100%",20),hints=0;
         var signs=deep?DEEP:FLAT;
@@ -200,9 +200,9 @@ public final class TrackerLayout {
 
     /** An icon with a few words. */
     private record Sign(MenuIcon icon,String text) {
-        float width() { return 25+HudText.width(text,15.5f); }
+        float width() { return 25+HudText.width(Lang.of(text),15.5f); }
         IconLayer.Icon put(float x,float cy,int ink,int accent) {
-            HudText.put(pen,text,x+25,cy,15.5f,ink);
+            HudText.put(pen,Lang.of(text),x+25,cy,15.5f,ink);
             return HudText.icon(icon,x+9,cy,19,accent);
         }
     }

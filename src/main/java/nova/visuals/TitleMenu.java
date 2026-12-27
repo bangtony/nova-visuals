@@ -139,10 +139,10 @@ final class TitleMenu {
             } catch (Throwable ignored) {}
         }
         for (var other:others) add(BAR,MenuIcon.CUBE,other,true);
-        keys.add(new Key(BAR,MenuIcon.INVITE,Component.literal("Friends"),true,null,()->NovaScreen.open(Menu.FRIENDS,mc)));
+        keys.add(new Key(BAR,MenuIcon.INVITE,Component.literal(Lang.of("Friends")),true,null,()->NovaScreen.open(Menu.FRIENDS,mc)));
         keys.add(new Key(BAR,MenuIcon.LOGO,Component.literal("Nova"),true,null,()->mc.gui.setScreen(new NovaScreen(screen))));
         if (options!=null) add(BAR,MenuIcon.GEAR,options,true);
-        var look=new Key(RIGHT,MenuIcon.NIGHT,Component.literal("Title Screen"),false,null,()->NovaScreen.open(TrackerDialog.Widget.TITLE_SCREEN,mc));
+        var look=new Key(RIGHT,MenuIcon.NIGHT,Component.literal(Lang.of("Title Screen")),false,null,()->NovaScreen.open(TrackerDialog.Widget.TITLE_SCREEN,mc));
         look.setTooltip(Tooltip.create(look.getMessage()));
         keys.add(look);
         if (quit!=null) add(RIGHT,MenuIcon.POWER,quit,true);

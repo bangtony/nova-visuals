@@ -285,10 +285,10 @@ public final class EnemyHud {
             int color=0xff000000|ink;
             float x=140;
             if (d>=0) {
-                HudText.put(metrics,(d/10)+"."+d%10+" m",x,0,18,color);
+                HudText.put(metrics,(d/10)+"."+d%10+(Lang.cyrillic()?" м":" m"),x,0,18,color);
                 x+=120;
             }
-            if (ping>=0) HudText.put(metrics,ping+" ms",x,0,18,color);
+            if (ping>=0) HudText.put(metrics,ping+(Lang.cyrillic()?" мс":" ms"),x,0,18,color);
             line=metrics.shape();
         }
         var pose=g.pose();
@@ -311,7 +311,7 @@ public final class EnemyHud {
             if (noticed!=key) {
                 noticed=key;
                 lastEvent=event;
-                notice=hits>1?event.text+" x"+hits:event.text;
+                notice=hits>1?Lang.of(event.text)+" x"+hits:Lang.of(event.text);
                 detail=cost>0?"-"+value(cost)+" HP":null;
             }
         }

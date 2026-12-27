@@ -152,6 +152,25 @@ A new feature is a `Panel`: a list of ready parts (`Options`, `Choice`, `Slider`
 - A picture of the player goes on a cape through `CapeArt`. It keeps its proportions unless the player asks for something else.
 - The search shows a feature of the Studio as a card (`Menu.studioResult`), all other results stay plain. The icon stands on a tile and the words are in line with the other results. At the right end is a drawing of the thing itself in its colors (`StudioCard`), and a few stars drift around it. A new cosmetic needs a drawing there. A click lets the card grow into the Studio.
 
+## Shader Editor
+
+- Only finished shader packs live here, the ones that the player has added. The mod brings none of its own and does not take loose shader files. Packs and all their settings stay after a restart.
+- The picture at the top never moves. Only what lies below it changes: the packs, or the settings of the chosen one.
+- Without a pack the dashed place for a file fills the page. With the first pack it goes to its corner. It glows as soon as a file is over it, and a file that does not fit says in one sentence why. Files can also be dropped when the game runs as administrator (`FileDoor`).
+- One thing goes before the next one comes, so two pages or two pictures are never seen through each other. A new picture comes behind a light that runs over the stage once. Pictures that are only taken for the comparison are not shown.
+- The chosen pack runs in the picture at once, in the library too. Nobody has to open it to see it. Until it is there, the picture from the last time stays.
+- The studio shows the real world of the player. Every value changes in it while the slider moves, without any button. What a pack builds into its programs needs a moment, and then the old picture stays with a small capsule on top until the new one is there.
+- Before and after show the same place at the same moment, and every piece of the ground is there on both sides. A picture with holes is never shown: the last whole one stays instead.
+- The line between before and after stands in the middle at first and can be pulled anywhere over the picture. The light around the picture has its colors.
+- A shader is only in this picture. The game behind the menu keeps its own look until "Use in the game" is on. After that a change comes into the game seven seconds after the last one, and "Apply" counts them. "Auto-apply" on the left turns that off, and then only the button does it.
+- Every setting is a row of the same height: its name on the left, its value on the right. Up to four short choices stand in the row, more or longer ones open below it as a list. Loose buttons of different widths are not used for choices.
+- The names, pages and hints of a pack are its own words. They are not translated and not rewritten.
+
+## Languages
+
+- Every text goes through `Lang.of` or `Lang.with`, and gets its line in `languages.txt` in all six languages together with the feature.
+- Leave room: Spanish and Polish are up to a third longer than English. A name that is a little too long gets a little smaller first, and only then ends in dots.
+
 ## The sidebar
 
 - Friends, Studio and Settings are one block at the bottom and always stay there. Every other page belongs into the list above. When it does not fit, the whole block scrolls together with its heading (`Navigation`), from the search down to Friends, with soft ends and a thin bar. It rests on whole links.
@@ -197,6 +216,7 @@ A new feature is a `Panel`: a list of ready parts (`Options`, `Choice`, `Slider`
 - What a player wears takes the light of the world, and glows only when the player asks for it. A glow never washes out the shape: the lines of a white feather stay visible.
 - The crosshair inverts what is behind it, like the one of the game (`GUI_INVERT`). Its pixels lie exactly on the pixels of the screen.
 - They use the accent or the chosen color and a soft light. They do not hide the opponent, the crosshair or the blocks one is building on.
+- A pack of shaders puts its own picture over the whole world at the end of a frame. Draw through `solid`, `translucent`, `surfaces` and `effects` of `Core`: under a pack they come after that picture. Look at a new effect with a pack as well, and do not read poses while `WorldShader.shadows()` is true.
 
 ## Before you finish
 

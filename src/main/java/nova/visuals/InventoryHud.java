@@ -68,9 +68,17 @@ public final class InventoryHud {
         if (labels==null) labels=new Labels();
         var inv=mc.player==null?null:mc.player.getInventory();
         int selected=inv==null?-1:inv.getSelectedSlot();
-        int accent=HudSettings.style().accent()&0xffffff;
-        int flags=(light?128:0)+selected+1;
-        g.blit(TrackerPipelines.grid,ID,0,0,0f,0f,W,H,W,H,1,1,(flags<<24)|accent);
+        int flags=light?128:0;
+        g.blit(TrackerPipelines.grid,ID,0,0,0f,0f,W,H,W,H,1,1,(flags<<24)|0xffffff);
+        if (selected>=0) {
+            // The choice glides from slot to slot like the one of the hotbar.
+            g.nextStratum();
+            pose.pushMatrix();
+            pose.translate(26+33*HotbarHud.place(selected),y(27)).scale(1.7f,1.7f);
+            TrackerGlass.tile(pose,-10,-10,20,20,true,0xff000000|Panels.HOTBAR.color());
+            pose.popMatrix();
+            g.nextStratum();
+        }
         // Keep the count inside its slot while using more space at small scales.
         float pixels=s*mc.getWindow().getGuiScale();
         int labelHeight=Math.clamp(Math.round(13f/pixels),16,23);

@@ -111,8 +111,8 @@ final class MaceHelper {
         if (attacker!=mc.player || target==null) return;
         var mace=attacker.getMainHandItem();
         if (!mace.is(Items.MACE) || !MaceItem.canSmashAttack(attacker)) return;
-        mc.player.sendSystemMessage(Component.literal("Mace smash \u00b7 ").withColor(HudSettings.style().visibleAccent()&0xffffff)
-                .append(Component.literal(String.format(Locale.ROOT,"%.1f damage, %.1f m fall",damage(attacker,mace),attacker.fallDistance)).withColor(0xffffff)));
+        mc.player.sendSystemMessage(Component.literal(Lang.of("Mace smash")+" \u00b7 ").withColor(HudSettings.style().visibleAccent()&0xffffff)
+                .append(Component.literal(Lang.with("{0} damage, {1} m fall",String.format(Locale.ROOT,"%.1f",damage(attacker,mace)),String.format(Locale.ROOT,"%.1f",attacker.fallDistance))).withColor(0xffffff)));
     }
 
     static void render(GuiGraphicsExtractor g) {
@@ -164,7 +164,7 @@ final class MaceHelper {
         boolean light=look.light;
         var strong=Menu.SEMIBOLD.deriveFont(18f);
         var small=Menu.SEMIBOLD.deriveFont(14.5f);
-        String damage=look.damage/10+"."+look.damage%10,fall=look.fall/10+"."+look.fall%10+" m";
+        String damage=look.damage/10+"."+look.damage%10,fall=Lang.unit(look.fall/10+"."+look.fall%10+" m");
         double number=HudPaint.width(g,strong,damage),content=27+number+(look.charged?24+HudPaint.width(g,small,fall):0);
         int w=Math.min(TrackerGlass.Card.TAG.fit((int)Math.ceil(content)+28),MAX_W);
         double at=(w-content)*.5,cy=H*.5;

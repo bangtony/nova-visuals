@@ -96,11 +96,12 @@ final class FeatureHint {
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING,RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_FRACTIONALMETRICS,RenderingHints.VALUE_FRACTIONALMETRICS_ON);
             g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_PURE);
-            var text=new AttributedString(row.description());
+            String about=Lang.of(row.description());
+            var text=new AttributedString(about);
             text.addAttribute(TextAttribute.FONT,Menu.REGULAR.deriveFont(26f));
             var measure=new LineBreakMeasurer(text.getIterator(),g.getFontRenderContext());
             var lines=new ArrayList<java.awt.font.TextLayout>();
-            while (measure.getPosition()<row.description().length())
+            while (measure.getPosition()<about.length())
                 lines.add(measure.nextLayout(WIDTH-60));
             int height=112+lines.size()*38;
             boolean light=style.light();
@@ -113,7 +114,10 @@ final class FeatureHint {
             row.icon().draw(g,54,49,35,accent);
             g.setColor(new Color(light?0x202129:0xf5f5f7));
             g.setFont(Menu.SEMIBOLD.deriveFont(31f));
-            g.drawString(row.title(),96,60);
+            String title=Lang.of(row.title());
+            double room=WIDTH-96-30,wide=g.getFontMetrics().stringWidth(title);
+            if (wide>room) g.setFont(Menu.SEMIBOLD.deriveFont((float)(31*room/wide)));
+            g.drawString(title,96,60);
             g.setColor(new Color(light?0x535868:0xc9c9d0));
             int baseline=116;
             for (var line:lines) {

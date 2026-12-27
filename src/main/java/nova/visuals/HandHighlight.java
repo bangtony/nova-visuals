@@ -55,7 +55,7 @@ final class HandHighlight extends Panel {
         private int width,height;
 
         /** Puts the hands of the layer and their light onto a picture. The unit is one pixel of a screen that is 1080 high. */
-        void draw(HandHighlight on,GpuTextureView layer,GpuTextureView out,int w,int h,float unit) {
+        void draw(HandHighlight on,GpuTextureView layer,GpuTextureView out,int w,int h,float unit,boolean over) {
             // One pixel of the light covers about four units.
             int sw=Math.max(16,Math.round(w/(4*unit))),sh=Math.max(16,Math.round(h/(4*unit)));
             var device=RenderSystem.getDevice();
@@ -79,7 +79,7 @@ final class HandHighlight extends Panel {
             float power=on.strength.value*.01f;
             var transform=RenderSystem.getDynamicUniforms().writeTransform(new Matrix4f(),new Vector4f(1f/w,1f/h,1f/lw,1f/lh),new Vector3f(),
                     new Matrix4f().zero().m00((rgb>>16&255)/255f).m01((rgb>>8&255)/255f).m02((rgb&255)/255f).m03(power)
-                            .m10(on.what.on(OUTLINE)?on.width.value*unit*lw/w:0).m11(on.what.on(GLOW)?1:0).m12(on.what.on(FILL)?1:0));
+                            .m10(on.what.on(OUTLINE)?on.width.value*unit*lw/w:0).m11(on.what.on(GLOW)?1:0).m12(on.what.on(FILL)?1:0).m13(over?1:0));
             var linear=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
             try (var pass=encoder.createRenderPass(()->"Nova hand highlight",out,Optional.empty())) {
                 pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
@@ -109,10 +109,10 @@ final class HandHighlight extends Panel {
     }
 
     private final Passes passes=new Passes();
-    /** The hands of the game are finished. */
-    void finish(GpuTextureView layer,GpuTextureView out) {
+    /** The hands of the game are finished. Over means that they are already in the picture, and only their light is missing. */
+    void finish(GpuTextureView layer,GpuTextureView out,boolean over) {
         int h=out.getHeight(0);
-        passes.draw(this,layer,out,out.getWidth(0),h,Math.max(.5f,h/1080f));
+        passes.draw(this,layer,out,out.getWidth(0),h,Math.max(.5f,h/1080f),over);
     }
     @Override void switched() { closed(); }
     @Override void closed() { passes.close(); }

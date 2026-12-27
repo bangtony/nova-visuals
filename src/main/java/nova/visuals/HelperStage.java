@@ -52,7 +52,7 @@ final class HelperStage {
         float top=Menu.STAGE_Y+Panel.STAGE_H*.5f-(H*S+GAP*.5f)-lift;
         if (trigger.key!=null) key(g,opacity,style,trigger.key,top);
         else level(g,opacity,style,trigger,top,send);
-        line(g,opacity,style,empty?"Write a command":command,empty,blocked,top+H*S+GAP,start,typing,send,whole);
+        line(g,opacity,style,empty?Lang.of("Write a command"):command,empty,blocked,top+H*S+GAP,start,typing,send,whole);
     }
 
     private static void level(GuiGraphicsExtractor g,double opacity,Appearance style,Trigger trigger,float top,double send) {
@@ -82,6 +82,7 @@ final class HelperStage {
     /** A key of the keyboard, this far from the middle of the stage and pressed from 0 to 1. */
     static void cap(GuiGraphicsExtractor g,double opacity,Appearance style,String name,float top,float aside,float down) {
         int ink=HudPaint.ink(style.light()),accent=HudTag.accent(style);
+        name=Lang.of(name);
         float size=19,wide=HudText.width(name,size);
         int w=TrackerGlass.Card.BAR.fit((int)Math.ceil(Math.max(wide+36,H+8)));
         var pose=card(g,w,top+5*down,opacity,1-.07f*down,aside);
@@ -118,7 +119,7 @@ final class HelperStage {
             float end=HudText.put(pen,command.substring(0,count),at,cy+up,size,Quads.fade(color,1-gone));
             if (!empty && time>start-.45 && time<send && (count<command.length() || time%.5<.32)) upright(end+3,cy,7,2,Quads.fade(accent,1));
         }
-        if (done>0) HudText.put(pen,blocked?"Blocked":"Sent",at,cy+(1-done)*9,TEXT,Quads.fade(blocked?stop:accent,done));
+        if (done>0) HudText.put(pen,Lang.of(blocked?"Blocked":"Sent"),at,cy+(1-done)*9,TEXT,Quads.fade(blocked?stop:accent,done));
         HudText.draw(g,pen.shape(),0,0,w,H,opacity);
         HudText.icons(g,new IconLayer.Icon[]{HudText.icon(blocked?MenuIcon.LOCK:MenuIcon.CHAT,25,cy,22*(1+.24f*pulse),blocked && (pulse>0 || done>0)?stop:accent)},
                 0,0,w,H,opacity);

@@ -12,7 +12,7 @@ import org.joml.Matrix3x2f;
  * get their color while drawing, so a running number costs no painting. Everything is put into Quads by the main thread.
  */
 final class HudText {
-    private static final int W=768,H=216,ROW=36,REACH=17;
+    private static final int W=768,H=288,ROW=36,REACH=17;
     private static final float SIZE=22;
     /** Latin and Cyrillic letters, so that names, commands and messages of any server can be read. */
     private static final String SIGNS=signs();
@@ -24,7 +24,10 @@ final class HudText {
         for (char c=' ';c<='~';c++) all.append(c);
         all.append("\u00d7\u2192");
         for (char c='\u0410';c<='\u044f';c++) all.append(c);
-        return all.append("\u0401\u0451\u0406\u0456\u0407\u0457\u0404\u0454\u0490\u0491").toString();
+        return all.append("\u0401\u0451\u0406\u0456\u0407\u0457\u0404\u0454\u0490\u0491")
+                // Spanish, Portuguese and Polish.
+                .append("\u00c1\u00c9\u00cd\u00d3\u00da\u00dc\u00d1\u00c0\u00c2\u00c3\u00ca\u00d4\u00d5\u00c7\u00e1\u00e9\u00ed\u00f3\u00fa\u00fc\u00f1\u00e0\u00e2\u00e3\u00ea\u00f4\u00f5\u00e7\u00bf\u00a1")
+                .append("\u0104\u0106\u0118\u0141\u0143\u015a\u0179\u017b\u0105\u0107\u0119\u0142\u0144\u015b\u017a\u017c\u00b7\u2026\u2014").toString();
     }
     private static short[] index() {
         var index=new short[TOP];
@@ -115,6 +118,17 @@ final class HudText {
         pen.add(x0-edge,cy-h-edge,x0+h,cy+h+edge,(l-1)/W,t,middle,b,from);
         if (x1-h>x0+h) pen.add(x0+h,cy-h-edge,x1-h,cy+h+edge,middle,t,middle,b,from,to);
         pen.add(x1-h,cy-h-edge,x1+edge,cy+h+edge,middle,t,(l+13)/W,b,to);
+    }
+    /** The same line upright. */
+    static void column(Quads pen,float cx,float y0,float y1,float thick,int color) {
+        y1=Math.max(y1,y0+thick);
+        float h=thick*.5f,edge=thick/12,l=sheet.left[BAR],line=sheet.top[BAR]+ROW*.5f,u0=(l-1)/W,u1=(l+6)/W,u2=(l+13)/W,t=(line-7)/H,middle=line/H,b=(line+7)/H;
+        for (int side=0;side<2;side++) {
+            float x0=side==0?cx-h-edge:cx,x1=side==0?cx:cx+h+edge,from=side==0?u0:u1,to=side==0?u1:u2;
+            pen.add(x0,y0-edge,x1,y0+h,from,t,to,middle,color);
+            if (y1-h>y0+h) pen.add(x0,y0+h,x1,y1-h,from,middle,to,middle,color);
+            pen.add(x0,y1-h,x1,y1+edge,from,middle,to,b,color);
+        }
     }
     static void draw(GuiGraphicsExtractor g,Quads.Shape shape,int left,int top,int width,int height,double opacity) {
         Quads.draw(shape,texture.setup(),g.pose(),left,top,width,height,opacity);

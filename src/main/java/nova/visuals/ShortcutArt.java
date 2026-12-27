@@ -53,12 +53,14 @@ final class ShortcutArt {
         g.setStroke(new BasicStroke(thickness,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
     }
     private void text(String value,int x,int cy,Font face,int size,Color color,boolean centered) {
+        value=Lang.of(value);
         g.setColor(color);
         g.setFont(face.deriveFont((float)size));
         FontMetrics fm=g.getFontMetrics();
         float left=centered?x-fm.stringWidth(value)/2f:x;
         var metrics=g.getFont().getLineMetrics(value,g.getFontRenderContext());
-        g.drawString(value,left,cy+(metrics.getAscent()-metrics.getDescent())/2);
+        float base=cy+(metrics.getAscent()-metrics.getDescent())/2;
+        if (!IconLayer.text(g,value,left,base)) g.drawString(value,left,base);
     }
 
     private void icon(int cx,int cy,Color c) {
@@ -107,7 +109,7 @@ final class ShortcutArt {
         FontMetrics fm=g.getFontMetrics(Menu.SEMIBOLD.deriveFont(27f));
         int used=0,remaining=keys.size();
         for (int code:keys) {
-            String label=name(code);
+            String label=Lang.of(name(code));
             int gap=used==0?0:48;
             int w=Math.max(62,fm.stringWidth(label)+36);
             boolean fold=remaining>1 && used+gap+w+48+fm.stringWidth("+"+(remaining-1))+36>limit;

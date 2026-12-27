@@ -8,7 +8,6 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.render.TextureSetup;
-import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.world.entity.player.PlayerModelType;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -142,7 +141,7 @@ final class HomeStage {
         double dt=Math.clamp((now-lastUse)*1e-9,0.,.05);
         lastUse=now;
         var game=Minecraft.getInstance();
-        var skin=game.player==null?DefaultPlayerSkin.get(game.getGameProfile()):game.player.getSkin();
+        var skin=Lobby.mine(game);
         // On the title screen nobody has shown this skin yet. It loads here, because a pass that is open does not allow it.
         var body=game.getTextureManager().getTexture(skin.body().texturePath()).getTextureView();
         boolean wings=Wings.enabled && WingRenderer.preparePreview(),aura=Auras.enabled && Auras.Param.OPACITY.value>0;

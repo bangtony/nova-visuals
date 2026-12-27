@@ -21,6 +21,8 @@ foreach ($lib in $version.libraries) {
     $path = Join-Path "$Minecraft/libraries" $lib.downloads.artifact.path
     if ($lib.name -notmatch 'natives-' -and (Test-Path -LiteralPath $path)) { $cp += $path }
 }
+# The mods inside this one. WorldShader talks to Iris.
+$cp += Get-ChildItem src/main/resources/META-INF/jars -Filter '*.jar' | ForEach-Object FullName
 $src = @(Get-ChildItem src/main/java/nova/visuals -File -Filter '*.java' | ForEach-Object FullName)
 if (!$Standalone) {
     $classes = 'build/mod-classes'
@@ -53,6 +55,12 @@ Copy-Item -Path src/shared/nova/visuals/* -Destination "$classes/nova/visuals" -
 [IO.File]::WriteAllText("$PWD/build/sources.txt",((@('-classpath',($cp -join ';'))+$src | ForEach-Object { '"'+$_.Replace('\','/')+'"' }) -join "`n"))
 & "$bin/javac" --release 25 -proc:none -encoding UTF-8 -d $classes '@build/sources.txt'
 if ($LASTEXITCODE) { throw 'Compilation failed' }
+# The classes that name Iris and Sodium, see Guests. A running game without the two must not find them while it updates.
+$guests = "$classes/assets/nova_visuals/guests"
+New-Item -ItemType Directory -Path $guests -Force | Out-Null
+$parts = @(Get-ChildItem "$classes/nova/visuals" -Filter '*.class' | Where-Object Name -match '^(IrisBridge|IrisPatches|SodiumPatches)(\$.*)?\.class$')
+$parts | Move-Item -Destination $guests -Force
+[IO.File]::WriteAllText("$PWD/$guests/index.txt",(($parts.Name | Sort-Object) -join "`n"))
 $toolSources = @('tools/Contours.java')
 if ($Check -in 'NavigationMask','Full') { $toolSources += 'tools/NavigationMaskTest.java' }
 if ($Check -in 'NavigationMotion','Full') { $toolSources += 'tools/NavigationMotionTest.java' }

@@ -83,7 +83,7 @@ final class PotionPreview {
         var small=Menu.MEDIUM.deriveFont(21f);
         g.setColor(new Color(light?0xd5d7e1:0x27272c));
         g.fillRect(24,196,W-48,2);
-        text(g,"Live preview",title,ink,28,230,335,false);
+        text(g,Lang.of("Live preview"),title,ink,28,230,335,false);
         if (pages()>1) {
             text(g,(page+1)+" / "+pages(),small,muted,414,230,84,true);
             for (int side:new int[]{-1,1}) {
@@ -103,13 +103,13 @@ final class PotionPreview {
             g.fillRoundRect(412,211,132,38,38,38);
             g.setColor(new Color(accent));
             g.fillOval(427,225,10,10);
-            text(g,rows.size()+" active",small,ink,442,230,90,true);
+            text(g,Lang.with("{0} active",rows.size()),small,ink,442,230,90,true);
         }
         if (rows.isEmpty()) {
             g.setColor(new Color(panel));
             g.fillRoundRect(24,TOP,520,78,24,24);
             MenuIcon.POTION.draw(g,168,TOP+39,32,accent);
-            text(g,"No active effects",small,muted,202,TOP+39,310,false);
+            text(g,Lang.of("No active effects"),small,muted,202,TOP+39,310,false);
             return;
         }
 
@@ -147,7 +147,7 @@ final class PotionPreview {
                 g.drawLine(tip,cy,wing,cy-5);
                 g.drawLine(tip,cy,wing,cy+5);
             }
-            text(g,split?"Join":"Split",action,actionInk,462,cy,57,true);
+            text(g,split?Lang.sense("Join","Join effects"):Lang.of("Split"),action,actionInk,462,cy,57,true);
         }
     }
 

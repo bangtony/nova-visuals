@@ -60,7 +60,9 @@ public final class NovaScreen extends Screen {
     private final ShortcutDialog keyboard=new ShortcutDialog();
     private final MenuSearch search=new MenuSearch();
     private FriendsPage friendsPage;
+    private ShaderPage shaderPage;
     private HomePage.Place friendsInput;
+    private boolean panelInput;
     private final IconStage icons=new IconStage();
     private final org.joml.Vector2f cursor=new org.joml.Vector2f();
     private final Matrix3x2f back=new Matrix3x2f();
@@ -107,6 +109,7 @@ public final class NovaScreen extends Screen {
     /** A picture that somebody drops on the menu becomes the cape. */
     @Override public void onFilesDrop(java.util.List<Path> files) {
         if (closing==null && !files.isEmpty() && tracker.visible() && tracker.capes()) CapeArt.choose(files.getFirst());
+        else if (closing==null && page==Menu.SHADERS && !tracker.visible() && !keyboard.visible()) ShaderLab.drop(files);
         else super.onFilesDrop(files);
     }
     @Override protected void init() {
@@ -181,6 +184,7 @@ public final class NovaScreen extends Screen {
         // The previews and the notifications above the menu use its current colors.
         if (!style.equals(HudSettings.style())) HudSettings.style(style);
         if (!tracker.visible() && page!=Menu.STUDIO) releasePreviews();
+        syncPanelInput();
         long frame=System.nanoTime();
         stats.frame(frame,minecraft.getFps());
         stats.show(page!=Menu.HOME,frame);
@@ -213,7 +217,8 @@ public final class NovaScreen extends Screen {
         double percent=page==Menu.COMBAT?HudSettings.scale():scale.preview();
         if (Menu.widgetPage(page)) refreshSwitches(switches,Menu.switchIndex(control),frame);
 
-        var selected=textures.palette(style.light());
+        if (page==Menu.SETTINGS) advanceLanguage(control,switches,percent);
+        var selected=storm!=null?storm.shown():textures.palette(style.light());
         if (keyboard.visible()) {
             boolean hot=keyboard.open || motion.overShortcut(selected.shortcutBounds,(mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h);
             if (textures.keyboard(keyboard,style,hot) && textures.keyboardCurrent()) keyboard.waiting=false;
@@ -266,13 +271,16 @@ public final class NovaScreen extends Screen {
             double pageMs=openedAt==0?0:(now-openedAt)*1e-6;
             if (page==Menu.HOME) advanceHome(now,free,pageMs);
             if (page==Menu.FRIENDS) advanceFriends(now,free,pageMs);
+            if (page==Menu.SHADERS) advanceShaders(now,free,pageMs);
             if (transition==null) {
                 if (!tracker.previewing()) {
                     aim(pose,free);
                     drawPage(graphics,selected,pageMs);
+                    if (page==Menu.SETTINGS) drawLanguage(graphics,style,pageMs,0);
                     if (page==Menu.HOME) drawHome(graphics,selected,style,pageMs,0,1);
                     if (page==Menu.FRIENDS) drawFriends(graphics,style,free,0);
                     else drawFriendsDot(graphics,pageMs);
+                    if (page==Menu.SHADERS) drawShaders(graphics,style,free,0);
                     if (Navigation.range()>0) drawNavigation(graphics,pageMs);
                     if (highlighted!=null && !tracker.visible()) drawResultHighlight(graphics,now);
                     if (search.visible()) drawSearch(graphics,now);
@@ -305,8 +313,10 @@ public final class NovaScreen extends Screen {
                 hint.clear();
                 aim(pose,false);
                 drawPage(graphics,textures.palette(transition.startedLight),pageMs);
+                if (page==Menu.SETTINGS) drawLanguage(graphics,style.withLight(transition.startedLight),pageMs,0);
                 if (page==Menu.HOME) drawHome(graphics,textures.palette(transition.startedLight),style.withLight(transition.startedLight),pageMs,0,1);
                 if (page==Menu.FRIENDS) drawFriends(graphics,style.withLight(transition.startedLight),false,0);
+                if (page==Menu.SHADERS) drawShaders(graphics,style.withLight(transition.startedLight),false,0);
                 var target=textures.palette(!transition.startedLight);
                 var bounds=new ScreenRectangle((int)x,(int)y,(int)Math.ceil(x+w)-(int)x,(int)Math.ceil(y+h)-(int)y);
                 var transform=new Matrix3x2f(pose);
@@ -323,8 +333,10 @@ public final class NovaScreen extends Screen {
                             style.withLight(!transition.startedLight),opacity,Menu.THEME_X-radius);
                 },page,pageMs,direction,opening,navigation,stats);
                 icons.submit(pose,Menu.WIDTH,Menu.HEIGHT);
+                if (page==Menu.SETTINGS) drawLanguage(graphics,style.withLight(!transition.startedLight),pageMs,Math.max(1e-3,radius));
                 if (page==Menu.HOME) drawHome(graphics,target,style.withLight(!transition.startedLight),pageMs,Math.max(1e-3,radius),1);
                 if (page==Menu.FRIENDS) drawFriends(graphics,style.withLight(!transition.startedLight),false,Math.max(1e-3,radius));
+                if (page==Menu.SHADERS) drawShaders(graphics,style.withLight(!transition.startedLight),false,Math.max(1e-3,radius));
                 drawIcon(graphics,0xffffffff);
                 if (page==Menu.STUDIO) {
                     drawStudio(graphics,pageMs);
@@ -351,8 +363,72 @@ public final class NovaScreen extends Screen {
         icons.submit(pose,width,height);
     }
 
+    // ---- The language ----
+    private LanguageCard languages;
+    private LetterStorm storm;
+    /** Chosen while the letters of another language are still in the air. */
+    private int wantedLanguage=-1;
+
+    private void advanceLanguage(int control,Toggle[] switches,double percent) {
+        long now=System.nanoTime();
+        if (languages==null) languages=new LanguageCard();
+        if (storm!=null) {
+            boolean resting=openedAt!=0 && (now-openedAt)*1e-6>=PageMotion.duration(page,opening) && !navigation.moving() && !scale.moving();
+            var look=style;
+            if (storm.advance(now,resting,navigation,control,(palette,hover)->{
+                palette.update(Menu.SETTINGS,hover,look,switches,percent,false);
+                palette.updateSidebar(navigation);
+            })) dropStorm();
+        }
+        if (storm==null && wantedLanguage>=0) {
+            if (wantedLanguage!=Lang.now()) startStorm(wantedLanguage);
+            wantedLanguage=-1;
+        }
+        boolean free=!keyboard.visible() && !tracker.visible() && !picker.open && transition==null && !scale.dragging() && !draggingGlass;
+        languages.advance(now,free?(mouseX-x)*Menu.WIDTH/w:HomePage.AWAY,free?(mouseY-y)*Menu.HEIGHT/h:HomePage.AWAY,
+                storm==null?0:storm.pull(now),storm==null?0:storm.flash());
+    }
+    private void dropStorm() {
+        if (storm!=null) storm.close();
+        storm=null;
+    }
+    private void chooseLanguage(int language) {
+        if (language==HudSettings.language()) return;
+        HudSettings.language(language);
+        HudSettings.save();
+        UiSounds.play(UiSounds.Kind.TAB);
+        highlighted=null;
+        if (storm!=null) {
+            wantedLanguage=language;
+            storm.rush();
+        } else startStorm(language);
+    }
+    private void startStorm(int language) {
+        storm=new LetterStorm(language,page,textures,style.light(),LanguageCard.centerX(language),LanguageCard.centerY());
+    }
+    /** The old texts lie on the pictures of the page, but below its icons and everything that is alive. */
+    private void fadeOldTexts(GuiGraphicsExtractor g) {
+        if (storm==null) return;
+        var pose=g.pose();
+        var shell=motion.shell();
+        pose.pushMatrix();
+        pose.translate(shell.x(),shell.y()).scale(shell.zoom(),shell.zoom());
+        storm.fade(g,navigation);
+        pose.popMatrix();
+    }
+    private void drawLanguage(GuiGraphicsExtractor g,Appearance look,double ms,double circle) {
+        if (languages==null) return;
+        var pose=g.pose();
+        var shell=motion.shell();
+        pose.pushMatrix();
+        pose.translate(shell.x(),shell.y()).scale(shell.zoom(),shell.zoom());
+        languages.draw(pose,look,PageMotion.rowDrop(page,Menu.LANGUAGE_CELL,ms,opening),PageMotion.rowOpacity(page,Menu.LANGUAGE_CELL,ms,opening)*shell.opacity(),circle);
+        if (storm!=null) storm.show(pose);
+        pose.popMatrix();
+    }
+
     private void drawHint(GuiGraphicsExtractor g,long now) {
-        if (keyboard.visible() || picker.open || picker.progress>0 || draggingGlass || scale.moving() || scale.dragging()
+        if (storm!=null || keyboard.visible() || picker.open || picker.progress>0 || draggingGlass || scale.moving() || scale.dragging()
                 || tracker.visible() || search.focused || !PageMotion.list(page)) {
             hint.clear();
             return;
@@ -430,6 +506,7 @@ public final class NovaScreen extends Screen {
             NameTagHud.preview(g,t);
         }
         var scene=tracker.scene();
+        if (tracker.fog()) FogStage.point(tracker,picker.open);
         if (scene!=null) MiniWorld.preview(g,scene,t,style);
         if (tracker.panel()!=null) tracker.panel().preview(g,t,style);
         if (tracker.maceHelper()) MaceHelper.preview(g,t,style);
@@ -765,7 +842,7 @@ public final class NovaScreen extends Screen {
         int left=Menu.HIGHLIGHT_X,top=highlighted.top();
         if (highlighted.cell()>=0) {
             left=Menu.cellX(highlighted.cell());
-            width=Menu.CELL_W;
+            width=highlighted.wide()?2*Menu.CELL_W:Menu.CELL_W;
         }
         if (tracker.visible()) {
             left=12;
@@ -925,6 +1002,30 @@ public final class NovaScreen extends Screen {
         icons.submit(pose,Menu.WIDTH,Menu.HEIGHT);
         pose.popMatrix();
     }
+    private void advanceShaders(long now,boolean free,double ms) {
+        var atlas=textures.friendsAtlas();
+        if (shaderPage==null || shaderPage.atlas!=atlas) shaderPage=new ShaderPage(atlas);
+        if (PageMotion.clock(ms,opening)<=0) return;
+        var window=minecraft.getWindow();
+        var held=ShaderLab.hovering;
+        if (held!=null) shaderPage.aim((held[0]*width/window.getScreenWidth()-x)*Menu.WIDTH/w,(held[1]*height/window.getScreenHeight()-y)*Menu.HEIGHT/h);
+        shaderPage.advance(now,free?(mouseX-x)*Menu.WIDTH/w:HomePage.AWAY,free?(mouseY-y)*Menu.HEIGHT/h:HomePage.AWAY,
+                (double)w/Menu.WIDTH*window.getGuiScale(),(double)window.getWidth()/window.getHeight());
+    }
+    private void drawShaders(GuiGraphicsExtractor g,Appearance look,boolean free,double circle) {
+        if (shaderPage==null || !shaderPage.ready()) return;
+        var pose=g.pose();
+        var shell=motion.shell();
+        pose.pushMatrix();
+        pose.translate(shell.x(),shell.y()).scale(shell.zoom(),shell.zoom());
+        double unit=pose.m00()*minecraft.getWindow().getGuiScale();
+        minecraft.gameRenderer.gameRenderState().guiRenderState.addGuiElement(shaderPage.draw(pose,shaderPage.pictures(),look,circle,shell.opacity(),unit));
+        aim(pose,free);
+        if (circle>0) icons.circle(circle);
+        shaderPage.icons(icons);
+        icons.submit(pose,Menu.WIDTH,Menu.HEIGHT);
+        pose.popMatrix();
+    }
     /** The links fade out where the list goes on, and a bar shows how far it is scrolled. */
     private void drawNavigation(GuiGraphicsExtractor g,double ms) {
         int alpha=(int)Math.round(255*motion.shell().opacity()*Math.clamp(opening?ms/200:1,0.,1.)),ground=style.light()?0xfafafd:0x0e0e0e;
@@ -973,6 +1074,7 @@ public final class NovaScreen extends Screen {
             TitleMark.draw(pose,textures.title(),style,1,0);
             drawIcon(graphics,-1);
             settled.icons(icons);
+            fadeOldTexts(graphics);
             icons.submit(pose,Menu.WIDTH,Menu.HEIGHT);
             return;
         }
@@ -998,6 +1100,7 @@ public final class NovaScreen extends Screen {
             }
             pose.popMatrix();
         },page,ms,direction,opening,navigation,stats);
+        fadeOldTexts(graphics);
         icons.submit(pose,Menu.WIDTH,Menu.HEIGHT);
     }
     // Three small widgets in the window for all widgets.
@@ -1074,12 +1177,17 @@ public final class NovaScreen extends Screen {
             search.wheel(vertical);
             return true;
         }
+        if (storm!=null) return true;
         if (closing==null && !search.coversLinks() && !keyboard.visible() && !picker.open && Navigation.over((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h)) {
             navigation.wheel(vertical);
             return true;
         }
         if (page==Menu.FRIENDS && closing==null && friendsPage!=null) {
             friendsPage.wheel((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h,vertical);
+            return true;
+        }
+        if (page==Menu.SHADERS && closing==null && shaderPage!=null) {
+            shaderPage.wheel((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h,vertical);
             return true;
         }
         if (page==Menu.STUDIO && studio!=null && closing==null && !keyboard.visible()) {
@@ -1106,6 +1214,13 @@ public final class NovaScreen extends Screen {
         if (event.button()!=InputConstants.MOUSE_BUTTON_LEFT) return false;
         highlighted=null;
         double px=(event.x()-x)*Menu.WIDTH/w, py=(event.y()-y)*Menu.HEIGHT/h;
+        if (page==Menu.SETTINGS && transition==null && !picker.open && !tracker.visible() && !keyboard.visible() && LanguageCard.hit(px,py)>=0) {
+            blurSearch();
+            chooseLanguage(LanguageCard.hit(px,py));
+            return true;
+        }
+        // The letters land first.
+        if (storm!=null) return true;
         // The model can be turned while a color is being chosen.
         if (picker.open && !(page==Menu.STUDIO && picker.hit(px,py)==-1 && !tracker.contains(px,py))) {
             settingsClick(event.x(),event.y());
@@ -1149,6 +1264,10 @@ public final class NovaScreen extends Screen {
         if (page==Menu.FRIENDS && px>=Studio.X && py>=Studio.Y) {
             if (friendsPage!=null && transition==null) friendsPage.press(px,py,doubleClick);
             syncFriendsInput();
+            return true;
+        }
+        if (page==Menu.SHADERS && px>=Studio.X && py>=Studio.Y) {
+            if (shaderPage!=null && transition==null) shaderPage.press(px,py,doubleClick);
             return true;
         }
         if (page==Menu.STUDIO && studio!=null && studio.press(px,py)) {
@@ -1421,6 +1540,7 @@ public final class NovaScreen extends Screen {
             return true;
         }
         if (page==Menu.FRIENDS && friendsPage!=null) friendsPage.drag((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
+        if (page==Menu.SHADERS && shaderPage!=null) shaderPage.drag((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h,event.hasShiftDown());
         if (!scale.dragging()) return false;
         scale.drag((event.x()-x)*Menu.WIDTH/w,System.nanoTime());
         return true;
@@ -1482,6 +1602,7 @@ public final class NovaScreen extends Screen {
             friendsPage.release((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h,minecraft);
             syncFriendsInput();
         }
+        if (page==Menu.SHADERS && shaderPage!=null) shaderPage.release((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
         if (pressed<0) return false;
         int action=pressed;
         pressed=-1;
@@ -1552,6 +1673,7 @@ public final class NovaScreen extends Screen {
     }
 
     private void select(int next) {
+        dropStorm();
         next=Menu.pageFor(next);
         if (page==next) return;
         UiSounds.play(UiSounds.Kind.TAB);
@@ -1573,6 +1695,7 @@ public final class NovaScreen extends Screen {
         page = next;
         if (page!=Menu.FRIENDS) Friends.get().blur();
         friendsPage=null;
+        shaderPage=null;
         syncFriendsInput();
         // Its cards come in anew every time.
         if (page==Menu.HOME) home=null;
@@ -1618,9 +1741,25 @@ public final class NovaScreen extends Screen {
         search.focus(now);
     }
 
+    /** The game sends letters only while somebody has asked for them. A line in a settings window asks here. */
+    private void syncPanelInput() {
+        boolean writes=Panel.focused!=null;
+        if (panelInput==writes) return;
+        panelInput=writes;
+        if (writes) {
+            var place=tracker.typing();
+            minecraft.textInputManager().setTextInputArea((int)(x+place[0]*w/Menu.WIDTH),(int)(y+place[1]*h/Menu.HEIGHT),
+                    (int)Math.ceil(x+place[2]*w/Menu.WIDTH),(int)Math.ceil(y+place[3]*h/Menu.HEIGHT));
+        }
+        // The same click may have opened another line.
+        minecraft.onTextInputFocusChange(this,writes || search.focused || friendsInput!=null || picker.open && picker.field>=0);
+    }
+
+    /** Somebody looks for a setting of a shader. */
+    private boolean writesShader() { return page==Menu.SHADERS && shaderPage!=null && closing==null && !search.focused && !picker.open && !keyboard.visible() && !tracker.visible() && shaderPage.typing()!=null; }
     private void syncFriendsInput() {
         var field=friendsPage!=null && page==Menu.FRIENDS && closing==null && !search.focused && !picker.open && !keyboard.visible() && !tracker.visible()
-                ?friendsPage.typing():null;
+                ?friendsPage.typing():writesShader()?shaderPage.typing():null;
         if (java.util.Objects.equals(friendsInput,field)) return;
         boolean before=friendsInput!=null;
         friendsInput=field;
@@ -1651,7 +1790,7 @@ public final class NovaScreen extends Screen {
     }
 
     boolean blocksShortcut(int key) {
-        return page==Menu.FRIENDS && Friends.get().typing() || Panel.focused!=null || Panel.listening!=null || closing!=null || search.focused || picker.open && picker.field>=0 && MenuKey.isColorInput(key);
+        return page==Menu.FRIENDS && Friends.get().typing() || writesShader() || Panel.focused!=null || Panel.listening!=null || closing!=null || search.focused || picker.open && picker.field>=0 && MenuKey.isColorInput(key);
     }
 
     boolean captureShortcut(int key,int action) {
@@ -1674,7 +1813,7 @@ public final class NovaScreen extends Screen {
             var widget=Studio.WIDGETS[result.index()-1];
             if (!inStudio(widget)) openInStudio(widget);
         }
-        highlighted=result.page()==Menu.STUDIO || result.page()==Menu.FRIENDS?null:result;
+        highlighted=result.page()==Menu.STUDIO || result.page()==Menu.FRIENDS || result.page()==Menu.SHADERS?null:result;
         highlightStart=0;
     }
 
@@ -1696,6 +1835,10 @@ public final class NovaScreen extends Screen {
             if (event.isAllowedChatCharacter()) Friends.get().insert(event.codepointAsString());
             return true;
         }
+        if (writesShader()) {
+            if (event.isAllowedChatCharacter()) shaderPage.type(event.codepointAsString());
+            return true;
+        }
         if (!picker.open || picker.field<0) return super.charTyped(event);
         picker.type(event.codepointAsString(),false);
         applyPickedColor();
@@ -1707,10 +1850,11 @@ public final class NovaScreen extends Screen {
     /** Whether the letters go into the menu and not to the player. */
     /** A line or a dialog takes the keys. */
     boolean writes() { return typing(); }
-    private boolean typing() { return page==Menu.FRIENDS && Friends.get().typing() || Panel.focused!=null || Panel.listening!=null || search.focused || keyboard.visible() || picker.open && picker.field>=0; }
+    private boolean typing() { return page==Menu.FRIENDS && Friends.get().typing() || writesShader() || Panel.focused!=null || Panel.listening!=null || search.focused || keyboard.visible() || picker.open && picker.field>=0; }
 
     @Override public boolean keyPressed(KeyEvent key) {
         if (closing!=null) return true;
+        if (storm!=null && key.key()!=InputConstants.KEY_ESCAPE) return true;
         if (!typing() && walk.takes(minecraft,key,leading())) return true;
         if (Panel.focused!=null) {
             Panel.key(key);
@@ -1789,6 +1933,11 @@ public final class NovaScreen extends Screen {
             syncFriendsInput();
             return true;
         }
+        if (writesShader()) {
+            shaderPage.key(key,minecraft);
+            syncFriendsInput();
+            return true;
+        }
         if (!picker.open && !draggingGlass && !scale.dragging() && key.key()==InputConstants.KEY_SLASH) {
             focusSearch(System.nanoTime());
             openingSlash=true;
@@ -1817,6 +1966,7 @@ public final class NovaScreen extends Screen {
         }
         if ((draggingGlass || scale.dragging()) && (key.key()==InputConstants.KEY_UP || key.key()==InputConstants.KEY_DOWN)) return true;
         if (page==Menu.FRIENDS && key.key()==InputConstants.KEY_ESCAPE && friendsPage!=null && transition==null && friendsPage.close(minecraft)) return true;
+        if (page==Menu.SHADERS && key.key()==InputConstants.KEY_ESCAPE && shaderPage!=null && transition==null && shaderPage.close()) return true;
         switch (key.key()) {
             case InputConstants.KEY_UP -> select(Menu.adjacentPage(page,-1));
             case InputConstants.KEY_DOWN -> select(Menu.adjacentPage(page,1));
@@ -1849,6 +1999,8 @@ public final class NovaScreen extends Screen {
     @Override public boolean isPauseScreen() { return parent!=null && parent.isPauseScreen(); }
 
     private void releaseTexture() {
+        dropStorm();
+        wantedLanguage=-1;
         hint.clear();
         settled=null;
         transition = null;
@@ -1874,6 +2026,8 @@ public final class NovaScreen extends Screen {
         saveSession();
         blurSearch();
         if (picker.field>=0) focusPicker(-1);
+        Panel.blur();
+        syncPanelInput();
         for (Toggle widget:combatToggles) widget.settle();
         for(var toggle:playerToggles) toggle.settle();
         for(var toggle:helperToggles) toggle.settle();
@@ -1882,6 +2036,8 @@ public final class NovaScreen extends Screen {
         for (Toggle widget:hudToggles) widget.settle();
         for (Toggle toggle : toggles) toggle.settle();
         releaseTexture();
+        if (languages!=null) languages.close();
+        languages=null;
         releasePreviews();
         super.removed();
     }

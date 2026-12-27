@@ -18,6 +18,7 @@ final class MenuSearch {
         /** Shown as a card of its own and opened by growing into the Studio. */
         boolean studio() { return page==Menu.STUDIO; }
         MenuIcon icon() { return index==0?MenuIcon.STUDIO:Studio.ICONS[index-1]; }
+        boolean wide() { return page==Menu.SETTINGS && cell()==Menu.LANGUAGE_CELL; }
         int cell() { return page==Menu.SETTINGS?(index==2?-1:index>2?index-1:index):index; }
         int height() { return cell()<0?190:Menu.CELL_H; }
         int top() { return cell()<0?Menu.SHORTCUT_Y:Menu.cellY(cell()); }
@@ -79,6 +80,7 @@ final class MenuSearch {
         index.add(new Hit(Menu.SETTINGS,5,"UI sounds","sound audio click pop kenney glass pack volume звуки звук клик пак громкость"));
         index.add(new Hit(Menu.SETTINGS,6,"Title color","logo name version violet purple accent nova visuals лого логотип назва версія колір акцент фіолетовий название цвет фиолетовый settings"));
         index.add(new Hit(Menu.SETTINGS,7,"Widgets","outline border opacity edge обводка прозорість рамка контур прозрачность merge join glue snap align magnet shift guides hud widgets злиття злити з'єднати прикріпити віджети магніт напрямні слияние прикрепить виджеты settings"));
+        index.add(new Hit(Menu.SETTINGS,8,"Language","translation locale english ukrainian russian spanish portuguese polish мова переклад українська російська іспанська португальська польська англійська язык перевод русский украинский английский испанский португальский польский idioma lengua traducción español inglés tradução português język tłumaczenie polski settings"));
         index.add(new Hit(Menu.HUD,0,Menu.hudName(0),"hud player items slots hotbar backpack inventory інвентар хотбар предмети рюкзак инвентарь"));
         index.add(new Hit(Menu.COMBAT,0,Menu.combatName(0),"combat pvp бій бой target hud targethud on target distance ping combo events totem health hp дистанция комбо пинг привязка player ворог противник гравець здоров'я ціль хп цель враг трекер"));
         index.add(new Hit(Menu.COMBAT,1,Menu.combatName(1),"combat pvp visuals stars lines hit kill fight astral nebula zodiac сузір'я сузір’я зірки зорі удар бій перемога созвездия звезды"));
@@ -98,6 +100,7 @@ final class MenuSearch {
         index.add(new Hit(Menu.COMBAT,Menu.rowCount(Menu.COMBAT),"Widget size","combat enemy tracker scale resize розмір масштаб размер віджет виджет"));
         index.add(new Hit(Menu.COMBAT,Menu.rowCount(Menu.COMBAT)+1,"Widget position","combat enemy tracker edit layout move position перемістити позиція віджет виджет"));
         index.add(new Hit(Menu.FRIENDS,0,"Friends","chat messages requests social status google microsoft add friend invite server notifications nickname online account друзі друзья повідомлення сообщения чат"));
+        index.add(new Hit(Menu.SHADERS,0,"Shader Editor","shader shaders shader pack shaderpack optifine iris sodium complementary bsl photon light shadows water шейдер шейдери шейдеры редактор ефект эффект фільтр фильтр графіка графика кольори цвета"));
         for (int page:new int[]{Menu.HUD,Menu.FIRST_PERSON,Menu.COMBAT,Menu.VISUALS,Menu.HELPER,Menu.AUCTION}) {
             var panels=Panels.on(page);
             String words=switch(page) {
@@ -256,9 +259,20 @@ final class MenuSearch {
         }
         showing=true;
     }
+    /** The names in the language of the player. The English ones are found as well. */
+    private static String[] local=names;
+    private static int localWords;
     private void matchNames(ArrayList<Hit> matches,String key,String alternate) {
+        if (localWords!=Lang.revision()) {
+            localWords=Lang.revision();
+            local=Lang.now()==Lang.ENGLISH?names:index.stream().map(hit->normalize(Lang.of(hit.name))).toArray(String[]::new);
+        }
+        matchNames(local,matches,key,alternate);
+        if (local!=names) matchNames(names,matches,key,alternate);
+    }
+    private static void matchNames(String[] names,ArrayList<Hit> matches,String key,String alternate) {
         for (int i=0;i<names.length;i++)
-            if (names[i].startsWith(key) || alternate!=null && names[i].startsWith(alternate)) matches.add(index.get(i));
+            if ((names[i].startsWith(key) || alternate!=null && names[i].startsWith(alternate)) && !matches.contains(index.get(i))) matches.add(index.get(i));
         for (int i=0;i<names.length;i++)
             if ((names[i].contains(key) || alternate!=null && names[i].contains(alternate)) && !matches.contains(index.get(i)))
                 matches.add(index.get(i));

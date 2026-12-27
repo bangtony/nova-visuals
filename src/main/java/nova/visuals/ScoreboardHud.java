@@ -40,7 +40,7 @@ final class ScoreboardHud extends Panel {
         int now=59-Math.floorMod(System.nanoTime()/1_000_000_000L,50);
         if (second!=now) {
             second=now;
-            timer=Component.literal("Queue ").append(Component.literal("0:"+now).withColor(0x55ff55));
+            timer=Component.literal(Lang.of("Queue")+" ").append(Component.literal("0:"+now).withColor(0x55ff55));
         }
         int line=font.lineHeight,w=94,h=5*line+1;
         float s=(STAGE_H-12f)/(h+2*padding.max);

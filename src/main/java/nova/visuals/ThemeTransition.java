@@ -35,6 +35,17 @@ final class ThemeTransition {
         return bezier((low+high)*0.5,0.03,0.91);
     }
 
+    /** When the circle has come that far, in seconds. */
+    static double time(double fraction) {
+        double low=0,high=1;
+        for (int i=0;i<24;i++) {
+            double u=(low+high)*.5;
+            if (bezier(u,.03,.91)<fraction) low=u;
+            else high=u;
+        }
+        return bezier((low+high)*.5,.25,.11)*DURATION_NS*1e-9;
+    }
+
     private static double bezier(double u,double a,double b) {
         double v=1-u;
         return 3*v*v*u*a+3*v*u*u*b+u*u*u;

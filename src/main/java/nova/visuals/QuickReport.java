@@ -102,7 +102,7 @@ final class QuickReport extends Panel {
         var style=HudSettings.style();
         int w=g.guiWidth(),h=g.guiHeight(),accent=HudTag.accent(style);
         float s=EnemyHud.unit(w,h)*1.15f*(1+.04f*HudText.smooth(hover)),y=Math.min(h/4f+124,h-HudTag.H*s-6);
-        String words=sent?"Report sent":"Report "+killer;
+        String words=sent?Lang.of("Report sent"):Lang.with("Report {0}",killer);
         float wide=HudText.ready()?(HudText.width(words,17.5f)+56)*s:0;
         left=w*.5f-wide*.5f;
         right=w*.5f+wide*.5f;
@@ -119,6 +119,6 @@ final class QuickReport extends Panel {
         return true;
     }
     @Override void preview(GuiGraphicsExtractor g,double opacity,Appearance style) {
-        HelperStage.draw(g,opacity,style,HelperStage.Trigger.key("Report Steve"),text.value.replace("{killer}","Steve"),false);
+        HelperStage.draw(g,opacity,style,HelperStage.Trigger.key(Lang.with("Report {0}","Steve")),text.value.replace("{killer}","Steve"),false);
     }
 }

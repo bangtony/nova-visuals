@@ -571,7 +571,7 @@ final class HudGuides {
             g.setStroke(new BasicStroke(1.7f));
             g.draw(ring);
             for (int i=0;i<NAMES.length;i++)
-                room[i]=HudPaint.text(g,HudPaint.font(i==NAMES.length-1?Menu.MEDIUM:Menu.SEMIBOLD,14,NAMES[i]),NAMES[i],0xffffff,TEXT_X,TEXT_Y+(i+.5)*TEXT_H);
+                room[i]=HudPaint.text(g,HudPaint.font(i==NAMES.length-1?Menu.MEDIUM:Menu.SEMIBOLD,14,Lang.of(NAMES[i])),Lang.of(NAMES[i]),0xffffff,TEXT_X,TEXT_Y+(i+.5)*TEXT_H);
             return 1;
         }
     }

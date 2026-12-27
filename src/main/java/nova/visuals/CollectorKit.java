@@ -35,6 +35,8 @@ final class CollectorKit {
         item.set(DataComponents.POTION_CONTENTS,source.get(DataComponents.POTION_CONTENTS));
         item.set(DataComponents.ENCHANTMENTS,source.get(DataComponents.ENCHANTMENTS));
         item.set(DataComponents.STORED_ENCHANTMENTS,source.get(DataComponents.STORED_ENCHANTMENTS));
+        // How far a rocket flies.
+        item.set(DataComponents.FIREWORKS,source.get(DataComponents.FIREWORKS));
         return item;
     }
 
@@ -101,7 +103,25 @@ final class CollectorKit {
         if (potions && !Objects.equals(wanted.get(DataComponents.POTION_CONTENTS),item.get(DataComponents.POTION_CONTENTS))) return false;
         return legacy || !variants || Objects.equals(wanted.get(DataComponents.CUSTOM_NAME),item.get(DataComponents.CUSTOM_NAME))
                 && Objects.equals(wanted.get(DataComponents.ENCHANTMENTS),item.get(DataComponents.ENCHANTMENTS))
-                && Objects.equals(wanted.get(DataComponents.STORED_ENCHANTMENTS),item.get(DataComponents.STORED_ENCHANTMENTS));
+                && Objects.equals(wanted.get(DataComponents.STORED_ENCHANTMENTS),item.get(DataComponents.STORED_ENCHANTMENTS))
+                && Objects.equals(wanted.get(DataComponents.FIREWORKS),item.get(DataComponents.FIREWORKS));
+    }
+    /** Something in the opened thing is still needed. */
+    boolean offered() {
+        for (int k=0;k<storage.size();k++) {
+            var stack=storage.get(k).getItem();
+            if (!stack.isEmpty()) for (int i=0;i<SIZE;i++) if (missing[i]>0 && accepts(wants[i],stack)) return true;
+        }
+        return false;
+    }
+    /** How much of the kit is there, from 0 to 1. */
+    float full() {
+        int all=0,rest=0;
+        for (int i=0;i<SIZE;i++) {
+            all+=wants[i].getCount();
+            rest+=missing[i];
+        }
+        return all==0?0:1-rest/(float)all;
     }
 
     /** Count a stack only once even if two rows of the kit need the same item. */

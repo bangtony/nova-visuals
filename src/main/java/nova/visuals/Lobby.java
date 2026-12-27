@@ -244,15 +244,19 @@ final class Lobby {
     private static GameProfile known;
     private static Supplier<PlayerSkin> own;
     static PlayerSkin mine(Minecraft game) {
-        return game.player!=null?game.player.getSkin():real(game);
+        var skin=game.player==null?null:game.player.getSkin();
+        // Many servers do not tell the game which skin the player has.
+        return Skins.own(skin) || skin!=null && Panels.NAME_PROTECT.hidesSkin()?skin:real(game);
     }
-    private static PlayerSkin real(Minecraft game) {
+    static PlayerSkin real(Minecraft game) {
         var profile=game.getGameProfile();
         if (own==null || !profile.equals(known)) {
             known=profile;
             own=game.getSkinManager().createLookup(profile,false);
         }
-        return own.get();
+        var skin=own.get();
+        // Without a license, or when the game has not reached the service at its start, the profile is empty.
+        return Skins.own(skin) || profile.properties().containsKey("textures")?skin:Skins.of(profile.name(),profile.id(),skin);
     }
     private static String hash(PlayerSkin skin) {
         if (!(skin.body() instanceof ClientAsset.DownloadedTexture t)) return "";
@@ -264,7 +268,8 @@ final class Lobby {
         var id=UUIDUtil.createOfflinePlayerUUID(player==null?"":player);
         if (hash==null || !HASH.matcher(hash).matches()) {
             var plain=DefaultPlayerSkin.get(id);
-            return ()->plain;
+            // The launcher or the account of this name may know more.
+            return ()->Skins.of(player,null,plain);
         }
         String json="{\"textures\":{\"SKIN\":{\"url\":\"http://textures.minecraft.net/texture/"+hash+"\""+(slim?",\"metadata\":{\"model\":\"slim\"}":"")+"}}}";
         var textures=new Property("textures",Base64.getEncoder().encodeToString(json.getBytes(UTF_8)));
@@ -478,7 +483,7 @@ final class Lobby {
         if (place==null) return "";
         return switch(place.kind()) {
             case "server" -> !place.address().isEmpty() && place.address().equals(Friends.here(game))?"You are already here":null;
-            case "world" -> !SharedConstants.getCurrentVersion().name().equals(place.version())?"Needs Minecraft "+place.version():friend.status().equals("Busy")?"Busy right now":null;
+            case "world" -> !SharedConstants.getCurrentVersion().name().equals(place.version())?Lang.with("Needs Minecraft {0}",place.version()):friend.status().equals("Busy")?"Busy right now":null;
             case "private" -> Worlds.here(game,place.player())?"In your world":"A private game";
             case "menu" -> "Not in a world yet";
             default -> "Offline now";
@@ -553,7 +558,7 @@ final class Lobby {
             try {
                 var tunnel=done.join();
                 turn(State.IDLE,"");
-                String address="127.0.0.1:"+tunnel.port(),name="World of "+aim;
+                String address="127.0.0.1:"+tunnel.port(),name=Lang.with("World of {0}",aim);
                 // This may be in the middle of a frame of the menu, which has to end before its screen goes.
                 game.schedule(()->{
                     Worlds.leave(tunnel);
@@ -645,7 +650,7 @@ final class Lobby {
                 if (wanted) next.put(friend,"waiting");
                 else next.remove(friend);
                 called=next;
-                owner.said(wanted?"Invited "+friend:"Invitation taken back",false);
+                owner.said(wanted?Lang.with("Invited {0}",friend):"Invitation taken back",false);
             } else owner.said((e.getCause()==null?e:e.getCause()) instanceof Failure f?f.getMessage():"No connection. Try again",true);
         },Minecraft.getInstance());
     }

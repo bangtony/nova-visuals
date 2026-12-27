@@ -5,6 +5,7 @@ import java.lang.invoke.MethodHandles;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -42,7 +43,11 @@ final class Weaver {
             live();
             var places=new HashMap<Class<?>,List<Place>>();
             var found=new HashMap<String,MethodHandle>();
-            for(var method:source.getDeclaredMethods()) {
+            var methods=new ArrayList<>(List.of(source.getDeclaredMethods()));
+            // A game that has got this version without a restart has no Iris and no Sodium yet.
+            if(WorldShader.present()) Collections.addAll(methods,IrisPatches.class.getDeclaredMethods());
+            if(Guests.sodium()) Collections.addAll(methods,SodiumPatches.class.getDeclaredMethods());
+            for(var method:methods) {
                 var patch=method.getAnnotation(Patch.class);
                 if(patch==null) continue;
                 try {
@@ -96,6 +101,7 @@ final class Weaver {
             int count=0;
             try {
                 for(var method:type.methods) if(matches(place.patch.method(),method.name,method.desc)) count+=weave(type,method,place);
+                if(count==0 && place.patch.maybe()) continue;
                 if(count==0) throw new IllegalStateException("no such place in "+place.patch.in()+"."+place.patch.method());
                 changed=true;
             } catch(RuntimeException e) { report(place.method.getName(),e); }

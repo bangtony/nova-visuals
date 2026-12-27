@@ -14,7 +14,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
-import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerModelType;
 import net.minecraft.world.entity.player.PlayerSkin;
@@ -214,7 +213,7 @@ public final class StudioRenderer {
 
     private void render(Studio s) {
         var mc=Minecraft.getInstance();
-        PlayerSkin skin=mc.player==null?DefaultPlayerSkin.get(mc.getGameProfile()):mc.player.getSkin();
+        PlayerSkin skin=Lobby.mine(mc);
         camera.rotationX((float)s.pitch());
         float turn=(float)s.turn(),hop=(float)s.hop();
         look(s,turn,hop);

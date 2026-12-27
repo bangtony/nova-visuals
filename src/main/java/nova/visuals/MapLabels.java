@@ -17,8 +17,11 @@ import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.renderer.state.gui.GuiElementRenderState;
+import net.minecraft.client.player.AbstractClientPlayer;
+import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.player.PlayerModelPart;
 import org.joml.Matrix3x2f;
 
 /** The compass moves around the rim while its text stays upright. */
@@ -48,6 +51,7 @@ final class MapLabels {
             if(dots.full()) break;
         }
         if(dots!=null) gui.addGuiElement(dots);
+        heads(g,terrain,delta,tint);
         g.nextStratum();
         var pos=mc.player.blockPosition();
         if(!pos.equals(last)) {
@@ -80,6 +84,32 @@ final class MapLabels {
             gui.addGuiElement(dark);
         } else font.draw(text,coordinates,CENTER,Minimap.W+19,unit);
         gui.addGuiElement(text);
+    }
+
+    private static final int HEAD=16,MOST_HEADS=48;
+    /** The other players, each with the head of the own skin. Upright, like the text. */
+    private static void heads(GuiGraphicsExtractor g,MapTerrain terrain,float delta,int tint) {
+        var mc=Minecraft.getInstance();
+        int left=MOST_HEADS;
+        for(var player:mc.level.players()) {
+            if(player==mc.player || !player.isAlive() || player.isSpectator() || player.isInvisibleTo(mc.player)) continue;
+            var p=player.getPosition(delta);
+            float mx=terrain.screenX(p),my=terrain.screenY(p);
+            if(Math.max(Math.abs(mx),Math.abs(my))>117 || !terrain.nearSurface(p)) continue;
+            if(left==MOST_HEADS) g.nextStratum();
+            var skin=player instanceof AbstractClientPlayer client?client.getSkin():DefaultPlayerSkin.get(player.getUUID());
+            var pose=g.pose();
+            pose.pushMatrix();
+            pose.translate(CENTER+mx,CENTER+my);
+            // A thin frame keeps a dark head apart from dark ground.
+            TrackerGlass.tile(pose,-HEAD/2-1,-HEAD/2-1,HEAD+2,HEAD+2,false,(tint>>>24)*3/4<<24|0x101014);
+            // The picture of the face has a margin of its own.
+            float s=HEAD/55f;
+            pose.scale(s,s);
+            g.blit(TrackerPipelines.face,skin.body().texturePath(),-40,-40,player.isModelPartShown(PlayerModelPart.HAT)?40:8,8,80,80,8,8,64,64,tint);
+            pose.popMatrix();
+            if(--left==0) break;
+        }
     }
 
     // A separate GUI node for each overlapping glyph forces extra strata.

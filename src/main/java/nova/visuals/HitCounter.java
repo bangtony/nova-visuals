@@ -57,7 +57,7 @@ final class HitCounter extends Panel {
             combo=now-hit<rest.value*1_000_000_000L?combo+1:1;
             hit=now;
             row="\u00d7"+combo;
-            reach=String.format(Locale.ROOT,"%.2f m",far);
+            reach=Lang.unit(String.format(Locale.ROOT,"%.2f m",far));
         }
     }
 
@@ -95,7 +95,7 @@ final class HitCounter extends Panel {
         boolean visible=t<(ROW-1)*BEAT+Math.min(rest.value,1.5) && (show.on(COMBO) || show.on(REACH));
         if (!sample.follow(visible)) return;
         float s=1.2f*size.value/100f;
-        draw(g,sample,"\u00d7"+(count+1),String.format(Locale.ROOT,"%.2f m",SAMPLES[count]),x,Math.min(y+18,Menu.STAGE_Y+STAGE_H-8-HudTag.H*s),s,opacity,struck());
+        draw(g,sample,"\u00d7"+(count+1),Lang.unit(String.format(Locale.ROOT,"%.2f m",SAMPLES[count])),x,Math.min(y+18,Menu.STAGE_Y+STAGE_H-8-HudTag.H*s),s,opacity,struck());
     }
     @Override void previewClosed() { sample.rest(); }
 }

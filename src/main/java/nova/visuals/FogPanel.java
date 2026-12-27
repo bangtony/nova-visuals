@@ -41,19 +41,27 @@ final class FogPanel {
     }
     static final Param[] PARAMS=Param.values();
     static final String[] TABS={"Atmosphere","Light & wind"};
-    static final int H=834,MODE_Y=151,COLOR_Y=252,TAB_Y=369;
+    static final int NIGHT=3;
+    static final MenuIcon[] MODE_ICONS={MenuIcon.SUNSET,MenuIcon.CLOCK,MenuIcon.BRUSH},TAB_ICONS={MenuIcon.FOG,MenuIcon.SUN};
+    /** The stage with the valley comes first. */
+    static final int H=1054,MODE_Y=370,COLOR_Y=472,TAB_Y=588;
+    /** In the custom mode it is always day. */
+    static boolean colorOn(int i) { return i!=NIGHT || mode!=2; }
     static final int MODE=3000,COLOR=3010,TAB=3020,TRACK=3030,LESS=3040,MORE=3050;
-    static int rowY(int i) { return 452+64*i; }
+    static int rowY(int i) { return 672+64*i; }
     static int colorX(int i) { return 119+174*i; }
-    static int tabX(int i) { return 206+348*i; }
     static boolean track(int id) { return id>=TRACK && id<TRACK+6; }
     static int hit(double x,double y) {
-        if (Math.abs(y-MODE_Y)<=31)
-            for (int i=0;i<3;i++) if (Math.abs(x-TrailPanel.modeX(i))<112) return MODE+i;
+        if (Math.abs(y-MODE_Y)<=34) {
+            int i=Menu.segmentAt(x,32,696,MODES.length);
+            return i<0?-1:MODE+i;
+        }
         if (Math.abs(y-COLOR_Y)<48)
-            for(int i=0;i<4;i++) if(Math.abs(x-colorX(i))<82) return COLOR+i;
-        if (Math.abs(y-TAB_Y)<=32)
-            for(int i=0;i<2;i++) if(Math.abs(x-tabX(i))<170) return TAB+i;
+            for(int i=0;i<4;i++) if(Math.abs(x-colorX(i))<82) return colorOn(i)?COLOR+i:-1;
+        if (Math.abs(y-TAB_Y)<=34) {
+            int i=Menu.segmentAt(x,32,696,TABS.length);
+            return i<0?-1:TAB+i;
+        }
         for(int i=0;i<6;i++) {
             if(Math.abs(y-rowY(i))>27) continue;
             if(Math.abs(x-AuroraPanel.MINUS)<=20) return LESS+i;

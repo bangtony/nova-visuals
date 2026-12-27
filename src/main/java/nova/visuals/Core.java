@@ -1,6 +1,7 @@
 package nova.visuals;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
+import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
@@ -24,6 +25,7 @@ import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.SubmitNodeStorage;
 import net.minecraft.client.renderer.entity.state.EntityRenderState;
 import net.minecraft.client.renderer.entity.state.LivingEntityRenderState;
 import net.minecraft.client.renderer.feature.FeatureRenderDispatcher;
@@ -31,6 +33,7 @@ import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.gui.GuiItemRenderState;
 import net.minecraft.client.renderer.state.gui.GuiRenderState;
 import net.minecraft.client.renderer.state.level.BlockOutlineRenderState;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.client.renderer.state.level.PlayerRenderState;
 import net.minecraft.client.renderer.state.level.SkyRenderState;
@@ -108,7 +111,7 @@ public final class Core implements Hooks {
                 AmbientParticles.PIPELINE,AtmosphericFog.PIPELINE,PlayerTrails.PIPELINE,PlayerTrails.MODELS,
                 PlayerAuras.PIPELINE,PlayerAuras.LIGHTS,PlayerAuras.BATS,PlayerAuras.BATS_DEPTH,PlayerAuras.BATS_GLOW,
                 ConstellationRenderer.PIPELINE,ConstellationRenderer.LIGHT_PIPELINE,
-                TargetCover.MASK,TargetCover.COLOR,TargetRenderer.PIPELINE,TargetRenderer.LIGHTS,MotionBlur.CAPTURE,MotionBlur.PIPELINE,ZoneOverlay.PIPELINE,ChorusZone.PIPELINE,MiniWorld.PIPELINE,MiniWorld.PLAYER,HandStage.PIPELINE,HandHighlight.BLUR,HandHighlight.PIPELINE,Prediction.SHOWN,Prediction.HIDDEN,CustomHitbox.PIPELINE,
+                TargetCover.MASK,TargetCover.COLOR,TargetRenderer.PIPELINE,TargetRenderer.LIGHTS,MotionBlur.CAPTURE,MotionBlur.PIPELINE,ZoneOverlay.PIPELINE,ChorusZone.PIPELINE,MiniWorld.PIPELINE,MiniWorld.PLAYER,LanguageCard.PIPELINE,LetterStorm.PIPELINE,ShaderPage.Pipeline.PAGE,ShaderLab.SHRINK,ShaderLab.LAY,HandStage.PIPELINE,HandHighlight.BLUR,HandHighlight.PIPELINE,Prediction.SHOWN,Prediction.HIDDEN,CustomHitbox.PIPELINE,
                 ShatterRenderer.CRACKS,ShatterRenderer.PIECES,ShatterRenderer.LIGHTS,
                 WingRenderer.PIPELINE,WingRenderer.PREVIEW,WingRenderer.DEMON,WingRenderer.DEMON_PREVIEW,WingHalo.BLUR,WingHalo.STAGE,WingHalo.WORLD,
                 CapeRenderer.PIPELINE,CapeRenderer.PREVIEW,
@@ -138,7 +141,48 @@ public final class Core implements Hooks {
         TargetEsp.projection(projection);
         ZoneOverlay.projection(projection);
     }
+    // ---- A world that a pack of shaders draws ----
+    /** At the end such a pack puts its own picture over everything. Ours comes after that then, on the depth of the same world. */
+    private boolean after,ended;
+    private LevelRenderState seen;
+    private SubmitNodeStorage lines;
+    private boolean lined;
+    /** The picture of the pack is there, see IrisPatches. */
+    void painted() {
+        if (!after) return;
+        after=false;
+        var target=Minecraft.getInstance().gameRenderer.mainRenderTarget();
+        try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova world over a pack",target.getColorTextureView(),Optional.empty(),
+                target.getDepthTextureView(),OptionalDouble.empty())) {
+            RenderSystem.bindDefaultUniforms(pass);
+            behindTerrain(pass);
+            solid(seen,pass);
+            translucent(seen,pass);
+        }
+        surfaces(seen,target);
+        effects(seen,target);
+        if (Minecraft.getInstance().gameRenderer.useImprovedTransparency()) TargetRenderer.draw(target);
+        if (ended) frameEnd();
+    }
+    /** The game is through with the world, but its depth is still there. Before that it does not lend its buffers for the lines. */
+    void lines(CameraRenderState camera) {
+        if (!lined) return;
+        lined=false;
+        var game=Minecraft.getInstance().gameRenderer;
+        var target=game.mainRenderTarget();
+        var view=RenderSystem.getModelViewStack().pushMatrix();
+        view.mul(camera.viewRotationMatrix);
+        try (var frame=game.featureRenderDispatcher().prepareFrame(lines);
+             var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova outline over a pack",target.getColorTextureView(),Optional.empty(),
+                target.getDepthTextureView(),OptionalDouble.empty())) {
+            RenderSystem.bindDefaultUniforms(pass);
+            FeatureRenderDispatcher.renderAllFeatures(pass,frame);
+        } finally { view.popMatrix(); }
+    }
     @Override public void frame(LevelRenderState state) {
+        after=WorldShader.paints();
+        ended=false;
+        seen=state;
         var world=world();
         EffectQuads.prepareWorld();
         world.trails.prepare(state);
@@ -154,11 +198,13 @@ public final class Core implements Hooks {
         TargetEsp.prepare(state);
     }
     @Override public boolean sky(RenderTarget target,GpuBufferSlice fog,SkyRenderState state) {
-        return NebulaSky.render(target,fog,state);
+        // The pack needs its own sky, for the light as well.
+        return NebulaSky.render(target,fog,state) && !after;
     }
     @Override public void skyClosed() { NebulaSky.release(); }
-    @Override public void behindTerrain(RenderPass pass) { NebulaSky.drawBehind(pass); }
+    @Override public void behindTerrain(RenderPass pass) { if (!after) NebulaSky.drawBehind(pass); }
     @Override public void solid(LevelRenderState state,RenderPass pass) {
+        if (after) return;
         var world=world();
         WingRenderer.draw(pass);
         CapeRenderer.draw(pass);
@@ -168,6 +214,7 @@ public final class Core implements Hooks {
         world.trails.draw(pass,true);
     }
     @Override public void translucent(LevelRenderState state,RenderPass pass) {
+        if (after) return;
         world().trails.draw(pass,false);
         world().auras.draw(state,pass);
         FriendLooks.translucent(state,pass);
@@ -175,8 +222,9 @@ public final class Core implements Hooks {
         ShatterRenderer.defer();
         PearlRenderer.defer();
     }
-    @Override public boolean delaysClouds(LevelRenderState state,RenderTarget target) { return world().fog.active(state,target); }
+    @Override public boolean delaysClouds(LevelRenderState state,RenderTarget target) { return !after && world().fog.active(state,target); }
     @Override public void surfaces(LevelRenderState state,RenderTarget target) {
+        if (after) return;
         HudSpace.capture(state);
         TargetCover.depth(target,state.cameraRenderState.projectionMatrix);
         ConstellationRenderer.lightBlocks(state,target);
@@ -189,6 +237,7 @@ public final class Core implements Hooks {
         if (fog.active(state,target)) fog.draw(state,target);
     }
     @Override public void effects(LevelRenderState state,RenderTarget target) {
+        if (after) return;
         ShatterRenderer.drawDeferred(state,target);
         ConstellationRenderer.drawDeferred(state,target);
         PearlRenderer.drawDeferred(state,target);
@@ -198,6 +247,7 @@ public final class Core implements Hooks {
         if (!Minecraft.getInstance().gameRenderer.useImprovedTransparency()) TargetRenderer.draw(target);
     }
     @Override public void afterOit(LevelRenderState state,RenderTarget target) {
+        if (after) return;
         world().trails.drawAfterOit(target);
         world().auras.drawAfterOit(state,target);
         FriendLooks.afterOit(state,target);
@@ -207,6 +257,8 @@ public final class Core implements Hooks {
         TargetRenderer.draw(target);
     }
     @Override public void frameEnd() {
+        ended=true;
+        if (after) return;
         world().trails.finish();
         FriendLooks.frameEnd();
         ConstellationRenderer.finishFrame();
@@ -214,6 +266,7 @@ public final class Core implements Hooks {
         PearlRenderer.finishFrame();
     }
     @Override public void worldClosed() {
+        after=lined=false;
         WingRenderer.close();
         FriendLooks.close();
         if (world==null) return;
@@ -227,6 +280,7 @@ public final class Core implements Hooks {
         TargetEsp.close();
         CapeRenderer.close();
         MotionBlur.close();
+        ShaderLab.worldClosed();
         SpawnerZone.close();
         BeaconRange.close();
         Panels.closed();
@@ -237,19 +291,29 @@ public final class Core implements Hooks {
 
     @Override public void terrain(int sectionX,int sectionZ) { TerrainChanges.changed(sectionX,sectionZ); }
     @Override public void outlineFade(PoseStack poses,SubmitNodeCollector collector,LevelRenderState state) {
-        outline.fadeOut(poses,collector,state);
+        outline.fadeOut(poses,lines(collector),state);
     }
     @Override public boolean outline(LevelRenderState level,PoseStack poses,SubmitNodeCollector collector,RenderType type,
                                      BlockOutlineRenderState target,float width,boolean translucent) {
-        return outline.draw(level,poses,collector,type,target,width,translucent);
+        return outline.draw(level,poses,lines(collector),type,target,width,translucent);
+    }
+    /** Under a pack the outline comes later as well. */
+    private SubmitNodeCollector lines(SubmitNodeCollector own) {
+        if (!after) return own;
+        if (lines==null) lines=new SubmitNodeStorage();
+        lined=true;
+        return lines;
     }
     @Override public void added(Entity entity) { PearlRenderer.added(entity); EnemyEvents.added(entity); }
     @Override public void extracted(Entity entity,EntityRenderState state) {
+        if (after && WorldShader.shadows()) return;
         ShatterRenderer.extracted(entity,state);
         FriendLooks.extracted(entity,state);
     }
     @Override public boolean hides(Entity entity) { return ShatterRenderer.hides(entity); }
     @Override public void model(LivingEntityRenderState state,EntityModel<?> model,PoseStack poses) {
+        // A pack draws everything a second time for the shadows, seen from the sun.
+        if (after && WorldShader.shadows()) return;
         ShatterRenderer.capture(state,model,poses.last().pose());
         WingRenderer.capture(state,model,poses);
         CapeRenderer.capture(state,model,poses);
@@ -358,10 +422,13 @@ public final class Core implements Hooks {
         HomeStage.renderPending();
         LobbyStage.renderPending();
         MiniWorld.renderPending();
+        FileDoor.frame();
+        ShaderLab.frame();
         Hands.renderPending();
     }
     @Override public void guiEnd() {
         gear.endFrame();
+        LetterStorm.draw();
         GlassAbove.draw();
     }
     @Override public void guiReload() {
@@ -390,6 +457,8 @@ public final class Core implements Hooks {
         UiSounds.release();
         IconLayer.release();
         CapeArt.close();
+        FileDoor.close();
+        ShaderLab.close();
     }
     @Override public boolean guiItem(GuiRenderState gui,FeatureRenderDispatcher features,GuiItemRenderState item) {
         return gear.draw(gui,features,item);

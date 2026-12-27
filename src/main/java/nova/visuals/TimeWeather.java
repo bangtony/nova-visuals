@@ -41,14 +41,16 @@ public final class TimeWeather {
     static int shownTicks(int mode) { return mode==4?customTime:PICTURE_TICKS[mode]; }
     static boolean isTrack(int id) { return id==TRACK; }
 
-    public static boolean overrideTime() { return enabled && timeMode>0; }
+    // The studio for shader packs shows the same place at other times of the day.
+    public static boolean overrideTime() { return enabled && timeMode>0 || WorldShader.overrideTime(); }
     public static long targetTicks() {
+        if (WorldShader.overrideTime()) return WorldShader.targetTicks();
         return timeMode==4?customTime:PRESET_TICKS[Math.clamp(timeMode,0,PRESET_TICKS.length-1)];
     }
 
-    public static boolean overrideWeather() { return enabled && weatherMode>0; }
-    public static float rainLevel() { return weatherMode>=2?1f:0f; }
-    public static float thunderLevel() { return weatherMode==3?1f:0f; }
+    public static boolean overrideWeather() { return enabled && weatherMode>0 || WorldShader.overrideTime(); }
+    public static float rainLevel() { return WorldShader.overrideTime()?WorldShader.rainLevel():weatherMode>=2?1f:0f; }
+    public static float thunderLevel() { return WorldShader.overrideTime()?WorldShader.thunderLevel():weatherMode==3?1f:0f; }
 
     // ---- The weather of a local world ----
     /** What the world had before the choice. */

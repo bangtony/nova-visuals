@@ -31,6 +31,8 @@ import java.lang.annotation.Target;
     At at() default At.HEAD;
     /** For BEFORE, AFTER and REPLACE: class and method of the call, with or without a descriptor. */
     String call() default "";
+    /** Another mod may have replaced this place. Then nobody complains that it is not there. */
+    boolean maybe() default false;
     /** Which of the matching calls, from 0. All of them by default. */
     int index() default -1;
 }

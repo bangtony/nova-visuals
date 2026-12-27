@@ -41,6 +41,11 @@ final class HotbarHud extends Panel {
         lifted=g;
         g.pose().translate(0,-by);
     }
+    /** Where the choice is on its way to this slot, for the hotbar and the inventory on the screen. */
+    static float place(int slot) {
+        return !SmoothUi.enabled?SmoothUi.place(slot,SmoothUi.INIT[0]):SmoothUi.hotbarActive()?SmoothUi.place(slot,SmoothUi.values[0]):slot;
+    }
+    int color() { return color.rgb()&0xffffff; }
     /** How far the hotbar stands above the edge of the screen. */
     int edge() { return lift.value; }
     /** Always takes back exactly what lift has done. */
@@ -73,7 +78,7 @@ final class HotbarHud extends Panel {
         boolean left=player.getMainArm()==HumanoidArm.RIGHT;
         if (!warm(g,player,left)) return false;
         int slot=bag.getSelectedSlot();
-        float place=!SmoothUi.enabled?SmoothUi.place(slot,SmoothUi.INIT[0]):SmoothUi.hotbarActive()?SmoothUi.place(slot,SmoothUi.values[0]):slot;
+        float place=place(slot);
 
         var pose=g.pose();
         pose.pushMatrix();

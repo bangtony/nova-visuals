@@ -214,7 +214,7 @@ final class KnockHud {
         UpdateCard.text(g,UpdateCard.font(Menu.SEMIBOLD,19),look.text(),knock.name(),x,41,room);
         UpdateCard.text(g,UpdateCard.font(Menu.REGULAR,13.5),look.text(),company>0?"Invites you to the lobby":server?"Wants to join your server":"Wants to join your world",x,61,room);
         // Whoever has no licence could have chosen any name, so the owner knows about it.
-        String player=company>0?plays?"The lobby opens above your game":company==1?"Waits there for you":company+" players are there":"Plays as "+knock.player()+(knock.offline()?", unverified":"");
+        String player=company>0?plays?"The lobby opens above your game":company==1?"Waits there for you":Lang.count(company,"1 player is there","{0} players are there"):Lang.with(knock.offline()?"Plays as {0}, unverified":"Plays as {0}",knock.player());
         UpdateCard.text(g,UpdateCard.font(Menu.REGULAR,12.5),look.muted(),player,x,79,room);
         g.setPaint(new GradientPaint(YES_X,0,look.accent(255),YES_X+YES_W,0,look.second()));
         g.fill(UpdateCard.round(YES_X,BUTTON_Y,YES_W,BUTTON_H,12));

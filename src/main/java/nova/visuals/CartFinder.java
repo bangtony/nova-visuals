@@ -39,7 +39,7 @@ final class CartFinder extends Panel {
             int now=(int)Math.round(far);
             if (now==metres) return;
             metres=now;
-            text=now+" m";
+            text=now+(Lang.cyrillic()?" м":" m");
         }
     }
     private final ArrayList<Mark> marks=new ArrayList<>();

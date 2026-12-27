@@ -1,11 +1,15 @@
 {
   "schemaVersion": 1,
   "id": "nova_visuals",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "name": "Nova Visuals",
   "description": "Client-side visual settings and a customizable target HUD for Minecraft 26.3.",
   "environment": "client",
   "mixins": ["nova_visuals.mixins.json"],
+  "jars": [
+    { "file": "META-INF/jars/sodium-fabric-0.9.3+mc26.3.jar" },
+    { "file": "META-INF/jars/iris-fabric-1.12.3+mc26.3.jar" }
+  ],
   "depends": {
     "fabricloader": ">=0.20.1",
     "minecraft": "26.3",

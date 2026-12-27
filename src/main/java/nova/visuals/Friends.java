@@ -251,10 +251,12 @@ final class Friends {
 
     // ---- Changes ----
     void changed() { revision++; }
+    /** All words of the page are laid out anew in another language. */
+    static void changedWords() { get().changed(); }
     void said(String text,boolean problem) { say(text,problem,problem?6:4); }
     /** On the page itself, or as a card while something else is open. */
     void tell(MenuIcon icon,String person,String text) {
-        if (visibleUntil>System.nanoTime()) say(person+": "+text.toLowerCase(Locale.ROOT),false,5);
+        if (visibleUntil>System.nanoTime()) say(person+": "+Lang.of(text).toLowerCase(Locale.ROOT),false,5);
         else NotificationsHud.friend(icon,person,text);
     }
     /** Opens the menu with the lobby of a friend, also in the middle of a game. */
@@ -586,12 +588,12 @@ final class Friends {
                 tab=Tab.REQUESTS;
                 panel=Panel.LIST;
                 show(Page.HUB);
-                say("Request sent to "+task.peer,false,5);
+                say(Lang.with("Request sent to {0}",task.peer),false,5);
             }
             case "accept" -> {
                 if (page==Page.PERSON && peer.equals(task.peer)) show(Page.CHAT);
                 else if (count("requests")==0 && tab==Tab.REQUESTS) tab=Tab.FRIENDS;
-                say(task.peer+" is your friend now",false,5);
+                say(Lang.with("{0} is your friend now",task.peer),false,5);
             }
             default -> {}
         }
@@ -688,8 +690,8 @@ final class Friends {
         if (visibleUntil>now || status.equals("Busy")) return;
         if (first) {
             int unread=unread(),requests=count("requests");
-            if (alerts[MESSAGES] && unread>0) NotificationsHud.friend(MenuIcon.CHAT,"Friends",unread==1?"1 unread message":unread+" unread messages");
-            if (alerts[REQUESTS] && requests>0) NotificationsHud.friend(MenuIcon.BELL,"Friends",requests==1?"1 friend request":requests+" friend requests");
+            if (alerts[MESSAGES] && unread>0) NotificationsHud.friend(MenuIcon.CHAT,"Friends",Lang.count(unread,"1 unread message","{0} unread messages"));
+            if (alerts[REQUESTS] && requests>0) NotificationsHud.friend(MenuIcon.BELL,"Friends",Lang.count(requests,"1 friend request","{0} friend requests"));
             for (var c:after) if (c.online()) met.put(c.name(),now);
             return;
         }
@@ -701,9 +703,9 @@ final class Friends {
             if (alerts[REQUESTS] && c.friend() && was!=null && was.kind().equals("sent")) NotificationsHud.friend(MenuIcon.PLAYERS,c.name(),"Accepted your request");
             if (!c.friend() || was==null || !was.friend()) continue;
             if (alerts[MESSAGES] && c.unread()>was.unread()) {
-                String text=c.last()==null || c.last().mine()?"New message":c.last().text();
+                String text=c.last()==null || c.last().mine()?Lang.of("New message"):c.last().text();
                 String server=invitation(text);
-                NotificationsHud.friend(MenuIcon.CHAT,c.name(),server==null?text:"Invites you to "+server);
+                NotificationsHud.friend(MenuIcon.CHAT,c.name(),server==null?text:Lang.with("Invites you to {0}",server));
             }
             if (c.online() && !was.online()) {
                 Long last=met.put(c.name(),now);

@@ -48,7 +48,7 @@ final class NoRender extends Panel {
                     icons(MenuIcon.RAIN,MenuIcon.REGION,MenuIcon.BUBBLES,MenuIcon.ENCHANT),false,false,true,false)),
             add(new Options("bits",names("Explosions","Block pieces","Black hearts","Totem"),
                     icons(MenuIcon.TNT,MenuIcon.SHATTER,MenuIcon.HEART,MenuIcon.TOTEM),false,false,false,true)),
-            add(new Options("extra",names("XP orbs","Air meter"),icons(MenuIcon.ENCHANT,MenuIcon.BUBBLES),false,false))};
+            add(new Options("extra",names("XP orbs","Air meter"),icons(MenuIcon.XP_ORB,MenuIcon.AIR_METER),false,false))};
     private final Action all=add(new Action("All effects",MenuIcon.SLIDERS,MenuIcon.SWITCH,
             ()->allHidden()?"Show all":"Hide all",this::toggleAll));
 
@@ -334,8 +334,8 @@ final class NoRender extends Panel {
                 g.fillRect(x,y+16,126,62);
                 g.setFont(Menu.SEMIBOLD.deriveFont(12f));
                 g.setColor(new Color(0xffd75f));
-                g.drawString("Your server",x+30,y+13);
-                String[] lines={"Coins: 1250","Kills: 14","Online: 87","Rank: Player"};
+                g.drawString(Lang.of("Your server"),x+30,y+13);
+                String[] lines={Lang.of("Coins")+": 1250",Lang.of("Kills")+": 14",Lang.of("Online")+": 87",Lang.of("Rank")+": "+Lang.of("Player")};
                 g.setColor(Color.WHITE);
                 for (int i=0;i<lines.length;i++) g.drawString(lines[i],x+8,y+30+i*14);
             }

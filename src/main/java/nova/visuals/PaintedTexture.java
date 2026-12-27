@@ -32,6 +32,7 @@ final class PaintedTexture extends AbstractTexture {
     private final PixelPatch.Tracker pixels=new PixelPatch.Tracker();
     private Future<Painting> job;
     private Object next,shown;
+    private int nextWords,shownWords;
     private int result;
 
     PaintedTexture(String name,int width,int height) {
@@ -51,8 +52,10 @@ final class PaintedTexture extends AbstractTexture {
 
     /** Main thread. The painter gets only finished values, and the number it returns belongs to its picture. */
     void request(Object key,ToIntFunction<Graphics2D> painter) {
-        if(!collect() || key.equals(shown)) return;
+        int words=Lang.revision();
+        if(!collect() || key.equals(shown) && words==shownWords) return;
         next=key;
+        nextWords=words;
         job=Workers.ART.submit(()->{
             var g=image.createGraphics();
             int value;
@@ -78,6 +81,7 @@ final class PaintedTexture extends AbstractTexture {
         done.patch().upload(texture);
         result=done.result();
         shown=next;
+        shownWords=nextWords;
         return true;
     }
     boolean ready() {
@@ -86,7 +90,7 @@ final class PaintedTexture extends AbstractTexture {
     }
     boolean shows(Object key) {
         collect();
-        return key.equals(shown);
+        return key.equals(shown) && shownWords==Lang.revision();
     }
     int result() { return result; }
     /** The key of the painting that is on the graphics card. Null before the first one. */

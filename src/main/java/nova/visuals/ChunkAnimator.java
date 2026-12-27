@@ -2,6 +2,7 @@ package nova.visuals;
 
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.pipeline.ShaderType;
+import it.unimi.dsi.fastutil.ints.Int2LongOpenHashMap;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -74,11 +75,44 @@ final class ChunkAnimator extends Panel {
         var other=Pipelines.OURS.get(own);
         return other==null?own:other;
     }
+    // ---- The game with Sodium, see chunk_motion_sodium.vsh ----
+    /** A new section is there. Sodium itself keeps its time. */
+    static void comes() { moving=System.nanoTime()+Panels.CHUNK_ANIMATOR.time.value*100_000_000L+AFTER; }
+    private static final Int2LongOpenHashMap came=new Int2LongOpenHashMap();
+    /** Whether the section is still on its way. The time is below zero when it only gets other blocks. */
+    static boolean keeps(int section,int time) {
+        long now=System.nanoTime();
+        if (time>=0) {
+            came.put(section,now);
+            return false;
+        }
+        return came.containsKey(section) && now-came.get(section)<Panels.CHUNK_ANIMATOR.time.value*100_000_000L;
+    }
+    /** A pack brings its own shader for the ground. */
+    static boolean moves() {
+        if (moving==0 || !Panels.CHUNK_ANIMATOR.enabled) return false;
+        if (System.nanoTime()-moving>0) {
+            moving=0;
+            came.clear();
+        }
+        return moving!=0 && !(WorldShader.present() && IrisBridge.runs());
+    }
+    /** Seconds, of which Sodium makes one through the thousandfold. What comes out of that is 2 bits of style, 5 bits of distance and the duration. */
+    static double code() {
+        var on=Panels.CHUNK_ANIMATOR;
+        return 1/(1000.*(on.time.value<<7|on.from.value/4<<2|on.style.value));
+    }
+    static RenderPipeline sodium(RenderPipeline own) {
+        // Sodium makes new ones when its settings change.
+        if (Pipelines.SODIUM.size()>24) Pipelines.SODIUM.clear();
+        return Pipelines.SODIUM.computeIfAbsent(own,p->Pipelines.copy(p,"core/chunk_motion_sodium","pipeline/motion_sodium_"));
+    }
     @Override void closed() { moving=0; }
 
     /** The pipelines of the game with another vertex shader. */
     static final class Pipelines {
         static final Map<RenderPipeline,RenderPipeline> OURS=new HashMap<>();
+        private static final Map<RenderPipeline,RenderPipeline> SODIUM=new HashMap<>();
         static {
             for (var own:new RenderPipeline[]{RenderPipelines.SOLID_TERRAIN,RenderPipelines.SOLID_TERRAIN_MULTIDRAW,RenderPipelines.CUTOUT_TERRAIN,
                     RenderPipelines.CUTOUT_TERRAIN_MULTIDRAW,RenderPipelines.TRANSLUCENT_TERRAIN,RenderPipelines.TRANSLUCENT_TERRAIN_MULTIDRAW})
@@ -89,10 +123,11 @@ final class ChunkAnimator extends Panel {
                     if (own!=null) OURS.computeIfAbsent(own,Pipelines::copy);
                 }
         }
-        private static RenderPipeline copy(RenderPipeline own) {
+        private static RenderPipeline copy(RenderPipeline own) { return copy(own,"core/chunk_motion","pipeline/motion_"); }
+        private static RenderPipeline copy(RenderPipeline own,String shader,String name) {
             var blank=RenderPipeline.builder().buildSnippet();
             var shaders=new HashMap<>(own.getShaders());
-            shaders.put(ShaderType.VERTEX,Identifier.fromNamespaceAndPath("nova_visuals","core/chunk_motion"));
+            shaders.put(ShaderType.VERTEX,Identifier.fromNamespaceAndPath("nova_visuals",shader));
             var builder=RenderPipeline.builder(new RenderPipeline.Snippet(shaders,Optional.of(own.getShaderDefines()),Optional.of(own.getBindGroupLayouts()),
                     blank.colorTargetStates(),0,Optional.ofNullable(own.getDepthStencilState()),Optional.of(own.getPolygonMode()),Optional.of(own.isCull()),
                     blank.vertexFormatPerBuffer(),Optional.of(own.getPrimitiveTopology()),own.pushConstantSize()));
@@ -100,7 +135,7 @@ final class ChunkAnimator extends Panel {
             for (int i=0;i<targets.size();i++) if (targets.get(i)==null) builder.withUnusedColorTargetState(i); else builder.withColorTargetState(i,targets.get(i));
             var formats=own.getVertexFormatBindings();
             for (int i=0;i<formats.size();i++) if (formats.get(i)!=null) builder.withVertexBinding(i,formats.get(i));
-            return builder.withLocation(Identifier.fromNamespaceAndPath("nova_visuals","pipeline/motion_"+own.getLocation().getPath().replace('/','_'))).build();
+            return builder.withLocation(Identifier.fromNamespaceAndPath("nova_visuals",name+own.getLocation().getPath().replace('/','_'))).build();
         }
     }
 

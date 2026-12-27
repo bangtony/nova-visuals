@@ -162,7 +162,7 @@ final class Worlds {
             patient((Connection)CONNECTION.get(login));
             return false;
         }
-        login.disconnect(Component.literal(twin?"You have the same name as the owner of this world":"This invitation belongs to another player"));
+        login.disconnect(Component.literal(Lang.of(twin?"You have the same name as the owner of this world":"This invitation belongs to another player")));
         return true;
     }
     static boolean authenticates(ServerLoginPacketListenerImpl login,MinecraftServer server) {

@@ -14,7 +14,6 @@ import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.render.TextureSetup;
 import net.minecraft.client.renderer.DynamicGpuData;
 import net.minecraft.client.renderer.state.gui.BlitRenderState;
-import net.minecraft.client.resources.DefaultPlayerSkin;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.entity.player.PlayerModelType;
 import org.joml.Matrix3x2f;
@@ -247,7 +246,7 @@ public final class EffectPreviews {
         boolean tall=showPerson || showAuras || showPulses || showStars || showGlass || showPearls || showTargetEsp;
         phase+=dt*.01*(showPerson?0:showTargetEsp?TargetEsp.values[0]:showPearls?PearlHelper.Param.SPEED.value:showGlass?Shatter.Param.SPEED.value:showStars?Constellations.Param.SPEED.value:showPulses?JumpPulse.Param.SPEED.value:showAuras?Auras.Param.SPEED.value:Trails.Param.SPEED.get());
         var mc=Minecraft.getInstance();
-        var skin=mc.player==null?DefaultPlayerSkin.get(mc.getGameProfile()):mc.player.getSkin();
+        var skin=Lobby.mine(mc);
         // It cannot load any more once the pass is open.
         mc.getTextureManager().getTexture(skin.body().texturePath());
         if(!tall) {
@@ -372,7 +371,7 @@ public final class EffectPreviews {
     private void renderCapes(double dt) {
         phase+=dt;
         var mc=Minecraft.getInstance();
-        var skin=mc.player==null?DefaultPlayerSkin.get(mc.getGameProfile()):mc.player.getSkin();
+        var skin=Lobby.mine(mc);
         // It cannot load any more once the pass is open.
         mc.getTextureManager().getTexture(skin.body().texturePath());
         EffectQuads.prepare(6*6*6*2);
@@ -424,7 +423,7 @@ public final class EffectPreviews {
     private void renderWings(double dt) {
         phase+=dt;
         var mc=Minecraft.getInstance();
-        var skin=mc.player==null?DefaultPlayerSkin.get(mc.getGameProfile()):mc.player.getSkin();
+        var skin=Lobby.mine(mc);
         // It cannot load any more once the pass is open.
         mc.getTextureManager().getTexture(skin.body().texturePath());
         EffectQuads.prepare(6*6*6*2);

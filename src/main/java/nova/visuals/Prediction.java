@@ -474,10 +474,10 @@ final class Prediction extends Panel {
     }
     private void label(GuiGraphicsExtractor g,HudTag tag,double far,double seconds,float x,float y,float s,double opacity) {
         int m=(int)Math.round(far),t=(int)Math.round(seconds*10);
-        if (m!=metres) distance=(metres=m)+" m";
+        if (m!=metres) distance=(metres=m)+(Lang.cyrillic()?" м":" m");
         if (t!=tenths) {
             tenths=t;
-            time=t/10+"."+t%10+" s";
+            time=t/10+"."+t%10+(Lang.cyrillic()?" с":" s");
         }
         var style=HudSettings.style();
         tag.draw(g,kind.icon,distance,time,HudTag.accent(style,tint.rgb()),HudPaint.ink(style.light()),x,y,s,opacity,0);

@@ -82,7 +82,7 @@ final class TargetEditor {
 
         // The card holds on to a shoulder, or the hand moves it to and from the camera.
         boolean deep=hold==MOVE && deeper;
-        if (deep) held=String.format(java.util.Locale.ROOT,"%+.2f m",values[DEPTH]*.01f);
+        if (deep) held=Lang.unit(String.format(java.util.Locale.ROOT,"%+.2f m",values[DEPTH]*.01f));
         else if (dock!=0) held=dock<0?"Left shoulder":"Right shoulder";
         var style=HudSettings.style();
         if (hint.follow(deep || dock!=0)) {

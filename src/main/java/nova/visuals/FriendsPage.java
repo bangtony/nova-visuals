@@ -237,12 +237,12 @@ final class FriendsPage {
         return c;
     }
     private float label(Card c,String text,double x,double cy,int size,int face,int role,int room) {
-        var tile=atlas.text(text,face,size,room);
+        var tile=atlas.text(Lang.of(text),face,size,room);
         c.labels.add(new Label(tile,x,cy,role));
         return tile.wide;
     }
     private void middle(Card c,String text,double cx,double cy,int size,int face,int role,int room) {
-        var tile=atlas.text(text,face,size,room);
+        var tile=atlas.text(Lang.of(text),face,size,room);
         c.labels.add(new Label(tile,cx-tile.wide*.5,cy,role));
     }
     private void mark(Card c,MenuIcon icon,double x,double y,double size,int role,Place zone) {
@@ -269,7 +269,10 @@ final class FriendsPage {
     private void fill(Card c,Button b,MenuIcon icon,String word,int size) {
         double wide=0,room=icon==null?0:size+6;
         if (word!=null) {
-            b.word=atlas.text(word,SEMIBOLD,size,(int)(b.w-room-(b.look==Look.NONE?6:24)));
+            // A longer word of another language gets smaller before it would be cut.
+            word=Lang.of(word);
+            int most=(int)(b.w-room-(b.look==Look.NONE?6:24));
+            b.word=atlas.text(word,SEMIBOLD,Math.max(size*.68f,Math.min(size,(float)Math.floor(size*most/Math.max(1,width(word,SEMIBOLD,size))))),most);
             wide=b.word.wide+(icon==null?0:11);
         }
         double x=b.x+(b.w-room-wide)*.5;
@@ -302,7 +305,7 @@ final class FriendsPage {
         f.h=h;
         f.inset=icon==null?26:h>70?76:58;
         f.icon=icon!=null;
-        f.hint=atlas.text(hint,REGULAR,h>70?27:24,0);
+        f.hint=atlas.text(Lang.of(hint),REGULAR,h>70?27:24,0);
         if (icon!=null) c.icons.spots.add(new Spot(icon,x+f.inset*.5,y+h*.5,h>70?35:28,friends.focused()==model?ACCENT:SECOND,x,y,w,h));
         c.fields.add(f);
         return f;
@@ -351,7 +354,7 @@ final class FriendsPage {
                 peek();
             }
         }
-        notice=friends.notice().isEmpty()?notice:atlas.text(friends.notice(),MEDIUM,23,820);
+        notice=friends.notice().isEmpty()?notice:atlas.text(Lang.of(friends.notice()),MEDIUM,23,820);
         noticeOn=!friends.notice().isEmpty();
         noticeBad=friends.bad();
         for (var c:cards) {
@@ -392,9 +395,9 @@ final class FriendsPage {
         var c=card(Part.CIRCLE,HERO_AT,"");
         int x=HERO_AT.x(),y=HERO_AT.y();
         int online=friends.online(),unread=friends.unread(),all=friends.count("friends"),requests=friends.count("requests");
-        String title=!friends.known()?"Connecting":unread>0?unread==1?"1 new message":Math.min(unread,999)+" new messages"
-                :requests>0?requests==1?"1 friend request":requests+" friend requests":all==0?"Start your circle"
-                :online>0?online==1?"1 friend online":online+" friends online":"All quiet now";
+        String title=Lang.of(!friends.known()?"Connecting":unread>0?Lang.count(Math.min(unread,999),"1 new message","{0} new messages")
+                :requests>0?Lang.count(requests,"1 friend request","{0} friend requests"):all==0?"Start your circle"
+                :online>0?Lang.count(online,"1 friend online","{0} friends online"):"All quiet now");
         label(c,"Your circle",x+40,y+66,28,MEDIUM,SNOW,0);
         label(c,title,x+38,y+128,(int)Math.min(62,62*448/width(title,SEMIBOLD,62)),SEMIBOLD,WHITE,0);
         String[] names={"Friends","Online","Unread"};
@@ -446,21 +449,22 @@ final class FriendsPage {
             DAY=DateTimeFormatter.ofPattern("d MMMM",Locale.ENGLISH).withZone(ZONE);
     private static String ago(long stamp) {
         long s=Math.max(0,System.currentTimeMillis()/1000-stamp);
-        return s<60?"just now":s<3600?s/60+" min ago":s<86400?s/3600+" h ago":s<172800?"yesterday":s/86400+" days ago";
+        return s<60?Lang.of("just now"):s<3600?Lang.with("{0} min ago",s/60):s<86400?Lang.with("{0} h ago",s/3600):s<172800?Lang.of("yesterday"):Lang.count(s/86400,"1 day ago","{0} days ago");
     }
     private static String about(Contact c) {
         return switch(c.kind()) {
-            case "requests" -> "Wants to be friends";
-            case "sent" -> "Request sent";
-            case "blocked" -> "Blocked";
-            default -> !c.online()?c.seen()>0?"Seen "+ago(c.seen()):"Offline":!c.server().isEmpty()?"On "+c.server():c.world()?c.title()==null || c.title().isEmpty()?"In a world":"In "+c.title():
-                    c.note().isBlank()?c.status():c.note();
+            case "requests" -> Lang.of("Wants to be friends");
+            case "sent" -> Lang.of("Request sent");
+            case "blocked" -> Lang.of("Blocked");
+            default -> !c.online()?c.seen()>0?Lang.with("Seen {0}",ago(c.seen())):Lang.of("Offline"):!c.server().isEmpty()?Lang.with("On {0}",c.server()):c.world()?c.title()==null || c.title().isEmpty()?Lang.of("In a world"):Lang.with("In {0}",c.title()):
+                    c.note().isBlank()?Lang.of(c.status()):c.note();
         };
     }
     private static String latest(Contact c) {
-        if (c.last()==null) return c.unread()>0?"New message":"Say hello";
+        if (c.last()==null) return Lang.of(c.unread()>0?"New message":"Say hello");
         String server=Friends.invitation(c.last().text());
-        return (c.last().mine()?"You: ":"")+(server==null?c.last().text():"Join me on a server");
+        String said=server==null?c.last().text():Lang.of("Join me on a server");
+        return c.last().mine()?Lang.with("You: {0}",said):said;
     }
 
     // ---- Your own card ----
@@ -490,7 +494,7 @@ final class FriendsPage {
             var b=button(c,"scene:"+i,Look.SOFT,SCENE_AT.x()+20+i%2*226,SCENE_AT.y()+90+i/2*160,214,148);
             b.lit=HudSettings.lobby()==i;
             spot(c,b,LobbyStage.SCENE_ICONS[i],b.x+b.w*.5,b.y+57,56,b.lit?ACCENT:SECOND);
-            b.word=atlas.text(LobbyStage.SCENES[i],MEDIUM,24,190);
+            b.word=atlas.text(Lang.of(LobbyStage.SCENES[i]),MEDIUM,24,190);
             b.wordX=(b.w-b.word.wide)*.5;
             b.wordY=116;
         }
@@ -521,7 +525,7 @@ final class FriendsPage {
         disc(c,"add",Look.DISC,MenuIcon.ADD_FRIEND,x+SIDE-46,y+46,25,friends.page()==Friends.Page.ADD);
         field(c,friends.search,MenuIcon.SEARCH,"Find in the list",x+20,y+84,440,60);
         int requests=friends.count("requests");
-        String[] names={"Friends",requests>0?"Requests "+Math.min(99,requests):"Requests","Blocked"};
+        String[] names={"Friends",requests>0?Lang.of("Requests")+" "+Math.min(99,requests):"Requests","Blocked"};
         for (int i=0;i<3;i++) {
             var b=button(c,"tab:"+Friends.Tab.values()[i],Look.NONE,x+24+i*144,y+160,144,48);
             b.lit=friends.tab().ordinal()==i;
@@ -539,8 +543,8 @@ final class FriendsPage {
             String detail=contact.friend() && contact.unread()>0?latest(contact):about(contact);
             String called=contact.online()?friends.lobby.called(contact.name()):"";
             boolean near=together(contact.name()),calls=contact.online() && friends.lobby.calls() && !near;
-            if (contact.unread()==0 && called.equals("waiting")) detail="Invited to your lobby";
-            else if (contact.unread()==0 && near) detail="In the lobby with you";
+            if (contact.unread()==0 && called.equals("waiting")) detail=Lang.of("Invited to your lobby");
+            else if (contact.unread()==0 && near) detail=Lang.of("In the lobby with you");
             if (r.contact==null || !detail.equals(r.detail) || r.contact.online()!=contact.online()) r.detail_=null;
             if (r.contact!=null && r.contact.online()!=contact.online()) r.name_=null;
             if (r.unread!=contact.unread()) r.badge=null;
@@ -641,8 +645,8 @@ final class FriendsPage {
         for (int i=0;i<3-found.size();i++) {
             var b=button(c,commands[i],Look.GHOST,x,y,FRIEND_W,FRIEND_H);
             spot(c,b,icons[i],x+149,y+118,58,i==0 && found.isEmpty()?ACCENT:SECOND);
-            b.word=atlas.text(titles[i],SEMIBOLD,26,260);
-            b.second=atlas.text(texts[i],REGULAR,20,270);
+            b.word=atlas.text(Lang.of(titles[i]),SEMIBOLD,26,260);
+            b.second=atlas.text(Lang.of(texts[i]),REGULAR,20,270);
             x+=FRIEND_W+20;
         }
     }
@@ -655,14 +659,14 @@ final class FriendsPage {
     private void alerts() {
         var c=card(Part.ALERTS,ALERTS_AT,"");
         heading(c,MenuIcon.BELL,"Notifications",TEXT);
-        for (int i=0;i<6;i++) hints[i]=atlas.text(i==5?HINT:HINTS[i],REGULAR,21,0);
+        for (int i=0;i<6;i++) hints[i]=atlas.text(Lang.of(i==5?HINT:HINTS[i]),REGULAR,21,0);
         for (int i=0;i<5;i++) {
             var b=button(c,"alert:"+i,Look.SWITCH,ALERTS_AT.x()+24+i*190,ALERTS_AT.y()+94,ALERT_W,TILE_H);
             boolean on=friends.alerts[i];
             if (b.toggle==null) b.toggle=new Toggle(on);
             else if (b.toggle.isOn()!=on) b.toggle.flip();
             spot(c,b,Friends.ALERT_ICONS[i],b.x+42,b.y+44,42,on?ACCENT:SECOND);
-            b.word=atlas.text(Friends.ALERTS[i],MEDIUM,20,ALERT_W-20);
+            b.word=atlas.text(Lang.of(Friends.ALERTS[i]),MEDIUM,20,ALERT_W-20);
             b.wordX=18;
             b.wordY=118;
         }
@@ -713,7 +717,7 @@ final class FriendsPage {
         label(c,other.name(),x+218,y+54,37,SEMIBOLD,WHITE,430);
         String remove="remove:"+other.name(),block="block:"+other.name();
         boolean one=friends.confirming(remove),two=friends.confirming(block);
-        String state=other.online() && !other.note().isBlank() && other.server().isEmpty()?other.status()+"  ·  "+other.note():about(other);
+        String state=other.online() && !other.note().isBlank() && other.server().isEmpty()?Lang.of(other.status())+"  ·  "+other.note():about(other);
         label(c,one?"Press again to remove this friend":two?"Press again to block this player":state,one||two?x+218:x+242,y+101,23,REGULAR,
                 one||two?FIXED|0xff8f92:SNOW,one||two?440:416);
         if (other.online()) disc(c,"lobby:"+other.name(),Look.BOWL,MenuIcon.PLAYERS,x+MAIN-286,y+75,29,false);
@@ -779,12 +783,12 @@ final class FriendsPage {
             boolean last=after==null || after.mine!=b.mine || after.stamp-b.stamp>300 || b.failed || after.waits!=b.waits;
             if (last) at+=after==null?30:40;
             else at+=7;
-            foot(b,!last?null:b.failed?"Not sent. Press to try again":b.waits?"Sending":!b.mine?b.time:b.read?b.time+"  ·  Read":b.time+"  ·  Sent");
+            foot(b,!last?null:b.failed?Lang.of("Not sent. Press to try again"):b.waits?Lang.of("Sending"):!b.mine?b.time:b.time+"  ·  "+Lang.of(b.read?"Read":"Sent"));
             at+=b.h;
             b.y=-at;
             var day=b.date;
             if (prior==null || !prior.date.equals(day)) {
-                String name=day.equals(today)?"Today":day.equals(today.minusDays(1))?"Yesterday":DAY.format(Instant.ofEpochSecond(b.stamp));
+                String name=day.equals(today)?Lang.of("Today"):day.equals(today.minusDays(1))?Lang.of("Yesterday"):DAY.withLocale(Locale.forLanguageTag(Lang.CODES[Lang.now()])).format(Instant.ofEpochSecond(b.stamp));
                 if (!name.equals(b.day)) b.day_=null;
                 b.day=name;
                 at+=58;
@@ -812,7 +816,7 @@ final class FriendsPage {
         }
         if (next.isEmpty() && said!=null) {
             mark(c,MenuIcon.CHAT,x+491,y+372,82,ACCENT,new Place(x+391,y+280,200,180));
-            middle(c,"Say hello to "+other.name(),x+491,y+466,30,SEMIBOLD,TEXT,800);
+            middle(c,Lang.with("Say hello to {0}",other.name()),x+491,y+466,30,SEMIBOLD,TEXT,800);
             middle(c,"Pick a greeting below or write your own",x+491,y+510,23,REGULAR,SECOND,0);
         }
 
@@ -834,7 +838,7 @@ final class FriendsPage {
         b.foot=text;
     }
     private double chip(Card c,String command,MenuIcon icon,String text,double x,double y) {
-        double w=FriendsAtlas.width(text,SEMIBOLD,21)+(icon==null?0:38)+40;
+        double w=FriendsAtlas.width(Lang.of(text),SEMIBOLD,21)+(icon==null?0:38)+40;
         fill(c,button(c,command,Look.SOFT,x,y,w,50),icon,text,21);
         return x+w+12;
     }
@@ -1072,8 +1076,8 @@ final class FriendsPage {
         if (pair) disc(c,"back",Look.BOWL,MenuIcon.BACK,x+66,y+68,29,false);
         int online=friends.online();
         label(c,"Lobby",x+(pair?116:40),y+54,37,SEMIBOLD,WHITE,0);
-        String together=pair && friends.lobby.full()?"This lobby is full":people>2?people+" players together":null;
-        label(c,together!=null?together:pair?"You and "+other.name():!out && people==2?"You and "+beside():out?"Meet your friends here":!friends.known()?"Connecting":online==0?"Nobody else is online":online==1?"1 friend online":online+" friends online",
+        String together=pair && friends.lobby.full()?"This lobby is full":people>2?Lang.count(people,"1 player together","{0} players together"):null;
+        label(c,together!=null?together:pair?Lang.with("You and {0}",other.name()):!out && people==2?Lang.with("You and {0}",beside()):out?"Meet your friends here":!friends.known()?"Connecting":online==0?"Nobody else is online":Lang.count(online,"1 friend online","{0} friends online"),
                 x+(pair?117:41),y+95,23,REGULAR,SNOW,420);
         if (!out) for (var e:extras) {
             var friend=e.gone?null:friends.find(e.name);
@@ -1086,7 +1090,7 @@ final class FriendsPage {
             if (chooses) disc(c,"panel:SCENE",Look.BOWL,MenuIcon.GEAR,END-29,y+68,29,open==Friends.Panel.SCENE);
             double right=chooses?END-70:END;
             for (int i=PANELS.length-1;i>=0;i--) {
-                double w=FriendsAtlas.width(PANEL_NAMES[i],SEMIBOLD,23)+82;
+                double w=FriendsAtlas.width(Lang.of(PANEL_NAMES[i]),SEMIBOLD,23)+82;
                 right-=w;
                 var b=button(c,"panel:"+PANELS[i],Look.BOWL,right,y+39,w,58);
                 b.lit=open==PANELS[i];
@@ -1102,7 +1106,7 @@ final class FriendsPage {
         narrow|=people==2 && !pair && room==2;
         int size=many?25:31,limit=many?room==1?145:180:narrow?250:380,small=many?19:22,line=many?150:narrow?230:360;
         myName=atlas.text(name,SEMIBOLD,size,limit);
-        myState=atlas.text(pair || people>1 || out?"You":friends.note().isBlank()?friends.status():friends.note(),REGULAR,small,line);
+        myState=atlas.text(pair || people>1 || out?Lang.of("You"):friends.note().isBlank()?Lang.of(friends.status()):friends.note(),REGULAR,small,line);
         if (!pair) {
             return;
         }
@@ -1117,7 +1121,7 @@ final class FriendsPage {
         }
         var place=friends.lobby.place();
         mateName=atlas.text(his,SEMIBOLD,size,limit);
-        mateState=atlas.text(!many && other.online() && place!=null && !place.player().isEmpty() && !place.player().equals(his)?other.status()+"  ·  "+place.player():other.status(),
+        mateState=atlas.text(!many && other.online() && place!=null && !place.player().isEmpty() && !place.player().equals(his)?Lang.of(other.status())+"  ·  "+place.player():Lang.of(other.status()),
                 REGULAR,small,line);
         mateHere=other.online();
         mateColor=statusRgb(other.status());
@@ -1153,7 +1157,7 @@ final class FriendsPage {
         }
         if (more==0) return;
         var b=button(c,"panel:LIST",Look.BOWL,x,y,more,84);
-        fill(c,b,MenuIcon.PLAYERS,(around.size()-shown)+" more",23);
+        fill(c,b,MenuIcon.PLAYERS,Lang.with("{0} more",around.size()-shown),23);
     }
     private void welcome() {
         var c=card(Part.DECK,DECK_AT,"login");
@@ -1187,8 +1191,8 @@ final class FriendsPage {
         boxed=true;
         int dx=DECK_AT.x(),dy=DECK_AT.y();
         boolean missing=lobby.missing();
-        String title=!other.online()?"Offline":missing?other.server().isEmpty()?"Playing Minecraft":other.server():place==null?"Looking around"
-                :!place.title().isEmpty()?place.title():world?"Own world":server?"A server":kind.equals("private")?"Private game":kind.equals("menu")?"In the menu":"Not in the game";
+        String title=Lang.of(!other.online()?"Offline":missing?other.server().isEmpty()?"Playing Minecraft":other.server():place==null?"Looking around"
+                :!place.title().isEmpty()?place.title():world?"Own world":server?"A server":kind.equals("private")?"Private game":kind.equals("menu")?"In the menu":"Not in the game");
         String label=other.online() && missing && !other.server().isEmpty()?"Server":!other.online() || place==null || kind.isEmpty()?name:world && !place.title().isEmpty()?"Own world":server && !place.title().isEmpty()?"Server":"Now playing";
         if (kind.equals("menu")) label="Not in a world";
         worldIcon=!other.online() || place==null || place.icon().isEmpty()?null:atlas.picture(FriendsAtlas.WORLD,place.icon(),ICON);
@@ -1197,7 +1201,7 @@ final class FriendsPage {
         label(c,label,dx+226,dy+58,23,MEDIUM,SNOW,600);
         label(c,title,dx+225,dy+106,(int)Math.clamp(46*620/Math.max(1,width(title,SEMIBOLD,46)),34,46),SEMIBOLD,WHITE,640);
         if (other.online() && place!=null && !place.version().isEmpty()) {
-            String count=world && place.most()>0?place.count()+" of "+place.most()+" players  ·  ":server && place.count()>0?place.count()==1?"1 player  ·  ":place.count()+" players  ·  ":"";
+            String count=world && place.most()>0?Lang.with("{0} of {1} players",place.count(),place.most())+"  ·  ":server && place.count()>0?Lang.count(place.count(),"1 player","{0} players")+"  ·  ":"";
             float wide=label(c,count+"Minecraft "+place.version(),dx+226,dy+165,24,REGULAR,SNOW,470);
             if (server && !place.address().isEmpty()) copy(c,place.address(),Look.BOWL,dx+226+wide+22,dy+143,156,46,21);
         } else if (other.online() && missing && !other.server().isEmpty()) copy(c,other.server(),Look.BOWL,dx+226,dy+143,156,46,21);
@@ -1213,11 +1217,11 @@ final class FriendsPage {
         b.off=state==Lobby.State.OPENING || state!=Lobby.State.WAITING && obstacle!=null;
         fill(c,b,state==Lobby.State.WAITING?MenuIcon.CROSS:MenuIcon.SIGN_IN,state==Lobby.State.WAITING?"Cancel":state==Lobby.State.OPENING?"Connecting":"Connect",29);
         String say=switch(state) {
-            case WAITING -> "Waiting for "+first;
-            case OPENING -> "Approved, on the way";
-            case DECLINED -> (first.equals("your friend")?"Your friend":first)+" declined";
-            case FAILED -> lobby.problem();
-            default -> obstacle!=null?obstacle:missing || server && !place.address().isEmpty()?"You go there at once":(first.equals("your friend")?"Your friend":first)+" has to approve";
+            case WAITING -> Lang.with("Waiting for {0}",Lang.of(first));
+            case OPENING -> Lang.of("Approved, on the way");
+            case DECLINED -> Lang.with("{0} declined",Lang.of(first.equals("your friend")?"Your friend":first));
+            case FAILED -> Lang.of(lobby.problem());
+            default -> obstacle!=null?Lang.of(obstacle):missing || server && !place.address().isEmpty()?Lang.of("You go there at once"):Lang.with("{0} has to approve",Lang.of(first.equals("your friend")?"Your friend":first));
         };
         var line=atlas.text(say,MEDIUM,23,waits?330:380);
         double wide=line.wide+(waits?40:0),from=b.x+(b.w-wide)*.5;
@@ -1251,9 +1255,9 @@ final class FriendsPage {
         peekIcon=place==null || place.icon().isEmpty()?null:atlas.picture(FriendsAtlas.WORLD,place.icon(),PEEK_ICON);
         if (peekIcon==null) mark(c,world?MenuIcon.WORLD:server?MenuIcon.GLOBE:kind.equals("private")?MenuIcon.LOCK:MenuIcon.HOME,x+22+PEEK_ICON*.5,y+22+PEEK_ICON*.5,44,WHITE,new Place(x+22,y+22,PEEK_ICON,PEEK_ICON));
         int left=x+22+PEEK_ICON+20,room=PEEK_W-22-PEEK_ICON-20-22;
-        label(c,name+(world || server?" plays here":""),left,y+37,20,MEDIUM,SNOW,room);
+        label(c,world || server?Lang.with("{0} plays here",name):name,left,y+37,20,MEDIUM,SNOW,room);
         label(c,!known.isEmpty()?known:world?"Own world":server?"A server":kind.equals("private")?"Private game":kind.equals("menu")?"In the menu":"Looking around",left-1,y+69,28,SEMIBOLD,WHITE,room);
-        String count=place==null?"":world && place.most()>0?place.count()+" of "+place.most()+" players":server && place.count()>0?place.count()==1?"1 player":place.count()+" players":"";
+        String count=place==null?"":world && place.most()>0?Lang.with("{0} of {1} players",place.count(),place.most()):server && place.count()>0?Lang.count(place.count(),"1 player","{0} players"):"";
         String version=place==null || place.version().isEmpty()?"":"Minecraft "+place.version();
         label(c,count.isEmpty()?version.isEmpty()?other.status():version:version.isEmpty()?count:count+"  ·  "+version,left,y+101,20,REGULAR,SNOW,room);
 
@@ -1266,12 +1270,12 @@ final class FriendsPage {
         b.off=state==Lobby.State.OPENING || !asks && obstacle!=null;
         fill(c,b,asks?MenuIcon.CROSS:MenuIcon.SIGN_IN,asks?"Cancel":state==Lobby.State.OPENING?"Connecting":"Connect",24);
         if (!address.isEmpty()) copy(c,address,Look.BOWL,x+PEEK_W-22-160,y+136,160,62,22);
-        String who=name.length()>16?"Your friend":name,say=switch(state) {
-            case WAITING -> "Waiting for an answer";
-            case OPENING -> "Approved, on the way";
-            case DECLINED -> who+" declined";
-            case FAILED -> lobby.problem();
-            default -> obstacle!=null?obstacle:server?"You go there at once":who+" has to approve";
+        String who=name.length()>16?Lang.of("Your friend"):name,say=switch(state) {
+            case WAITING -> Lang.of("Waiting for an answer");
+            case OPENING -> Lang.of("Approved, on the way");
+            case DECLINED -> Lang.with("{0} declined",who);
+            case FAILED -> Lang.of(lobby.problem());
+            default -> obstacle!=null?Lang.of(obstacle):server?Lang.of("You go there at once"):Lang.with("{0} has to approve",who);
         };
         if (say.isEmpty()) return;
         var line=atlas.text(say,MEDIUM,19,PEEK_W-80);
@@ -2233,7 +2237,7 @@ final class FriendsPage {
         box(b.mine?mix(tileRgb(0),accent,theme==1?.24:.27):tileRgb(0),b.waits?.72:1,x,b.y,b.w,b.h,21);
         if (b.failed) box(rgb(WARN),.14+.06*b.retry.hover,x,b.y,b.w,b.h,21);
         if (b.server!=null) {
-            if (b.tiles==null) b.tiles=new Tile[]{atlas.text(b.mine?"You invited":"Join my server",SEMIBOLD,24,300),atlas.text(b.server,REGULAR,21,300)};
+            if (b.tiles==null) b.tiles=new Tile[]{atlas.text(Lang.of(b.mine?"You invited":"Join my server"),SEMIBOLD,24,300),atlas.text(b.server,REGULAR,21,300)};
             words(b.tiles[0],x+74,b.y+36,rgb(TEXT),1);
             words(b.tiles[1],x+74,b.y+68,rgb(SECOND),1);
         } else {
