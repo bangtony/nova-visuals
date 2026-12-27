@@ -658,7 +658,7 @@ final class FriendsPage {
     private final Tile[] hints=new Tile[6];
     private void alerts() {
         var c=card(Part.ALERTS,ALERTS_AT,"");
-        heading(c,MenuIcon.BELL,"Notifications",TEXT);
+        heading(c,MenuIcon.BELL,Lang.thing("Notifications"),TEXT);
         for (int i=0;i<6;i++) hints[i]=atlas.text(Lang.of(i==5?HINT:HINTS[i]),REGULAR,21,0);
         for (int i=0;i<5;i++) {
             var b=button(c,"alert:"+i,Look.SWITCH,ALERTS_AT.x()+24+i*190,ALERTS_AT.y()+94,ALERT_W,TILE_H);
@@ -1090,11 +1090,11 @@ final class FriendsPage {
             if (chooses) disc(c,"panel:SCENE",Look.BOWL,MenuIcon.GEAR,END-29,y+68,29,open==Friends.Panel.SCENE);
             double right=chooses?END-70:END;
             for (int i=PANELS.length-1;i>=0;i--) {
-                double w=FriendsAtlas.width(Lang.of(PANEL_NAMES[i]),SEMIBOLD,23)+82;
+                double w=FriendsAtlas.width(Lang.thing(PANEL_NAMES[i]),SEMIBOLD,23)+82;
                 right-=w;
                 var b=button(c,"panel:"+PANELS[i],Look.BOWL,right,y+39,w,58);
                 b.lit=open==PANELS[i];
-                fill(c,b,PANEL_ICONS[i],PANEL_NAMES[i],23);
+                fill(c,b,PANEL_ICONS[i],Lang.thing(PANEL_NAMES[i]),23);
                 int waiting=PANELS[i]==Friends.Panel.LIST?friends.count("requests"):PANELS[i]==Friends.Panel.CHATS?friends.unread():0;
                 if (waiting>0) b.second=atlas.text(waiting>99?"99+":""+waiting,SEMIBOLD,18,0);
                 right-=12;

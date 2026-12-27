@@ -2,6 +2,8 @@
 # The English text is the key and has to be the same as in the code. {0} and {1} are names and numbers.
 # After a number: one~few~many in Ukrainian, Russian and Polish, one~many in Spanish and Portuguese.
 # Names of enchantments, effects and items are those of the game itself.
+# With = in front: the name of a feature. It stays English in every language. The words behind it are for the search,
+# and for the same word where it means the thing and not the feature (Lang.thing).
 
 # Pages
 Home|Головна|Главная|Inicio|Início|Start
@@ -203,7 +205,7 @@ Events|Події|События|Eventos|Eventos|Zdarzenia
 Ping|Пінг|Пинг|Ping|Ping|Ping
 Items|Предмети|Предметы|Objetos|Itens|Przedmioty
 Mobs|Моби|Мобы|Criaturas|Criaturas|Moby
-Hands|Руки|Руки|Manos|Mãos|Ręce
+=Hands|Руки|Руки|Manos|Mãos|Ręce
 Shown for|Показувати|Показывать|Se muestra|Mostrar por|Pokazuj przez
 Wind|Вітер|Ветер|Viento|Vento|Wiatr
 Stars|Зірки|Звёзды|Estrellas|Estrelas|Gwiazdy
@@ -213,28 +215,28 @@ Weather|Погода|Погода|Clima|Clima|Pogoda
 Snow|Сніг|Снег|Nieve|Neve|Śnieg
 
 # World
-Particles|Частинки|Частицы|Partículas|Partículas|Cząsteczki
+=Particles|Частинки|Частицы|Partículas|Partículas|Cząsteczki
 Ambient particles floating around you|Частинки, що літають навколо вас|Частицы, летающие вокруг вас|Partículas que flotan a tu alrededor|Partículas flutuando ao seu redor|Cząsteczki unoszące się wokół ciebie
 Add drifting sparks, rising lights or snow around you. Use the gear to change their color and speed.|Додає навколо вас іскри, вогники, що здіймаються, або сніг. Колір і швидкість змінюються через шестерню.|Добавляет вокруг вас искры, поднимающиеся огоньки или снег. Цвет и скорость меняются через шестерёнку.|Añade a tu alrededor chispas, luces que suben o nieve. Cambia su color y velocidad con el engranaje.|Adiciona ao seu redor faíscas, luzes que sobem ou neve. Mude a cor e a velocidade pela engrenagem.|Dodaje wokół ciebie iskry, unoszące się światełka lub śnieg. Kolor i szybkość zmienisz kołem zębatym.
-Nebula sky|Небо туманностей|Небо туманностей|Cielo de nebulosas|Céu de nebulosas|Niebo z mgławicami
+=Nebula sky|Небо туманностей|Небо туманностей|Cielo de nebulosas|Céu de nebulosas|Niebo z mgławicami
 Dark sky with customizable stars and drifting mist|Темне небо із зірками на ваш смак і рухливою імлою|Тёмное небо с настраиваемыми звёздами и плывущей дымкой|Cielo oscuro con estrellas ajustables y niebla en movimiento|Céu escuro com estrelas ajustáveis e névoa em movimento|Ciemne niebo z własnymi gwiazdami i płynącą mgłą
 Choose mist, northern lights or a spiral sky. Use the gear to adjust motion and stars without changing daylight.|Виберіть імлу, північне сяйво або спіральне небо. Шестерня змінює рух і зірки, денне світло залишається.|Выберите дымку, северное сияние или спиральное небо. Шестерёнка меняет движение и звёзды, дневной свет остаётся.|Elige niebla, auroras boreales o un cielo en espiral. El engranaje ajusta el movimiento y las estrellas sin cambiar la luz del día.|Escolha névoa, aurora boreal ou um céu em espiral. A engrenagem ajusta o movimento e as estrelas sem mudar a luz do dia.|Wybierz mgłę, zorzę polarną lub spiralne niebo. Koło zębate zmienia ruch i gwiazdy, a światło dnia pozostaje.
-Fog|Туман|Туман|Niebla|Neblina|Mgła
+=Fog|Туман|Туман|Niebla|Neblina|Mgła
 Atmospheric haze with shifting light and wind|Атмосферна імла з мінливим світлом і вітром|Атмосферная дымка с меняющимся светом и ветром|Bruma atmosférica con luz y viento cambiantes|Bruma atmosférica com luz e vento que mudam|Nastrojowa mgiełka ze zmiennym światłem i wiatrem
 Soften distant hills with layers of mist. Set the colors, distance and wind, or follow the daylight cycle.|Пом'якшує далекі пагорби шарами імли. Задайте кольори, відстань і вітер або слідуйте за часом доби.|Смягчает далёкие холмы слоями дымки. Задайте цвета, расстояние и ветер или следуйте времени суток.|Suaviza las colinas lejanas con capas de niebla. Ajusta los colores, la distancia y el viento, o sigue el ciclo del día.|Suaviza as colinas distantes com camadas de névoa. Ajuste as cores, a distância e o vento, ou siga o ciclo do dia.|Zmiękcza odległe wzgórza warstwami mgły. Ustaw kolory, odległość i wiatr albo podążaj za porą dnia.
-Time & Weather|Час і погода|Время и погода|Hora y clima|Hora e clima|Czas i pogoda
+=Time & Weather|Час і погода|Время и погода|Hora y clima|Hora e clima|Czas i pogoda
 Lock time of day and override rain or thunder|Зафіксуйте час доби та вимкніть дощ чи грозу|Зафиксируйте время суток и уберите дождь или грозу|Fija la hora del día y cambia la lluvia o la tormenta|Fixe a hora do dia e mude a chuva ou a tempestade|Zatrzymaj porę dnia i zmień deszcz lub burzę
 Fix the client sky to day, sunset, night or custom time, and disable rain or snow without affecting the server.|Встановіть у себе день, захід сонця, ніч або власний час і вимкніть дощ чи сніг. На сервер це не впливає.|Установите у себя день, закат, ночь или своё время и отключите дождь или снег. На сервер это не влияет.|Fija tu cielo en día, atardecer, noche o una hora propia y quita la lluvia o la nieve sin afectar al servidor.|Fixe o seu céu em dia, pôr do sol, noite ou uma hora própria e tire a chuva ou a neve sem afetar o servidor.|Ustaw u siebie dzień, zachód, noc lub własną godzinę i wyłącz deszcz albo śnieg. Serwer tego nie odczuje.
-Fullbright|Повна яскравість|Полная яркость|Brillo total|Brilho total|Pełna jasność
+=Fullbright|Повна яскравість|Полная яркость|Brillo total|Brilho total|Pełna jasność
 See in caves and at night as if it were day|У печерах і вночі видно, як удень|В пещерах и ночью видно как днём|Ve en cuevas y de noche como si fuera de día|Veja em cavernas e à noite como se fosse dia|W jaskiniach i nocą widać jak w dzień
 Raise the brightness beyond the slider of the game or see as with night vision. The darkness effect can be removed too.|Підніміть яскравість вище за повзунок гри або бачте, як із нічним баченням. Ефект темряви теж можна прибрати.|Поднимите яркость выше ползунка игры или смотрите как с ночным зрением. Эффект тьмы тоже можно убрать.|Sube el brillo más allá del control del juego o ve como con visión nocturna. También puedes quitar el efecto de oscuridad.|Aumente o brilho além do limite do jogo ou veja como com visão noturna. O efeito de escuridão também pode ser removido.|Zwiększ jasność ponad suwak gry lub patrz jak z noktowizją. Efekt mroku też można usunąć.
-Motion Blur|Розмиття в русі|Размытие в движении|Desenfoque de movimiento|Desfoque de movimento|Rozmycie w ruchu
+=Motion Blur|Розмиття в русі|Размытие в движении|Desenfoque de movimiento|Desfoque de movimento|Rozmycie w ruchu
 Soft streaks while the camera moves|М'які сліди під час руху камери|Мягкие следы при движении камеры|Estelas suaves al mover la cámara|Rastros suaves quando a câmera se move|Miękkie smugi podczas ruchu kamery
 Blur the world while you turn or fly. Choose one of four kinds, how strong it is and from which speed it begins.|Розмиває світ, коли ви повертаєтесь або летите. Виберіть один із чотирьох видів, силу та швидкість, з якої він починається.|Размывает мир, когда вы поворачиваетесь или летите. Выберите один из четырёх видов, силу и скорость, с которой он начинается.|Desenfoca el mundo al girar o volar. Elige uno de cuatro tipos, su fuerza y la velocidad a la que empieza.|Desfoca o mundo quando você gira ou voa. Escolha um de quatro tipos, a força e a velocidade em que começa.|Rozmywa świat, gdy się obracasz lub lecisz. Wybierz jeden z czterech rodzajów, siłę i szybkość, od której się zaczyna.
-Spawner Zone|Зона спавнера|Зона спавнера|Zona del generador|Zona do gerador|Strefa spawnera
+=Spawner Zone|Зона спавнера|Зона спавнера|Zona del generador|Zona do gerador|Strefa spawnera
 Where the mobs of a spawner can appear|Де можуть з'явитися моби зі спавнера|Где могут появиться мобы из спавнера|Dónde pueden aparecer las criaturas de un generador|Onde as criaturas de um gerador podem surgir|Gdzie mogą pojawić się moby ze spawnera
 Show the room in which a spawner nearby works. Green places are free for mobs, red ones are lit or blocked.|Показує простір, у якому діє спавнер поруч. Зелені місця вільні для мобів, червоні освітлені або зайняті.|Показывает пространство, в котором действует спавнер рядом. Зелёные места свободны для мобов, красные освещены или заняты.|Muestra el espacio donde actúa un generador cercano. Las zonas verdes están libres; las rojas, iluminadas o bloqueadas.|Mostra o espaço em que um gerador próximo funciona. As áreas verdes estão livres; as vermelhas, iluminadas ou bloqueadas.|Pokazuje obszar działania pobliskiego spawnera. Zielone miejsca są wolne dla mobów, czerwone oświetlone lub zajęte.
-Beacon Range|Радіус маяка|Радиус маяка|Alcance del faro|Alcance do sinalizador|Zasięg latarni
+=Beacon Range|Радіус маяка|Радиус маяка|Alcance del faro|Alcance do sinalizador|Zasięg latarni
 How far the effects of a beacon reach|Як далеко діють ефекти маяка|Как далеко действуют эффекты маяка|Hasta dónde llegan los efectos de un faro|Até onde chegam os efeitos de um sinalizador|Jak daleko sięgają efekty magicznej latarni
 Show the exact range of the beacons around you. With a beacon in your hand you see its range before you place it.|Показує точний радіус маяків навколо вас. З маяком у руці видно його радіус ще до встановлення.|Показывает точный радиус маяков вокруг вас. С маяком в руке виден его радиус ещё до установки.|Muestra el alcance exacto de los faros cercanos. Con un faro en la mano ves su alcance antes de colocarlo.|Mostra o alcance exato dos sinalizadores ao redor. Com um na mão, você vê o alcance antes de colocá-lo.|Pokazuje dokładny zasięg latarni wokół ciebie. Trzymając ją w ręce, widzisz zasięg przed postawieniem.
 
@@ -279,7 +281,24 @@ Sun glow|Сяйво сонця|Сияние солнца|Brillo del sol|Brilho d
 Horizon size|Розмір обрію|Размер горизонта|Tamaño del horizonte|Tamanho do horizonte|Rozmiar horyzontu
 Variation|Мінливість|Изменчивость|Variación|Variação|Zmienność
 Wind speed|Швидкість вітру|Скорость ветра|Velocidad del viento|Velocidade do vento|Szybkość wiatru
-Atmosphere|Атмосфера|Атмосфера|Atmósfera|Atmosfera|Atmosfera
+=Atmosphere|Атмосфера|Атмосфера|Atmósfera|Atmosfera|Atmosfera
+=Execution|Страта|Казнь|Ejecución|Execução|Egzekucja
+After a kill you run up to the player, put a Deagle to their temple and fire: with blood, smoke, sparks and a flying helmet. Only you see it.|Після вбивства ви підбігаєте до гравця, приставляєте Deagle до скроні й стріляєте: кров, дим, іскри та шолом, що відлітає. Бачите це лише ви.|После убийства вы подбегаете к игроку, приставляете Deagle к виску и стреляете: кровь, дым, искры и отлетающий шлем. Видите это только вы.|Tras matar a un jugador corres hacia él, le pones una Deagle en la sien y disparas: con sangre, humo, chispas y un casco que sale volando. Solo lo ves tú.|Depois de matar um jogador, corres até ele, encostas uma Deagle à têmpora e disparas: com sangue, fumo, faíscas e um capacete a voar. Só tu vês isto.|Po zabójstwie podbiegasz do gracza, przykładasz Deagle do jego skroni i strzelasz: krew, dym, iskry i odlatujący hełm. Widzisz to tylko ty.
+Cinematic|Кіно|Кино|Cinemática|Cinemática|Filmowa
+First person|Від першої особи|От первого лица|Primera persona|Primeira pessoa|Z pierwszej osoby
+Face to face|Обличчям до обличчя|Лицом к лицу|Cara a cara|Cara a cara|Twarzą w twarz
+From the side|Збоку|Сбоку|Desde un lado|De lado|Z boku
+My camera|Моя камера|Моя камера|Mi cámara|A minha câmara|Moja kamera
+Steel|Сталь|Сталь|Acero|Aço|Stal
+Flames|Полум'я|Пламя|Llamas|Chamas|Płomienie
+Gold|Золото|Золото|Oro|Ouro|Złoto
+Blood|Кров|Кровь|Sangre|Sangue|Krew
+Helmet flies off|Шолом відлітає|Шлем отлетает|El casco sale volando|O capacete voa|Hełm odlatuje
+Slow motion|Сповільнення|Замедление|Cámara lenta|Câmara lenta|Zwolnione tempo
+Stop when hit|Стоп від удару|Стоп от удара|Parar al recibir golpe|Parar ao ser atingido|Stop po trafieniu
+Sound|Звук|Звук|Sonido|Som|Dźwięk
+Scene speed|Швидкість сцени|Скорость сцены|Velocidad de la escena|Velocidade da cena|Prędkość sceny
+Traces stay for|Сліди лишаються|Следы остаются|Las huellas duran|Os vestígios duram|Ślady zostają przez
 Light & wind|Світло і вітер|Свет и ветер|Luz y viento|Luz e vento|Światło i wiatr
 Thunder|Гроза|Гроза|Tormenta|Tempestade|Burza
 Custom time|Власний час|Своё время|Hora propia|Hora própria|Własna godzina
@@ -303,33 +322,33 @@ Border|Межа|Граница|Límite|Limite|Granica
 
 # HUD
 HUD|HUD|HUD|HUD|HUD|HUD
-Inventory|Інвентар|Инвентарь|Inventario|Inventário|Ekwipunek
+=Inventory|Інвентар|Инвентарь|Inventario|Inventário|Ekwipunek
 Show your inventory and hotbar with live stack counts. Drag the panel in chat or use Edit layout to move and resize it.|Показує інвентар і гарячу панель із кількістю предметів. Перетягуйте панель у чаті або відкрийте «Розташування», щоб змінити місце й розмір.|Показывает инвентарь и панель быстрого доступа с количеством предметов. Перетаскивайте панель в чате или откройте «Расположение», чтобы изменить место и размер.|Muestra tu inventario y barra rápida con las cantidades al momento. Arrastra el panel en el chat o usa «Editar posición» para moverlo y cambiar su tamaño.|Mostra seu inventário e a barra rápida com as quantidades na hora. Arraste o painel no chat ou use “Editar posição” para movê-lo e mudar o tamanho.|Pokazuje ekwipunek i pasek szybkiego dostępu z liczbą przedmiotów. Przeciągaj panel na czacie lub użyj „Edytuj układ”, aby zmienić miejsce i rozmiar.
-Armor info|Стан броні|Состояние брони|Armadura|Armadura|Stan zbroi
+=Armor info|Стан броні|Состояние брони|Armadura|Armadura|Stan zbroi
 See the remaining durability of each equipped piece. Drag in chat to move it, pull it to an edge to dock, or drag a corner to resize.|Показує залишок міцності кожної частини броні. Перетягуйте в чаті, підводьте до краю, щоб закріпити, або тягніть за кут, щоб змінити розмір.|Показывает остаток прочности каждой части брони. Перетаскивайте в чате, подводите к краю, чтобы закрепить, или тяните за угол, чтобы изменить размер.|Muestra la durabilidad restante de cada pieza equipada. Arrástrala en el chat para moverla, llévala a un borde para fijarla o tira de una esquina para cambiar el tamaño.|Mostra a durabilidade restante de cada peça equipada. Arraste no chat para mover, leve até uma borda para fixar ou puxe um canto para mudar o tamanho.|Pokazuje pozostałą wytrzymałość każdej części zbroi. Przeciągaj na czacie, dosuń do krawędzi, aby przypiąć, lub ciągnij za róg, aby zmienić rozmiar.
-Potions|Зілля|Зелья|Pociones|Poções|Mikstury
+=Potions|Зілля|Зелья|Pociones|Poções|Mikstury
 Show active effects and their remaining time. Split or join effects in the preview, then drag them in chat.|Показує активні ефекти й час, що лишився. Розділяйте чи з'єднуйте ефекти в перегляді, а потім перетягуйте їх у чаті.|Показывает активные эффекты и оставшееся время. Разделяйте или соединяйте эффекты в просмотре, затем перетаскивайте их в чате.|Muestra los efectos activos y el tiempo que les queda. Sepáralos o júntalos en la vista previa y arrástralos en el chat.|Mostra os efeitos ativos e o tempo restante. Separe ou junte os efeitos na prévia e depois arraste-os no chat.|Pokazuje aktywne efekty i pozostały czas. Rozdzielaj lub łącz efekty w podglądzie, a potem przeciągaj je na czacie.
-Minimap|Мінікарта|Миникарта|Minimapa|Minimapa|Minimapa
+=Minimap|Мінікарта|Миникарта|Minimapa|Minimapa|Minimapa
 Use + and − to zoom the terrain. Drag the map in chat or use Edit layout to move or resize the widget.|Кнопки + і − змінюють масштаб місцевості. Перетягуйте карту в чаті або відкрийте «Розташування», щоб змінити місце чи розмір.|Кнопки + и − меняют масштаб местности. Перетаскивайте карту в чате или откройте «Расположение», чтобы изменить место или размер.|Usa + y − para ampliar el terreno. Arrastra el mapa en el chat o usa «Editar posición» para moverlo o cambiar su tamaño.|Use + e − para aproximar o terreno. Arraste o mapa no chat ou use “Editar posição” para mover ou mudar o tamanho.|Przyciski + i − przybliżają teren. Przeciągaj mapę na czacie lub użyj „Edytuj układ”, aby zmienić miejsce lub rozmiar.
-Watermark|Ватермарка|Ватермарка|Marca de agua|Marca d'água|Znak wodny
+=Watermark|Ватермарка|Ватермарка|Marca de agua|Marca d'água|Znak wodny
 Show the logo, ping, FPS, player, coordinates or time on a frosted-glass bar. Drag it in chat or use Edit layout to move and resize.|Показує логотип, пінг, FPS, гравця, координати чи час на панелі з матового скла. Перетягуйте її в чаті або відкрийте «Розташування».|Показывает логотип, пинг, FPS, игрока, координаты или время на панели из матового стекла. Перетаскивайте её в чате или откройте «Расположение».|Muestra el logo, ping, FPS, jugador, coordenadas u hora en una barra de cristal esmerilado. Arrástrala en el chat o usa «Editar posición».|Mostra o logotipo, ping, FPS, jogador, coordenadas ou hora em uma barra de vidro fosco. Arraste no chat ou use “Editar posição”.|Pokazuje logo, ping, FPS, gracza, współrzędne lub czas na pasku z matowego szkła. Przeciągaj go na czacie lub użyj „Edytuj układ”.
-Smooth UI|Плавний інтерфейс|Плавный интерфейс|Interfaz fluida|Interface suave|Płynny interfejs
+=Smooth UI|Плавний інтерфейс|Плавный интерфейс|Interfaz fluida|Interface suave|Płynny interfejs
 Smoothly glide the hotbar slot selection and slide in incoming chat messages.|Вибір комірки плавно ковзає, а нові повідомлення чату м'яко з'являються.|Выбор ячейки плавно скользит, а новые сообщения чата мягко появляются.|La selección de la barra se desliza con suavidad y los mensajes del chat entran animados.|A seleção da barra desliza suavemente e as mensagens do chat entram animadas.|Wybór na pasku płynnie się przesuwa, a nowe wiadomości czatu łagodnie się wsuwają.
-Notifications|Сповіщення|Уведомления|Notificaciones|Notificações|Powiadomienia
+=Notifications|Сповіщення|Уведомления|Notificaciones|Notificações|Powiadomienia
 Show animated toast notifications when toggling modules or when armor durability drops low.|Показує анімовані сповіщення, коли ви вмикаєте функції або коли броня майже зламана.|Показывает анимированные уведомления, когда вы включаете функции или когда броня почти сломана.|Muestra avisos animados al activar funciones o cuando la armadura está a punto de romperse.|Mostra avisos animados ao ativar funções ou quando a armadura está quase quebrando.|Pokazuje animowane powiadomienia przy włączaniu funkcji lub gdy zbroja jest prawie zniszczona.
-Media Player|Медіаплеєр|Медиаплеер|Reproductor|Reprodutor de mídia|Odtwarzacz
+=Media Player|Медіаплеєр|Медиаплеер|Reproductor|Reprodutor de mídia|Odtwarzacz
 Show the music that plays in Spotify, YouTube Music or a browser. Open the chat to pause, skip or seek.|Показує музику зі Spotify, YouTube Music чи браузера. Відкрийте чат, щоб поставити паузу, перемкнути або перемотати.|Показывает музыку из Spotify, YouTube Music или браузера. Откройте чат, чтобы поставить паузу, переключить или перемотать.|Muestra la música de Spotify, YouTube Music o el navegador. Abre el chat para pausar, saltar o avanzar.|Mostra a música do Spotify, YouTube Music ou navegador. Abra o chat para pausar, pular ou avançar.|Pokazuje muzykę ze Spotify, YouTube Music lub przeglądarki. Otwórz czat, aby zatrzymać, pominąć lub przewinąć.
-Enchants|Чари|Чары|Encantamientos|Encantamentos|Zaklęcia
+=Enchants|Чари|Чары|Encantamientos|Encantamentos|Zaklęcia
 Show the levels of enchantments as digits and highlight the ones you are looking for.|Показує рівні чарів цифрами й підсвічує ті, які ви шукаєте.|Показывает уровни чар цифрами и подсвечивает те, которые вы ищете.|Muestra los niveles de los encantamientos con cifras y resalta los que buscas.|Mostra os níveis dos encantamentos em números e destaca os que você procura.|Pokazuje poziomy zaklęć cyframi i podświetla te, których szukasz.
-Cooldowns|Перезарядка|Перезарядка|Enfriamientos|Recargas|Odnowienia
+=Cooldowns|Перезарядка|Перезарядка|Enfriamientos|Recargas|Odnowienia
 Show the items that cannot be used yet and the time that is left, like ender pearls, shields or wind charges.|Показує предмети, які ще не можна використати, і час, що лишився: перлини Енду, щити чи заряди вітру.|Показывает предметы, которые ещё нельзя использовать, и оставшееся время: эндер-жемчуг, щиты или заряды ветра.|Muestra los objetos que aún no puedes usar y el tiempo que falta, como perlas de ender, escudos o cargas de viento.|Mostra os itens que ainda não podem ser usados e o tempo restante, como pérolas de ender, escudos ou projéteis de vento.|Pokazuje przedmioty, których jeszcze nie można użyć, i pozostały czas, np. enderperły, tarcze czy wietrzne kule.
-Hotbar|Гаряча панель|Панель предметов|Barra rápida|Barra rápida|Pasek
+=Hotbar|Гаряча панель|Панель предметов|Barra rápida|Barra rápida|Pasek
 Put the hotbar and the second hand on widget glass, with rounded slots and the selected one in your color.|Переносить гарячу панель і другу руку на скло віджетів, із заокругленими комірками й вибраною у вашому кольорі.|Переносит панель предметов и вторую руку на стекло виджетов, со скруглёнными ячейками и выбранной в вашем цвете.|Pone la barra rápida y la mano secundaria sobre cristal, con ranuras redondeadas y la elegida en tu color.|Coloca a barra rápida e a mão secundária sobre vidro, com espaços arredondados e o escolhido na sua cor.|Umieszcza pasek i drugą rękę na szkle widżetów, z zaokrąglonymi polami i wybranym w twoim kolorze.
-Player list|Список гравців|Список игроков|Lista de jugadores|Lista de jogadores|Lista graczy
+=Player list|Список гравців|Список игроков|Lista de jugadores|Lista de jogadores|Lista graczy
 Show the list of players on widget glass while you hold its key. Names, colors and texts of the server stay the same.|Показує список гравців на склі віджетів, поки ви тримаєте його клавішу. Імена, кольори й тексти сервера не змінюються.|Показывает список игроков на стекле виджетов, пока вы держите его клавишу. Имена, цвета и тексты сервера не меняются.|Muestra la lista de jugadores sobre cristal mientras mantienes su tecla. Los nombres, colores y textos del servidor no cambian.|Mostra a lista de jogadores sobre vidro enquanto você segura a tecla. Nomes, cores e textos do servidor não mudam.|Pokazuje listę graczy na szkle widżetów, gdy trzymasz jej klawisz. Nazwy, kolory i teksty serwera pozostają bez zmian.
-Scoreboard|Таблиця рахунку|Таблица счёта|Marcador|Placar|Tablica wyników
+=Scoreboard|Таблиця рахунку|Таблица счёта|Marcador|Placar|Tablica wyników
 Use widget glass behind the server sidebar. Keep the original text, colors and position.|Скло віджетів за бічною таблицею сервера. Текст, кольори й місце лишаються як були.|Стекло виджетов за боковой таблицей сервера. Текст, цвета и место остаются прежними.|Pone cristal tras la tabla lateral del servidor. El texto, los colores y la posición no cambian.|Coloca vidro atrás da tabela lateral do servidor. Texto, cores e posição continuam iguais.|Szkło widżetów za boczną tablicą serwera. Tekst, kolory i pozycja pozostają bez zmian.
-Region Helper|Помічник регіонів|Помощник регионов|Ayuda de regiones|Ajuda de regiões|Pomocnik regionów
+=Region Helper|Помічник регіонів|Помощник регионов|Ayuda de regiones|Ajuda de regiões|Pomocnik regionów
 
 # HUD: the windows
 Map zoom|Масштаб карти|Масштаб карты|Zoom del mapa|Zoom do mapa|Przybliżenie mapy
@@ -396,10 +415,10 @@ Left shoulder|Ліве плече|Левое плечо|Hombro izquierdo|Ombro e
 Right shoulder|Праве плече|Правое плечо|Hombro derecho|Ombro direito|Prawe ramię
 
 # First person
-NameTag|Ім'я над головою|Имя над головой|Nombre sobre la cabeza|Nome sobre a cabeça|Nazwa nad głową
+=NameTag|Ім'я над головою|Имя над головой|Nombre sobre la cabeza|Nome sobre a cabeça|Nazwa nad głową
 Show a frosted-glass nametag with blur, logo and health above your head in F5 and over other players.|Показує ім'я на матовому склі з розмиттям, логотипом і здоров'ям над вами в F5 та над іншими гравцями.|Показывает имя на матовом стекле с размытием, логотипом и здоровьем над вами в F5 и над другими игроками.|Muestra un cartel de cristal con desenfoque, logo y salud sobre tu cabeza en F5 y sobre otros jugadores.|Mostra uma placa de vidro com desfoque, logotipo e vida sobre a sua cabeça no F5 e sobre outros jogadores.|Pokazuje nazwę na matowym szkle z rozmyciem, logo i zdrowiem nad twoją głową w F5 i nad innymi graczami.
 Self (F5)|Я (F5)|Я (F5)|Tú (F5)|Você (F5)|Ty (F5)
-Block Outline|Обводка блока|Обводка блока|Contorno de bloque|Contorno do bloco|Obrys bloku
+=Block Outline|Обводка блока|Обводка блока|Contorno de bloque|Contorno do bloco|Obrys bloku
 Highlight the block under your crosshair in first person. Match the menu accent or pick a custom color.|Підсвічує блок під прицілом від першої особи. Колір як в акценту меню або власний.|Подсвечивает блок под прицелом от первого лица. Цвет как у акцента меню или свой.|Resalta el bloque bajo tu mira en primera persona, con el acento del menú o un color propio.|Destaca o bloco sob a sua mira em primeira pessoa, com o destaque do menu ou uma cor própria.|Podświetla blok pod celownikiem w pierwszej osobie, w kolorze akcentu menu lub własnym.
 Plasma|Плазма|Плазма|Plasma|Plasma|Plazma
 Cobweb|Павутина|Паутина|Telaraña|Teia|Pajęczyna
@@ -407,7 +426,7 @@ Hex|Соти|Соты|Hexágonos|Hexágonos|Plaster
 Bolt|Блискавка|Молния|Rayo|Raio|Błyskawica
 Matrix|Матриця|Матрица|Matriz|Matriz|Matryca
 Ripple|Брижі|Рябь|Onda|Onda|Fala
-Player Arrows|Стрілки до гравців|Стрелки к игрокам|Flechas a jugadores|Setas dos jogadores|Strzałki do graczy
+=Player Arrows|Стрілки до гравців|Стрелки к игрокам|Flechas a jugadores|Setas dos jogadores|Strzałki do graczy
 Follow nearby players around your crosshair. An arrow below the crosshair points behind you.|Стежать за гравцями поруч навколо прицілу. Стрілка під прицілом вказує назад.|Следят за игроками рядом вокруг прицела. Стрелка под прицелом указывает назад.|Siguen a los jugadores cercanos alrededor de tu mira. Una flecha debajo de la mira apunta detrás de ti.|Seguem os jogadores próximos ao redor da mira. Uma seta abaixo da mira aponta para trás de você.|Śledzą pobliskich graczy wokół celownika. Strzałka pod celownikiem wskazuje za ciebie.
 Arrow size|Розмір стрілки|Размер стрелки|Tamaño de flecha|Tamanho da seta|Rozmiar strzałki
 Orbit radius|Радіус кола|Радиус круга|Radio de órbita|Raio da órbita|Promień orbity
@@ -415,7 +434,7 @@ Follow speed|Швидкість руху|Скорость слежения|Veloc
 Smooth Follow|Плавне стеження|Плавное слежение|Seguimiento suave|Movimento suave|Płynne śledzenie
 Min distance|Мін. відстань|Мин. расстояние|Distancia mín.|Distância mín.|Min. odległość
 Max distance|Макс. відстань|Макс. расстояние|Distancia máx.|Distância máx.|Maks. odległość
-Crosshair|Приціл|Прицел|Mira|Mira|Celownik
+=Crosshair|Приціл|Прицел|Mira|Mira|Celownik
 Replace the vanilla crosshair with a dynamic one or draw your own. It inverts the colors behind it, expands on swing or sprint and highlights targets.|Замінює звичайний приціл динамічним або намальованим вами. Він інвертує кольори за собою, розходиться під час удару чи бігу й підсвічує цілі.|Заменяет обычный прицел динамическим или нарисованным вами. Он инвертирует цвета за собой, расходится при ударе или беге и подсвечивает цели.|Cambia la mira normal por una dinámica o dibuja la tuya. Invierte los colores de detrás, se abre al golpear o correr y resalta objetivos.|Troca a mira comum por uma dinâmica ou desenhe a sua. Ela inverte as cores atrás, abre ao golpear ou correr e destaca alvos.|Zastępuje zwykły celownik dynamicznym lub narysowanym przez ciebie. Odwraca kolory pod sobą, rozchyla się przy ciosie lub biegu i podświetla cele.
 Cross|Хрест|Крест|Cruz|Cruz|Krzyż
 T-Shape|Т-подібний|Т-образный|Forma de T|Forma de T|Kształt T
@@ -425,24 +444,24 @@ Target tint|Колір цілі|Цвет цели|Color al apuntar|Cor no alvo|K
 Gap|Проміжок|Промежуток|Separación|Espaço|Odstęp
 Expand|Розхід|Расхождение|Apertura|Abertura|Rozchylenie
 Draw|Намалювати|Нарисовать|Dibujar|Desenhar|Rysuj
-Zoom|Наближення|Приближение|Zoom|Zoom|Przybliżenie
+=Zoom|Наближення|Приближение|Zoom|Zoom|Przybliżenie
 Look closer while you hold the key, C at first. Turn the wheel to zoom further.|Наближає, поки ви тримаєте клавішу, спочатку це C. Крутіть колесо, щоб наблизити ще.|Приближает, пока вы держите клавишу, сначала это C. Крутите колесо, чтобы приблизить ещё.|Mira más de cerca mientras mantienes la tecla, al principio C. Gira la rueda para acercar más.|Veja mais de perto enquanto segura a tecla, no início C. Gire a roda para aproximar mais.|Przybliża, gdy trzymasz klawisz, domyślnie C. Kręć kółkiem, aby przybliżyć bardziej.
 Scroll zoom|Колесо миші|Колесо мыши|Zoom con rueda|Zoom com a roda|Kółko myszy
 Scale look|Повільніша миша|Медленнее мышь|Ratón más lento|Mouse mais lento|Wolniejsza mysz
 Zoom level|Наближення|Приближение|Nivel de zoom|Nível de zoom|Przybliżenie
 Smooth speed|Плавність|Плавность|Suavidad|Suavidade|Płynność
-Freelook|Вільний огляд|Свободный обзор|Vista libre|Visão livre|Swobodny widok
+=Freelook|Вільний огляд|Свободный обзор|Vista libre|Visão livre|Swobodny widok
 Look around yourself while you keep walking in the same direction. Hold the key, Left Alt at first.|Оглядайтеся довкола, не змінюючи напрямку руху. Тримайте клавішу, спочатку це лівий Alt.|Осматривайтесь вокруг, не меняя направления движения. Держите клавишу, сначала это левый Alt.|Mira a tu alrededor sin cambiar de dirección. Mantén la tecla, al principio Alt izquierdo.|Olhe ao redor sem mudar de direção. Segure a tecla, no início Alt esquerdo.|Rozglądaj się, idąc w tym samym kierunku. Przytrzymaj klawisz, domyślnie lewy Alt.
 Auto F5|Авто F5|Авто F5|F5 automático|F5 automático|Auto F5
 Clamp pitch|Межа нахилу|Предел наклона|Limitar ángulo|Limitar ângulo|Limit kąta
-Hand Highlight|Підсвітка рук|Подсветка рук|Brillo de manos|Brilho das mãos|Podświetlenie rąk
+=Hand Highlight|Підсвітка рук|Подсветка рук|Brillo de manos|Brilho das mãos|Podświetlenie rąk
 Light around your hands and the item you hold.|Світло навколо ваших рук і предмета в них.|Свет вокруг ваших рук и предмета в них.|Luz alrededor de tus manos y del objeto que llevas.|Luz ao redor das suas mãos e do item que você segura.|Światło wokół twoich rąk i trzymanego przedmiotu.
-Hands 3D|Руки 3D|Руки 3D|Manos 3D|Mãos 3D|Ręce 3D
+=Hands 3D|Руки 3D|Руки 3D|Manos 3D|Mãos 3D|Ręce 3D
 Your arms hold the items, and the sleeves of your skin stand out in 3D.|Руки тримають предмети, а рукави вашого скіна стають об'ємними.|Руки держат предметы, а рукава вашего скина становятся объёмными.|Tus brazos sostienen los objetos y las mangas de tu skin tienen volumen.|Seus braços seguram os itens e as mangas da sua skin ganham volume.|Ramiona trzymają przedmioty, a rękawy twojego skina stają się trójwymiarowe.
 Arms hold items|Руки тримають предмети|Руки держат предметы|Brazos con objetos|Braços com itens|Ręce trzymają przedmioty
 3D sleeves|3D-рукави|3D-рукава|Mangas 3D|Mangas 3D|Rękawy 3D
 Sleeve depth|Об'єм рукавів|Объём рукавов|Volumen de mangas|Volume das mangas|Grubość rękawów
-Custom FOV|Поле зору|Поле зрения|Campo de visión|Campo de visão|Pole widzenia
+=Custom FOV|Поле зору|Поле зрения|Campo de visión|Campo de visão|Pole widzenia
 Choose how much you see, how big your hands are, and what may change it.|Задайте, скільки ви бачите, якого розміру руки й що може це змінювати.|Задайте, сколько вы видите, какого размера руки и что может это менять.|Elige cuánto ves, el tamaño de tus manos y qué puede cambiarlo.|Escolha o quanto você vê, o tamanho das mãos e o que pode mudar isso.|Wybierz, ile widzisz, jak duże są ręce i co może to zmieniać.
 Field of view|Поле зору|Поле зрения|Campo de visión|Campo de visão|Pole widzenia
 Speed effect|Від швидкості|От скорости|Por velocidad|Pela velocidade|Od szybkości
@@ -450,10 +469,10 @@ Bow effect|Від лука|От лука|Por el arco|Pelo arco|Od łuku
 Water effect|Від води|От воды|Por el agua|Pela água|Od wody
 
 # Combat
-Enemy tracker|Трекер ворога|Трекер врага|Rastreador de enemigo|Rastreador de inimigo|Śledzenie wroga
+=Enemy tracker|Трекер ворога|Трекер врага|Rastreador de enemigo|Rastreador de inimigo|Śledzenie wroga
 See the health, the gear and the moves of your enemy. A hit pins the player for 60 seconds, and the card can stand beside them.|Показує здоров'я, спорядження й дії ворога. Удар закріплює гравця на 60 секунд, а картка може стояти поруч із ним.|Показывает здоровье, снаряжение и действия врага. Удар закрепляет игрока на 60 секунд, а карточка может стоять рядом с ним.|Mira la salud, el equipo y los movimientos de tu enemigo. Un golpe lo fija 60 segundos y la tarjeta puede ir a su lado.|Veja a vida, o equipamento e os movimentos do inimigo. Um golpe o fixa por 60 segundos, e o cartão pode ficar ao lado dele.|Pokazuje zdrowie, ekwipunek i ruchy wroga. Cios przypina gracza na 60 sekund, a karta może stać obok niego.
-Scale the enemy tracker from 50% to 200%. Drag a corner in chat or scroll over the widget.|Змінює розмір трекера ворога від 50% до 200%. Тягніть за кут у чаті або крутіть колесо над віджетом.|Меняет размер трекера врага от 50% до 200%. Тяните за угол в чате или крутите колесо над виджетом.|Cambia el tamaño del rastreador del 50 % al 200 %. Tira de una esquina en el chat o usa la rueda sobre el widget.|Mude o tamanho do rastreador de 50% a 200%. Puxe um canto no chat ou role a roda sobre o widget.|Zmienia rozmiar śledzenia wroga od 50% do 200%. Ciągnij za róg na czacie lub kręć kółkiem nad widżetem.
-Open the layout editor to move the enemy tracker on your screen.|Відкриває редактор, у якому можна перемістити трекер ворога на екрані.|Открывает редактор, в котором можно переместить трекер врага на экране.|Abre el editor para mover el rastreador de enemigo por la pantalla.|Abre o editor para mover o rastreador de inimigo na tela.|Otwiera edytor, w którym przesuniesz śledzenie wroga po ekranie.
+Scale the enemy tracker from 50% to 200%. Drag a corner in chat or scroll over the widget.|Змінює розмір Enemy tracker від 50% до 200%. Тягніть за кут у чаті або крутіть колесо над віджетом.|Меняет размер Enemy tracker от 50% до 200%. Тяните за угол в чате или крутите колесо над виджетом.|Cambia el tamaño de Enemy tracker del 50 % al 200 %. Tira de una esquina en el chat o usa la rueda sobre el widget.|Mude o tamanho do Enemy tracker de 50% a 200%. Puxe um canto no chat ou role a roda sobre o widget.|Zmienia rozmiar Enemy tracker od 50% do 200%. Ciągnij za róg na czacie lub kręć kółkiem nad widżetem.
+Open the layout editor to move the enemy tracker on your screen.|Відкриває редактор, у якому можна перемістити Enemy tracker на екрані.|Открывает редактор, в котором можно переместить Enemy tracker на экране.|Abre el editor para mover Enemy tracker por la pantalla.|Abre o editor para mover o Enemy tracker na tela.|Otwiera edytor, w którym przesuniesz Enemy tracker po ekranie.
 On screen|На екрані|На экране|En pantalla|Na tela|Na ekranie
 On target|Біля цілі|Возле цели|Junto al objetivo|Junto ao alvo|Przy celu
 Behind player|За гравцем|За игроком|Tras el jugador|Atrás do jogador|Za graczem
@@ -470,13 +489,13 @@ Totem used|Тотем спрацював|Тотем сработал|Tótem usad
 Eating apple|Їсть яблуко|Ест яблоко|Come una manzana|Comendo maçã|Je jabłko
 Drinking|П'є зілля|Пьёт зелье|Bebiendo|Bebendo|Pije miksturę
 Combo|Комбо|Комбо|Combo|Combo|Kombo
-Constellations|Сузір'я|Созвездия|Constelaciones|Constelações|Konstelacje
+=Constellations|Сузір'я|Созвездия|Constelaciones|Constelações|Konstelacje
 Each hit lights a star around your enemy and lines join them into a figure. A kill sets it off in a burst of light.|Кожен удар запалює зірку навколо ворога, а лінії з'єднують їх у фігуру. Вбивство спалахує яскравим світлом.|Каждый удар зажигает звезду вокруг врага, а линии соединяют их в фигуру. Убийство вспыхивает ярким светом.|Cada golpe enciende una estrella alrededor del enemigo y las líneas las unen en una figura. Al matarlo estalla en luz.|Cada golpe acende uma estrela ao redor do inimigo e linhas as unem em uma figura. Ao matar, ela explode em luz.|Każdy cios zapala gwiazdę wokół wroga, a linie łączą je w figurę. Zabójstwo kończy się wybuchem światła.
 Astral|Астрал|Астрал|Astral|Astral|Astral
 Nebula|Туманність|Туманность|Nebulosa|Nebulosa|Mgławica
 Zodiac|Зодіак|Зодиак|Zodiaco|Zodíaco|Zodiak
 Lifetime|Час життя|Время жизни|Duración|Duração|Czas życia
-Shatter|Розбите скло|Разбитое стекло|Cristal roto|Vidro quebrado|Rozbite szkło
+=Shatter|Розбите скло|Разбитое стекло|Cristal roto|Vidro quebrado|Rozbite szkło
 Each hit cracks your enemy like glass, right where it lands. A kill breaks the body into shards that fall and bounce.|Від кожного удару ворог тріскає, як скло, саме там, куди ви влучили. Після вбивства тіло розлітається на уламки, що падають і відскакують.|От каждого удара враг трескается как стекло, именно там, куда вы попали. После убийства тело разлетается на осколки, которые падают и отскакивают.|Cada golpe agrieta al enemigo como cristal, justo donde aciertas. Al matarlo se rompe en fragmentos que caen y rebotan.|Cada golpe racha o inimigo como vidro, bem onde acerta. Ao matar, o corpo se quebra em cacos que caem e quicam.|Każdy cios pęka na wrogu jak szkło, dokładnie tam, gdzie trafia. Zabójstwo rozbija ciało na odłamki, które spadają i odbijają się.
 Prism|Призма|Призма|Prisma|Prisma|Pryzmat
 Molten|Лава|Лава|Fundido|Derretido|Stopione
@@ -487,7 +506,7 @@ Shards last|Час уламків|Время осколков|Duran los fragment
 Kill sound|Звук вбивства|Звук убийства|Sonido al matar|Som ao matar|Dźwięk zabójstwa
 Trigger|Коли з'являється|Когда появляется|Cuándo|Quando|Kiedy
 Enemies|Вороги|Враги|Enemigos|Inimigos|Wrogowie
-Pearl Helper|Помічник перлин|Помощник жемчуга|Ayuda de perlas|Ajuda de pérolas|Pomocnik pereł
+=Pearl Helper|Помічник перлин|Помощник жемчуга|Ayuda de perlas|Ajuda de pérolas|Pomocnik pereł
 Hold an ender pearl to see exactly where it will land. A beam and the minimap then mark the spot.|Візьміть перлину Енду, щоб бачити, куди вона впаде. Промінь і мінікарта потім позначають це місце.|Возьмите эндер-жемчуг, чтобы видеть, куда он упадёт. Луч и миникарта затем отмечают это место.|Lleva una perla de ender para ver dónde caerá. Después un rayo y el minimapa marcan el lugar.|Segure uma pérola de ender para ver onde ela vai cair. Depois, um feixe e o minimapa marcam o local.|Trzymaj enderperłę, aby zobaczyć, gdzie spadnie. Promień i minimapa oznaczą potem to miejsce.
 Comet|Комета|Комета|Cometa|Cometa|Kometa
 Helix|Спіраль|Спираль|Hélice|Hélice|Spirala
@@ -501,7 +520,7 @@ Marker lasts|Час позначки|Время метки|Dura la marca|Duraç�
 Beam to the sky|Промінь до неба|Луч до неба|Rayo hasta el cielo|Feixe até o céu|Promień do nieba
 Beam on throw|Промінь після кидка|Луч после броска|Rayo al lanzar|Feixe ao lançar|Promień po rzucie
 Show on minimap|Показати на мінікарті|Показать на миникарте|Ver en el minimapa|Mostrar no minimapa|Pokaż na minimapie
-Target ESP|Позначка цілі|Метка цели|Marca del objetivo|Marca do alvo|Znacznik celu
+=Target ESP|Позначка цілі|Метка цели|Marca del objetivo|Marca do alvo|Znacznik celu
 Mark your target with moving light: ghosts, a circle, a square, an orbit, rings or ribbons.|Позначає ціль рухомим світлом: примари, коло, квадрат, орбіта, кільця чи стрічки.|Отмечает цель движущимся светом: призраки, круг, квадрат, орбита, кольца или ленты.|Marca tu objetivo con luz en movimiento: fantasmas, un círculo, un cuadrado, una órbita, anillos o cintas.|Marca o seu alvo com luz em movimento: fantasmas, círculo, quadrado, órbita, anéis ou fitas.|Oznacza cel ruchomym światłem: duchy, koło, kwadrat, orbita, pierścienie lub wstęgi.
 Ghosts|Примари|Призраки|Fantasmas|Fantasmas|Duchy
 Square|Квадрат|Квадрат|Cuadrado|Quadrado|Kwadrat
@@ -510,7 +529,7 @@ Ribbons|Стрічки|Ленты|Cintas|Fitas|Wstęgi
 Pinned|Закріплення|Закрепление|Fijado|Fixado|Przypięty
 Hit animation|Анімація удару|Анимация удара|Animación de golpe|Animação de golpe|Animacja ciosu
 Highlighted|Підсвічення|Подсветка|Resaltado|Destacado|Podświetlone
-Fake Player|Манекен|Манекен|Jugador falso|Jogador falso|Fałszywy gracz
+=Fake Player|Манекен|Манекен|Jugador falso|Jogador falso|Fałszywy gracz
 Put a player in front of you that only you can see. Hit it to try the effects of a fight alone.|Ставить перед вами гравця, якого бачите лише ви. Бийте його, щоб випробувати бойові ефекти наодинці.|Ставит перед вами игрока, которого видите только вы. Бейте его, чтобы испытать боевые эффекты в одиночку.|Pone delante de ti un jugador que solo tú ves. Golpéalo para probar los efectos de combate a solas.|Coloca à sua frente um jogador que só você vê. Bata nele para testar os efeitos de combate sozinho.|Stawia przed tobą gracza, którego widzisz tylko ty. Uderzaj go, aby samotnie wypróbować efekty walki.
 Diamond|Алмаз|Алмаз|Diamante|Diamante|Diament
 Netherite|Незерит|Незерит|Netherita|Netherita|Netheryt
@@ -519,53 +538,53 @@ Look at you|Дивиться на вас|Смотрит на вас|Te mira|Olha
 Auto heal|Лікується сам|Лечится сам|Se cura solo|Cura sozinho|Leczy się sam
 Copy skin|Мій скін|Мой скин|Copiar skin|Copiar skin|Kopiuj skin
 Move here|Поставити тут|Поставить сюда|Poner aquí|Colocar aqui|Ustaw tutaj
-Mace Helper|Помічник булави|Помощник булавы|Ayuda de maza|Ajuda da maça|Pomocnik buzdyganu
+=Mace Helper|Помічник булави|Помощник булавы|Ayuda de maza|Ajuda da maça|Pomocnik buzdyganu
 See how hard your mace would hit right now, below the crosshair. The chat can tell you the damage of every smash.|Показує під прицілом, якої шкоди булава завдала б зараз. Чат може писати шкоду кожного удару.|Показывает под прицелом, какой урон нанесла бы булава сейчас. Чат может писать урон каждого удара.|Muestra bajo la mira el daño que haría tu maza ahora. El chat puede decirte el daño de cada golpe.|Mostra abaixo da mira o dano que a sua maça causaria agora. O chat pode informar o dano de cada golpe.|Pokazuje pod celownikiem, jak mocno uderzyłby teraz buzdygan. Czat może podawać obrażenia każdego ciosu.
 Overlay|На екрані|На экране|En pantalla|Na tela|Na ekranie
 Charged only|Лише заряджена|Только заряженная|Solo cargada|Só carregada|Tylko naładowany
 Chat message|Повідомлення в чат|Сообщение в чат|Mensaje de chat|Mensagem no chat|Wiadomość na czacie
 Mace smash|Удар булавою|Удар булавой|Golpe de maza|Golpe de maça|Cios buzdyganem
 {0} damage, {1} m fall|{0} шкоди, падіння {1} м|{0} урона, падение {1} м|{0} de daño, caída de {1} m|{0} de dano, queda de {1} m|{0} obrażeń, upadek {1} m
-Hit Counter|Лічильник ударів|Счётчик ударов|Contador de golpes|Contador de golpes|Licznik ciosów
+=Hit Counter|Лічильник ударів|Счётчик ударов|Contador de golpes|Contador de golpes|Licznik ciosów
 Count your hits in a row and show the distance of the last one.|Рахує удари поспіль і показує відстань останнього.|Считает удары подряд и показывает расстояние последнего.|Cuenta tus golpes seguidos y muestra la distancia del último.|Conta seus golpes seguidos e mostra a distância do último.|Liczy ciosy z rzędu i pokazuje odległość ostatniego.
 Reset after|Скидати через|Сбрасывать через|Reiniciar tras|Zerar após|Zeruj po
-Custom Hitbox|Хітбокси|Хитбоксы|Hitbox propia|Hitbox própria|Własny hitbox
+=Custom Hitbox|Хітбокси|Хитбоксы|Hitbox propia|Hitbox própria|Własny hitbox
 Show the boxes of players and mobs in your color. Their size stays the same.|Показує межі гравців і мобів у вашому кольорі. Їхній розмір не змінюється.|Показывает границы игроков и мобов в вашем цвете. Их размер не меняется.|Muestra las cajas de jugadores y criaturas en tu color. Su tamaño no cambia.|Mostra as caixas de jogadores e criaturas na sua cor. O tamanho delas não muda.|Pokazuje hitboksy graczy i mobów w twoim kolorze. Ich rozmiar się nie zmienia.
 Box|Куб|Куб|Caja|Caixa|Pudełko
 Corners|Кути|Углы|Esquinas|Cantos|Rogi
 Look line|Лінія погляду|Линия взгляда|Línea de mirada|Linha do olhar|Linia wzroku
 Light up on aim|Світло під прицілом|Свет под прицелом|Iluminar al apuntar|Acender ao mirar|Świeć po wycelowaniu
-Prediction|Траєкторія|Траектория|Trayectoria|Trajetória|Trajektoria
+=Prediction|Траєкторія|Траектория|Trayectoria|Trajetória|Trajektoria
 Show the way of arrows, tridents, potions and thrown items, and the place they hit.|Показує шлях стріл, тризубців, зілля й кинутих предметів та місце влучання.|Показывает путь стрел, трезубцев, зелий и брошенных предметов и место попадания.|Muestra el recorrido de flechas, tridentes, pociones y objetos lanzados, y dónde caen.|Mostra o caminho de flechas, tridentes, poções e itens lançados, e onde acertam.|Pokazuje tor strzał, trójzębów, mikstur i rzuconych przedmiotów oraz miejsce trafienia.
 Landing mark|Точка влучання|Точка попадания|Marca de impacto|Marca de impacto|Punkt trafienia
 Target box|Рамка цілі|Рамка цели|Caja del objetivo|Caixa do alvo|Ramka celu
-Item Radius|Радіус предмета|Радиус предмета|Radio del objeto|Raio do item|Zasięg przedmiotu
+=Item Radius|Радіус предмета|Радиус предмета|Radio del objeto|Raio do item|Zasięg przedmiotu
 Show how far the item in your hand works: explosives, sponges, potions and the special items of servers.|Показує, як далеко діє предмет у руці: вибухівка, губки, зілля та особливі предмети серверів.|Показывает, как далеко действует предмет в руке: взрывчатка, губки, зелья и особые предметы серверов.|Muestra hasta dónde llega el objeto de tu mano: explosivos, esponjas, pociones y objetos especiales de servidores.|Mostra até onde age o item na sua mão: explosivos, esponjas, poções e itens especiais de servidores.|Pokazuje zasięg przedmiotu w ręce: materiałów wybuchowych, gąbek, mikstur i specjalnych przedmiotów serwerów.
 Other items|Інші предмети|Другие предметы|Otros objetos|Outros itens|Inne przedmioty
-TNT Timer|Таймер TNT|Таймер TNT|Temporizador de TNT|Temporizador de TNT|Licznik TNT
+=TNT Timer|Таймер TNT|Таймер TNT|Temporizador de TNT|Temporizador de TNT|Licznik TNT
 Show over lit TNT how much time is left until it explodes.|Показує над підпаленим TNT, скільки лишилося до вибуху.|Показывает над подожжённым TNT, сколько осталось до взрыва.|Muestra sobre la TNT encendida el tiempo que falta para que explote.|Mostra sobre a TNT acesa quanto tempo falta para explodir.|Pokazuje nad podpalonym TNT, ile czasu zostało do wybuchu.
 Merge close ones|Об'єднувати сусідні|Объединять соседние|Unir las cercanas|Unir próximas|Łącz pobliskie
-Chorus Preview|Зона хоруса|Зона хоруса|Zona del chorus|Zona do coro|Strefa refrenusu
+=Chorus Preview|Зона хоруса|Зона хоруса|Zona del chorus|Zona do coro|Strefa refrenusu
 See every place where a chorus fruit can take you. The colors show how far or how likely it is.|Показує всі місця, куди може перенести фрукт хорусу. Кольори показують відстань або ймовірність.|Показывает все места, куда может перенести плод хоруса. Цвета показывают расстояние или вероятность.|Mira todos los lugares a los que puede llevarte una fruta chorus. Los colores indican la distancia o la probabilidad.|Veja todos os lugares para onde uma fruta-do-coro pode levar você. As cores mostram a distância ou a chance.|Pokazuje wszystkie miejsca, do których może przenieść owoc refrenusu. Kolory oznaczają odległość lub szansę.
 Main hand|Основна рука|Ведущая рука|Mano principal|Mão principal|Główna ręka
 Off hand|Друга рука|Вторая рука|Mano secundaria|Mão secundária|Druga ręka
 Landing spots|Місця появи|Места появления|Lugares|Locais|Miejsca
 Chance|Імовірність|Вероятность|Probabilidad|Chance|Szansa
-Click Pearl|Перлина клавішею|Жемчуг клавишей|Perla rápida|Pérola rápida|Szybka perła
+=Click Pearl|Перлина клавішею|Жемчуг клавишей|Perla rápida|Pérola rápida|Szybka perła
 Throw an ender pearl from the hotbar or the off hand with one key, and hold your previous item again.|Кидає перлину Енду з гарячої панелі чи другої руки однією клавішею й повертає попередній предмет.|Бросает эндер-жемчуг с панели или из второй руки одной клавишей и возвращает прежний предмет.|Lanza una perla de ender de la barra o la mano secundaria con una tecla y vuelve al objeto anterior.|Lança uma pérola de ender da barra ou da mão secundária com uma tecla e volta ao item anterior.|Rzuca enderperłę z paska lub drugiej ręki jednym klawiszem i wraca do poprzedniego przedmiotu.
 Throw key|Клавіша кидка|Клавиша броска|Tecla de lanzar|Tecla de lançar|Klawisz rzutu
 Switch back|Повертати предмет|Возвращать предмет|Volver al objeto|Voltar ao item|Wróć do przedmiotu
 No pearls in the hotbar|Немає перлин на панелі|Нет жемчуга на панели|No hay perlas en la barra|Sem pérolas na barra|Brak pereł na pasku
 Not ready yet|Ще не готово|Ещё не готово|Aún no está lista|Ainda não está pronta|Jeszcze niegotowe
 {0} left|Лишилося {0}|Осталось {0}|Quedan {0}|Restam {0}|Zostało: {0}
-Cart Finder|Пошук вагонеток|Поиск вагонеток|Buscador de vagonetas|Buscador de carrinhos|Szukacz wagoników
+=Cart Finder|Пошук вагонеток|Поиск вагонеток|Buscador de vagonetas|Buscador de carrinhos|Szukacz wagoników
 Show the way to minecarts and monuments near you.|Показує шлях до вагонеток і монументів поруч.|Показывает путь к вагонеткам и монументам рядом.|Muestra el camino a las vagonetas y monumentos cercanos.|Mostra o caminho até carrinhos e monumentos próximos.|Wskazuje drogę do pobliskich wagoników i monumentów.
 Minecarts|Вагонетки|Вагонетки|Vagonetas|Carrinhos|Wagoniki
 With chests|Зі скринями|С сундуками|Con cofre|Com baú|Ze skrzynią
 Monuments|Монументи|Монументы|Monumentos|Monumentos|Monumenty
-Chunk Animator|Анімація чанків|Анимация чанков|Animación de chunks|Animação de chunks|Animacja chunków
+=Chunk Animator|Анімація чанків|Анимация чанков|Animación de chunks|Animação de chunks|Animacja chunków
 Let new chunks rise, drop, glide or grow into their place.|Нові чанки піднімаються, падають, ковзають або виростають на своє місце.|Новые чанки поднимаются, падают, скользят или вырастают на своё место.|Los chunks nuevos suben, caen, se deslizan o crecen hasta su sitio.|Os novos chunks sobem, caem, deslizam ou crescem até o lugar.|Nowe chunki wznoszą się, opadają, wsuwają lub wyrastają na swoje miejsce.
-No Render|Без зайвого|Без лишнего|Sin estorbos|Sem estorvos|Bez zakłóceń
+=No Render|Без зайвого|Без лишнего|Sin estorbos|Sem estorvos|Bez zakłóceń
 Take away what blocks your view: fire, blindness, the totem on the whole screen, particles, shadows and more.|Прибирає те, що заважає огляду: вогонь, сліпоту, тотем на весь екран, частинки, тіні тощо.|Убирает то, что мешает обзору: огонь, слепоту, тотем на весь экран, частицы, тени и другое.|Quita lo que tapa la vista: fuego, ceguera, el tótem en toda la pantalla, partículas, sombras y más.|Tira o que atrapalha a visão: fogo, cegueira, o totem na tela inteira, partículas, sombras e mais.|Usuwa to, co zasłania widok: ogień, oślepienie, totem na cały ekran, cząsteczki, cienie i inne.
 Fire|Вогонь|Огонь|Fuego|Fogo|Ogień
 Inside blocks|Усередині блоків|Внутри блоков|Dentro de bloques|Dentro de blocos|Wewnątrz bloków
@@ -597,12 +616,12 @@ Your server|Ваш сервер|Ваш сервер|Tu servidor|Seu servidor|Tw�
 Coins|Монети|Монеты|Monedas|Moedas|Monety
 Kills|Вбивства|Убийства|Bajas|Abates|Zabójstwa
 Rank|Ранг|Ранг|Rango|Rank|Ranga
-Auto Sprint|Автобіг|Автобег|Correr siempre|Correr sempre|Automatyczny bieg
+=Auto Sprint|Автобіг|Автобег|Correr siempre|Correr sempre|Automatyczny bieg
 Run without holding the sprint key.|Біжіть, не тримаючи клавішу бігу.|Бегите, не удерживая клавишу бега.|Corre sin mantener la tecla de correr.|Corra sem segurar a tecla de correr.|Biegnij bez trzymania klawisza biegu.
 On land|На суші|На суше|En tierra|Em terra|Na lądzie
 In water|У воді|В воде|En el agua|Na água|W wodzie
 In flight|У польоті|В полёте|En vuelo|Em voo|W locie
-Slot Timer|Таймер у комірці|Таймер в ячейке|Tiempo en la ranura|Tempo no espaço|Licznik na polu
+=Slot Timer|Таймер у комірці|Таймер в ячейке|Tiempo en la ranura|Tempo no espaço|Licznik na polu
 See the seconds until an item can be used again right on its slot, also when the server only writes them into the chat.|Показує секунди до повторного використання прямо на комірці предмета, навіть якщо сервер пише їх лише в чат.|Показывает секунды до повторного использования прямо на ячейке предмета, даже если сервер пишет их только в чат.|Muestra en la ranura los segundos que faltan para volver a usar un objeto, aunque el servidor solo los escriba en el chat.|Mostra no espaço do item os segundos até poder usá-lo de novo, mesmo que o servidor só os escreva no chat.|Pokazuje na polu przedmiotu sekundy do ponownego użycia, także gdy serwer podaje je tylko na czacie.
 Server delays|Затримки сервера|Задержки сервера|Esperas del servidor|Esperas do servidor|Opóźnienia serwera
 Food in fights|Їжа в бою|Еда в бою|Comida en combate|Comida em combate|Jedzenie w walce
@@ -610,7 +629,7 @@ Whole seconds|Цілі секунди|Целые секунды|Segundos enteros
 With tenths|З десятими|С десятыми|Con décimas|Com décimos|Z dziesiętnymi
 In a fight|Під час бою|Во время боя|En combate|Em combate|Podczas walki
 Wait 1 min 35 sec|Зачекайте 1 хв 35 сек|Подождите 1 мин 35 сек|Espera 1 min 35 s|Espere 1 min 35 s|Czekaj 1 min 35 s
-Name Protect|Захист імені|Защита имени|Ocultar nombre|Proteger nome|Ochrona nazwy
+=Name Protect|Захист імені|Защита имени|Ocultar nombre|Proteger nome|Ochrona nazwy
 Show another name instead of yours, for videos and streams. Hide friends, everyone else, skins, ranks and passwords too.|Показує інше ім'я замість вашого для відео та стримів. Ховає також друзів, решту гравців, скіни, ранги й паролі.|Показывает другое имя вместо вашего для видео и стримов. Скрывает также друзей, остальных игроков, скины, ранги и пароли.|Muestra otro nombre en vez del tuyo, para vídeos y directos. También oculta amigos, demás jugadores, skins, rangos y contraseñas.|Mostra outro nome no lugar do seu, para vídeos e lives. Também esconde amigos, outros jogadores, skins, ranks e senhas.|Pokazuje inną nazwę zamiast twojej, na filmy i transmisje. Ukrywa też znajomych, pozostałych, skiny, rangi i hasła.
 You|Ви|Вы|Tú|Você|Ty
 Nametags|Імена вгорі|Имена сверху|Nombres|Nomes|Nazwy
@@ -631,52 +650,52 @@ Player {0}|Гравець {0}|Игрок {0}|Jugador {0}|Jogador {0}|Gracz {0}
 Clear|Очистити|Очистить|Vaciar|Limpar|Wyczyść
 
 # Helper
-Auto Command|Автокоманда|Автокоманда|Comando automático|Comando automático|Autopolecenie
+=Auto Command|Автокоманда|Автокоманда|Comando automático|Comando automático|Autopolecenie
 Repeat your own command or message by a timer.|Повторює вашу команду чи повідомлення за таймером.|Повторяет вашу команду или сообщение по таймеру.|Repite tu comando o mensaje cada cierto tiempo.|Repete seu comando ou mensagem de tempos em tempos.|Powtarza twoje polecenie lub wiadomość co pewien czas.
 /command or a message|/команда або повідомлення|/команда или сообщение|/comando o un mensaje|/comando ou uma mensagem|/polecenie lub wiadomość
 Write a command|Напишіть команду|Напишите команду|Escribe un comando|Escreva um comando|Wpisz polecenie
 Sent|Надіслано|Отправлено|Enviado|Enviado|Wysłano
-Auto Fix|Авторемонт|Авторемонт|Reparación automática|Reparo automático|Autonaprawa
+=Auto Fix|Авторемонт|Авторемонт|Reparación automática|Reparo automático|Autonaprawa
 Send the repair command of the server when an item is almost broken, or by a timer.|Надсилає команду ремонту сервера, коли предмет майже зламаний, або за таймером.|Отправляет команду ремонта сервера, когда предмет почти сломан, или по таймеру.|Envía el comando de reparación del servidor cuando un objeto está a punto de romperse o cada cierto tiempo.|Envia o comando de reparo do servidor quando um item está quase quebrando ou de tempos em tempos.|Wysyła polecenie naprawy serwera, gdy przedmiot jest prawie zniszczony lub co pewien czas.
 Worn items|Зношені предмети|Изношенные предметы|Objetos gastados|Itens gastos|Zużyte przedmioty
 Durability left|Залишок міцності|Остаток прочности|Durabilidad restante|Durabilidade restante|Pozostała wytrzymałość
-Auto Heal|Автолікування|Автолечение|Curación automática|Cura automática|Autoleczenie
+=Auto Heal|Автолікування|Автолечение|Curación automática|Cura automática|Autoleczenie
 Send the healing command of the server when you have little health left.|Надсилає команду лікування сервера, коли у вас мало здоров'я.|Отправляет команду лечения сервера, когда у вас мало здоровья.|Envía el comando de curación del servidor cuando te queda poca salud.|Envia o comando de cura do servidor quando você está com pouca vida.|Wysyła polecenie leczenia serwera, gdy zostało ci mało zdrowia.
 At health|При здоров'ї|При здоровье|Con salud|Com vida|Przy zdrowiu
-Auto Sell|Автопродаж|Автопродажа|Venta automática|Venda automática|Autosprzedaż
+=Auto Sell|Автопродаж|Автопродажа|Venta automática|Venda automática|Autosprzedaż
 Send the command of the buyer when your inventory is full or by a timer, and put the chosen items into its window.|Надсилає команду скупника, коли інвентар повний або за таймером, і кладе вибрані предмети в його вікно.|Отправляет команду скупщика, когда инвентарь полон или по таймеру, и кладёт выбранные предметы в его окно.|Envía el comando del comprador cuando el inventario está lleno o cada cierto tiempo y pone los objetos elegidos en su ventana.|Envia o comando do comprador quando o inventário está cheio ou de tempos em tempos e coloca os itens escolhidos na janela dele.|Wysyła polecenie skupu, gdy ekwipunek jest pełny lub co pewien czas, i wkłada wybrane przedmioty do jego okna.
 Full inventory|Повний інвентар|Полный инвентарь|Inventario lleno|Inventário cheio|Pełny ekwipunek
 Items to sell|Предмети на продаж|Предметы на продажу|Objetos en venta|Itens à venda|Przedmioty do sprzedania
 Add held item|Додати з руки|Добавить из руки|Añadir el de la mano|Adicionar da mão|Dodaj z ręki
 Chosen items|Вибрані предмети|Выбранные предметы|Objetos elegidos|Itens escolhidos|Wybrane przedmioty
-Auto Set Home|Автодім|Автодом|Hogar automático|Casa automática|Autodom
+=Auto Set Home|Автодім|Автодом|Hogar automático|Casa automática|Autodom
 Set a home by itself after a teleport, or when you press a key.|Сам ставить точку дому після телепорту або за клавішею.|Сам ставит точку дома после телепорта или по клавише.|Fija un hogar por sí solo tras un teletransporte o al pulsar una tecla.|Define uma casa sozinho após um teleporte ou ao pressionar uma tecla.|Sam ustawia dom po teleportacji lub po naciśnięciu klawisza.
 After a teleport|Після телепорту|После телепорта|Tras un teletransporte|Após um teleporte|Po teleportacji
 In a new world|У новому світі|В новом мире|En un mundo nuevo|Em um mundo novo|W nowym świecie
 From|Від|От|Desde|A partir de|Od
-Key Command|Команди на клавішах|Команды на клавишах|Comandos por tecla|Comandos por tecla|Polecenia na klawiszach
+=Key Command|Команди на клавішах|Команды на клавишах|Comandos por tecla|Comandos por tecla|Polecenia na klawiszach
 Send your own commands and messages by keys.|Надсилає ваші команди й повідомлення за клавішами.|Отправляет ваши команды и сообщения по клавишам.|Envía tus comandos y mensajes con teclas.|Envia seus comandos e mensagens com teclas.|Wysyła twoje polecenia i wiadomości klawiszami.
 A message|Повідомлення|Сообщение|Un mensaje|Uma mensagem|Wiadomość
-Coord Dropper|Мої координати|Мои координаты|Mis coordenadas|Minhas coordenadas|Moje współrzędne
+=Coord Dropper|Мої координати|Мои координаты|Mis coordenadas|Minhas coordenadas|Moje współrzędne
 Send or copy your coordinates by a key.|Надсилає або копіює ваші координати за клавішею.|Отправляет или копирует ваши координаты по клавише.|Envía o copia tus coordenadas con una tecla.|Envia ou copia suas coordenadas com uma tecla.|Wysyła lub kopiuje twoje współrzędne klawiszem.
 To the chat|У чат|В чат|Al chat|No chat|Na czat
 Copy|Копіювати|Копировать|Copiar|Copiar|Kopiuj
 Copied|Скопійовано|Скопировано|Copiado|Copiado|Skopiowano
-PvP Save|Захист у PvP|Защита в PvP|Protección en PvP|Proteção no PvP|Ochrona w PvP
+=PvP Save|Захист у PvP|Защита в PvP|Protección en PvP|Proteção no PvP|Ochrona w PvP
 Do not leave the server or go to the hub by accident while you fight. Do it twice to leave anyway.|Не дає випадково вийти із сервера чи піти в хаб під час бою. Щоб усе ж вийти, зробіть це двічі.|Не даёт случайно выйти с сервера или уйти в хаб во время боя. Чтобы всё же выйти, сделайте это дважды.|Evita salir del servidor o ir al hub sin querer mientras luchas. Hazlo dos veces para salir igualmente.|Evita sair do servidor ou ir ao hub sem querer durante a luta. Faça duas vezes para sair mesmo assim.|Chroni przed przypadkowym wyjściem z serwera lub do huba podczas walki. Zrób to dwa razy, aby mimo to wyjść.
 Leave button|Кнопка виходу|Кнопка выхода|Botón de salir|Botão de sair|Przycisk wyjścia
 Fight lasts|Бій триває|Бой длится|Dura el combate|Duração da luta|Walka trwa
 You are fighting.|Ви в бою.|Вы в бою.|Estás en combate.|Você está em combate.|Jesteś w walce.
 Click again to leave|Натисніть ще раз, щоб вийти|Нажмите ещё раз, чтобы выйти|Haz clic otra vez para salir|Clique de novo para sair|Kliknij ponownie, aby wyjść
 Send it again to leave|Надішліть ще раз, щоб вийти|Отправьте ещё раз, чтобы выйти|Envíalo otra vez para salir|Envie de novo para sair|Wyślij ponownie, aby wyjść
-Quick Report|Швидка скарга|Быстрая жалоба|Denuncia rápida|Denúncia rápida|Szybkie zgłoszenie
+=Quick Report|Швидка скарга|Быстрая жалоба|Denuncia rápida|Denúncia rápida|Szybkie zgłoszenie
 Get a button that reports your killer on the death screen, and a key for later.|Кнопка на екрані смерті, що скаржиться на вбивцю, і клавіша на потім.|Кнопка на экране смерти, которая отправляет жалобу на убийцу, и клавиша на потом.|Un botón en la pantalla de muerte para denunciar a quien te mató y una tecla para después.|Um botão na tela de morte para denunciar quem matou você e uma tecla para depois.|Przycisk na ekranie śmierci do zgłoszenia zabójcy i klawisz na później.
 Report sent|Скаргу надіслано|Жалоба отправлена|Denuncia enviada|Denúncia enviada|Zgłoszenie wysłane
 Report {0}|Скарга на {0}|Жалоба на {0}|Denunciar a {0}|Denunciar {0}|Zgłoś: {0}
 Draw the borders of a region in the world after the server has told them, for example with /rg info.|Малює у світі межі регіону, коли сервер їх повідомив, наприклад через /rg info.|Рисует в мире границы региона, когда сервер их сообщил, например через /rg info.|Dibuja en el mundo los límites de una región cuando el servidor los indica, por ejemplo con /rg info.|Desenha no mundo os limites de uma região quando o servidor os informa, por exemplo com /rg info.|Rysuje w świecie granice regionu, gdy serwer je poda, na przykład przez /rg info.
 
 # Auction
-Auction Helper|Помічник аукціону|Помощник аукциона|Ayuda de subasta|Ajuda do leilão|Pomocnik aukcji
+=Auction Helper|Помічник аукціону|Помощник аукциона|Ayuda de subasta|Ajuda do leilão|Pomocnik aukcji
 Mark the cheapest lot and the best price per piece on an auction, with a sorted list beside the window.|Позначає найдешевший лот і найкращу ціну за штуку на аукціоні та показує відсортований список поруч.|Отмечает самый дешёвый лот и лучшую цену за штуку на аукционе и показывает отсортированный список рядом.|Marca el lote más barato y el mejor precio por unidad de la subasta, con una lista ordenada al lado.|Marca o lote mais barato e o melhor preço por unidade do leilão, com uma lista ordenada ao lado.|Oznacza najtańszą ofertę i najlepszą cenę za sztukę na aukcji, z posortowaną listą obok okna.
 Cheapest|Найдешевший|Самый дешёвый|Más barato|Mais barato|Najtańsza
 Best per piece|Найкраще за штуку|Лучшее за штуку|Mejor por unidad|Melhor por unidade|Najlepsza za sztukę
@@ -689,8 +708,8 @@ List size|Розмір списку|Размер списка|Tamaño de la list
 Least durability|Найменша міцність|Наименьшая прочность|Durabilidad mínima|Durabilidade mínima|Min. wytrzymałość
 {0} each|{0} за шт.|{0} за шт.|{0} c/u|{0} cada|{0} za szt.
 Best offers|Найкращі лоти|Лучшие лоты|Mejores ofertas|Melhores ofertas|Najlepsze oferty
-Auction Filter|Фільтр аукціону|Фильтр аукциона|Filtro de subasta|Filtro do leilão|Filtr aukcji
-Choose which enchantments gear on the auction needs and which you do not want. Auction Helper leaves out the rest.|Виберіть, які чари мають бути на речах з аукціону, а які вам не потрібні. Решту помічник аукціону пропускає.|Выберите, какие чары нужны на вещах с аукциона, а какие нет. Остальное помощник аукциона пропускает.|Elige qué encantamientos debe tener el equipo y cuáles no quieres. La ayuda de subasta omite el resto.|Escolha quais encantamentos o equipamento deve ter e quais você não quer. A ajuda do leilão ignora o resto.|Wybierz, jakie zaklęcia ma mieć sprzęt z aukcji, a jakich nie chcesz. Pomocnik aukcji pomija resztę.
+=Auction Filter|Фільтр аукціону|Фильтр аукциона|Filtro de subasta|Filtro do leilão|Filtr aukcji
+Choose which enchantments gear on the auction needs and which you do not want. Auction Helper leaves out the rest.|Виберіть, які чари мають бути на речах з аукціону, а які вам не потрібні. Решту Auction Helper пропускає.|Выберите, какие чары нужны на вещах с аукциона, а какие нет. Остальное Auction Helper пропускает.|Elige qué encantamientos debe tener el equipo y cuáles no quieres. La ayuda de subasta omite el resto.|Escolha quais encantamentos o equipamento deve ter e quais você não quer. A ajuda do leilão ignora o resto.|Wybierz, jakie zaklęcia ma mieć sprzęt z aukcji, a jakich nie chcesz. Pomocnik aukcji pomija resztę.
 Armor|Броня|Броня|Armadura|Armadura|Zbroja
 Sword|Меч|Меч|Espada|Espada|Miecz
 Mace|Булава|Булава|Maza|Maça|Buzdygan
@@ -742,7 +761,7 @@ Night Vision|Нічне бачення|Ночное зрение|Visión nocturn
 Slow Falling|Повільне падіння|Плавное падение|Caída lenta|Queda Lenta|Powolne opadanie
 Weakness|Слабкість|Слабость|Debilidad|Fraqueza|Słabość
 Slowness|Повільність|Замедление|Lentitud|Lentidão|Spowolnienie
-Auction Seller|Продаж на аукціоні|Продажа на аукционе|Venta en subasta|Venda no leilão|Sprzedaż na aukcji
+=Auction Seller|Продаж на аукціоні|Продажа на аукционе|Venta en subasta|Venda no leilão|Sprzedaż na aukcji
 Put items on the auction with one key. It looks up what others ask and takes the popular, average or lowest price.|Виставляє предмети на аукціон однією клавішею. Дивиться ціни інших і бере популярну, середню або найнижчу.|Выставляет предметы на аукцион одной клавишей. Смотрит цены других и берёт популярную, среднюю или самую низкую.|Pone objetos en la subasta con una tecla. Consulta lo que piden otros y usa el precio popular, medio o más bajo.|Coloca itens no leilão com uma tecla. Consulta o que os outros pedem e usa o preço popular, médio ou mais baixo.|Wystawia przedmioty na aukcję jednym klawiszem. Sprawdza ceny innych i bierze popularną, średnią lub najniższą.
 Held stack|Стак у руці|Стак в руке|Lo de la mano|Item na mão|Stos w ręce
 All of it|Усі такі|Все такие|Todos los iguales|Todos iguais|Wszystkie takie
@@ -769,7 +788,7 @@ The item in your hand has changed|Предмет у руці змінився|П
 The command needs {price}|У команді потрібне {price}|В команде нужно {price}|El comando necesita {price}|O comando precisa de {price}|W poleceniu brakuje {price}
 {0} for {1}|{0} за {1}|{0} за {1}|{0} por {1}|{0} por {1}|{0} za {1}
 The server did not take it|Сервер не прийняв предмет|Сервер не принял предмет|El servidor no lo aceptó|O servidor não aceitou|Serwer tego nie przyjął
-Kit Collector|Збирач наборів|Сборщик наборов|Recolector de kits|Coletor de kits|Zbieracz zestawów
+=Kit Collector|Збирач наборів|Сборщик наборов|Recolector de kits|Coletor de kits|Zbieracz zestawów
 Save a filled bag as a kit. It shows what is missing, takes it out of chests, puts everything in its place and finds the rest on the auction.|Збережіть заповнений інвентар як набір. Мод покаже, чого бракує, візьме це зі скринь, розкладе все по місцях і знайде решту на аукціоні.|Сохраните заполненный инвентарь как набор. Мод покажет, чего не хватает, возьмёт это из сундуков, разложит всё по местам и найдёт остальное на аукционе.|Guarda un inventario lleno como kit. Muestra lo que falta, lo saca de los cofres, lo coloca todo en su sitio y busca el resto en la subasta.|Salve um inventário cheio como kit. Mostra o que falta, pega dos baús, coloca tudo no lugar e busca o resto no leilão.|Zapisz pełny ekwipunek jako zestaw. Pokaże, czego brakuje, wyjmie to ze skrzyń, ułoży wszystko i znajdzie resztę na aukcji.
 Kit 1|Набір 1|Набор 1|Kit 1|Kit 1|Zestaw 1
 Kit 2|Набір 2|Набор 2|Kit 2|Kit 2|Zestaw 2
@@ -807,11 +826,11 @@ Check blocked slots|Перевірте зайняті комірки|Прове�
 Open inventory to arrange|Відкрийте інвентар, щоб розкласти|Откройте инвентарь, чтобы разложить|Abre el inventario para ordenar|Abra o inventário para organizar|Otwórz ekwipunek, aby ułożyć
 
 # Studio and cosmetics
-Trails|Сліди|Следы|Estelas|Rastros|Smugi
-Auras|Аури|Ауры|Auras|Auras|Aury
-Jump Pulse|Хвиля стрибка|Волна прыжка|Pulso de salto|Pulso do salto|Fala skoku
-Wings|Крила|Крылья|Alas|Asas|Skrzydła
-Capes|Плащі|Плащи|Capas|Capas|Peleryny
+=Trails|Сліди|Следы|Estelas|Rastros|Smugi
+=Auras|Аури|Ауры|Auras|Auras|Aury
+=Jump Pulse|Хвиля стрибка|Волна прыжка|Pulso de salto|Pulso do salto|Fala skoku
+=Wings|Крила|Крылья|Alas|Asas|Skrzydła
+=Capes|Плащі|Плащи|Capas|Capas|Peleryny
 Background|Фон|Фон|Fondo|Fundo|Tło
 Stand|Стоячи|Стоя|De pie|Parado|Stojąc
 Walk|Крок|Шаг|Andar|Andar|Chód
@@ -929,7 +948,7 @@ Knife scale|Розмір ножа|Размер ножа|Tamaño del cuchillo|Tam
 Inspect speed|Швидкість огляду|Скорость осмотра|Velocidad al inspeccionar|Velocidade ao inspecionar|Szybkość oglądania
 
 # Title screen and lobby
-Title Screen|Головний екран|Главный экран|Pantalla de título|Tela de título|Ekran tytułowy
+=Title Screen|Головний екран|Главный экран|Pantalla de título|Tela de título|Ekran tytułowy
 Start the game in a living scene: the night before the new year, a violet galaxy, a beach in the Caribbean, or a small planet among the stars. You stand in it in everything you wear.|Починайте гру в живій сцені: ніч перед Новим роком, фіолетова галактика, карибський пляж або маленька планета серед зірок. Ви стоїте там у всьому, що носите.|Начинайте игру в живой сцене: ночь перед Новым годом, фиолетовая галактика, карибский пляж или маленькая планета среди звёзд. Вы стоите там во всём, что носите.|Empieza en una escena viva: la víspera de Año Nuevo, una galaxia violeta, una playa del Caribe o un pequeño planeta entre estrellas. Estás ahí con todo lo que llevas.|Comece em uma cena viva: a véspera de Ano-Novo, uma galáxia violeta, uma praia do Caribe ou um pequeno planeta entre as estrelas. Você está lá com tudo o que veste.|Zaczynaj w żywej scenie: noc przed Nowym Rokiem, fioletowa galaktyka, karaibska plaża lub mała planeta wśród gwiazd. Stoisz tam we wszystkim, co nosisz.
 New Year|Новий рік|Новый год|Año Nuevo|Ano-Novo|Nowy Rok
 Beach|Пляж|Пляж|Playa|Praia|Plaża
@@ -1217,3 +1236,25 @@ This file cannot be opened.|Не вдалося відкрити цей файл
 This file is empty.|Цей файл порожній.|Этот файл пустой.|Este archivo está vacío.|Este arquivo está vazio.|Ten plik jest pusty.
 This file is too large.|Цей файл завеликий.|Этот файл слишком большой.|Este archivo es demasiado grande.|Este arquivo é grande demais.|Ten plik jest za duży.
 Adjust|Налаштувати|Настроить|Ajustar|Ajustar|Dostosuj
+Real snow, a blizzard, a light rain or a colorful autumn: with settling snow, footprints, puddles, falling leaves and a wind that turns.|Справжній сніг, завірюха, дрібний дощ або барвиста осінь: сніг поволі лягає, лишаються сліди, є калюжі, падає листя, а вітер змінює напрямок.|Настоящий снег, метель, мелкий дождь или яркая осень: снег постепенно ложится, остаются следы, есть лужи, падают листья, а ветер меняет направление.|Nieve real, una ventisca, una lluvia fina o un otoño colorido: la nieve cuaja, quedan huellas, hay charcos, caen hojas y el viento cambia de rumbo.|Neve real, uma nevasca, uma chuva fina ou um outono colorido: a neve se acumula, ficam pegadas, há poças, caem folhas e o vento muda de direção.|Prawdziwy śnieg, zamieć, drobny deszcz albo barwna jesień: śnieg osiada, zostają ślady, są kałuże, spadają liście, a wiatr zmienia kierunek.
+Snowfall|Снігопад|Снегопад|Nevada|Nevasca leve|Opady śniegu
+Blizzard|Завірюха|Метель|Ventisca|Nevasca|Zamieć
+Light rain|Дрібний дощ|Мелкий дождь|Lluvia fina|Chuva fina|Drobny deszcz
+Snow on blocks|Сніг на блоках|Снег на блоках|Nieve en bloques|Neve nos blocos|Śnieg na blokach
+Snow on leaves|Сніг на листі|Снег на листве|Nieve en hojas|Neve nas folhas|Śnieg na liściach
+Footprints|Сліди|Следы|Huellas|Pegadas|Ślady stóp
+Cloudy sky|Хмарне небо|Облачное небо|Cielo nublado|Céu nublado|Zachmurzone niebo
+Wet blocks|Мокрі блоки|Мокрые блоки|Bloques mojados|Blocos molhados|Mokre bloki
+Puddles|Калюжі|Лужи|Charcos|Poças|Kałuże
+Rainy sky|Дощове небо|Дождливое небо|Cielo lluvioso|Céu chuvoso|Deszczowe niebo
+Flake size|Розмір сніжинок|Размер снежинок|Tamaño de los copos|Tamanho dos flocos|Wielkość płatków
+Leaf size|Розмір листя|Размер листьев|Tamaño de las hojas|Tamanho das folhas|Wielkość liści
+Fall speed|Швидкість падіння|Скорость падения|Velocidad de caída|Velocidade da queda|Prędkość opadania
+Changing wind|Мінливість вітру|Изменчивость ветра|Viento cambiante|Vento variável|Zmienność wiatru
+Snow covers the ground in|Сніг укриє землю за|Снег укроет землю за|La nieve cubre el suelo en|A neve cobre o chão em|Śnieg pokryje ziemię w
+Trees change color in|Дерева змінять колір за|Деревья сменят цвет за|Los árboles cambian de color en|As árvores mudam de cor em|Drzewa zmienią kolor w
+Autumn|Осінь|Осень|Otoño|Outono|Jesień
+Colored trees|Барвисті дерева|Яркие деревья|Árboles coloridos|Árvores coloridas|Barwne drzewa
+Dry grass|Суха трава|Сухая трава|Hierba seca|Grama seca|Sucha trawa
+Leaves on blocks|Листя на блоках|Листья на блоках|Hojas en bloques|Folhas nos blocos|Liście na blokach
+Leaves lie for|Листя лежить|Листья лежат|Las hojas duran|As folhas ficam por|Liście leżą przez

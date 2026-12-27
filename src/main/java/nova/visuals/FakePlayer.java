@@ -110,7 +110,10 @@ final class FakePlayer {
             fallen=place;
             gone=35;
         }
-        if (gone>0 && --gone>0) return;
+        if (gone>0 && (--gone>0 || Panels.EXECUTION.busy())) {
+            gone=Math.max(gone,1);
+            return;
+        }
         boolean respawn=dummy==null || dummy.isRemoved();
         if (respawn) {
             remove();
@@ -190,6 +193,7 @@ final class FakePlayer {
         EnemyTracker.practiceHit(bot);
         ConstellationRenderer.hit(bot);
         ShatterRenderer.hit(bot);
+        Panels.EXECUTION.struck(bot);
         bot.setHealth(Math.max(options[1]?2:0,bot.getHealth()-4));
         attacker.resetAttackStrengthTicker();
         if (owner!=null) owner.playLocalSound(bot,SoundEvents.PLAYER_ATTACK_STRONG,SoundSource.PLAYERS,.65f,1f);

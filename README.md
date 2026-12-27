@@ -29,6 +29,7 @@ The service at `nova-hub.fun` stores the provider identifier, nickname, status, 
 - **Particles** adds particles around the player. **Drift** mixes sparks, short trails and crescents. **Rise** lifts lights upward, **Snow** creates a snowfall.
 - **Time & Weather** changes the time of day only on your screen. The weather you choose is what you see and hear, and in a local world it really changes. Choose **Day**, **Sunset**, **Night** or **Custom** with its own slider, and **Clear**, **Rain** or **Thunder**. **Default** keeps what the server sends.
 
+- **Atmosphere** brings a season to the Overworld. **Snowfall** and **Blizzard** cover blocks and leaves little by little, and you leave footprints. **Light rain** makes blocks wet and fills puddles. **Autumn** colors every tree in its own tone and lets the leaves fall and lie for a while. The blocks themselves stay as they are, and only you see it. Under a shader pack that runs through Iris on OpenGL the snow and the colors get the light of the pack and move with its leaves. This was checked with Complementary Unbound.
 - **Fullbright** lights up dark places. **Gamma** makes everything brighter, **Night vision** has the look of the potion. **Remove darkness effect** keeps the Warden and the bosses from making the screen darker.
 - **Motion Blur** softens fast turns. **Blend** mixes the last pictures, **Velocity** follows the direction of the turn, **Hybrid** does both, and **Radial** follows your own speed.
 - **Spawner Zone** shows where a spawner puts its mobs: the blocks they can appear on and the ones they cannot.
@@ -258,6 +259,12 @@ Turn on **Constellations** and hit an enemy. A strong hit can light several star
 Turn on **Shatter** and hit an enemy. Each hit cracks them like glass, right where it lands. The less health they have left, the denser the cracks, and when they heal, the cracks close again. A kill freezes the body for a moment and breaks it into glass shards that keep its colors, fall, bounce off blocks and fade away. The cracks and the shards glow softly and light the blocks around them.
 
 The settings have three styles, **Crystal**, **Prism** and **Molten**, each with its own two colors. You can choose between all enemies and players only, and set the number of shards, the burst force, the speed, how long cracks and shards last, the glow, the light on blocks and the volume of the kill sound. The effect is visible only to you and works together with Constellations.
+
+## Combat → Execution
+
+When you kill a player, your character steps up, holds a Desert Eagle to the temple and shoots. **Cinematic** shows it from the side, **First person** from your own eyes, either **Face to face** or **From the side**, and **My camera** leaves the camera to you. Choose the finish of the gun, switch off **Blood**, **Slow motion** or the flying helmet, and set the speed, the volume and how long the traces stay. With **Stop when hit** the camera comes back at once when somebody hits you. Only you see and hear it.
+
+The model of the gun is [Desert Eagle](https://sketchfab.com/3d-models/desert-eagle-cabde59f5cf24effaf80536e35d04e95) by [ELIZION](https://sketchfab.com/ELIZION), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/), adapted for the mod. The recordings are CC0, and their sources are in [SOURCES.txt](src/main/resources/assets/nova_visuals/sounds/execution/SOURCES.txt).
 
 ## Combat → Pearl Helper
 

@@ -44,6 +44,17 @@ final class IrisPatches {
     /** Iris has already drawn the hands in the world. Hand Highlight needs their shape once more. */
     @Patch(in="net.irisshaders.iris.Iris",method="isPackInUseQuick")
     static Object quick() { return HandLayer.shape()?(Object)false:null; }
+    /** With a pack Iris draws the hands by itself. In a scene of Execution the camera is somewhere else. */
+    @Patch(in="net.irisshaders.iris.pathways.HandRenderer",method="canRender")
+    static Object hands(net.irisshaders.iris.pathways.HandRenderer self,net.minecraft.client.Camera camera,net.minecraft.client.renderer.GameRenderer renderer) {
+        return Panels.EXECUTION.films()?(Object)false:null;
+    }
+    /** The players of an Execution cast shadows like any others. */
+    @Patch(in="net.irisshaders.iris.shadows.ShadowRenderer",method="renderEntities")
+    static Object shadows(net.irisshaders.iris.shadows.ShadowRenderer self,Object level,Object dispatcher,com.mojang.blaze3d.vertex.PoseStack at,float part,Object frustum,double x,double y,double z) {
+        if (Panels.EXECUTION.alive()) Panels.EXECUTION.give(at,new net.minecraft.world.phys.Vec3(x,y,z),IrisBridge.nodes(self),true);
+        return null;
+    }
     /** A pack can switch off the dark edges of the screen. While the game behind the menu is another one, that one decides. */
     @Patch(in="net.irisshaders.iris.pipeline.IrisRenderingPipeline",method="shouldRenderVignette")
     static Object edges(IrisRenderingPipeline self) { return WorldShader.edges(self); }
@@ -90,13 +101,31 @@ final class IrisPatches {
     // The programs themselves. In a pack that is made beside the game GlHands does these steps, and the game waits for none of them.
     private static final String GL="com.mojang.renderpearl.backend.opengl.GlStateManager.",PROGRAM="net.irisshaders.iris.opengl.GlShaderBindings";
     @Patch(in=PROGRAM,method="<init>",at=Patch.At.REPLACE,call=GL+"glShaderSource")
-    static void source(GlShaderBindings self,int shader,String text) { GlHands.part(shader,text); }
+    static void source(GlShaderBindings self,int shader,String text) { GlHands.part(shader,IrisBridge.text(self,text)); }
     @Patch(in=PROGRAM,method="<init>",at=Patch.At.REPLACE,call=GL+"glCompileShader")
     static void compile(GlShaderBindings self,int shader) {}
     @Patch(in=PROGRAM,method="<init>",at=Patch.At.REPLACE,call=GL+"glLinkProgram")
     static void link(GlShaderBindings self,int program) {
-        if (Pieces.here()) IrisBridge.link(self,program);
+        if (IrisBridge.dresses()) GlHands.link(program,true);
+        else if (Pieces.here()) IrisBridge.link(self,program);
         else GlHands.now(program);
+    }
+    /** The blocks of a season have a second program. */
+    @Patch(in=PROGRAM,method="bind")
+    static boolean dress(GlShaderBindings self,ProgramSamplers samplers,DrawUniforms uniforms) {
+        if (!Seasons.wanted) return false;
+        var twin=IrisBridge.twin(self);
+        if (twin==null) return false;
+        twin.bind(samplers,uniforms);
+        return true;
+    }
+    @Patch(in=PROGRAM,method="bindPushConstants")
+    static boolean dress(GlShaderBindings self,GpuBufferSlice constants) {
+        if (!Seasons.ready) return false;
+        var twin=IrisBridge.twin(self);
+        if (twin==null) return false;
+        twin.bindPushConstants(constants);
+        return true;
     }
     /** Every other way to a program that is still being made. */
     @Patch(in=PROGRAM,method="finishCompilation")

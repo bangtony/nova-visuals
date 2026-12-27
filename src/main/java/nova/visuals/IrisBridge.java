@@ -17,10 +17,12 @@ import java.util.Arrays;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BooleanSupplier;
 import net.caffeinemc.mods.sodium.client.render.SodiumWorldRenderer;
@@ -99,6 +101,15 @@ final class IrisBridge {
     /** Iris quietly draws the plain world when it cannot make the programs of a pack. */
     static boolean runs() { return Iris.getCurrentPack().isPresent() && !Iris.isFallback() && !(Iris.getPipelineManager().getPipelineNullable() instanceof VanillaRenderingPipeline); }
     static boolean paints() { return Iris.getPipelineManager().getPipelineNullable() instanceof IrisRenderingPipeline; }
+    private static VarHandle NODES;
+    /** What the picture of the shadows collects. */
+    static net.minecraft.client.renderer.SubmitNodeStorage nodes(net.irisshaders.iris.shadows.ShadowRenderer from) {
+        try {
+            if (NODES==null) NODES=MethodHandles.privateLookupIn(net.irisshaders.iris.shadows.ShadowRenderer.class,MethodHandles.lookup())
+                    .findVarHandle(net.irisshaders.iris.shadows.ShadowRenderer.class,"submitNodeStorage",net.minecraft.client.renderer.SubmitNodeStorage.class);
+            return (net.minecraft.client.renderer.SubmitNodeStorage)NODES.get(from);
+        } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
+    }
     static boolean shadows() { return ShadowRenderingState.areShadowsCurrentlyBeingRendered(); }
     static String error() {
         var e=Iris.getStoredError();
@@ -337,6 +348,87 @@ final class IrisBridge {
         return true;
     }
     static void link(GlShaderBindings b,int program) { GlHands.link(program,needed(b)); }
+    // ---- A second program of the blocks, with snow and autumn in it. See Seasons ----
+    private static final class Twin {
+        /** The code with the season. */
+        Future<String[]> text;
+        GlShaderBindings own;
+        boolean ready;
+    }
+    /** Null for a program that has nothing to do with it. */
+    private static final IdentityHashMap<GlShaderBindings,Twin> twins=new IdentityHashMap<>();
+    /** What the next program of Iris gets instead of its own code. */
+    private static String[] dressed;
+    static String text(GlShaderBindings b,String text) { return dressed==null?text:text.equals(b.source.sources().get(PatchShaderType.VERTEX))?dressed[0]:dressed[1]; }
+    static boolean dresses() { return dressed!=null; }
+    /** The one to draw with instead, or null. The first question for one that could have it starts the work. */
+    static GlShaderBindings twin(GlShaderBindings b) {
+        var t=twins.get(b);
+        if (t!=null) {
+            if (!Seasons.ready || !t.ready) return null;
+            Seasons.seen=true;
+            return t.own;
+        }
+        if (twins.containsKey(b)) return null;
+        var all=b.source.sources();
+        String name=inside?(String)TITLE.get(b):"";
+        if (GraphicsBackend.isVulkan() || !GlHands.helps() || all.size()!=2
+                || !name.equals(ShaderKey.SODIUM_TERRAIN_SOLID.getName()) && !name.equals(ShaderKey.SODIUM_TERRAIN_CUTOUT.getName())) {
+            twins.put(b,null);
+            return null;
+        }
+        t=new Twin();
+        String v=all.get(PatchShaderType.VERTEX),f=all.get(PatchShaderType.FRAGMENT);
+        t.text=Workers.POOL.submit(()->{
+            var out=new String[]{Seasons.into(v,f,v),Seasons.into(v,f,f)};
+            return out[0]==v || out[1]==f?null:out;
+        });
+        twins.put(b,t);
+        return null;
+    }
+    /** Every frame while there are any. True when all of them can draw. Until then the season lies over the picture as without a pack. */
+    static boolean twins() {
+        boolean all=true,some=false,busy=false;
+        for (var i=twins.entrySet().iterator();i.hasNext();) {
+            var e=i.next();
+            var t=e.getValue();
+            if ((int)HOLDERS.get(e.getKey())<=0) {
+                // Its pack is gone.
+                if (t!=null && t.own!=null) t.own.close();
+                i.remove();
+                continue;
+            }
+            if (t==null) continue;
+            some=true;
+            if (t.ready) continue;
+            all=false;
+            // One step in a frame.
+            if (busy) continue;
+            if (t.own==null) {
+                if (!t.text.isDone()) continue;
+                busy=true;
+                dressed=PixelPatch.result(t.text);
+                try { if (dressed!=null) t.own=new GlShaderBindings("nova_season",e.getKey().source); }
+                finally { dressed=null; }
+                if (t.own==null) e.setValue(null);
+            } else if (GlHands.lost(t.own.program)) {
+                t.own.close();
+                e.setValue(null);
+            } else if (GlHands.has(t.own.program)) {
+                busy=true;
+                t.own.finishCompilation();
+                GlHands.draw(t.own.program);
+                t.ready=true;
+            }
+        }
+        return all && some;
+    }
+    /** All of them go. */
+    static void part() {
+        for (var t:twins.values()) if (t!=null && t.own!=null) t.own.close();
+        twins.clear();
+    }
+
     /** What is drawn with a program that is not there yet stays away until it comes. Its turn comes sooner then. */
     private static Object idle;
     static boolean idle(Object commands) { return idle!=null && idle==commands; }

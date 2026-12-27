@@ -245,6 +245,10 @@ public final class ShatterRenderer {
         bodies.add(body);
         return body;
     }
+    /** Another effect takes over the end of this life. */
+    static void leave(LivingEntity target) {
+        for(int i=bodies.size()-1;i>=0;i--) if(bodies.get(i).target==target) remove(bodies.get(i));
+    }
     private static void remove(Body body) {
         body.close();
         bodies.remove(body);

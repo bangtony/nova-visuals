@@ -133,6 +133,15 @@ final class GlHands {
         job.weight=0;
         queue.add(job);
     }
+    /** Whether anybody can make a program beside the game. */
+    static boolean helps() { return !useless; }
+    /** Nobody could make it, and only the game itself still can. */
+    static boolean lost(int program) {
+        var job=open.get(program);
+        if (job==null || !job.done.isDone() || job.done.join()!=null) return false;
+        open.remove(program);
+        return true;
+    }
     static boolean waits(int program) { return open.containsKey(program); }
     private static Job take(int program) {
         var code=texts.toArray(String[]::new);
