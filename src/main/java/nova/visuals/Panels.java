@@ -52,6 +52,7 @@ final class Panels {
     static final QuickReport QUICK_REPORT=new QuickReport();
     static final RegionHelper REGION_HELPER=new RegionHelper();
     static final TntTimer TNT_TIMER=new TntTimer();
+    static final Waypoints LOCAL=new Waypoints(false), SHARED=new Waypoints(true);
     static final FtEvents FT_EVENTS=new FtEvents();
     static final AccountSwitcher ACCOUNT_SWITCHER=new AccountSwitcher();
 
@@ -61,8 +62,8 @@ final class Panels {
     private static final Panel[] NONE={},HUD={COOLDOWNS,SLOT_TIMER,HOTBAR,PLAYER_LIST,SCOREBOARD,NAME_PROTECT},WORLD={ATMOSPHERE,TITLE_SCREEN,CHUNK_ANIMATOR,NO_RENDER,GLASS_INVENTORY,FT_EVENTS},PLAYERS={EMOTES,ACCOUNT_SWITCHER},FIRST={CUSTOM_FOV,ASPECT_RATIO,HAND_HIGHLIGHT,HANDS_3D,AUTO_TOOL,LOCK_SLOTS,AUTO_REFILL},COMBAT={EXECUTION,PREDICTION,CUSTOM_HITBOX,CHORUS_PREVIEW},
             HELPER={new AutoCommand(),new AutoFix(),new AutoHeal(),new AutoSell(),new AutoSetHome(),AUTO_SPRINT,new KeyCommand(),new CoordDropper(),
                     CART_FINDER,new HitCounter(),ITEM_RADIUS,TNT_TIMER,PVP_SAVE,QUICK_REPORT,REGION_HELPER},
-            TRADE={AUCTION_HELPER,AUCTION_FILTER,AUCTION_SELL,KIT_COLLECTOR};
-    private static final Panel[][] PAGES={HUD,WORLD,PLAYERS,FIRST,COMBAT,HELPER,TRADE};
+            POINTS={LOCAL,SHARED},TRADE={AUCTION_HELPER,AUCTION_FILTER,AUCTION_SELL,KIT_COLLECTOR};
+    private static final Panel[][] PAGES={HUD,WORLD,PLAYERS,FIRST,COMBAT,HELPER,TRADE,POINTS};
     private static final EnumMap<Widget,Panel> WINDOWS=new EnumMap<>(Widget.class);
     static {
         for (var page:PAGES) for (var panel:page) WINDOWS.put(panel.widget,panel);
@@ -80,6 +81,7 @@ final class Panels {
             case Menu.COMBAT -> COMBAT;
             case Menu.HELPER -> HELPER;
             case Menu.AUCTION -> TRADE;
+            case Menu.POINTS -> POINTS;
             default -> NONE;
         };
     }
@@ -110,7 +112,7 @@ final class Panels {
     static void draw(LevelRenderState state,RenderTarget target) { for (var page:PAGES) for (var panel:page) if (panel.enabled) panel.draw(state,target); }
     static void closed() { for (var page:PAGES) for (var panel:page) panel.closed(); }
     /** Whether something on the HUD stands at a place of the world, see HudSpace. */
-    static boolean labels() { return TNT_TIMER.enabled || CART_FINDER.enabled || PREDICTION.enabled && PREDICTION.what.on(Prediction.DISTANCE) || FT_EVENTS.enabled && FT_EVENTS.hasWaypoints(); }
+    static boolean labels() { return LOCAL.enabled || SHARED.enabled || TNT_TIMER.enabled || CART_FINDER.enabled || PREDICTION.enabled && PREDICTION.what.on(Prediction.DISTANCE) || FT_EVENTS.enabled && FT_EVENTS.hasWaypoints(); }
 
     /** The key that a window waits for, or one that does something in the game. */
     static boolean key(long window,int action,KeyEvent event) {

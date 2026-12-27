@@ -59,6 +59,28 @@ def auth_check():
         print("PASS simulated provider exchanges, state, nonce, audience, single use and separate identities")
 
 
+def marker_check(a, b, c):
+    """Alice and Bob are friends. Carol is another player in their room."""
+    room = "12345678-1111-2222-3333-123456789abc"
+    signal = dict(x=-7, y=60, z=102, kind=0, target="aaaa1111-2222-3333-4444-555555555555", nick="Target")
+    call(a, "ping", room=room, signal=signal)
+    marker, = call(b, "sync", room=room)["signals"]
+    assert marker["owner"] == "Alice" and 0 < marker["seconds"] <= 30
+    assert all(marker[k] == v for k, v in signal.items())
+    assert not call(c, "ping", room=room)["signals"]
+    call(a, "sync", room=room, signal=dict(signal, everyone=True))
+    assert call(c, "ping", room=room)["signals"]
+    assert not call(c, "ping", room=room.replace("1", "9"))["signals"]
+    call(c, "block", peer="Alice")
+    assert not call(c, "ping", room=room)["signals"]
+    call(c, "unblock", peer="Alice")
+    call(a, "status", status="Invisible", note="")
+    assert not call(b, "ping", room=room)["signals"]
+    call(a, "status", status="Online", note="")
+    call(a, "ping", room=room, withdraw=True)
+    assert not call(b, "ping", room=room)["signals"]
+
+
 def presence_check(a, b):
     """Alice and Bob are friends, Alice is invisible and has written the last message."""
     def alice(): return next(c for c in call(b,"sync")["contacts"] if c["name"]=="Alice")
@@ -369,6 +391,7 @@ def main():
     call(a,"send",400,peer="Bob",text="Test",nonce="1")
     assert call(b,"sync")["contacts"][0]["kind"]=="requests"
     call(b,"accept",peer="Alice")
+    marker_check(a, b, c)
     call(a,"status",status="Invisible",note="Музика")
     assert call(b,"sync")["contacts"][0]["status"]=="Offline"
     for i in range(43):

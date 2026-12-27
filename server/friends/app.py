@@ -52,6 +52,10 @@ def init():
         CREATE TABLE IF NOT EXISTS links(
           a INTEGER, b INTEGER, sender INTEGER, accepted INTEGER DEFAULT 0, PRIMARY KEY(a,b));
         CREATE INDEX IF NOT EXISTS links_b ON links(b);
+        CREATE TABLE IF NOT EXISTS signals(
+          owner INTEGER PRIMARY KEY, room TEXT, x INTEGER, y INTEGER, z INTEGER, everyone INTEGER, expires INTEGER);
+        CREATE INDEX IF NOT EXISTS signals_room ON signals(room,expires);
+        CREATE INDEX IF NOT EXISTS signals_expiry ON signals(expires);
         CREATE TABLE IF NOT EXISTS blocks(owner INTEGER, peer INTEGER, PRIMARY KEY(owner,peer));
         CREATE TABLE IF NOT EXISTS messages(
           id INTEGER PRIMARY KEY, a INTEGER, b INTEGER, sender INTEGER, text TEXT, stamp INTEGER,
@@ -65,6 +69,10 @@ def init():
         known = {row[1] for row in db.execute("PRAGMA table_info(profiles)")}
         if "active" not in known:
             db.execute("ALTER TABLE profiles ADD COLUMN active INTEGER DEFAULT 0")
+        columns = {row[1] for row in db.execute("PRAGMA table_info(signals)")}
+        for column, kind in (("kind", "INTEGER DEFAULT 0"), ("target", "TEXT DEFAULT ''"), ("nick", "TEXT DEFAULT ''")):
+            if column not in columns:
+                db.execute(f"ALTER TABLE signals ADD COLUMN {column} {kind}")
         db.commit()
 
 
@@ -283,6 +291,40 @@ def pulse(run, uid, now):
                 capes=capes.MOST)
 
 
+def markers(run, me, data, now):
+    """One temporary signal per account. The room is a client-reported filter, not proof of membership."""
+    room = data.get("room")
+    if not isinstance(room, str) or not re.fullmatch(r"[a-f0-9-]{36}", room):
+        return None
+    uid = me["id"]
+    signal = data.get("signal")
+    if data.get("withdraw") is True:
+        run("DELETE FROM signals WHERE owner=? AND room=?", (uid, room))
+    elif isinstance(signal, dict) and me["status"] != "Invisible":
+        coords = [signal.get(axis) for axis in "xyz"]
+        if all(type(v) is int and abs(v) <= 30000000 for v in coords):
+            run("DELETE FROM signals WHERE expires<=?", (now,))
+            kind = signal.get("kind", 0)
+            target, nick = signal.get("target", ""), signal.get("nick", "")
+            if type(kind) is not int or kind not in range(3):
+                kind = 0
+            if not isinstance(target, str) or not re.fullmatch(r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}", target):
+                target = ""
+            if not target or not isinstance(nick, str) or not re.fullmatch(r"[A-Za-z0-9_]{1,16}", nick):
+                nick = ""
+            run("""INSERT OR REPLACE INTO signals(owner,room,x,y,z,everyone,expires,kind,target,nick)
+                   VALUES(?,?,?,?,?,?,?,?,?,?)""",
+                (uid, room, *coords, signal.get("everyone") is True, now + 30, kind, target, nick))
+    return [dict(row) for row in run("""
+        SELECT p.name AS owner,s.x,s.y,s.z,s.kind,s.target,s.nick,s.expires-:now AS seconds
+        FROM signals s JOIN profiles p ON p.id=s.owner
+        WHERE s.room=:room AND s.expires>:now AND p.status!='Invisible'
+        AND NOT EXISTS(SELECT 1 FROM blocks WHERE (owner=:uid AND peer=p.id) OR (owner=p.id AND peer=:uid))
+        AND (p.id=:uid OR s.everyone=1 OR EXISTS(
+            SELECT 1 FROM links WHERE a=min(p.id,:uid) AND b=max(p.id,:uid) AND accepted=1))
+        ORDER BY p.id=:uid DESC,s.expires DESC LIMIT 32""", dict(uid=uid, room=room, now=now))]
+
+
 def social(db, data, op, now, session):
     db.row_factory = sqlite3.Row
     run = db.execute
@@ -299,6 +341,7 @@ def social(db, data, op, now, session):
         run("DELETE FROM sessions WHERE digest=?", (session,))
         me = run("SELECT id FROM profiles WHERE subject=?", (subject,)).fetchone()
         if me:
+            run("DELETE FROM signals WHERE owner=?", (me["id"],))
             lobby.forget(me["id"])
         if not run("SELECT 1 FROM sessions WHERE subject=? AND expires>?", (subject, now)).fetchone():
             run("UPDATE profiles SET seen=0 WHERE subject=?", (subject,))
@@ -321,8 +364,9 @@ def social(db, data, op, now, session):
         run("UPDATE profiles SET seen=?,active=CASE status WHEN 'Invisible' THEN active ELSE ? END WHERE id=?", (now, now, uid))
     # The mark tells a game whether the service still knows what it plays.
     mark = lobby.mark(uid)
+    signals = markers(run, me, data, now) if op in ("ping", "sync") else None
     if op == "ping":
-        return jsonify(ok=True, mark=mark, **pulse(run, uid, now))
+        return jsonify(ok=True, mark=mark, signals=signals, **pulse(run, uid, now))
     if light:
         return play(run, me, data, op, now)
     if op == "cape":
@@ -408,7 +452,7 @@ def social(db, data, op, now, session):
         contacts.append(contact)
     for r in run("SELECT name FROM blocks JOIN profiles ON peer=id WHERE owner=? ORDER BY name", (uid,)):
         contacts.append(dict(name=r["name"],kind="blocked",status="Offline",note="",unread=0))
-    return jsonify(name=me["name"], status=me["status"], note=me["note"], contacts=contacts,
+    return jsonify(signals=signals, name=me["name"], status=me["status"], note=me["note"], contacts=contacts,
                    peer=thread, messages=messages, older=older, mark=mark, party=lobby.crew(crew(run, uid, now))[0],
                    **pulse(run, uid, now))
 

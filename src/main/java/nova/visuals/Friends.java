@@ -316,7 +316,9 @@ final class Friends {
         queue.clear();
     }
     /** Back to the sign-in. Nothing of the account stays. */
+    void refreshMarks() { next=0; }
     private void leave() {
+        Panels.SHARED.clearSession();
         stop();
         session=ticket=url=null;
         name=note=code=peer="";
@@ -471,12 +473,11 @@ final class Friends {
         if (ticket!=null) start(new Task("finish",Map.of("op","finish","ticket",ticket),"",0,null));
         else if (session!=null && page!=Page.NICKNAME) {
             if (visibleUntil>now || now>=full) sync(now,0);
-            else start(new Task("ping",Map.of("op","ping"),"",0,null));
+            else start(new Task("ping",Panels.SHARED.fields("ping"),"",0,null));
         }
     }
     private void sync(long now,long before) {
-        var fields=new HashMap<String,Object>();
-        fields.put("op","sync");
+        var fields=Panels.SHARED.fields("sync");
         String person=before>0 || page==Page.CHAT && visibleUntil>now?peer:"";
         if (!person.isEmpty()) {
             fields.put("peer",person);
@@ -492,6 +493,7 @@ final class Friends {
     }
 
     private void answer(Task task,Response r,long now) {
+        if (task.fields.containsKey("room")) Panels.SHARED.receive(task.fields,r.signals());
         failures=0;
         if (bad && noticeUntil==0) {
             // The connection is back.
@@ -649,6 +651,7 @@ final class Friends {
         changed();
     }
     private void failed(Task task,Throwable cause,long now) {
+        if (task.fields.containsKey("room")) Panels.SHARED.failed();
         boolean refused=cause instanceof Failure;
         if (cause instanceof Failure f && f.expired) {
             FriendsVault.erase();

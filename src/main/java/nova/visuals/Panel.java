@@ -53,6 +53,7 @@ abstract class Panel {
     /** Frees what the preview has used. */
     void previewClosed() {}
     /** Optional clickable areas inside the stage (returns 0..63, or -1). */
+    int stageHeight() { return STAGE_H; }
     int stageHit(double x,double y) { return -1; }
     /** Called when a clickable area inside the stage is clicked. */
     void stageClick(int at) {}
@@ -342,7 +343,7 @@ abstract class Panel {
         }
     }
     private void place(Part part,Part last) {
-        int end=last==null?Menu.STAGE_Y+STAGE_H:last.cy+last.half();
+        int end=last==null?Menu.STAGE_Y+stageHeight():last.cy+last.half();
         if (line(part)) {
             if (last!=null && line(last)) part.cy=last.cy+82;
             else {

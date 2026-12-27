@@ -1399,3 +1399,50 @@ Choose a two-frame swing|Виберіть замах із двома кадра�
 Vanilla and Combo use fixed poses|У цих двох режимах пози фіксовані|В режимах «Как в игре» и «Комбо» позы заданы|Vanilla y Combo usan poses fijas|Vanilla e Combo usam poses fixas|Vanilla i Combo mają stałe pozy
 Minecraft controls the timing|Тривалість задає Minecraft|Длительность задаёт Minecraft|Minecraft controla la duración|Minecraft controla a duração|Minecraft ustala czas
 Save your first swing|Збережіть свій перший замах|Сохраните свой первый взмах|Guarda tu primer ataque|Salve seu primeiro ataque|Zapisz swój pierwszy zamach
+Shared markers|Маркери|Маркеры|Shared markers|Shared markers|Shared markers
+Share your position for 2 minutes|Поділіться позицією на 2 хвилини|Поделись позицией на 2 минуты|Share your position for 2 minutes|Share your position for 2 minutes|Share your position for 2 minutes
+Save up to five places per dimension|До п’яти точок на вимір|До пяти точек в каждом измерении|Save up to five places per dimension|Save up to five places per dimension|Save up to five places per dimension
+All Nova users|Усі в Nova|Все в Nova|All Nova users|All Nova users|All Nova users
+Send marker|Поставити|Поставить|Send marker|Send marker|Send marker
+Save here|Зберегти|Сохранить|Save here|Save here|Save here
+Current position|Поточна позиція|Текущая позиция|Current position|Current position|Current position
+Enable this module first|Увімкніть модуль|Сначала включи модуль|Enable this module first|Enable this module first|Enable this module first
+Join a multiplayer server|Зайдіть на сервер|Зайди на сервер|Join a multiplayer server|Join a multiplayer server|Join a multiplayer server
+Join a world|Зайдіть у світ|Зайди в мир|Join a world|Join a world|Join a world
+Sign in and go online|Увійдіть у Nova та станьте видимим|Войди в Nova и отключи невидимость|Sign in and go online|Sign in and go online|Sign in and go online
+Sending marker|Надсилання мітки|Отправка метки|Sending marker|Sending marker|Sending marker
+Remove a waypoint first|Спочатку видаліть точку|Сначала удали одну точку|Remove a waypoint first|Remove a waypoint first|Remove a waypoint first
+Marker service unavailable|Сервіс міток недоступний|Сервис меток недоступен|Marker service unavailable|Marker service unavailable|Marker service unavailable
+Marker sent|Мітку надіслано|Метка отправлена|Marker sent|Marker sent|Marker sent
+Marker unavailable|Мітка недоступна|Метка недоступна|Marker unavailable|Marker unavailable|Marker unavailable
+No active markers|Немає активних міток|Нет активных меток|No active markers|No active markers|No active markers
+Save your first waypoint|Збережіть першу точку|Сохрани первую точку|Save your first waypoint|Save your first waypoint|Save your first waypoint
+Delete|Видалити|Удалить|Delete|Delete|Delete
+Save, edit and find your places|Зберігайте й редагуйте точки|Сохраняй, редактируй и находи точки|Save, edit and find your places|Save, edit and find your places|Save, edit and find your places
+Waypoint|Точка|Точка|Waypoint|Waypoint|Waypoint
+Coordinates|Координати|Координаты|Coordinates|Coordinates|Coordinates
+Blank = here|Порожньо — тут|Пусто — текущая позиция|Blank = here|Blank = here|Blank = here
+Enter X Y Z|Введіть X Y Z|Введи X Y Z|Enter X Y Z|Enter X Y Z|Enter X Y Z
+Position already saved|Цю точку вже збережено|Эта позиция уже сохранена|Position already saved|Position already saved|Position already saved
+Waypoint saved|Точку збережено|Точка сохранена|Waypoint saved|Waypoint saved|Waypoint saved
+Other world|Інший світ|Другой мир|Other world|Other world|Other world
+Coordinates copied|Координати скопійовано|Координаты скопированы|Coordinates copied|Coordinates copied|Coordinates copied
+All worlds|Усі світи|Все миры|All worlds|All worlds|All worlds
+Here|Цей світ|Этот мир|Here|Here|Here
+No points here|Тут немає точок. Натисніть «Цей світ», щоб побачити всі|Здесь нет точек. Нажми «Этот мир», чтобы увидеть все|No points here|No points here|No points here
+Show|Показати|Показать|Show|Show|Show
+Hide|Сховати|Скрыть|Hide|Hide|Hide
+Edit|Змінити|Изменить|Edit|Edit|Edit
+Withdraw|Відкликати|Отозвать|Withdraw|Withdraw|Withdraw
+Confirm|Підтвердити|Подтвердить|Confirm|Confirm|Confirm
+Enemy|Ворог|Враг|Enemy|Enemy|Enemy
+Danger|Небезпека|Опасность|Danger|Danger|Danger
+Need help|Допомога|Нужна помощь|Need help|Need help|Need help
+Mark a player or block for 30 seconds|Позначте гравця або блок на 30 секунд|Отметь игрока или блок на 30 секунд|Mark a player or block for 30 seconds|Mark a player or block for 30 seconds|Mark a player or block for 30 seconds
+At crosshair|Під прицілом|По прицелу|At crosshair|At crosshair|At crosshair
+Mark target|Позначити ціль|Отметить цель|Mark target|Mark target|Mark target
+Aim at a player or block|Наведіть приціл на гравця або блок|Наведи прицел на игрока или блок|Aim at a player or block|Aim at a player or block|Aim at a player or block
+Local marker|Локальний маркер|Маркер виден только тебе|Local marker|Local marker|Local marker
+Aim and press your marker key|Наведіть приціл та натисніть клавішу маркера|Наведись на цель и нажми клавишу маркера|Aim and press your marker key|Aim and press your marker key|Aim and press your marker key
+Enter a name and save below|Введіть назву та збережіть точку|Введи имя и нажми «Сохранить» внизу|Enter a name and save below|Enter a name and save below|Enter a name and save below
+Last seen|Остання позиція|Был здесь|Last seen|Last seen|Last seen

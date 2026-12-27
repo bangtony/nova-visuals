@@ -22,7 +22,7 @@ public final class NovaScreen extends Screen {
     private static final Toggle[] toggles = Menu.toggles();
     private final Toggle[] combatToggles=Menu.toggles(Menu.COMBAT,new Toggle(HudSettings.enabled()),new Toggle(Constellations.enabled),new Toggle(Shatter.enabled),new Toggle(PearlHelper.enabled),new Toggle(TargetEsp.enabled),new Toggle(FakePlayer.enabled),new Toggle(MaceHelper.enabled));
     private final Toggle[] playerToggles=Menu.toggles(Menu.PLAYERS,new Toggle(NameTagHud.enabled));
-    private final Toggle[] helperToggles=Menu.toggles(Menu.HELPER),auctionToggles=Menu.toggles(Menu.AUCTION);
+    private final Toggle[] helperToggles=Menu.toggles(Menu.HELPER),auctionToggles=Menu.toggles(Menu.AUCTION),pointToggles=Menu.toggles(Menu.POINTS);
     private final Toggle[] firstToggles=Menu.toggles(Menu.FIRST_PERSON,new Toggle(BlockOutline.enabled),new Toggle(ArrowPanel.enabled),new Toggle(CrosshairHud.enabled),new Toggle(Zoom.enabled),new Toggle(Freelook.enabled));
     private final Toggle[] hudToggles=Menu.toggles(Menu.HUD,new Toggle(HudSettings.inventory()),new Toggle(HudSettings.armor()),new Toggle(PotionHud.enabled),new Toggle(Minimap.enabled),new Toggle(WatermarkHud.enabled),new Toggle(SmoothUi.enabled),new Toggle(NotificationsHud.enabled),new Toggle(MediaHud.enabled),new Toggle(EnchantHelper.enabled));
     private final TrackerDialog tracker=new TrackerDialog();
@@ -561,6 +561,7 @@ public final class NovaScreen extends Screen {
             case Menu.HUD -> hudToggles;
             case Menu.HELPER -> helperToggles;
             case Menu.AUCTION -> auctionToggles;
+            case Menu.POINTS -> pointToggles;
             case Menu.COMBAT -> combatToggles;
             case Menu.STUDIO -> studioToggles;
             default -> toggles;

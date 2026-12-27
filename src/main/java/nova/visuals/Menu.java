@@ -14,12 +14,12 @@ import nova.visuals.TrackerDialog.Widget;
 final class Menu {
     static final int WIDTH = 2150, HEIGHT = 1400;
     static final int HOME = 0, PLAYER = 1, VISUALS = 2, WORLD = 3, SETTINGS = 4, HUD = 5, COMBAT = 6, PLAYERS = 7, FIRST_PERSON = 8, STUDIO = 9, HELPER = 10;
-    static final int FRIENDS=11, AUCTION=12, SHADERS=13;
-    private static final String[] NAMES = {"Home", "Player", "Visuals", "World", "Settings", "HUD", "Combat", "Players", "First Person", "Studio", "Helper", "Friends", "Auction", "Shader Editor"};
+    static final int FRIENDS=11, AUCTION=12, SHADERS=13, POINTS=14;
+    private static final String[] NAMES = {"Home", "Player", "Visuals", "World", "Settings", "HUD", "Combat", "Players", "First Person", "Studio", "Helper", "Friends", "Auction", "Shader Editor", "Waypoints"};
     // Reserve the footer above the FPS / GPU readout, independent of the list.
     static final int SETTINGS_Y = HEIGHT - 195, STUDIO_Y = SETTINGS_Y - 80, FRIENDS_Y = STUDIO_Y - 80;
     /** Friends, Studio and Settings stay at the bottom. The links above them scroll when they need more room, see Navigation. */
-    private static final int LIST_END = 1094 + 75;
+    private static final int LIST_END = 1174 + 75;
     /** So much is too long. The three lie below the whole list on the picture, and higher by this on the screen. */
     static final int OVERFLOW = Math.max(0, LIST_END + 36 - FRIENDS_Y);
     static boolean pinned(int link) { return link==FRIENDS || link==STUDIO || link==SETTINGS; }
@@ -30,10 +30,10 @@ final class Menu {
         new Rectangle(25,854,480,75), new Rectangle(85,607,420,68),
         new Rectangle(85,679,420,68), new Rectangle(25,STUDIO_Y+OVERFLOW,480,75),
         new Rectangle(25,934,480,75), new Rectangle(25,FRIENDS_Y+OVERFLOW,480,75),
-        new Rectangle(25,1014,480,75), new Rectangle(25,1094,480,75)
+        new Rectangle(25,1014,480,75), new Rectangle(25,1094,480,75), new Rectangle(25,1174,480,75)
     };
     static final int LINK_COUNT=LINKS.length;
-    private static final java.util.List<Integer> PAGE_ORDER=java.util.List.of(HOME,PLAYER,VISUALS,PLAYERS,FIRST_PERSON,HUD,COMBAT,HELPER,AUCTION,SHADERS,FRIENDS,STUDIO,SETTINGS);
+    private static final java.util.List<Integer> PAGE_ORDER=java.util.List.of(HOME,PLAYER,VISUALS,PLAYERS,FIRST_PERSON,HUD,COMBAT,HELPER,AUCTION,SHADERS,POINTS,FRIENDS,STUDIO,SETTINGS);
     static int adjacentPage(int page,int step) {
         return PAGE_ORDER.get(Math.floorMod(PAGE_ORDER.indexOf(page)+step,PAGE_ORDER.size()));
     }
@@ -140,7 +140,7 @@ final class Menu {
                 "Put a player in front of you that only you can see. Hit it to try the effects of a fight alone."),
         new Row(Widget.MACE_HELPER,MenuIcon.MACE,"Mace Helper",
                 "See how hard your mace would hit right now, below the crosshair. The chat can tell you the damage of every smash."));
-    private static final Row[] HELPER_ROWS=rows(HELPER),AUCTION_ROWS=rows(AUCTION);
+    private static final Row[] HELPER_ROWS=rows(HELPER),AUCTION_ROWS=rows(AUCTION),POINT_ROWS=rows(POINTS);
     private static final int LONGEST=java.util.stream.IntStream.of(ROWS.length,HUD_ROWS.length,FIRST_ROWS.length,COMBAT_ROWS.length,HELPER_ROWS.length).max().getAsInt();
     private static final Row[] WIDGET_OPTIONS={
         new Row(MenuIcon.EXPAND,"Widget size",
@@ -219,7 +219,7 @@ final class Menu {
     static final int WORLD_BOTTOM=ROW_TOP+CELL_H;
     // The longest page decides how tall the painted layer is. A card below it would be cut off.
     static final int MAX_BOTTOM=Math.max(860,ROW_TOP+(LONGEST+COLUMNS-1)/COLUMNS*CELL_H);
-    static boolean widgetPage(int page) { return page==VISUALS || page==COMBAT || page==HUD || page==PLAYERS || page==FIRST_PERSON || page==HELPER || page==AUCTION; }
+    static boolean widgetPage(int page) { return page==VISUALS || page==COMBAT || page==HUD || page==PLAYERS || page==FIRST_PERSON || page==HELPER || page==AUCTION || page==POINTS; }
     static boolean partialRow(int page) { return page!=SETTINGS && rowCount(page)>COLUMNS && rowCount(page)%COLUMNS!=0; }
     static int panelRight(int page) { return 2075-(COLUMNS-Math.min(COLUMNS,rowCount(page)))*CELL_W; }
     private static Row[] features(int page) {
@@ -230,6 +230,7 @@ final class Menu {
             case COMBAT -> COMBAT_ROWS;
             case HELPER -> HELPER_ROWS;
             case AUCTION -> AUCTION_ROWS;
+            case POINTS -> POINT_ROWS;
             case VISUALS -> ROWS;
             default -> APPEARANCE_ROWS;
         };
@@ -240,7 +241,7 @@ final class Menu {
     /** The icon of a feature by the name on its card. */
     static MenuIcon iconOf(String title) {
         for (int i=0;i<Studio.NAMES.length;i++) if (Studio.NAMES[i].equalsIgnoreCase(title)) return Studio.ICONS[i];
-        for (int page:new int[]{HUD,PLAYERS,FIRST_PERSON,COMBAT,VISUALS,HELPER,AUCTION})
+        for (int page:new int[]{HUD,PLAYERS,FIRST_PERSON,COMBAT,VISUALS,HELPER,AUCTION,POINTS})
             for (var row:features(page)) if (row.title.equalsIgnoreCase(title)) return row.icon;
         return MenuIcon.SPARKLES;
     }
@@ -603,6 +604,7 @@ final class Menu {
             else if (page==FIRST_PERSON) panel(MenuIcon.TARGET,"First Person",bottom,panelRight(page),tail);
             else if (page==PLAYERS) panel(MenuIcon.PLAYERS,"Players",bottom,panelRight(page),tail);
             else if (page==HELPER) panel(MenuIcon.HELPER,"Helper",bottom,panelRight(page),tail);
+            else if (page==POINTS) panel(MenuIcon.PIN,"Waypoints",bottom,panelRight(page),tail);
             else if (page==AUCTION) panel(MenuIcon.AUCTION,"Auction",bottom,panelRight(page),tail);
             else if (page==COMBAT) panel(MenuIcon.SWORDS,"Combat",bottom,panelRight(page),tail);
             else if (page==VISUALS) panel(MenuIcon.GLOBE,"World",bottom,panelRight(page),tail);
@@ -1799,7 +1801,7 @@ final class Menu {
     private void panelControls(TrackerDialog dialog,Panel panel) {
         int hover=dialog.hover;
         effectReset(hover,hotTile(),tile());
-        stage(STAGE_Y,Panel.STAGE_H);
+        stage(STAGE_Y,panel.stageHeight());
         for (var part:panel.parts) {
             if (!panel.shown(part)) continue;
             boolean active=part.active();
@@ -3053,6 +3055,7 @@ final class Menu {
             case COMBAT -> MenuIcon.SWORDS;
             case HELPER -> MenuIcon.HELPER;
             case AUCTION -> MenuIcon.AUCTION;
+            case POINTS -> MenuIcon.PIN;
             case FRIENDS -> MenuIcon.CHAT;
             case SHADERS -> MenuIcon.SHADER;
             case STUDIO -> MenuIcon.STUDIO;
