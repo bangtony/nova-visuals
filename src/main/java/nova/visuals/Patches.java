@@ -1,5 +1,7 @@
 package nova.visuals;
 
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.resources.Identifier;
@@ -104,7 +106,9 @@ final class Patches {
 
     /** The pictures of the Shader Editor are taken after the world and the hands. */
     @Patch(in="net.minecraft.client.renderer.GameRenderer",method="render",at=Patch.At.AFTER,call="net.minecraft.client.renderer.GameRenderer.applyPostEffects")
-    static void shader(net.minecraft.client.renderer.GameRenderer renderer) { ShaderLab.world(renderer); }
+    static void shader(net.minecraft.client.renderer.GameRenderer renderer) {
+        ShaderLab.world(renderer);
+    }
     /** The game learns of a file only when it falls. The Shader Editor shows before that where it can fall. */
     @Patch(in="com.mojang.blaze3d.platform.SDLEventHandler",method="pollEvents",at=Patch.At.REPLACE,call="org.lwjgl.sdl.SDLEvents.SDL_PollEvent")
     static boolean event(com.mojang.blaze3d.platform.SDLEventHandler handler,org.lwjgl.sdl.SDL_Event event) {
@@ -303,7 +307,7 @@ final class Patches {
 
     /** The sounds of the menu live in the sound system of the game, so they have to leave together with it. */
     @Patch(in="net.minecraft.client.sounds.SoundEngine",method="destroy")
-    static void soundsEnd() { UiSounds.release(); }
+    static void soundsEnd() { EmoteAudio.release(); UiSounds.release(); }
 
     // ---- No Render ----
     @Patch(in="net.minecraft.client.gui.Hud",method="extractAirBubbles")
@@ -446,7 +450,9 @@ final class Patches {
     @Patch(in="net.minecraft.client.Camera",method="calculateFov",at=Patch.At.RETURN)
     static float fov(Camera camera,float value) {
         var own=Panels.CUSTOM_FOV;
-        return Zoom.fov(own.enabled?own.camera(camera,value):value);
+        float base=own.enabled?own.camera(camera,value):value;
+        if (Emotes.front()) base=Emotes.fov(base);
+        return Zoom.fov(base);
     }
     @Patch(in="net.minecraft.client.Camera",method="calculateHudFov",at=Patch.At.RETURN)
     static float handFov(Camera camera,float value) {
@@ -467,10 +473,12 @@ final class Patches {
     }
     /** The arms hold the items. */
     @Patch(in="net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer",method="submitArmWithItem")
-    static void holding(FirstPersonHandsAndItemsRenderer renderer,PlayerRenderState player,FirstPersonHandsAndItemsRenderState state,float delta,float pitch,
+    static boolean holding(FirstPersonHandsAndItemsRenderer renderer,PlayerRenderState player,FirstPersonHandsAndItemsRenderState state,float delta,float pitch,
             InteractionHand hand,float swing,ItemStack item,float lowered,PoseStack stack,SubmitNodeCollector nodes,int light) {
+        if (Emotes.playing()) return true;
         var own=Panels.HANDS_3D;
         if (own.enabled && own.what.on(Hands3d.HOLD)) own.holding(player,hand,item);
+        return false;
     }
     @Patch(in="net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer",method="submitArmWithItem",at=Patch.At.REPLACE,
             call="net.minecraft.client.renderer.item.ItemStackRenderState.submit")
@@ -499,9 +507,22 @@ final class Patches {
            method="submitNameDisplay(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V")
     static boolean hidePlayerNameTag(AvatarRenderer<?> renderer,AvatarRenderState state,PoseStack poses,
                                      SubmitNodeCollector collector,CameraRenderState camera) {
+        var self=Minecraft.getInstance().player;
+        if (Emotes.front() && self!=null && state.id==self.getId()) return true;
         if (NameTagHud.enabled && NameTagHud.hidesVanilla(state)) return true;
         if (Panels.NAME_PROTECT.enabled) Panels.NAME_PROTECT.entity(state);
         return false;
+    }
+    @Patch(in="net.minecraft.client.model.HumanoidModel",
+           method="setupAnim(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V")
+    static void emotePoseHead(HumanoidModel<?> model,HumanoidRenderState state) {
+        Emotes.poseState(state);
+    }
+    @Patch(in="net.minecraft.client.model.HumanoidModel",
+           method="setupAnim(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V",
+           at=Patch.At.RETURN)
+    static void emotePose(HumanoidModel<?> model) {
+        Emotes.poseModel(model);
     }
 
     @Patch(in="net.minecraft.client.renderer.entity.EntityRenderer",
@@ -590,10 +611,19 @@ final class Patches {
             pitch=Freelook.pitch(pitch);
         }
         try {
+            if (Emotes.playing() && !Emotes.front()) {
+                Emotes.frame();
+                yaw+=Emotes.yaw();
+                pitch=Math.clamp(pitch+Emotes.pitch(),-90f,90f);
+            }
             SET_ROTATION.invokeExact(target,yaw,pitch);
         } catch (Throwable e) {
             throw new IllegalStateException("Camera.setRotation failed",e);
         }
+    }
+    @Patch(in="net.minecraft.client.Camera",method="alignWithEntity",at=Patch.At.RETURN)
+    static void emoteCamera(Camera camera) {
+        Emotes.applyCamera(camera);
     }
 
     /** Auto Sprint holds the key after the game has read all of them. */

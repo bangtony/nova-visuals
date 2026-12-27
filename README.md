@@ -76,6 +76,10 @@ While sprinting, the hand holds the knife close to the chest. Three movements al
 
 The window has three more tabs. Each of them shows the knife with the current values. **Position** moves, turns and scales each hand, for knives, items or both. **Swing** offers **Vanilla**, **Smooth**, **Spin**, **Side** and **Stab** movements for items with their own power and speed. **Motion** sets the camera sway, the walk bob, the sprint tilt, the knife scale and the inspection speed. **Reset** restores all of them.
 
+## Emotes
+
+Press **B** for the cigar emote in your current view. In either third-person view the camera faces your character for a short performance with music. **Shift + B** starts that scene directly from first person. The soundtrack follows the Master and Players volume sliders. Press **J** for the Cage emote in third person. Press **B** again to stop and return to your original view. Swinging, using an item, opening a screen or changing perspective also ends the animation. Only you see it. Your held items stay in their slots.
+
 ## Visuals → First Person → Block Outline
 
 Turn on **Block Outline** and aim at a block in first person. A thin outline and a translucent fill follow the shape of the block. In third person, the standard Minecraft highlight remains.

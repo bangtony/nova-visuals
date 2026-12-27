@@ -131,7 +131,7 @@ public final class NameTagHud {
         for (Player player:mc.level.players()) {
             boolean self=player==mc.player;
             if (self) {
-                if (!chips[0] || !thirdPerson) continue;
+                if (!chips[0] || !thirdPerson || Emotes.front()) continue;
             } else {
                 if (!chips[1] || player.isRemoved() || !player.isAlive()
                         || player.isSpectator() || player.isInvisibleTo(mc.player)

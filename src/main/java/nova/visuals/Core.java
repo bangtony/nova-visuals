@@ -69,6 +69,7 @@ public final class Core implements Hooks {
     @Override public void start(Minecraft game) {
         MenuTextures.warmUp(game);
         UiSounds.warmUp();
+        EmoteAudio.warmUp();
         Workers.FILES.execute(()->{
             Weaver.weave(Patches.class,true);
             Weaver.connect();
@@ -80,6 +81,7 @@ public final class Core implements Hooks {
         FakePlayer.tick(game);
         Zoom.tick(game);
         Freelook.tick(game);
+        Emotes.tick(game);
         Updater.tick(game);
         Friends.tick();
         FriendLooks.tick(game);
@@ -98,7 +100,8 @@ public final class Core implements Hooks {
         if (Minecraft.getInstance().gui!=null && Minecraft.getInstance().gui.screen() instanceof NovaScreen menu) menu.walk.event(action,event);
         return KnockHud.key(action,event) || UpdateCard.key(window,action,event) || MenuKey.handle(window,action,event)
                 || Hands.key(window,action,event) || Minimap.key(window,action,event)
-                || Zoom.key(window,action,event) || Freelook.key(window,action,event) || Panels.key(window,action,event);
+                || Zoom.key(window,action,event) || Freelook.key(window,action,event) || Panels.key(window,action,event)
+                || Emotes.key(action,event);
     }
     @Override public boolean wantsGpuTime(Minecraft game) { return game.gui.screen() instanceof NovaScreen; }
     @Override public void gpuTime(Minecraft game,long nanos) {
@@ -111,7 +114,7 @@ public final class Core implements Hooks {
                 AmbientParticles.PIPELINE,AtmosphericFog.PIPELINE,PlayerTrails.PIPELINE,PlayerTrails.MODELS,
                 PlayerAuras.PIPELINE,PlayerAuras.LIGHTS,PlayerAuras.BATS,PlayerAuras.BATS_DEPTH,PlayerAuras.BATS_GLOW,
                 ConstellationRenderer.PIPELINE,ConstellationRenderer.LIGHT_PIPELINE,
-                TargetCover.MASK,TargetCover.COLOR,TargetRenderer.PIPELINE,TargetRenderer.LIGHTS,TargetScan.PIPELINE,TargetScan.PREVIEW,MotionBlur.CAPTURE,MotionBlur.PIPELINE,ZoneOverlay.PIPELINE,ChorusZone.PIPELINE,MiniWorld.PIPELINE,MiniWorld.PLAYER,LanguageCard.PIPELINE,LetterStorm.PIPELINE,ShaderPage.Pipeline.PAGE,ShaderLab.SHRINK,ShaderLab.LAY,HandStage.PIPELINE,HandHighlight.BLUR,HandHighlight.PIPELINE,Prediction.SHOWN,Prediction.HIDDEN,CustomHitbox.PIPELINE,
+                TargetCover.MASK,TargetCover.COLOR,TargetRenderer.PIPELINE,TargetRenderer.LIGHTS,TargetScan.PIPELINE,TargetScan.PREVIEW,MotionBlur.CAPTURE,MotionBlur.PIPELINE,ZoneOverlay.PIPELINE,ChorusZone.PIPELINE,MiniWorld.PIPELINE,MiniWorld.PLAYER,LanguageCard.PIPELINE,LetterStorm.PIPELINE,ShaderPage.Pipeline.PAGE,ShaderLab.SHRINK,ShaderLab.LAY,HandStage.PIPELINE,Emotes.PIPELINE,Emotes.WORLD_SOLID,Emotes.WORLD_FX,Emotes.CAGE_WORLD,HandHighlight.BLUR,HandHighlight.PIPELINE,Prediction.SHOWN,Prediction.HIDDEN,CustomHitbox.PIPELINE,
                 ShatterRenderer.CRACKS,ShatterRenderer.PIECES,ShatterRenderer.LIGHTS,
                 WingRenderer.PIPELINE,WingRenderer.PREVIEW,WingRenderer.DEMON,WingRenderer.DEMON_PREVIEW,WingHalo.BLUR,WingHalo.STAGE,WingHalo.WORLD,
                 CapeRenderer.PIPELINE,CapeRenderer.PREVIEW,
@@ -208,6 +211,7 @@ public final class Core implements Hooks {
         var world=world();
         WingRenderer.draw(pass);
         CapeRenderer.draw(pass);
+        Emotes.drawWorldSolid(state,pass);
         FriendLooks.solid(pass);
         world.pulses.draw(state,pass);
         AmbientParticles.draw(state,pass);
@@ -244,6 +248,7 @@ public final class Core implements Hooks {
         SpawnerZone.draw(state,target);
         BeaconRange.draw(state,target);
         Panels.draw(state,target);
+        Emotes.drawWorldFx(state,target);
         if (!Minecraft.getInstance().gameRenderer.useImprovedTransparency()) TargetRenderer.draw(target);
     }
     @Override public void afterOit(LevelRenderState state,RenderTarget target) {
@@ -309,6 +314,7 @@ public final class Core implements Hooks {
         if (after && WorldShader.shadows()) return;
         ShatterRenderer.extracted(entity,state);
         TargetScan.extracted(entity,state);
+        Emotes.extracted(entity,state);
         FriendLooks.extracted(entity,state);
     }
     @Override public boolean hides(Entity entity) { return ShatterRenderer.hides(entity); }
@@ -319,6 +325,7 @@ public final class Core implements Hooks {
 
         WingRenderer.capture(state,model,poses);
         CapeRenderer.capture(state,model,poses);
+        Emotes.capture(state,model,poses);
         FriendLooks.capture(state,model,poses);
     }
     @Override public void damage(ClientboundDamageEventPacket packet) {
@@ -352,7 +359,7 @@ public final class Core implements Hooks {
                                           Optional<Vector4fc> clear,GpuTextureView depth,OptionalDouble depthClear) {
         return HandLayer.begin(encoder,name,color,clear,depth,depthClear);
     }
-    @Override public void hand(RenderPass pass) { Hands.renderHand(pass); }
+    @Override public void hand(RenderPass pass) { if (Emotes.playing()) Emotes.draw(pass); else Hands.renderHand(pass); }
     @Override public void handsDone() { HandLayer.resolve(); }
 
     @Override public void hud(GuiGraphicsExtractor graphics,DeltaTracker delta) {
@@ -376,6 +383,7 @@ public final class Core implements Hooks {
         if (!(Minecraft.getInstance().gui.screen() instanceof NovaScreen)) NotificationsHud.render(graphics);
     }
     @Override public boolean crosshair(GuiGraphicsExtractor graphics) {
+        if (Emotes.front()) return true;
         if (!CrosshairHud.enabled) return false;
         CrosshairHud.render(graphics);
         return true;
@@ -391,6 +399,7 @@ public final class Core implements Hooks {
     @Override public float rainLevel() { return TimeWeather.rainLevel(); }
     @Override public float thunderLevel() { return TimeWeather.thunderLevel(); }
     @Override public void disconnected() {
+        Emotes.stop();
         Minimap.release();
         PlayerArrows.reset();
         EnemyHud.reset();
@@ -457,6 +466,7 @@ public final class Core implements Hooks {
         UpdateCard.release();
         KnockHud.release();
         UiSounds.release();
+        EmoteAudio.release();
         IconLayer.release();
         CapeArt.close();
         FileDoor.close();
@@ -493,6 +503,7 @@ public final class Core implements Hooks {
         // Reads the settings. They are read again after the old version has saved them.
         HudSettings.style();
         UiSounds.warmUp();
+        EmoteAudio.warmUp();
         Menu.SEMIBOLD.getSize();
         if (HudSettings.armor()) ArmorHud.warmUp();
         if (HudSettings.inventory() || Panels.HOTBAR.enabled || Panels.GLASS_INVENTORY.enabled) InventoryHud.warmUp();
@@ -508,6 +519,7 @@ public final class Core implements Hooks {
         MenuTextures.warmUp(Minecraft.getInstance());
     }
     @Override public boolean leave(Minecraft game) {
+        Emotes.stop();
         Friends.close();
         boolean menu=game.gui.screen() instanceof NovaScreen;
         if (game.gui.screen() instanceof EnemyEditor editor) {
