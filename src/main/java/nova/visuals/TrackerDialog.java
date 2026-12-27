@@ -61,8 +61,10 @@ final class TrackerDialog {
     int columnX() { return minimap() && inWorld?MAP_COLUMN:0; }
     int sizeY() { return minimap()?ROTATION_Y+114:watermark()?WatermarkHud.SIZE_Y:media()?MediaHud.SIZE_Y:SIZE_Y; }
     int editY() { return sizeY()+EDIT_Y-SIZE_Y; }
-    int textureWidth() { return W+columnX(); }
-    int textureHeight() { return minimap()?MAP_H:MAX_H; }
+    boolean movingSwing() { return swings() && pressed==MOVE; }
+    boolean swings() { return widget==Widget.HANDS_3D; }
+    int textureWidth() { return swings()?SwingEditor.W:W+columnX(); }
+    int textureHeight() { return swings()?SwingEditor.H:minimap()?MAP_H:MAX_H; }
     enum Widget { ENEMY, ARMOR, INVENTORY, POTIONS, SKY, PARTICLES, TRAILS, AURAS, FOG, HANDS, OUTLINE, ARROWS, JUMP_PULSE, MINIMAP, CONSTELLATIONS, SHATTER, PEARL, WATERMARK, TIME_WEATHER, CROSSHAIR, SMOOTH_UI, NOTIFICATIONS, NAMETAG, UI_SOUNDS, WINGS, CAPES, STUDIO, MEDIA, WIDGETS, FULLBRIGHT, MOTION_BLUR, TARGET_ESP, ZOOM, FREELOOK, FAKE_PLAYER, SPAWNER_ZONE, BEACON_RANGE, MACE_HELPER, ENCHANT_HELPER,
         COOLDOWNS, CHUNK_ANIMATOR, CUSTOM_FOV, HAND_HIGHLIGHT, HANDS_3D, PREDICTION, CUSTOM_HITBOX, TNT_TIMER,
         AUTO_COMMAND, AUTO_FIX, AUTO_HEAL, AUTO_SELL, AUTO_SETHOME, AUTO_SPRINT, CART_FINDER, COORD_DROPPER, HIT_COUNTER,
@@ -171,7 +173,7 @@ final class TrackerDialog {
     }
     int foldTop() { return hands()?190:100; }
     int height() { return whole()-fold(); }
-    int whole() { return panel()!=null?panel().height:spawnerZone()?SpawnerZone.HEIGHT:beaconRange()?BeaconRange.HEIGHT:maceHelper()?MaceHelper.HEIGHT:enchantHelper()?EnchantHelper.HEIGHT:fakePlayer()?FakePlayer.HEIGHT:targetEsp()?TargetEsp.HEIGHT:zoomWidget()?Zoom.HEIGHT:freelook()?Freelook.HEIGHT:fullbright()?Fullbright.HEIGHT:motionBlur()?MotionBlur.HEIGHT:studio()?StudioPanel.HEIGHT:wings()?Wings.HEIGHT:capes()?Capes.height():widgets()?WidgetsPanel.DIALOG_H:uiSounds()?UiSounds.DIALOG_H:nametag()?NameTagHud.DIALOG_H:notifications()?NotificationsHud.DIALOG_H:smoothUi()?SmoothUi.DIALOG_H:crosshair()?CrosshairHud.height():timeWeather()?TimeWeather.DIALOG_H:watermark()?WatermarkHud.DIALOG_H:media()?MediaHud.DIALOG_H:minimap()?MAP_H:arrows()?ArrowPanel.HEIGHT:outline()?OutlinePanel.HEIGHT:hands()?HandsPanel.height(handsTab):fog()?FogPanel.H:constellations()?Constellations.HEIGHT:shatter()?Shatter.HEIGHT:pearl()?PearlHelper.HEIGHT:jumpPulse()?JumpPulse.HEIGHT:auras()?AuraPanel.HEIGHT:trails()?TrailPanel.HEIGHT:aurora()?AuroraPanel.HEIGHT:effect()!=null?412:potions()?preview.height():widget==Widget.ARMOR?ARMOR_H:H; }
+    int whole() { return swings()?SwingEditor.H:panel()!=null?panel().height:spawnerZone()?SpawnerZone.HEIGHT:beaconRange()?BeaconRange.HEIGHT:maceHelper()?MaceHelper.HEIGHT:enchantHelper()?EnchantHelper.HEIGHT:fakePlayer()?FakePlayer.HEIGHT:targetEsp()?TargetEsp.HEIGHT:zoomWidget()?Zoom.HEIGHT:freelook()?Freelook.HEIGHT:fullbright()?Fullbright.HEIGHT:motionBlur()?MotionBlur.HEIGHT:studio()?StudioPanel.HEIGHT:wings()?Wings.HEIGHT:capes()?Capes.height():widgets()?WidgetsPanel.DIALOG_H:uiSounds()?UiSounds.DIALOG_H:nametag()?NameTagHud.DIALOG_H:notifications()?NotificationsHud.DIALOG_H:smoothUi()?SmoothUi.DIALOG_H:crosshair()?CrosshairHud.height():timeWeather()?TimeWeather.DIALOG_H:watermark()?WatermarkHud.DIALOG_H:media()?MediaHud.DIALOG_H:minimap()?MAP_H:arrows()?ArrowPanel.HEIGHT:outline()?OutlinePanel.HEIGHT:hands()?HandsPanel.height(handsTab):fog()?FogPanel.H:constellations()?Constellations.HEIGHT:shatter()?Shatter.HEIGHT:pearl()?PearlHelper.HEIGHT:jumpPulse()?JumpPulse.HEIGHT:auras()?AuraPanel.HEIGHT:trails()?TrailPanel.HEIGHT:aurora()?AuroraPanel.HEIGHT:effect()!=null?412:potions()?preview.height():widget==Widget.ARMOR?ARMOR_H:H; }
     int scale() {
         return switch(widget) {
             case ARMOR -> HudSettings.armorScale();
@@ -254,6 +256,7 @@ final class TrackerDialog {
         double centerX=x+width()*.5,center=y+height()*.5;
         pad.close();
         this.widget=widget;
+        if(swings()) Panels.HANDS_3D.editor.open();
         // The layout editor and the chat change its settings as well.
         if (widget==Widget.ENEMY) Panels.ENEMY.sync();
         fitted=placed=false;
@@ -264,13 +267,15 @@ final class TrackerDialog {
         targetEspPage=TargetEsp.page(TargetEsp.mode);
         if (widget==Widget.SKY || playerEffect() || fog() || hands() || watermark() || media() || timeWeather() || crosshair() || smoothUi() || notifications() || nametag() || uiSounds() || widgets() || outline() || arrows() || fullbright() || motionBlur() || targetEsp() || zoomWidget() || freelook() || fakePlayer() || spawnerZone() || beaconRange() || maceHelper() || enchantHelper() || panel()!=null) worldRevision++;
         if (potions()) preview.open();
-        position(centerX-width()*.5,center-height()*.5);
+        if (swings()) position((Menu.WIDTH-width())*.5,(Menu.HEIGHT-height())*.5);
+        else position(centerX-width()*.5,center-height()*.5);
         open=waiting=true;
         last=System.nanoTime();
         hover=pressed=-1;
         UiSounds.play(UiSounds.Kind.TAB);
     }
     void hide() {
+        if(swings()) Panels.HANDS_3D.editor.release();
         finish();
         pad.close();
         Panel.blur();
@@ -362,6 +367,7 @@ final class TrackerDialog {
         return hitLocal((mx-left())/zoom(),(my-top())/zoom());
     }
     int hitLocal(double px,double py) {
+        if(swings()) return Panels.HANDS_3D.editor.hit(px,py);
         if (px<0 || py<0 || px>width() || py>height()) return -1;
         if (Math.abs(px-closeX())<31 && Math.abs(py-HEADER/2)<31) return CLOSE;
         if (fog() && Math.abs(px-525)<60 && Math.abs(py-HEADER/2)<25) return TrailPanel.RESET;

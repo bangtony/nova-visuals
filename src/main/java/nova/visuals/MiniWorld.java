@@ -157,7 +157,8 @@ final class MiniWorld {
         var pose=new Matrix3x2f(g.pose());
         double unit=pose.m00*game.getWindow().getGuiScale();
         // The picture is averaged down, that keeps the edges of the blocks smooth.
-        int w=Math.clamp((int)Math.round(2*W*unit),64,2784),h=Math.max(16,w*H/W);
+        int pw=scene==Scene.ARMS?SwingEditor.PW:W,ph=scene==Scene.ARMS?SwingEditor.PH:H;
+        int w=Math.clamp((int)Math.round(2*pw*unit),64,2784),h=Math.max(16,w*ph/pw);
         if (m.target!=null && (m.target.width!=w || m.target.height!=h)) {
             m.target.destroyBuffers();
             m.target=null;
@@ -168,11 +169,10 @@ final class MiniWorld {
             m.shown=0;
         }
         m.wanted=scene;
-        var land=m.land(scene);
-        if (!land.ready()) return;
+        if (scene!=Scene.ARMS && !m.land(scene).ready()) return;
         m.shown=Math.min(1,m.shown+.05f+(float)Math.clamp((now-m.previous)*1e-9/.22,0.,.2));
         var setup=TextureSetup.singleTexture(m.target.getColorTextureView(),RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-        WindowFrame.draw(setup,pose.translate(32,Menu.STAGE_Y),0,W,H,W,H,22,(int)Math.round(255*opacity*m.shown*m.shown*(3-2*m.shown)));
+        WindowFrame.draw(setup,pose.translate(scene==Scene.ARMS?SwingEditor.PX:32,scene==Scene.ARMS?SwingEditor.PY:Menu.STAGE_Y),0,pw,ph,pw,ph,22,(int)Math.round(255*opacity*m.shown*m.shown*(3-2*m.shown)));
     }
     /** How far the player of the last scene has fallen, in blocks. Zero while standing. */
     static float drop() { return drop; }
@@ -266,6 +266,17 @@ final class MiniWorld {
             CAVE={{.030f,.031f,.038f},{.044f,.045f,.055f},{0,0,0}};
 
     private void render(Scene scene) {
+        if (scene==Scene.ARMS) {
+            previous=System.nanoTime();
+            if (!hands.prepare()) return;
+            var lens=new Matrix4f().zero().m00(1.37f*target.height/target.width).m11(-1.37f).m23(-1).m32(.05f);
+            var projection=RenderSystem.getDynamicUniforms().writeTransform(lens).slice(0,64);
+            try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova swing preview",
+                    target.getColorTextureView(),EMPTY,target.getDepthTextureView(),OptionalDouble.of(0.))) {
+                hands.draw(pass,projection,new Matrix4f(),true,Panels.HANDS_3D.editor.phase,1);
+            }
+            return;
+        }
         var land=land(scene);
         long now=System.nanoTime();
         double dt=Math.clamp((now-previous)*1e-9,0.,.05);
@@ -583,21 +594,13 @@ final class MiniWorld {
 
     // ---- The hands of the first person ----
     private void hands(RenderPass pass,Scene scene,float aspect,float lit) {
-        var solid=Panels.HANDS_3D;
-        boolean own=scene==Scene.ARMS,sleeves=own?solid.what.on(Hands3d.SLEEVES):solid.enabled && solid.what.on(Hands3d.SLEEVES);
-        boolean holds=own?solid.what.on(Hands3d.HOLD):solid.enabled && solid.what.on(Hands3d.HOLD);
         float angle=scene==Scene.ANGLE?Panels.CUSTOM_FOV.hands.value:70,f=(float)(1/Math.tan(Math.toRadians(angle)*.5));
-        // The windows of the hands look closer at them.
-        float near=scene==Scene.ANGLE?1:1.55f,right=scene==Scene.ANGLE?0:own?-.34f:-.24f,up=scene==Scene.ANGLE?0:own?.62f:.66f;
+        float near=scene==Scene.ANGLE?1:1.55f,right=scene==Scene.ANGLE?0:-.24f,up=scene==Scene.ANGLE?0:.66f;
         var lens=new Matrix4f().zero().m00(f*near/aspect).m11(-f*near).m20(-right).m21(up).m23(-1).m32(.05f);
-        // The item changes with an empty hand, and now and then there is a blow.
-        double round=time%7,change=own?Math.min(1,Math.abs(round<5.25?round-3.5:round-7)/.25):1;
-        if (own && round<.25) change=round/.25;
-        boolean sword=!own || round<3.5;
         double blow=(time%3.5-1.9)/.42;
         float swing=blow>0 && blow<1?(float)blow:0;
         var sway=new Matrix4f().translate(.010f*(float)Math.sin(time*1.5),.012f*(float)Math.sin(time*2.1),0).rotateZ(.012f*(float)Math.sin(time*1.1));
-        hands.draw(pass,RenderSystem.getDynamicUniforms().writeTransform(lens).slice(0,64),sway,sword,holds,sleeves,swing,(float)(1-smooth(change)),lit);
+        hands.draw(pass,RenderSystem.getDynamicUniforms().writeTransform(lens).slice(0,64),sway,false,swing,lit);
     }
 
     // ---- The land comes in piece by piece ----

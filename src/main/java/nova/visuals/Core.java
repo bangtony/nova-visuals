@@ -368,12 +368,12 @@ public final class Core implements Hooks {
         return true;
     }
     @Override public boolean swingArm(float swingProgress,PoseStack stack,int direction,HumanoidArm arm) {
-        if (HandsPanel.affectsItems() && HandsPanel.hasCustomSwing()) {
-            HandsPanel.applyCustomSwing(swingProgress,stack,direction,arm);
+        if (Panels.HANDS_3D.hasSwing()) {
+            Panels.HANDS_3D.swing(swingProgress,arm);
             return true;
         }
-        if (Panels.HANDS_3D.hasSwing()) {
-            Panels.HANDS_3D.swing(swingProgress,stack,direction,arm);
+        if (HandsPanel.affectsItems() && HandsPanel.hasCustomSwing()) {
+            HandsPanel.applyCustomSwing(swingProgress,stack,direction,arm);
             return true;
         }
         return false;

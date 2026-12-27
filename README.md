@@ -108,9 +108,11 @@ Turn on **Crosshair** to replace the standard sight with **Cross**, **T-Shape**,
 
 An outline, a glow and a fill around your hands and the item you hold, each with its own switch. Set the width of the outline, the size of the glow, the strength and the color.
 
-## Visuals → First Person → Hands 3D
+## Visuals → First Person → Swing Animation
 
-**Arms hold items** shows your arm under the item, which the game hides. **3D sleeves** gives the second layer of your skin a real thickness. **Height** moves the arm and the item together, **Sleeve depth** sets how far the sleeves stand out. A skin without a second layer on its arms has no sleeves to show.
+Open the gear to preview sword swings. Use **Styles** to choose a swing and its duration, **Curve** for easing and return, **Pose** for keyframes, and **Saved** for your presets. **Vanilla** follows the game. **Combo** alternates three cuts and supports a custom duration. The other eight presets let you edit the pivot, offset and rotation for **Start** and **End**. Hold **Shift** to change both frames together. Drag either dot to change the curve, toggle **Return** to reverse the motion on the second half, or pause and scrub the timeline.
+
+Enter a name and press **Save** to save a preset. Scroll the saved list to see more entries. **Ctrl+Z** undoes an edit and **Ctrl+Y** redoes it. The original Hands 3D switch still controls item animations. Swinging no longer adds a player arm or sleeve to the held item.
 
 ## HUD → Inventory
 

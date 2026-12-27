@@ -472,6 +472,7 @@ Swipe|Свайп|Свайп|Barrido|Varredura|Cios
 Sweep|Змах|Взмах|Barrer|Varrida|Zamach
 Wide|Широкий|Широкий|Amplio|Amplo|Szeroki
 Stab|Випад|Выпад|Estocada|Estocada|Pchnięcie
+Combo|Комбо|Комбо|Combo|Combo|Kombo
 =Custom FOV|Поле зору|Поле зрения|Campo de visión|Campo de visão|Pole widzenia
 Choose how much you see, how big your hands are, and what may change it.|Задайте, скільки ви бачите, якого розміру руки й що може це змінювати.|Задайте, сколько вы видите, какого размера руки и что может это менять.|Elige cuánto ves, el tamaño de tus manos y qué puede cambiarlo.|Escolha o quanto você vê, o tamanho das mãos e o que pode mudar isso.|Wybierz, ile widzisz, jak duże są ręce i co może to zmieniać.
 Field of view|Поле зору|Поле зрения|Campo de visión|Campo de visão|Pole widzenia
@@ -947,6 +948,7 @@ Damascus|Дамаск|Дамаск|Damasco|Damasco|Damast
 Spectrum|Спектр|Спектр|Espectro|Espectro|Widmo
 Spin|Оберт|Вращение|Giro|Giro|Obrót
 Stab|Випад|Выпад|Estocada|Estocada|Pchnięcie
+Combo|Комбо|Комбо|Combo|Combo|Kombo
 Swing|Помах|Взмах|Golpe|Golpe|Zamach
 Swing power|Сила помаху|Сила взмаха|Fuerza del golpe|Força do golpe|Siła zamachu
 Swing speed|Швидкість помаху|Скорость взмаха|Velocidad del golpe|Velocidade do golpe|Szybkość zamachu
@@ -1384,3 +1386,16 @@ Offline profile|Офлайн-профіль|Оффлайн-профиль|Perfil
 Active: {0}|Активний: {0}|Активен: {0}|Activo: {0}|Ativo: {0}|Aktywne: {0}
 Account: {0}|Акаунт: {0}|Аккаунт: {0}|Cuenta: {0}|Conta: {0}|Konto: {0}
 Use|Обрати|Выбрать|Usar|Usar|Użyj
+=Swing Animation|Анімація замаху|Анимация взмаха|Animación de ataque|Animação de ataque|Animacja zamachu
+Customize the movement of held items and save your own swings.|Налаштуйте рух предмета та зберігайте власні замахи.|Настраивайте движение предмета и сохраняйте свои взмахи.|Ajusta el movimiento del objeto y guarda tus ataques.|Ajuste o movimento do item e salve seus ataques.|Dostosuj ruch przedmiotu i zapisz własne zamachy.
+Styles|Стилі|Стили|Estilos|Estilos|Style
+Curve|Крива|Кривая|Curva|Curva|Krzywa
+Pose|Поза|Поза|Postura|Pose|Poza
+Saved|Збережені|Свои|Guardados|Salvos|Zapisane
+Pivot|Опора|Опора|Pivote|Pivô|Oś
+Offset|Зсув|Сдвиг|Desplazar|Deslocar|Przesuń
+Return|Повернення|Возврат|Retorno|Retorno|Powrót
+Choose a two-frame swing|Виберіть замах із двома кадрами|Выберите взмах с двумя кадрами|Elige un ataque de dos poses|Escolha um ataque de duas poses|Wybierz zamach z dwiema klatkami
+Vanilla and Combo use fixed poses|У цих двох режимах пози фіксовані|В режимах «Как в игре» и «Комбо» позы заданы|Vanilla y Combo usan poses fijas|Vanilla e Combo usam poses fixas|Vanilla i Combo mają stałe pozy
+Minecraft controls the timing|Тривалість задає Minecraft|Длительность задаёт Minecraft|Minecraft controla la duración|Minecraft controla a duração|Minecraft ustala czas
+Save your first swing|Збережіть свій перший замах|Сохраните свой первый взмах|Guarda tu primer ataque|Salve seu primeiro ataque|Zapisz swój pierwszy zamach

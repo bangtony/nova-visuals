@@ -518,26 +518,22 @@ final class Patches {
         return matrix.perspective(fovy,aspect,zNear,zFar,zZeroToOne);
     }
 
-    /** The sleeves of the arms in first person get a body. */
-    @Patch(in="net.minecraft.client.renderer.entity.player.AvatarRenderer",method="renderHand")
-    static boolean arm(AvatarRenderer<?> renderer,PoseStack stack,SubmitNodeCollector nodes,int light,Identifier skin,ModelPart part,boolean sleeve) {
-        var own=Panels.HANDS_3D;
-        return own.enabled && sleeve && own.what.on(Hands3d.SLEEVES) && own.arm(renderer,stack,nodes,light,skin,part);
-    }
-    /** The arms hold the items. */
     @Patch(in="net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer",method="submitArmWithItem")
     static boolean holding(FirstPersonHandsAndItemsRenderer renderer,PlayerRenderState player,FirstPersonHandsAndItemsRenderState state,float delta,float pitch,
             InteractionHand hand,float swing,ItemStack item,float lowered,PoseStack stack,SubmitNodeCollector nodes,int light) {
         if (Emotes.playing()) return true;
         var own=Panels.HANDS_3D;
-        if (own.enabled && own.what.on(Hands3d.HOLD)) own.holding(player,hand,item);
+        if (own.hasSwing() && player.avatarRenderState!=null) {
+            var arm=player.avatarRenderState.mainArm;
+            own.begin(state.useItemRemainingTicks>0?null:hand==InteractionHand.MAIN_HAND?arm:arm.getOpposite());
+        }
         return false;
     }
     @Patch(in="net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer",method="submitArmWithItem",at=Patch.At.REPLACE,
             call="net.minecraft.client.renderer.item.ItemStackRenderState.submit")
     static void held(FirstPersonHandsAndItemsRenderer renderer,ItemStackRenderState item,PoseStack stack,SubmitNodeCollector nodes,int light,int overlay,int outline) {
         var own=Panels.HANDS_3D;
-        if (own.enabled && own.what.on(Hands3d.HOLD)) own.hold(renderer,item,stack,nodes,light);
+        if (own.hasSwing()) own.apply(stack);
         item.submit(stack,nodes,light,overlay,outline);
     }
 

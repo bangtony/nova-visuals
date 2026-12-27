@@ -507,6 +507,14 @@ public final class NovaScreen extends Screen {
         }
         var scene=tracker.scene();
         if (tracker.fog()) FogStage.point(tracker,picker.open);
+        if (tracker.swings()) {
+            var editor=Panels.HANDS_3D.editor;
+            editor.advance(tracker.hover);
+            int cursor=SwingEditor.LEFT+Math.round(editor.phase*(SwingEditor.RIGHT-SwingEditor.LEFT)),ink=(int)(255*t)<<24|style.visibleAccent();
+            int cy=SwingEditor.BAR;
+            g.fill(SwingEditor.LEFT,cy-4,cursor,cy+4,ink);
+            g.fill(cursor-4,cy-10,cursor+4,cy+10,ink);
+        }
         if (scene!=null) MiniWorld.preview(g,scene,t,style);
         if (tracker.panel()!=null) tracker.panel().preview(g,t,style);
         if (tracker.maceHelper()) MaceHelper.preview(g,t,style);
@@ -1172,7 +1180,11 @@ public final class NovaScreen extends Screen {
         }
     }
 
+    private boolean swingWindow() { return tracker.isOpen() && tracker.swings(); }
+    private double swingX(MouseButtonEvent e) { return ((e.x()-x)*Menu.WIDTH/w-tracker.left())/tracker.zoom(); }
+    private double swingY(MouseButtonEvent e) { return ((e.y()-y)*Menu.HEIGHT/h-tracker.top())/tracker.zoom(); }
     @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical) {
+        if(swingWindow()) { Panels.HANDS_3D.editor.scroll(vertical);return true; }
         if (closing==null && search.coversLinks() && overResults((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h)) {
             search.wheel(vertical);
             return true;
@@ -1209,6 +1221,16 @@ public final class NovaScreen extends Screen {
     }
 
     @Override public boolean mouseClicked(MouseButtonEvent event,boolean doubleClick) {
+        if(swingWindow()) {
+            if(event.button()!=InputConstants.MOUSE_BUTTON_LEFT) return true;
+            double px=swingX(event),py=swingY(event);
+            var editor=Panels.HANDS_3D.editor;
+            int id=editor.hit(px,py);
+            if(id==SwingEditor.CLOSE || px<0 || py<0 || px>SwingEditor.W || py>SwingEditor.H) tracker.hide();
+            else if(id==TrackerDialog.MOVE) tracker.click((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
+            else editor.press(id,px,py,event.hasShiftDown());
+            return true;
+        }
         if (closing!=null) return true;
         if (event.button()==InputConstants.MOUSE_BUTTON_RIGHT && !picker.open && tracker.isOpen() && tracker.erase((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h)) return true;
         if (event.button()!=InputConstants.MOUSE_BUTTON_LEFT) return false;
@@ -1507,6 +1529,11 @@ public final class NovaScreen extends Screen {
     }
 
     @Override public boolean mouseDragged(MouseButtonEvent event,double dx,double dy) {
+        if(swingWindow()) {
+            if(tracker.movingSwing()) tracker.drag((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
+            else Panels.HANDS_3D.editor.move(swingX(event),swingY(event),event.hasShiftDown());
+            return true;
+        }
         if (closing!=null) return true;
         if (search.grabbed()) {
             search.drag((event.y()-y)*Menu.HEIGHT/h);
@@ -1547,6 +1574,7 @@ public final class NovaScreen extends Screen {
     }
 
     @Override public boolean mouseReleased(MouseButtonEvent event) {
+        if(swingWindow()) { tracker.finish();Panels.HANDS_3D.editor.release();return true; }
         if (closing!=null) return true;
         if (search.grabbed()) {
             search.letGo();
@@ -1818,6 +1846,7 @@ public final class NovaScreen extends Screen {
     }
 
     @Override public boolean charTyped(CharacterEvent event) {
+        if(swingWindow()) { if(event.isAllowedChatCharacter()) Panels.HANDS_3D.editor.type(event.codepointAsString());return true; }
         if (closing!=null || keyboard.visible()) return true;
         if (typing() && walk.held()) return true;
         if (Panel.focused!=null) {
@@ -1850,9 +1879,13 @@ public final class NovaScreen extends Screen {
     /** Whether the letters go into the menu and not to the player. */
     /** A line or a dialog takes the keys. */
     boolean writes() { return typing(); }
-    private boolean typing() { return page==Menu.FRIENDS && Friends.get().typing() || writesShader() || Panel.focused!=null || Panel.listening!=null || search.focused || keyboard.visible() || picker.open && picker.field>=0; }
+    private boolean typing() { return swingWindow() && Panels.HANDS_3D.editor.typing || page==Menu.FRIENDS && Friends.get().typing() || writesShader() || Panel.focused!=null || Panel.listening!=null || search.focused || keyboard.visible() || picker.open && picker.field>=0; }
 
     @Override public boolean keyPressed(KeyEvent key) {
+        if(swingWindow()) {
+            if(!Panels.HANDS_3D.editor.key(key) && key.key()==InputConstants.KEY_ESCAPE) tracker.hide();
+            return true;
+        }
         if (closing!=null) return true;
         if (storm!=null && key.key()!=InputConstants.KEY_ESCAPE) return true;
         if (!typing() && walk.takes(minecraft,key,leading())) return true;

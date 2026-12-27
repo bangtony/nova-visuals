@@ -1304,6 +1304,11 @@ final class Menu {
         MenuIcon.CROSS.draw(g,cx,cy,41.5,hot?text:secondary);
         stroke(1.6f,light?0xdde0eb:0x2a2a2e);
         g.drawLine(1,header,w-1,header);
+        if(dialog.swings()) {
+            effectReset(hover,hotTile(),tile());
+            new SwingArt(this,hover).paint();
+            return;
+        }
         if (dialog.arrows() || dialog.minimap()) dimensionButtons(dialog);
         if (dialog.panel()!=null) { panelControls(dialog,dialog.panel()); return; }
         if (dialog.uiSounds()) { uiSoundsControls(dialog); return; }
@@ -1630,15 +1635,15 @@ final class Menu {
     }
 
     int tile() { return light?0xeceef6:0x222226; }
-    private int hotTile() { return light?0xdfe3f0:0x303036; }
-    private void separator(int y) {
+    int hotTile() { return light?0xdfe3f0:0x303036; }
+    void separator(int y) {
         stroke(1.6f,light?0xdde0eb:0x2a2a2e);
         g.drawLine(32,y,728,y);
     }
     /** The light behind a model. Only an effect that shines by itself colors its background. */
     private static final int PLAIN=0xffffff;
     /** The floor under a live preview. */
-    private void stage(int y,int h) {
+    void stage(int y,int h) {
         box(32,y,696,h,22,floor());
         shine(32,y,696,h,22,1,PLAIN);
     }
@@ -1703,7 +1708,7 @@ final class Menu {
         g.drawRoundRect(x+1,y+1,w-2,h-2,radius*2-2,radius*2-2);
     }
     /** A part that can be switched on or off, with its icon above the name. */
-    private void option(int i,int count,int cy,MenuIcon icon,String title,boolean on,boolean over) {
+    void option(int i,int count,int cy,MenuIcon icon,String title,boolean on,boolean over) {
         int w=optionW(count),cx=optionX(i,count);
         box(cx-w/2,cy-OPTION_H/2,w,OPTION_H,19,over?hotTile():tile());
         if (on) outline(cx-w/2,cy-OPTION_H/2,w,OPTION_H,19);
@@ -1720,7 +1725,7 @@ final class Menu {
         centeredControl(title,cx,cy+23,21,text,w-12);
     }
     /** One of several, on a common track. */
-    private void segments(int left,int cy,int width,String[] names,MenuIcon[] icons,int size,int active,int over) {
+    void segments(int left,int cy,int width,String[] names,MenuIcon[] icons,int size,int active,int over) {
         segments(left,cy,width,null,names,icons,size,active,over);
     }
     /** The segments are equal, or they end at these places. */
@@ -2673,7 +2678,7 @@ final class Menu {
         }
     }
 
-    private void parameterSlider(String name,String display,int value,int min,int max,int y,int overId,int hot,int accent) {
+    void parameterSlider(String name,String display,int value,int min,int max,int y,int overId,int hot,int accent) {
         label(name,37,y,25,MEDIUM,text,198);
         for (int side=-1;side<=1;side+=2) {
             int x=side<0?AuroraPanel.MINUS:AuroraPanel.PLUS;
@@ -2692,7 +2697,7 @@ final class Menu {
     }
 
     private void centeredControl(String title,int x,int y,int size,int ink) { centeredControl(title,x,y,size,ink,0); }
-    private void centeredControl(String title,int x,int y,int size,int ink,int room) { words(title,x,y,size,SEMIBOLD,ink,room,true); }
+    void centeredControl(String title,int x,int y,int size,int ink,int room) { words(title,x,y,size,SEMIBOLD,ink,room,true); }
 
     private void auroraStyle(int hover,int tile,int hot,int accent) {
         for (int i=0;i<Aurora.PRESETS.length;i++) {
