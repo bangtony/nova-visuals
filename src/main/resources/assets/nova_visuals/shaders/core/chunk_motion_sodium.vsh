@@ -10,10 +10,9 @@
 layout(location = 0) out vec4 v_Color;
 layout(location = 1) out vec2 v_TexCoord;
 
-#ifdef USE_FOG
+// Sodium 0.9.4 reads both outputs even without USE_FOG. Older shaders can leave them unused.
 layout(location = 2) out vec2 v_FragDistance;
 layout(location = 3) out float v_fadeFactor;
-#endif
 
 uniform isamplerBuffer u_SectionTimeInfo;
 
@@ -59,10 +58,8 @@ void main() {
     vec3 position = own + corner;
     gl_Position = u_ProjectionMatrix * u_ModelViewMatrix * vec4(position, 1.0);
 
-#ifdef USE_FOG
     v_FragDistance = getFragDistance(position);
     v_fadeFactor = smoothstep(0.0, 0.55, part);
-#endif
 #ifndef OIT_ALPHA_ONLY
     v_Color = _vert_color * texture(u_LightTex, _vert_tex_light_coord);
 #else
