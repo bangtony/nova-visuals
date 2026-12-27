@@ -253,7 +253,7 @@ public final class PearlRenderer {
 
     /** Called for every entity that appears around the player. */
     public static void added(Entity entity) {
-        if(!PearlHelper.enabled || !(entity instanceof ThrownEnderpearl pearl)) return;
+        if(!PearlHelper.effective() || !(entity instanceof ThrownEnderpearl pearl)) return;
         var mc=Minecraft.getInstance();
         if(mc.player==null || mc.level==null || pearl.getOwner()!=mc.player) return;
         if(level!=mc.level) {
@@ -287,7 +287,7 @@ public final class PearlRenderer {
 
     public static void prepare(LevelRenderState state) {
         drawn=0;
-        if(!PearlHelper.enabled) {
+        if(!PearlHelper.effective()) {
             if(level!=null || buffer!=null) close();
             return;
         }
@@ -576,7 +576,7 @@ public final class PearlRenderer {
             if(look.surface) look.shown=toward(look.shown,1,dt/.18f);
         }
         // The beam may rise while the pearl is still in the air. It then simply stays after the landing.
-        if(PearlHelper.early && look.surface) {
+        if(PearlHelper.earlyBeam() && look.surface) {
             look.lit=look.lit<0?0:look.lit+dt;
             look.height=220;
         } else look.lit=-1;
@@ -786,9 +786,11 @@ public final class PearlRenderer {
                 target.getColorTextureView(),Optional.empty(),target.getDepthTextureView(),OptionalDouble.empty())) {
             RenderSystem.bindDefaultUniforms(pass);
             var view=RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy());
-            pass.setPipeline(RenderSystem.getCompiledPipeline(HIDDEN));
-            pass.setUniform("DynamicTransforms",view);
-            draw(pass,AIM_QUADS+48,true);
+            if (!ServerPolicy.limited(TrackerDialog.Widget.PEARL)) {
+                pass.setPipeline(RenderSystem.getCompiledPipeline(HIDDEN));
+                pass.setUniform("DynamicTransforms",view);
+                draw(pass,AIM_QUADS+48,true);
+            }
             pass.setPipeline(RenderSystem.getCompiledPipeline(SHOWN));
             pass.setUniform("DynamicTransforms",view);
             draw(pass,QUADS,false);
@@ -861,7 +863,7 @@ public final class PearlRenderer {
                     float t=(float)((phase+style*1.3)%LOOP),open=Math.clamp((t-.1f)/.6f,0f,1f);
                     look.age=Math.max(0,t-THROW-FLY);
                     look.mode=t<THROW?0:t<THROW+FLY?1:2;
-                    look.lit=t-THROW-(PearlHelper.early?0:FLY);
+                    look.lit=t-THROW-(PearlHelper.earlyBeam()?0:FLY);
                     look.reveal=1-(float)Math.pow(1-open,3);
                     look.opacity=OPACITY.value*.01f;
                     look.now=look.mode==0?0:look.end*(t-THROW)/FLY;

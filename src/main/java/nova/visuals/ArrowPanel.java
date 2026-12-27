@@ -51,6 +51,7 @@ final class ArrowPanel {
     static Shape shape=Shape.HALO;
     static int custom=GOLD;
     static boolean enabled,volume=true;
+    static boolean effective() { return enabled && !ServerPolicy.current().blocks(TrackerDialog.Widget.ARROWS); }
 
     static int center(int i) { return 144+236*i; }
     static int rowY(int i) { return 440+65*i+(i>=Param.GLOW_RADIUS.ordinal()?16:0); }

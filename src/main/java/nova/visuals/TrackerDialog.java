@@ -253,6 +253,7 @@ final class TrackerDialog {
     double left() { return x+width()*.5*(1-zoom()); }
     double top() { return y+height()*.5*(1-zoom())+24*(1-amount()); }
     void show(Widget widget) {
+        if (ServerPolicy.current().blocks(widget)) return;
         double centerX=x+width()*.5,center=y+height()*.5;
         pad.close();
         this.widget=widget;
@@ -680,7 +681,7 @@ final class TrackerDialog {
             else if (hit(mx,my)==pressed) {
                 if (pressed==TrailPanel.RESET) Fullbright.reset();
                 else if (pressed>=Fullbright.MODE && pressed<Fullbright.MODE+Fullbright.MODES.length) Fullbright.mode=pressed-Fullbright.MODE;
-                else if (pressed==Fullbright.OPT) Fullbright.noDarkness=!Fullbright.noDarkness;
+                else if (pressed==Fullbright.OPT && !ServerPolicy.limited(TrackerDialog.Widget.FULLBRIGHT)) Fullbright.noDarkness=!Fullbright.noDarkness;
                 HudSettings.save();
                 worldRevision++;
             }

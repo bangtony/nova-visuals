@@ -73,7 +73,7 @@ final class AuctionHelper extends Panel {
         if (list.on(SHULKERS) && stack.is(ItemTags.SHULKER_BOXES)) return false;
         if (stack.isDamageableItem() && 100*(stack.getMaxDamage()-stack.getDamageValue())<wear.value*stack.getMaxDamage()) return false;
         double limit=AuctionFilter.limit(most.value);
-        return (limit<=0 || price<=limit) && (!Panels.AUCTION_FILTER.enabled || Panels.AUCTION_FILTER.passes(stack,price));
+        return (limit<=0 || price<=limit) && (!Panels.AUCTION_FILTER.effective() || Panels.AUCTION_FILTER.passes(stack,price));
     }
 
     // ---- The open window ----

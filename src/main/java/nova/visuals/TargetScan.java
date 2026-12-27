@@ -77,7 +77,7 @@ final class TargetScan {
         for (int i=0;i<corners.length;i++) corners[i]=new Vector3f();
     }
     private TargetScan() {}
-    static boolean active() { return TargetEsp.enabled && TargetEsp.mode==TargetRenderer.OUTLINE; }
+    static boolean active() { return TargetEsp.effective() && TargetEsp.mode==TargetRenderer.OUTLINE; }
 
     static void extracted(Entity entity,EntityRenderState state) {
         if (!active() || entity!=TargetEsp.targetEntity()) return;

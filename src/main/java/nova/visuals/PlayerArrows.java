@@ -63,7 +63,7 @@ public final class PlayerArrows {
             double dx=point.x-origin.x,dz=point.z-origin.z;
             if (dx*dx+dz*dz<.0025 && (!volume || Math.abs(point.y-playerY)<.05)) continue;
             double alpha=limited?ArrowMotion.distanceAlpha(self.distanceTo(point),near,far):1;
-            if (alpha<=0) {
+            if (alpha<=0 || ServerPolicy.limited(TrackerDialog.Widget.ARROWS) && !mc.player.hasLineOfSight(player)) {
                 markers.remove(player.getUUID());
                 continue;
             }
@@ -87,6 +87,7 @@ public final class PlayerArrows {
         var iterator=markers.values().iterator();
         while (iterator.hasNext()) {
             Marker marker=iterator.next();
+            if (marker.seen!=now && ServerPolicy.limited(TrackerDialog.Widget.ARROWS)) { iterator.remove(); continue; }
             double fade=marker.motion.fade(marker.seen==now,dt)*marker.alpha;
             if (fade==0 && marker.seen!=now) { iterator.remove(); continue; }
             double targetAngle=Math.IEEEremainder(marker.bearing-Math.toRadians(camera.yRot()),Math.TAU);

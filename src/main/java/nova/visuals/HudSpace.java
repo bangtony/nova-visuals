@@ -23,7 +23,7 @@ final class HudSpace {
 
     private HudSpace() {}
 
-    private static boolean wanted() { return NameTagHud.enabled || TargetCard.inWorld() || Panels.labels(); }
+    private static boolean wanted() { return NameTagHud.effective() || TargetCard.inWorld() || Panels.labels(); }
     static void projection(Matrix4f matrix) { if (wanted()) drawn.set(matrix); }
     static void capture(LevelRenderState state) {
         known=wanted();

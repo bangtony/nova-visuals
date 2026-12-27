@@ -24,10 +24,12 @@ final class BeaconRange {
     private static final int NEAR=96;
 
     static volatile boolean enabled;
+    static boolean effective() { return enabled && !ServerPolicy.current().blocks(TrackerDialog.Widget.BEACON_RANGE); }
     static final boolean[] options={true,true};
     static volatile int custom=-1; // -1=Accent, >=0=RGB
     static volatile int opacity=25; // 10..80%
 
+    private static final ZoneOverlay.Focus focus=new ZoneOverlay.Focus();
     private static final ZoneOverlay.Layer layer=new ZoneOverlay.Layer("Nova beacon range");
 
     private BeaconRange() {}
@@ -35,26 +37,28 @@ final class BeaconRange {
     static int color() { return (custom>=0?custom:HudSettings.style().visibleAccent())&0xffffff; }
 
     static void draw(LevelRenderState state,RenderTarget target) {
-        if (!enabled) {
-            layer.close();
+        if (!effective()) {
+            close();
             return;
         }
         var game=Minecraft.getInstance();
         if (game.level==null || game.player==null) return;
+        boolean limited=ServerPolicy.limited(TrackerDialog.Widget.BEACON_RANGE);
+        var visible=focus.update(game,layer,net.minecraft.world.level.block.Blocks.BEACON,NEAR,limited);
         long now=System.nanoTime();
         if (layer.due(now)) {
             var at=game.player.blockPosition();
             var place=place(game);
             var key=new Wanted(new ZoneOverlay.Key(game.level,at.getX()&~7,at.getY()&~7,at.getZ()&~7,
-                    ZoneOverlay.revision(at.getX(),at.getZ(),NEAR),color(),(options[FILL]?1:0)|opacity<<8),place);
+                    ZoneOverlay.revision(at.getX(),at.getZ(),NEAR),color(),(options[FILL]?1:0)|opacity<<8),place,limited,visible);
             layer.request(key,now,()->read(key));
         }
         layer.draw(state,target);
     }
-    static void close() { layer.close(); }
+    static void close() { focus.clear(); layer.close(); }
 
     /** Where the beacon in the hand would stand. Null without one. */
-    private record Wanted(ZoneOverlay.Key key,BlockPos place) {}
+    private record Wanted(ZoneOverlay.Key key,BlockPos place,boolean limited,BlockPos visible) {}
     private static BlockPos place(Minecraft game) {
         if (!options[HAND] || !game.player.getMainHandItem().is(Items.BEACON) && !game.player.getOffhandItem().is(Items.BEACON)) return null;
         if (!(game.hitResult instanceof BlockHitResult hit) || hit.getType()!=HitResult.Type.BLOCK) return game.player.blockPosition();
@@ -65,7 +69,10 @@ final class BeaconRange {
         var key=wanted.key;
         var out=new ZoneOverlay.Builder();
         int cx=key.x()>>4,cz=key.z()>>4,reach=NEAR>>4;
-        for (int x=cx-reach;x<=cx+reach;x++) for (int z=cz-reach;z<=cz+reach;z++) {
+        if (wanted.visible!=null && key.level().getBlockEntity(wanted.visible) instanceof BeaconBlockEntity beacon
+                && !beacon.getBeamSections().isEmpty())
+            add(out,key,wanted.visible,levels(key.level(),wanted.visible),1);
+        if (!wanted.limited) for (int x=cx-reach;x<=cx+reach;x++) for (int z=cz-reach;z<=cz+reach;z++) {
             var chunk=key.level().getChunkSource().getChunk(x,z,ChunkStatus.FULL,false);
             if (chunk==null) continue;
             // Without a free way to the sky there is no beam, and without a beam a beacon does nothing.

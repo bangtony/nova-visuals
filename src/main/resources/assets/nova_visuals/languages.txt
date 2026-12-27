@@ -1446,3 +1446,6 @@ Local marker|Локальний маркер|Маркер виден тольк�
 Aim and press your marker key|Наведіть приціл та натисніть клавішу маркера|Наведись на цель и нажми клавишу маркера|Aim and press your marker key|Aim and press your marker key|Aim and press your marker key
 Enter a name and save below|Введіть назву та збережіть точку|Введи имя и нажми «Сохранить» внизу|Enter a name and save below|Enter a name and save below|Enter a name and save below
 Last seen|Остання позиція|Был здесь|Last seen|Last seen|Last seen
+
+Server lock|Заблоковано|Заблокировано|Bloqueado|Bloqueado|Zablokowano
+Limited settings|З обмеженнями|С ограничениями|Con límites|Com restrições|Z ograniczeniami

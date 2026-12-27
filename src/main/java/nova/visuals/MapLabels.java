@@ -40,7 +40,7 @@ final class MapLabels {
         var pose=new Matrix3x2f(g.pose());
         var bounds=new ScreenRectangle(-24,-24,Minimap.W+48,Minimap.H+48).transformMaxBounds(pose);
         Batch dots=null;
-        for(var entity:mc.level.entitiesForRendering()) {
+        if (!ServerPolicy.limited(TrackerDialog.Widget.MINIMAP)) for(var entity:mc.level.entitiesForRendering()) {
             if(!(entity instanceof Mob mob) || !mob.isAlive() || mob.isInvisibleTo(mc.player)) continue;
             var p=mob.getPosition(delta);
             float mx=terrain.screenX(p),my=terrain.screenY(p);
@@ -51,7 +51,7 @@ final class MapLabels {
             if(dots.full()) break;
         }
         if(dots!=null) gui.addGuiElement(dots);
-        heads(g,terrain,delta,tint);
+        if (!ServerPolicy.limited(TrackerDialog.Widget.MINIMAP)) heads(g,terrain,delta,tint);
         g.nextStratum();
         var pos=mc.player.blockPosition();
         if(!pos.equals(last)) {

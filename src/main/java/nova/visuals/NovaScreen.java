@@ -1651,6 +1651,7 @@ public final class NovaScreen extends Screen {
 
     /** Turns the feature of a card on or off. */
     private void switchFeature(int page,int index) {
+        if (ServerPolicy.current().blocks(Menu.featureWidget(page,index))) return;
         var toggle=switches(page)[index];
         toggle.flip();
         boolean on=toggle.isOn();

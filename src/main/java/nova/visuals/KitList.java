@@ -42,7 +42,7 @@ final class KitList {
     private int button(double px,double py) {
         int top=buttons();
         if (!own || py<top || py>=top+BUTTON_H || px<6 || px>=W-6) return -1;
-        return !saved || px<W*.5-3?SAVE:px>=W*.5+3?ARRANGE:-1;
+        return !saved || px<W*.5-3?SAVE:px>=W*.5+3 && !ServerPolicy.limited(TrackerDialog.Widget.KIT_COLLECTOR)?ARRANGE:-1;
     }
     boolean scroll(double mx,double my,double delta) {
         if (at(mx,my)<0) return false;
@@ -118,7 +118,7 @@ final class KitList {
             int over=button(mx,my),wide=saved?(W-18)/2:W-12;
             for (int i=0;i<2;i++) hot[i]=HudText.toward(hot[i],over==(i==0?SAVE:ARRANGE),dt,.10,.14);
             signs[1]=button(pose,6,wide,now.confirm?MenuIcon.ALERT:MenuIcon.UPLOAD,Lang.of(now.confirm?"Sure?":saved?"Replace":"Save my bag"),hot[0],now.confirm,opacity,ink,accent);
-            if (saved) signs[2]=button(pose,W/2+3,wide,now.running?MenuIcon.CROSS:MenuIcon.INVENTORY,Lang.of(now.running?"Stop":"Arrange"),hot[1],now.running,opacity,ink,accent);
+            if (saved) signs[2]=button(pose,W/2+3,wide,ServerPolicy.limited(TrackerDialog.Widget.KIT_COLLECTOR)?MenuIcon.LOCK:now.running?MenuIcon.CROSS:MenuIcon.INVENTORY,Lang.of(now.running?"Stop":"Arrange"),hot[1],now.running,opacity,ink,accent);
             g.nextStratum();
         }
         HudText.put(pen,Lang.of(now.label),38,21,16,Quads.fade(ink,1));

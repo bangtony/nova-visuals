@@ -112,12 +112,12 @@ final class HudSettings {
         if (language!=Lang.now()) Lang.use(language,Lang.read(language));
     }
 
-    static boolean playerArrows() { return ArrowPanel.enabled; }
+    static boolean playerArrows() { return ArrowPanel.effective(); }
     static boolean blockOutline() { return BlockOutline.enabled; }
     static boolean hands() { return Hands.enabled; }
     static boolean fog() { return FogPanel.enabled; }
     static boolean active(WorldEffect effect) { return effect.enabled; }
-    static boolean enabled() { return tracking; }
+    static boolean enabled() { return tracking && !ServerPolicy.current().blocks(TrackerDialog.Widget.ENEMY); }
     static void enabled(boolean value) {
         tracking=value;
         if (!value) EnemyTracker.reset();

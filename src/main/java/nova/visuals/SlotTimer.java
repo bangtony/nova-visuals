@@ -35,6 +35,7 @@ final class SlotTimer extends Panel {
         super("slot_timer","Slot Timer",MenuIcon.SLOT_TIMER,
                 "See the seconds until an item can be used again right on its slot, also when the server only writes them into the chat.",
                 "slot timer cooldown delay seconds hotbar inventory pearl gapple слот таймер кулдаун кд затримка задержка перл яблоко секунди секунды");
+        where.restrict(SERVER);
     }
 
     // ---- What a server writes ----
@@ -121,7 +122,7 @@ final class SlotTimer extends Panel {
     private float left(LocalPlayer player,ItemStack stack) {
         if (stack.isEmpty() || where.on(FIGHT) && healing(stack) && (!fight.running() || fight.over())) return 0;
         float left=CooldownHud.left(player,stack);
-        for (int i=0;i<delays.size();i++) {
+        if (where.on(SERVER)) for (int i=0;i<delays.size();i++) {
             var delay=delays.get(i);
             if (delay.kind.is(stack)) left=Math.max(left,(delay.until-System.nanoTime())*1e-9f);
         }

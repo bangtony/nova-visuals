@@ -26,17 +26,19 @@ public final class EnemyTracker {
     }
 
     private static boolean eligible(Minecraft mc,Player other) {
-        return other!=mc.player && other.level()==mc.level && other.isAlive() && !other.isSpectator();
+        return other!=mc.player && other.level()==mc.level && other.isAlive() && !other.isSpectator() && !other.isInvisibleTo(mc.player)
+                && (!ServerPolicy.limited(TrackerDialog.Widget.ENEMY) || mc.player.hasLineOfSight(other));
     }
 
     static Player pinned(Minecraft mc) {
-        return playing(mc)?current(mc):null;
+        return HudSettings.enabled() && playing(mc)?current(mc):null;
     }
 
     private static Player current(Minecraft mc) {
         if (shown==null) return null;
         var player=shown.get();
-        if (owner.get()==mc.player && player!=null && player.level()==mc.level && !player.isRemoved())
+        if (owner.get()==mc.player && player!=null && player.level()==mc.level && !player.isRemoved() && !player.isInvisibleTo(mc.player)
+                && (!ServerPolicy.limited(TrackerDialog.Widget.ENEMY) || mc.player.hasLineOfSight(player)))
             return player;
         reset();
         return null;
@@ -81,7 +83,7 @@ public final class EnemyTracker {
     }
 
     static Player update(Minecraft mc,boolean enabled,long now) {
-        if (!enabled || !playing(mc)) {
+        if (!enabled || !HudSettings.enabled() || !playing(mc)) {
             if (shown!=null) reset();
             return null;
         }

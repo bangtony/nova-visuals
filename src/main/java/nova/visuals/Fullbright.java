@@ -11,6 +11,7 @@ final class Fullbright {
     static final int MODE=8000, OPT=8010, TRACK=8020, LESS=8021, MORE=8022;
 
     static volatile boolean enabled;
+    static boolean effective() { return enabled && !ServerPolicy.current().blocks(TrackerDialog.Widget.FULLBRIGHT); }
     static volatile int mode; // 0=Gamma, 1=Night vision
     static volatile boolean noDarkness=true;
     static volatile int strength=100; // 25..150%
@@ -19,8 +20,9 @@ final class Fullbright {
 
     /** The game fills these numbers once per tick and draws the light map only then. */
     static void apply(LightmapRenderState state) {
-        if (!enabled || !state.needsUpdate) return;
-        if (noDarkness) state.darknessEffectScale=state.bossOverlayWorldDarkening=0;
+        if (!effective() || !state.needsUpdate) return;
+        if (ServerPolicy.limited(TrackerDialog.Widget.FULLBRIGHT) && state.darknessEffectScale>0) return;
+        if (noDarkness && !ServerPolicy.limited(TrackerDialog.Widget.FULLBRIGHT)) state.darknessEffectScale=state.bossOverlayWorldDarkening=0;
         state.brightness=brightness(state.brightness);
         state.nightVisionEffectIntensity=nightVision(state.nightVisionEffectIntensity);
     }
@@ -37,7 +39,7 @@ final class Fullbright {
 
     static int hit(double x,double y) {
         if (Math.abs(y-MODE_Y)<=34 && x>=32 && x<728) return MODE+Menu.segmentAt(x,32,696,MODES.length);
-        if (Math.abs(y-OPT_Y)<=30 && x>=32 && x<=728) return OPT;
+        if (!ServerPolicy.limited(TrackerDialog.Widget.FULLBRIGHT) && Math.abs(y-OPT_Y)<=30 && x>=32 && x<=728) return OPT;
         if (Math.abs(y-STRENGTH_Y)<=27) {
             if (Math.abs(x-AuroraPanel.MINUS)<=20) return LESS;
             if (Math.abs(x-AuroraPanel.PLUS)<=20) return MORE;

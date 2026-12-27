@@ -55,13 +55,13 @@ final class Slots {
 
     /** Before the items. The pose begins at the corner of the window. */
     static void behind(AbstractContainerScreen<?> screen,GuiGraphicsExtractor g) {
-        if (Panels.AUCTION_HELPER.enabled) Panels.AUCTION_HELPER.behind(screen,g);
+        if (Panels.AUCTION_HELPER.effective()) Panels.AUCTION_HELPER.behind(screen,g);
     }
     /** Above the items and below the hints. */
     static void front(AbstractContainerScreen<?> screen,GuiGraphicsExtractor g) {
-        if (Panels.KIT_COLLECTOR.enabled) Panels.KIT_COLLECTOR.front(screen,g);
-        if (Panels.AUCTION_HELPER.enabled) Panels.AUCTION_HELPER.front(screen,g);
-        if (Panels.SLOT_TIMER.enabled) Panels.SLOT_TIMER.front(screen,g);
+        if (Panels.KIT_COLLECTOR.effective()) Panels.KIT_COLLECTOR.front(screen,g);
+        if (Panels.AUCTION_HELPER.effective()) Panels.AUCTION_HELPER.front(screen,g);
+        if (Panels.SLOT_TIMER.effective()) Panels.SLOT_TIMER.front(screen,g);
         if (Panels.LOCK_SLOTS.enabled) Panels.LOCK_SLOTS.front(screen,g);
     }
     /** The last button of the mouse went down on one of our cards. */
@@ -71,8 +71,8 @@ final class Slots {
         if (Panels.LOCK_SLOTS.enabled && Panels.LOCK_SLOTS.click(screen,event)) return held=true;
         double x=event.x(),y=event.y();
         boolean left=event.button()==com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT;
-        return held=Panels.KIT_COLLECTOR.enabled && (left?Panels.KIT_COLLECTOR.clicked(screen,x,y):Panels.KIT_COLLECTOR.over(screen,x,y))
-                || Panels.AUCTION_HELPER.enabled && (left?Panels.AUCTION_HELPER.clicked(screen,x,y):Panels.AUCTION_HELPER.over(screen,x,y));
+        return held=Panels.KIT_COLLECTOR.effective() && (left?Panels.KIT_COLLECTOR.clicked(screen,x,y):Panels.KIT_COLLECTOR.over(screen,x,y))
+                || Panels.AUCTION_HELPER.effective() && (left?Panels.AUCTION_HELPER.clicked(screen,x,y):Panels.AUCTION_HELPER.over(screen,x,y));
     }
     /** The game throws away what the cursor holds when the button comes up outside of the window. Not on our cards. */
     static boolean released() {

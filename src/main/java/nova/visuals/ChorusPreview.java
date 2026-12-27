@@ -33,6 +33,7 @@ final class ChorusPreview extends Panel {
         super("chorus_preview","Chorus Preview",MenuIcon.CHORUS,
                 "See every place where a chorus fruit can take you. The colors show how far or how likely it is.",
                 "chorus fruit preview teleport tp range zone landing хорус предпросмотр телепорт радиус зона плод");
+        shape.restrict(SPOTS);
     }
 
     @Override void switched() { closed(); }

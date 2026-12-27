@@ -57,6 +57,7 @@ public final class Minimap {
     static final int MIN_TILT=1,MAX_TILT=60;
     static final int MIN_ZOOM=50,MAX_ZOOM=200,ZOOM_STEP=10;
     static boolean enabled,volume=true,smoothRotation=true;
+    static boolean effective() { return enabled && !ServerPolicy.current().blocks(TrackerDialog.Widget.MINIMAP); }
     static int zoom=100;
     static boolean zoom(int percent) {
         int next=Math.clamp(percent,MIN_ZOOM,MAX_ZOOM);
@@ -66,7 +67,7 @@ public final class Minimap {
     }
 
     public static boolean key(long window,int action,KeyEvent event) {
-        if(!enabled || action==InputConstants.RELEASE) return false;
+        if(!effective() || action==InputConstants.RELEASE) return false;
         var mc=Minecraft.getInstance();
         if(mc.player==null || mc.level==null || mc.gui.screen()!=null || mc.gui.overlay()!=null
                 || window!=0 && window!=mc.getWindow().handle()
@@ -157,7 +158,7 @@ public final class Minimap {
     private Minimap() {}
 
     public static void render(GuiGraphicsExtractor g) {
-        if(!enabled) return;
+        if(!effective()) return;
         var mc=Minecraft.getInstance();
         var screen=mc.gui.screen();
         if(mc.gameRenderer.gameRenderState().guiRenderState.isHudHidden || screen instanceof ChatScreen
@@ -205,7 +206,7 @@ public final class Minimap {
         if(map==null) return;
         if(!map.pending) {
             // The menu hides the map. Keep it, so that closing the menu does not build it again.
-            if(Minecraft.getInstance().level==null || System.nanoTime()-map.lastUse>(enabled?60_000_000_000L:1_500_000_000L)) release();
+            if(Minecraft.getInstance().level==null || System.nanoTime()-map.lastUse>(effective()?60_000_000_000L:1_500_000_000L)) release();
             return;
         }
         map.lastUse=System.nanoTime();

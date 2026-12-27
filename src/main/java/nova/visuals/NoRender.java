@@ -53,12 +53,12 @@ final class NoRender extends Panel {
             ()->allHidden()?"Show all":"Hide all",this::toggleAll));
 
     private boolean allHidden() {
-        for (var row:rows) for (boolean hide:row.on) if (!hide) return false;
+        for (var row:rows) for (int i=0;i<row.on.length;i++) if (!row.locked(i) && !row.on[i]) return false;
         return true;
     }
     private void toggleAll() {
         boolean hide=!allHidden();
-        for (var row:rows) java.util.Arrays.fill(row.on,hide);
+        for (var row:rows) for (int i=0;i<row.on.length;i++) if (!row.locked(i)) row.on[i]=hide;
     }
 
     NoRender() {
@@ -66,17 +66,18 @@ final class NoRender extends Panel {
                 "Take away what blocks your view: fire, blindness, the totem on the whole screen, particles, shadows and more.",
                 "norender hide remove disable clean fire overlay hurt camera bobbing totem particles blindness nausea vignette fog shadows boss bar weather "
                         +"прибрати вимкнути вогонь сліпота туман тіні тотем убрать отключить огонь слепота тошнота туман тени частицы дождь босс бар");
+        for (int what:new int[]{WALL,BLINDNESS,DARKNESS,FOG}) rows[what/ROW].restrict(what%ROW);
     }
 
     // ---- The game ----
-    boolean hides(int what) { return enabled && rows[what/ROW].on(what%ROW); }
+    boolean hides(int what) { return effective() && rows[what/ROW].on(what%ROW); }
 
     /** Whether the game may show what this effect does with the view. */
     boolean hides(Holder<MobEffect> effect) {
-        return enabled && (effect==MobEffects.BLINDNESS?hides(BLINDNESS):effect==MobEffects.DARKNESS && hides(DARKNESS));
+        return effective() && (effect==MobEffects.BLINDNESS?hides(BLINDNESS):effect==MobEffects.DARKNESS && hides(DARKNESS));
     }
     boolean hides(ParticleOptions particle) {
-        if (!enabled) return false;
+        if (!effective()) return false;
         ParticleType<?> type=particle.getType();
         if (hides(EXPLOSIONS) && (type==ParticleTypes.EXPLOSION || type==ParticleTypes.EXPLOSION_EMITTER)) return true;
         if (hides(BLOCKS) && (type==ParticleTypes.BLOCK || type==ParticleTypes.BLOCK_CRUMBLE || type==ParticleTypes.DUST_PILLAR || type==ParticleTypes.FALLING_DUST)) return true;

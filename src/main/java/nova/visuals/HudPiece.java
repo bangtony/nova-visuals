@@ -98,7 +98,7 @@ abstract class HudPiece {
                 case MEDIA -> MediaHud.present();
                 case COOLDOWNS -> Panels.COOLDOWNS.present();
                 case NOTIFICATIONS -> NotificationsHud.enabled || NotificationsHud.visible();
-                case MINIMAP -> Minimap.enabled;
+                case MINIMAP -> Minimap.effective();
                 case INVENTORY -> HudSettings.inventory() && InventoryHud.hasItems();
                 default -> HudSettings.enabled() && !TargetCard.anchored;
             };

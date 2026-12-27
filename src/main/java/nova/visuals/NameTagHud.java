@@ -29,6 +29,7 @@ public final class NameTagHud {
     static final int CHIP=7500, TRACK=7510, LESS=7520, MORE=7530;
 
     static volatile boolean enabled;
+    static boolean effective() { return enabled && !ServerPolicy.current().blocks(TrackerDialog.Widget.NAMETAG); }
     static final boolean[] chips={true,true,true,true}; // 0=self F5, 1=other players, 2=logo, 3=health
     static final int[] values=INIT.clone();
 
@@ -105,7 +106,7 @@ public final class NameTagHud {
     private static boolean nameChar(char c) { return c=='_' || Character.isLetterOrDigit(c); }
 
     public static void render(GuiGraphicsExtractor g,DeltaTracker delta) {
-        if (!enabled) {
+        if (!effective()) {
             if (!tags.isEmpty()) resetRender();
             return;
         }
@@ -146,7 +147,7 @@ public final class NameTagHud {
             float alpha=self?1f:Math.clamp((values[2]-dist)/6f,0f,1f);
             if (alpha<=0.02f) continue;
 
-            if (!self && !participant(mc,player)) continue;
+            if (!self && (!participant(mc,player) || ServerPolicy.limited(TrackerDialog.Widget.NAMETAG) && !mc.player.hasLineOfSight(player))) continue;
             var id=player.getUUID();
             var tag=tags.get(id);
             if (tag==null) {

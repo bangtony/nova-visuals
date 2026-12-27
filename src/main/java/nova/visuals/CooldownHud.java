@@ -161,7 +161,7 @@ final class CooldownHud extends Panel {
     }
 
     // ---- The game ----
-    @Override void switched() { if (!enabled) bar.clear(); }
+    @Override void switched() { if (!effective()) bar.clear(); }
     @Override void render(GuiGraphicsExtractor g,DeltaTracker delta) {
         var mc=Minecraft.getInstance();
         if (mc.player==null) return;
@@ -221,7 +221,7 @@ final class CooldownHud extends Panel {
     }
 
     /** Whether there is something to see or to move. */
-    boolean present() { return enabled && (editing() || !bar.empty()); }
+    boolean present() { return effective() && (editing() || !bar.empty()); }
     private boolean editing() { return Minecraft.getInstance().gui.screen() instanceof EnemyEditor; }
     void draw(GuiGraphicsExtractor g) {
         int w=g.guiWidth(),h=g.guiHeight();

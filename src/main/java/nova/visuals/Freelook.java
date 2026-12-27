@@ -15,6 +15,7 @@ final class Freelook {
     static final int OPT=8200, KEY=8210;
 
     static volatile boolean enabled;
+    static boolean effective() { return enabled && !ServerPolicy.current().blocks(TrackerDialog.Widget.FREELOOK); }
     static final boolean[] options={false,true,true}; // 0=toggle, 1=autoF5, 2=clampPitch
     static volatile int keyCode=SDL_SCANCODE_LALT;
     static volatile boolean listening;
@@ -25,11 +26,11 @@ final class Freelook {
 
     private Freelook() {}
 
-    static boolean active() { return enabled && active; }
+    static boolean active() { return effective() && active; }
 
     /** Every tick. The game does not hear a key that is let go in another window or on a screen. */
     static void tick(Minecraft game) {
-        if (active && (!enabled || game.player==null || !options[0]
+        if (active && (!effective() || game.player==null || !options[0]
                 && (game.gui.screen()!=null || !game.isWindowActive() || !InputConstants.isKeyDown(keyCode)))) stop(game);
     }
 
@@ -49,7 +50,7 @@ final class Freelook {
             }
             return true;
         }
-        if (!enabled || event.key()!=keyCode) return false;
+        if (!effective() || event.key()!=keyCode) return false;
         var mc=Minecraft.getInstance();
         if (mc.player==null || mc.gui.screen()!=null || mc.gui.overlay()!=null) {
             if (action==InputConstants.RELEASE) stop(mc);

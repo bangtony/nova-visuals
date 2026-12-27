@@ -23,6 +23,10 @@ import org.joml.Matrix3x2f;
  * All cards of a theme are one element, so the page needs one draw call and never paints anything anew.
  */
 final class HomePage {
+    private static final Toggle LOCKED=new Toggle(false);
+    private static boolean blocked(int i) {
+        return ServerPolicy.current().blocks(Menu.featureWidget(FAVORITES[i][0],FAVORITES[i][1]));
+    }
     /** Loaded together with the other pipelines. */
     static final class Pipeline {
         private static final Identifier SHADER=Identifier.fromNamespaceAndPath("nova_visuals","core/home");
@@ -253,7 +257,8 @@ final class HomePage {
         int all=0;
         for (int i=0;i<PAGES.length;i++) {
             int on=0;
-            for (var feature:parts[i]) if (feature.isOn()) on++;
+            for (int j=0;j<parts[i].length;j++)
+                if (parts[i][j].isOn() && (i==WORN || !ServerPolicy.current().blocks(Menu.featureWidget(PAGES[i],j)))) on++;
             all+=on;
             // What is on fills up from the left, one after another.
             for (int k=0;k<pips[i].length;k++)
@@ -557,7 +562,7 @@ final class HomePage {
         words(p.x,p.y,p.w,76);
         for (int i=0;i<TILES.length;i++) {
             var t=TILES[i];
-            var toggle=tiles[i];
+            var toggle=blocked(i)?LOCKED:tiles[i];
             enterTile(i,ms);
             put(SWITCH,tileHover[i],Math.round(63*Math.clamp(toggle.color(),0.,1.))+64*Math.round(255*Math.clamp((toggle.position()+.1)/1.2,0.,1.))
                     +16384*Math.round(63*toggle.pulse()),0,0,accent,1,t.x,t.y,t.w,t.h,0,0,t.w,t.h);
@@ -655,13 +660,13 @@ final class HomePage {
         whole=alpha;
         int offset=style.light()?SETS:0,ink=style.light()?0x202129:0xeeeeee,quiet=style.light()?0x555764:0xa5a5a5,on=style.visibleAccent();
         long state=1L<<62|on;
-        for (int i=0;i<tiles.length;i++) if (tiles[i].isOn()) state|=1L<<24+i;
+        for (int i=0;i<tiles.length;i++) if (blocked(i)) state|=1L<<40+i; else if (tiles[i].isOn()) state|=1L<<24+i;
         if (keys[offset]!=state) {
             keys[offset]=state;
             var next=sets[offset]=new IconLayer.Icon[tiles.length+1];
             next[tiles.length]=icon(MenuIcon.SWITCH,CARDS[QUICK].x+44,CARDS[QUICK].y+45,33,ink,heading(QUICK));
             for (int i=0;i<tiles.length;i++)
-                next[i]=icon(Menu.featureIcon(FAVORITES[i][0],FAVORITES[i][1]),TILES[i].x+42,TILES[i].y+44,42,tiles[i].isOn()?on:quiet,TILES[i]);
+                next[i]=icon(blocked(i)?MenuIcon.LOCK:Menu.featureIcon(FAVORITES[i][0],FAVORITES[i][1]),TILES[i].x+42,TILES[i].y+44,42,!blocked(i) && tiles[i].isOn()?on:quiet,TILES[i]);
         }
         long worn=1L<<62|on;
         for (int i=0;i<OUTFIT;i++) if (parts[WORN][i].isOn()) worn|=1L<<24+i;

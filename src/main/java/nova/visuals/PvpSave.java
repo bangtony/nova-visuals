@@ -51,7 +51,7 @@ final class PvpSave extends Panel {
     }
     private boolean fighting() {
         var game=Minecraft.getInstance();
-        return enabled && Helper.player(game)!=null && fight.running() && !fight.over();
+        return effective() && Helper.player(game)!=null && fight.running() && !fight.over();
     }
     /** True when the player has to ask again. */
     private boolean stop(String word) {

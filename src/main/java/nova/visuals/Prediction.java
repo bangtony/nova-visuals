@@ -44,6 +44,7 @@ final class Prediction extends Panel {
         super("prediction","Prediction",MenuIcon.ARC,
                 "Show the way of arrows, tridents, potions and thrown items, and the place they hit.",
                 "trajectory projectile path arrow bow crossbow trident snowball potion aim landing траєкторія стріла лук траектория снаряд попадание");
+        what.restrict(TARGET,DISTANCE);
     }
 
     // ---- The picture ----
@@ -233,7 +234,7 @@ final class Prediction extends Panel {
         if (stack.is(Items.WIND_CHARGE)) return ready(ShotPath.Kind.WIND,1.5,0,true,1);
         // Pearl Helper has its own way for the pearls.
         if (stack.is(Items.SNOWBALL) || stack.is(Items.EGG) || stack.is(Items.BLUE_EGG) || stack.is(Items.BROWN_EGG)
-                || stack.is(Items.ENDER_PEARL) && !PearlHelper.enabled) return ready(ShotPath.Kind.THROWN,1.5,0,true,1);
+                || stack.is(Items.ENDER_PEARL) && !PearlHelper.effective()) return ready(ShotPath.Kind.THROWN,1.5,0,true,1);
         return false;
     }
 
@@ -362,7 +363,7 @@ final class Prediction extends Panel {
         try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova shots",target.getColorTextureView(),Optional.empty(),
                 target.getDepthTextureView(),OptionalDouble.empty())) {
             var turned=RenderSystem.getDynamicUniforms().writeTransform(RenderSystem.getModelViewMatrixCopy());
-            for (int hidden=1;hidden>=0;hidden--) {
+            for (int hidden=ServerPolicy.limited(TrackerDialog.Widget.PREDICTION)?0:1;hidden>=0;hidden--) {
                 pass.setPipeline(RenderSystem.getCompiledPipeline(hidden==1?HIDDEN:SHOWN));
                 pass.setUniform("Projection",projection);
                 pass.setUniform("DynamicTransforms",turned);
@@ -434,7 +435,9 @@ final class Prediction extends Panel {
             area=area.minmax(new AABB(shot.x,Math.max(shot.y,top),shot.z,shot.x,shot.y,shot.z).inflate(4));
         }
         if (!known) area=area.inflate(40);
-        around=level.getEntities(player,area,e->e.canBeHitByProjectile() && !e.isPassengerOfSameVehicle(player));
+        boolean restricted=ServerPolicy.limited(TrackerDialog.Widget.PREDICTION);
+        around=level.getEntities(player,area,e->e.canBeHitByProjectile() && !e.isPassengerOfSameVehicle(player)
+                && (!restricted || !e.isInvisibleTo(player) && player.hasLineOfSight(e)));
         if (around.isEmpty()) {
             bodies=NOBODY;
             return;

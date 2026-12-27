@@ -32,6 +32,7 @@ abstract class Panel {
     final TrackerDialog.Widget widget;
     final List<Part> parts=new ArrayList<>();
     volatile boolean enabled;
+    final boolean effective() { return enabled && !ServerPolicy.current().blocks(widget); }
     private Tint tint;
     int height=Menu.STAGE_Y+STAGE_H+32;
     private boolean lines;
@@ -109,10 +110,16 @@ abstract class Panel {
             this.initial=initial;
             on=initial.clone();
         }
-        boolean on(int i) { return on[i]; }
+        private int restrictedMask;
+        private TrackerDialog.Widget owner;
+        void restrict(int... indices) {
+            for (int i:indices) restrictedMask|=1<<i;
+        }
+        boolean locked(int i) { return (restrictedMask & (1<<i))!=0 && ServerPolicy.limited(owner); }
+        boolean on(int i) { return on[i] && !locked(i); }
         @Override int half() { return Menu.OPTION_H/2; }
         @Override int at(double x,double y) { return Menu.optionAt(x,y,cy,names.length); }
-        @Override void reset() { System.arraycopy(initial,0,on,0,on.length); }
+        @Override void reset() { for (int i=0;i<on.length;i++) if (!locked(i)) on[i]=initial[i]; }
         @Override void load(Properties p,String name) {
             for (int i=0;i<on.length;i++) on[i]=Boolean.parseBoolean(p.getProperty(name+i,Boolean.toString(initial[i])));
         }
@@ -328,6 +335,7 @@ abstract class Panel {
         part.first=FIRST+parts.size()*ROOM;
         parts.add(part);
         if (part instanceof Tint color) tint=color;
+        if (part instanceof Options options) options.owner=widget;
         return part;
     }
     /** Every choice has parts of its own here, and those of the others take no room instead of being pale. */
@@ -372,7 +380,7 @@ abstract class Panel {
         for (int i=0;i<parts.size();i++) {
             var part=parts.get(i);
             int at=part.active()?part.at(x,y):-1;
-            if (at<0) continue;
+            if (at<0 || part instanceof Options o && o.locked(at)) continue;
             return part instanceof Tint?at==0?TrackerDialog.ACCENT:TrackerDialog.COLOR:part.first+at;
         }
         return -1;
@@ -390,7 +398,10 @@ abstract class Panel {
         }
         int at=place%ROOM;
         switch (part(place)) {
-            case Options options -> options.on[at]=!options.on[at];
+            case Options options -> {
+                if (options.locked(at)) return false;
+                options.on[at]=!options.on[at];
+            }
             case Choice choice -> choice.value=at;
             case Marks marks -> { if (at<marks.states.length) marks.states[at]=(byte)((marks.states[at]+1)%3); }
             case Key key -> listen(key);

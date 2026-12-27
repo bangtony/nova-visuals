@@ -22,6 +22,7 @@ final class MaceHelper {
     static final int OPT=8800, TRACK=8810, LESS=8811, MORE=8812;
 
     static volatile boolean enabled;
+    static boolean effective() { return enabled && !ServerPolicy.current().blocks(TrackerDialog.Widget.MACE_HELPER); }
     static final boolean[] options={true,true,false}; // Overlay, Charged only, Chat message
     static volatile int size=100; // 60..180%
 
@@ -106,7 +107,7 @@ final class MaceHelper {
     }
 
     static void onAttack(Player attacker,Entity target) {
-        if (!enabled || !options[2]) return;
+        if (!effective() || !options[2]) return;
         var mc=Minecraft.getInstance();
         if (attacker!=mc.player || target==null) return;
         var mace=attacker.getMainHandItem();
@@ -116,7 +117,7 @@ final class MaceHelper {
     }
 
     static void render(GuiGraphicsExtractor g) {
-        if (!enabled || !options[0]) {
+        if (!effective() || !options[0]) {
             if (card.picture!=null) card.release();
             return;
         }

@@ -33,7 +33,7 @@ public final class PearlMap {
 
     private PearlMap() {}
 
-    private static boolean shown() { return PearlHelper.enabled && PearlHelper.map && !PearlRenderer.flights().isEmpty(); }
+    private static boolean shown() { return PearlHelper.effective() && PearlHelper.map && !PearlRenderer.flights().isEmpty(); }
     /** How much closer than usual the map is. */
     static float zoom() { return 1+ZOOM*(float)near; }
 

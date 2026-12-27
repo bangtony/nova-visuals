@@ -290,8 +290,8 @@ public final class MenuTextures implements AutoCloseable {
     private static HomePage.Words words(Minecraft client) { return HomePage.Words.now(client.getGameProfile().name()); }
     /** The same while the menu is open. */
     private final HomePage.Words words=words(Minecraft.getInstance());
-    private record GearKey(int page,int hover,Appearance style) {}
-    private record SwitchKey(int page,int revision,Appearance style) {}
+    private record GearKey(int page,int hover,Appearance style,ServerPolicy policy) {}
+    private record SwitchKey(int page,int revision,Appearance style,ServerPolicy policy) {}
     private record ControlKey(int hover,Appearance style,double scale) {}
     private record GlassKey(int hover,int blur,int opacityHover,int opacity,boolean sounds,int titleHover,boolean titleAccent,boolean widgets,Appearance style) {}
     private record ShortcutKey(List<Integer> keys,boolean hot,boolean detached,Appearance style) {}
@@ -496,11 +496,12 @@ public final class MenuTextures implements AutoCloseable {
                     Menu.paintControls(settings.image,controlBase,controls.hover,look,controls.scale,false);
                 });
             } else if (PageMotion.list(page)) {
-                var gear=new GearKey(page,Menu.isGear(page,control)?control:-1,look);
-                gears().update(gear,()->()->Menu.paintGear(gears.image,page,gear.hover,look));
+                var policy=ServerPolicy.current();
+                var gear=new GearKey(page,Menu.isGear(page,control)?control:-1,look,policy);
+                gears().update(gear,()->()->Menu.paintGear(gears.image,page,gear.hover,look,policy));
                 // The springs keep moving, so their positions are read here.
-                switches.update(new SwitchKey(page,switchRevision,look),
-                        ()->PaintTape.record(()->Menu.paintSwitches(switches.image,toggles,look)));
+                switches.update(new SwitchKey(page,switchRevision,look,policy),
+                        ()->PaintTape.record(()->Menu.paintSwitches(switches.image,toggles,look,page,policy)));
             }
         }
 

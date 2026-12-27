@@ -101,18 +101,18 @@ final class Panels {
     static void save(Properties p) { for (var page:PAGES) for (var panel:page) panel.save(p); }
 
     // ---- The game. Only what is switched on ----
-    static void tick(Minecraft game) { for (var page:PAGES) for (var panel:page) if (panel.enabled) panel.tick(game); }
+    static void tick(Minecraft game) { for (var page:PAGES) for (var panel:page) if (panel.effective()) panel.tick(game); }
     static void attacked(Player attacker,Entity target) {
         if (!(attacker instanceof LocalPlayer player) || target==null) return;
-        for (var page:PAGES) for (var panel:page) if (panel.enabled) panel.attacked(player,target);
+        for (var page:PAGES) for (var panel:page) if (panel.effective()) panel.attacked(player,target);
     }
-    static void damaged(ClientboundDamageEventPacket packet) { for (var page:PAGES) for (var panel:page) if (panel.enabled) panel.damaged(packet); }
-    static void message(Component text) { for (var page:PAGES) for (var panel:page) if (panel.enabled) panel.message(text); }
-    static void render(GuiGraphicsExtractor g,DeltaTracker delta) { for (var page:PAGES) for (var panel:page) if (panel.enabled) panel.render(g,delta); }
-    static void draw(LevelRenderState state,RenderTarget target) { for (var page:PAGES) for (var panel:page) if (panel.enabled) panel.draw(state,target); }
+    static void damaged(ClientboundDamageEventPacket packet) { for (var page:PAGES) for (var panel:page) if (panel.effective()) panel.damaged(packet); }
+    static void message(Component text) { for (var page:PAGES) for (var panel:page) if (panel.effective()) panel.message(text); }
+    static void render(GuiGraphicsExtractor g,DeltaTracker delta) { for (var page:PAGES) for (var panel:page) if (panel.effective()) panel.render(g,delta); }
+    static void draw(LevelRenderState state,RenderTarget target) { for (var page:PAGES) for (var panel:page) if (panel.effective()) panel.draw(state,target); }
     static void closed() { for (var page:PAGES) for (var panel:page) panel.closed(); }
     /** Whether something on the HUD stands at a place of the world, see HudSpace. */
-    static boolean labels() { return LOCAL.enabled || SHARED.enabled || TNT_TIMER.enabled || CART_FINDER.enabled || PREDICTION.enabled && PREDICTION.what.on(Prediction.DISTANCE) || FT_EVENTS.enabled && FT_EVENTS.hasWaypoints(); }
+    static boolean labels() { return LOCAL.effective() || SHARED.effective() || TNT_TIMER.effective() || CART_FINDER.effective() || PREDICTION.effective() && PREDICTION.what.on(Prediction.DISTANCE) || FT_EVENTS.effective() && FT_EVENTS.hasWaypoints(); }
 
     /** The key that a window waits for, or one that does something in the game. */
     static boolean key(long window,int action,KeyEvent event) {
@@ -129,7 +129,7 @@ final class Panels {
         }
         if (mc.player==null || mc.gui.screen()!=null || mc.gui.overlay()!=null || code==0) return false;
         for (var page:PAGES) for (var panel:page) {
-            if (!panel.enabled) continue;
+            if (!panel.effective()) continue;
             for (int i=0;i<panel.parts.size();i++) {
                 var part=panel.parts.get(i);
                 var key=part instanceof Panel.Key own?own:part instanceof Panel.Text text?text.hot:null;

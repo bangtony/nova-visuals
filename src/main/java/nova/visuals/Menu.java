@@ -237,6 +237,7 @@ final class Menu {
     }
     static int rowCount(int page) { return features(page).length; }
     static MenuIcon featureIcon(int page,int row) { return features(page)[row].icon; }
+    static Widget featureWidget(int page,int row) { return features(page)[row].widget; }
     static String featureName(int page,int row) { return features(page)[row].title; }
     /** The icon of a feature by the name on its card. */
     static MenuIcon iconOf(String title) {
@@ -300,14 +301,22 @@ final class Menu {
     }
 
     static void paintSwitches(BufferedImage strip,Toggle[] switches,Appearance style) {
+        paintSwitches(strip,switches,style,VISUALS,ServerPolicy.DEFAULT);
+    }
+
+    static void paintSwitches(BufferedImage strip,Toggle[] switches,Appearance style,int page,ServerPolicy policy) {
         Graphics2D g = PaintTape.open(strip);
         try {
             g.setComposite(AlphaComposite.Clear);
             g.fillRect(0,0,strip.getWidth(),strip.getHeight());
             g.setComposite(AlphaComposite.SrcOver);
             g.scale((double)strip.getWidth()/STRIP_W,(double)strip.getHeight()/STRIP_H);
-            for (int i=0;i<switches.length;i++)
-                switches[i].draw(g,STRIP_W/2.0,ROW_H*(i+0.5),1.0,style);
+            for (int i=0;i<switches.length;i++) {
+                double y=ROW_H*(i+0.5);
+                if (policy.blocks(featureWidget(page,i)))
+                    MenuIcon.LOCK.draw(g,STRIP_W/2.0,y,34,style.light()?0x626979:0xAEB5C4);
+                else switches[i].draw(g,STRIP_W/2.0,y,1.0,style);
+            }
         } finally {
             g.dispose();
         }
@@ -618,7 +627,7 @@ final class Menu {
                 zone(x+CARD_INSET_X,y+CARD_INSET_Y,wide,CARD_H);
                 items[i].icon.draw(g,x+54,y+SWITCH_Y,36,light?secondary:0xc9c9c9);
                 label(items[i].title,x+88,y+SWITCH_Y,31,SEMIBOLD,text,page==SETTINGS?CELL_W-128:CELL_W-213);
-                if (offset==0 && page!=SETTINGS) gear(page,i,hover,actionX(i),y+ACTION_Y);
+                if (offset==0 && page!=SETTINGS) gear(page,i,hover,actionX(i),y+ACTION_Y,ServerPolicy.DEFAULT);
             }
             if (offset==0 && page==SETTINGS) {
                 sliderBackground(hover);
@@ -1171,10 +1180,10 @@ final class Menu {
         });
     }
 
-    static void paintGear(BufferedImage image,int page,int hover,Appearance style) {
+    static void paintGear(BufferedImage image,int page,int hover,Appearance style,ServerPolicy policy) {
         render(image,GEARS_W,GEARS_H,style,m -> {
             int h=GEAR_H;
-            for (int i=0;i<rowCount(page);i++) m.gear(page,i,hover,0,i*h+h/2);
+            for (int i=0;i<rowCount(page);i++) m.gear(page,i,hover,0,i*h+h/2,policy);
         });
     }
 
@@ -1202,11 +1211,18 @@ final class Menu {
         return gearTarget(page,control)!=null;
     }
 
-    private void gear(int page,int i,int hover,int x,int y) {
+    private void gear(int page,int i,int hover,int x,int y,ServerPolicy policy) {
         boolean hot=hover==gearId(i);
         box(x,y-ACTION_H/2,GEARS_W,ACTION_H,18,gridControlColor(hot));
         int center=x+GEARS_W/2;
         zone(x,y-ACTION_H/2,GEARS_W,ACTION_H);
+        var access=policy.access(featureWidget(page,i));
+        if (access!=ServerPolicy.Access.ALLOWED) {
+            String title=access==ServerPolicy.Access.BLOCKED?"Server lock":"Limited settings";
+            MenuIcon.LOCK.draw(g,center-73-spread(title,27),y,32,secondary);
+            centeredControl(title,center+25,y,27,hot?text:secondary,GEARS_W-100);
+            return;
+        }
         navIcon(SETTINGS,center-73-spread("Settings",27),y,35,gearColor(hot));
         centeredControl("Settings",center+25,y,27,hot?text:secondary);
     }
@@ -1810,7 +1826,13 @@ final class Menu {
             var solid=g.getComposite();
             if (!active) g.setComposite(AlphaComposite.SrcOver.derive(.32f));
             switch(part) {
-                case Panel.Options o -> options(cy,o.icons,Lang.things(o.names),o.on,over);
+                case Panel.Options o -> {
+                    var names=Lang.things(o.names);
+                    for (int j=0;j<names.length;j++) {
+                        boolean locked=o.locked(j);
+                        option(j,names.length,cy,locked?MenuIcon.LOCK:o.icons[j],names[j],o.on(j),!locked && over==j);
+                    }
+                }
                 case Panel.Marks m -> marks(m,over);
                 case Panel.Choice c -> {
                     if (c.names.length>5) {
@@ -1936,9 +1958,10 @@ final class Menu {
         segments(32,Fullbright.MODE_Y,696,Fullbright.MODES,Fullbright.MODE_ICONS,24,Fullbright.mode,hover-Fullbright.MODE);
         separator(Fullbright.MODE_Y+54);
         rowZone(Fullbright.OPT_Y);
-        MenuIcon.FOG.draw(g,49,Fullbright.OPT_Y,33,Fullbright.noDarkness?gearColor(hover==Fullbright.OPT):secondary);
+        MenuIcon.FOG.draw(g,49,Fullbright.OPT_Y,33,Fullbright.noDarkness && !ServerPolicy.limited(Widget.FULLBRIGHT)?gearColor(hover==Fullbright.OPT):secondary);
         label("Remove darkness effect",82,Fullbright.OPT_Y,27,SEMIBOLD,text,560);
-        dialog.fullbrightDarkness.draw(g,680,Fullbright.OPT_Y,1,style);
+        if (ServerPolicy.limited(Widget.FULLBRIGHT)) MenuIcon.LOCK.draw(g,680,Fullbright.OPT_Y,32,secondary);
+        else dialog.fullbrightDarkness.draw(g,680,Fullbright.OPT_Y,1,style);
         parameterSlider("Strength",Fullbright.strength+"%",Fullbright.strength,25,150,
                 Fullbright.STRENGTH_Y,hover-Fullbright.TRACK,hotTile(),style.visibleAccent());
     }
@@ -2475,6 +2498,10 @@ final class Menu {
             box(288,y-30,440,60,18,tile);
             for(int i=0;i<2;i++) {
                 int x=JumpPulse.triggerX(i);
+                if (row==1 && i==1 && ServerPolicy.limited(Widget.PEARL)) {
+                    MenuIcon.LOCK.draw(g,x,y,30,secondary);
+                    continue;
+                }
                 boolean active=PearlHelper.switched(row)==(i==1);
                 if(active || hover==id+i) {
                     g.setColor(active?new Color(0x40000000|accent,true):new Color(hot));

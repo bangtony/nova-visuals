@@ -12,6 +12,7 @@ final class PearlHelper {
     /** The marker where the pearl lands. */
     static final String[] TARGETS={"Rings","Vortex","Sigil"};
     static volatile boolean enabled;
+    static boolean effective() { return enabled && !ServerPolicy.current().blocks(TrackerDialog.Widget.PEARL); }
     static int target;
     /** @see #early the beam rises as soon as the pearl is thrown, not when it lands */
     static boolean sky=true,map=true,early;
@@ -75,10 +76,11 @@ final class PearlHelper {
     static int targetX(int index) { return 508+144*(index-1); }
     static int switchY(int row) { return row==0?SKY_Y:row==1?EARLY_Y:MAP_Y; }
     static int switchId(int row) { return row==0?SKY:row==1?EARLY:MAP; }
-    static boolean switched(int row) { return row==0?sky:row==1?sky && early:map; }
+    static boolean earlyBeam() { return early && !ServerPolicy.limited(TrackerDialog.Widget.PEARL); }
+    static boolean switched(int row) { return row==0?sky:row==1?sky && earlyBeam():map; }
     static int hit(double x,double y) {
         for(int row=0;row<3;row++) if(Math.abs(y-switchY(row))<=30) {
-            for(int i=0;i<2;i++) if(Math.abs(x-JumpPulse.triggerX(i))<110) return switchId(row)+i;
+            for(int i=0;i<2;i++) if(Math.abs(x-JumpPulse.triggerX(i))<110 && (row!=1 || !ServerPolicy.limited(TrackerDialog.Widget.PEARL))) return switchId(row)+i;
             return -1;
         }
         if(Math.abs(y-TARGET_Y)<=30) {
@@ -113,6 +115,7 @@ final class PearlHelper {
         } else if(id==SKY || id==SKY+1) sky=id>SKY;
         else if(id>=TARGET && id<TARGET+TARGETS.length) target=id-TARGET;
         else if(id==EARLY || id==EARLY+1) {
+            if (ServerPolicy.limited(TrackerDialog.Widget.PEARL)) return false;
             early=id>EARLY;
             sky|=early;
         } else if(id==RGB) custom=RAINBOW;

@@ -22,6 +22,7 @@ final class AutoSetHome extends Panel {
         super("auto_sethome","Auto Set Home",MenuIcon.HOME,
                 "Set a home by itself after a teleport, or when you press a key.",
                 "sethome rtp teleport дім телепорт точка дом хоум ртп");
+        when.restrict(TELEPORT,WORLD);
     }
     @Override void switched() { closed(); }
     @Override void closed() {
@@ -32,6 +33,7 @@ final class AutoSetHome extends Panel {
     }
     @Override void pressed(Key pressed) { Helper.send(command.value); }
     @Override void tick(Minecraft game) {
+        if (ServerPolicy.limited(widget)) { closed(); return; }
         var player=Helper.player(game);
         // A respawn is a jump as well, but nobody wants a home there.
         if (player==null) {

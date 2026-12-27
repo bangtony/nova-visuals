@@ -51,7 +51,7 @@ final class ItemRadius extends Panel {
     private Reach reach(ItemStack stack) {
         if (stack.isEmpty()) return NONE;
         // Servers give their special items a name.
-        if (stack.has(DataComponents.CUSTOM_NAME)) {
+        if (!ServerPolicy.limited(TrackerDialog.Widget.ITEM_RADIUS) && stack.has(DataComponents.CUSTOM_NAME)) {
             float metres=named(stack.getHoverName().getString().toLowerCase(Locale.ROOT));
             if (metres>0) return new Reach(metres,false);
         }

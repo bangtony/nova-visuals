@@ -83,7 +83,7 @@ final class CartFinder extends Panel {
             var icon=kind(entity);
             if (icon==null || entity.isRemoved() || entity==game.player.getVehicle()) continue;
             double far=entity.distanceToSqr(game.player);
-            if (far>most) continue;
+            if (far>most || ServerPolicy.limited(TrackerDialog.Widget.CART_FINDER) && (entity.isInvisibleTo(game.player) || !game.player.hasLineOfSight(entity))) continue;
             Mark mark=null;
             for (var old:marks) if (old.entity==entity) mark=old;
             if (mark==null) marks.add(mark=new Mark(entity,icon));
@@ -108,6 +108,10 @@ final class CartFinder extends Panel {
         var camera=game.gameRenderer.mainCamera();
         for (int i=marks.size()-1;i>=0;i--) {
             var mark=marks.get(i);
+            if (ServerPolicy.limited(TrackerDialog.Widget.CART_FINDER) && (mark.entity.isInvisibleTo(game.player) || !game.player.hasLineOfSight(mark.entity))) {
+                marks.remove(i);
+                continue;
+            }
             var at=mark.entity.getPosition(partial);
             boolean live=mark.wanted && !mark.entity.isRemoved() && mark.entity.level()==game.level;
             boolean seen=HudSpace.at(at.x,at.y+mark.entity.getBbHeight()+.35,at.z,.94f,spot);

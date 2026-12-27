@@ -63,6 +63,8 @@ final class KitCollector extends Panel {
         super("kit_collector","Kit Collector",MenuIcon.KIT,
                 "Save a filled bag as a kit. It shows what is missing, takes it out of chests, puts everything in its place and finds the rest on the auction.",
                 "kit collector loadout inventory chest missing layout auction кит набор набір інвентар сундук скриня собрать зібрати раскладка розкладка недостающее автосбор сохранение");
+        show.restrict(CHESTS,AUCTION);
+        collect.restrict(0,1);
     }
 
     private boolean hasKit() { return layouts[realm.value][kit.value]!=null; }
@@ -278,7 +280,7 @@ final class KitCollector extends Panel {
                 || !screen.getMenu().getCarried().isEmpty()) return true;
         if (running) {
             if (top || action==KitList.ARRANGE) finish("Stopped");
-        } else if (top && find && !missing.isEmpty()) {
+        } else if (!ServerPolicy.limited(TrackerDialog.Widget.KIT_COLLECTOR) && top && find && !missing.isEmpty()) {
             String line=Auction.search(search.value,missing.getFirst());
             mc.player.closeContainer();
             Helper.send(line);
@@ -292,6 +294,7 @@ final class KitCollector extends Panel {
         return true;
     }
     private void start(boolean asked) {
+        if (ServerPolicy.limited(TrackerDialog.Widget.KIT_COLLECTOR)) return;
         running=true;
         this.asked=asked;
         confirm=0;
@@ -319,6 +322,7 @@ final class KitCollector extends Panel {
         if (plan.bag==null || invalid || !hasKit()) return;
         check();
         if (!running) return;
+        if (ServerPolicy.limited(TrackerDialog.Widget.KIT_COLLECTOR)) { closeWindow(); return; }
         if (!on.getMenu().getCarried().isEmpty() || !on.getMenu().stillValid(player)
                 || !own && (!storage || !Auction.lots(on).isEmpty())) { finish(null); return; }
         if (++ticks%3!=0) return;

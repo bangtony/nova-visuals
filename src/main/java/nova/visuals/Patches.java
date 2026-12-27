@@ -251,8 +251,8 @@ final class Patches {
     }
     @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="mouseScrolled")
     static Object scrollBesideSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,double x,double y,double horizontal,double vertical) {
-        if (Panels.KIT_COLLECTOR.enabled && Panels.KIT_COLLECTOR.scroll(screen,x,y,vertical)) return Boolean.TRUE;
-        return Panels.AUCTION_HELPER.enabled && Panels.AUCTION_HELPER.scroll(screen,x,y,vertical)?Boolean.TRUE:null;
+        if (Panels.KIT_COLLECTOR.effective() && Panels.KIT_COLLECTOR.scroll(screen,x,y,vertical)) return Boolean.TRUE;
+        return Panels.AUCTION_HELPER.effective() && Panels.AUCTION_HELPER.scroll(screen,x,y,vertical)?Boolean.TRUE:null;
     }
     @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="extractSlotHighlightBack")
     static boolean behindSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,GuiGraphicsExtractor graphics) {
@@ -276,7 +276,7 @@ final class Patches {
     }
     @Patch(in="net.minecraft.client.multiplayer.MultiPlayerGameMode",method="startDestroyBlock")
     static void mining(MultiPlayerGameMode mode,net.minecraft.core.BlockPos pos,net.minecraft.core.Direction face) {
-        if (Panels.AUTO_TOOL.enabled) Panels.AUTO_TOOL.start(mode,pos);
+        if (Panels.AUTO_TOOL.effective()) Panels.AUTO_TOOL.start(mode,pos);
     }
     @Patch(in="net.minecraft.client.multiplayer.MultiPlayerGameMode",method="dropItem")
     static boolean protectHand(MultiPlayerGameMode mode,LocalPlayer player,boolean all) {
@@ -289,11 +289,11 @@ final class Patches {
     }
     @Patch(in="net.minecraft.client.multiplayer.MultiPlayerGameMode",method="useItemOn")
     static void placing(MultiPlayerGameMode mode,LocalPlayer player,InteractionHand hand,net.minecraft.world.phys.BlockHitResult hit) {
-        if (Panels.AUTO_REFILL.enabled) Panels.AUTO_REFILL.before(player,hand);
+        if (Panels.AUTO_REFILL.effective()) Panels.AUTO_REFILL.before(player,hand);
     }
     @Patch(in="net.minecraft.client.multiplayer.MultiPlayerGameMode",method="useItemOn",at=Patch.At.RETURN)
     static void placed(MultiPlayerGameMode mode,net.minecraft.world.InteractionResult result) {
-        if (Panels.AUTO_REFILL.enabled) Panels.AUTO_REFILL.after(mode,result.consumesAction());
+        if (Panels.AUTO_REFILL.effective()) Panels.AUTO_REFILL.after(mode,result.consumesAction());
     }
     @Patch(in="net.minecraft.client.renderer.feature.ModelFeatureRenderer",method="prepareModel")
     static void scanModel(Object renderer,net.minecraft.client.renderer.feature.ModelFeatureRenderer.Submit<?> submit) {
@@ -306,7 +306,7 @@ final class Patches {
     /** Slot Timer remembers what a message about waiting can mean. */
     @Patch(in="net.minecraft.client.multiplayer.MultiPlayerGameMode",method="useItem")
     static void use(net.minecraft.client.multiplayer.MultiPlayerGameMode mode,net.minecraft.world.entity.player.Player player,InteractionHand hand) {
-        if (Panels.SLOT_TIMER.enabled) Panels.SLOT_TIMER.used(player.getItemInHand(hand));
+        if (Panels.SLOT_TIMER.effective()) Panels.SLOT_TIMER.used(player.getItemInHand(hand));
     }
 
     /** The sounds of the menu live in the sound system of the game, so they have to leave together with it. */
@@ -320,7 +320,7 @@ final class Patches {
     // ---- No Render ----
     @Patch(in="net.minecraft.client.gui.Hud",method="extractAirBubbles")
     static boolean noAirMeter() { return hides(NoRender.AIR); }
-    private static boolean hides(int what) { return Panels.NO_RENDER.enabled && Panels.NO_RENDER.hides(what); }
+    private static boolean hides(int what) { return Panels.NO_RENDER.effective() && Panels.NO_RENDER.hides(what); }
     @Patch(in="net.minecraft.client.renderer.ScreenEffectRenderer",method="submitFire")
     static boolean noFire() { return hides(NoRender.FIRE); }
     @Patch(in="net.minecraft.client.renderer.ScreenEffectRenderer",method="submitBlockSprite")
@@ -329,7 +329,7 @@ final class Patches {
     static boolean noTotem() { return hides(NoRender.TOTEM); }
     @Patch(in="net.minecraft.client.gui.Hud",method="extractTextureOverlay")
     static boolean noFrost(net.minecraft.client.gui.Hud hud,GuiGraphicsExtractor graphics,Identifier picture) {
-        return Panels.NO_RENDER.enabled && hides(NoRender.FROST) && picture.getPath().equals("textures/misc/powder_snow_outline.png");
+        return Panels.NO_RENDER.effective() && hides(NoRender.FROST) && picture.getPath().equals("textures/misc/powder_snow_outline.png");
     }
     @Patch(in="net.minecraft.client.gui.Hud",method="extractVignette")
     static boolean noVignette() { return hides(NoRender.VIGNETTE); }
@@ -344,11 +344,11 @@ final class Patches {
     /** Blindness and darkness take the light of the sky and bring their own fog. */
     @Patch(in="net.minecraft.client.renderer.fog.environment.MobEffectFogEnvironment",method="isApplicable",at=Patch.At.RETURN)
     static boolean noEffectFog(net.minecraft.client.renderer.fog.environment.MobEffectFogEnvironment fog,boolean applies) {
-        return applies && !(Panels.NO_RENDER.enabled && Panels.NO_RENDER.hides(fog.getMobEffect()));
+        return applies && !(Panels.NO_RENDER.effective() && Panels.NO_RENDER.hides(fog.getMobEffect()));
     }
     @Patch(in="net.minecraft.client.Camera",method="extractRenderState",at=Patch.At.REPLACE,call="net.minecraft.world.entity.LivingEntity.hasEffect")
     static boolean noBlackSky(Camera camera,net.minecraft.world.entity.LivingEntity entity,net.minecraft.core.Holder<net.minecraft.world.effect.MobEffect> effect) {
-        return !(Panels.NO_RENDER.enabled && Panels.NO_RENDER.hides(effect)) && entity.hasEffect(effect);
+        return !(Panels.NO_RENDER.effective() && Panels.NO_RENDER.hides(effect)) && entity.hasEffect(effect);
     }
     @Patch(in="net.minecraft.client.renderer.fog.FogRenderer",method="setupFog",at=Patch.At.RETURN)
     static net.minecraft.client.renderer.fog.FogData noFog(net.minecraft.client.renderer.fog.FogRenderer renderer,net.minecraft.client.renderer.fog.FogData fog) {
@@ -408,7 +408,7 @@ final class Patches {
     }
     @Patch(in="net.minecraft.client.multiplayer.ClientLevel",method="addParticle")
     static boolean noParticle(net.minecraft.client.multiplayer.ClientLevel level,net.minecraft.core.particles.ParticleOptions particle) {
-        return Panels.NO_RENDER.enabled && Panels.NO_RENDER.hides(particle)
+        return Panels.NO_RENDER.effective() && Panels.NO_RENDER.hides(particle)
                 || Panels.ATMOSPHERE.enabled && Panels.ATMOSPHERE.hides(particle) && Panels.ATMOSPHERE.hidesWeather(level);
     }
     @Patch(in="net.minecraft.client.multiplayer.ClientExplosionTracker",method="track")
@@ -419,7 +419,7 @@ final class Patches {
     static boolean noBlockDust() { return hides(NoRender.BLOCKS); }
     @Patch(in="net.minecraft.client.renderer.entity.EntityRenderDispatcher",method="shouldRender")
     static Object noBottle(net.minecraft.client.renderer.entity.EntityRenderDispatcher renderers,net.minecraft.world.entity.Entity entity) {
-        return Panels.NO_RENDER.enabled && Panels.NO_RENDER.hides(entity)?Boolean.FALSE:null;
+        return Panels.NO_RENDER.effective() && Panels.NO_RENDER.hides(entity)?Boolean.FALSE:null;
     }
     /** The bottle has always the same color. */
     @Patch(in="net.minecraft.client.renderer.LevelEventHandler",method="potionSplashParticles")
@@ -427,7 +427,7 @@ final class Patches {
         return hides(NoRender.BOTTLES) && (color&0xffffff)==(net.minecraft.world.item.alchemy.PotionContents.BASE_POTION_COLOR&0xffffff);
     }
     @Patch(in="net.minecraft.client.gui.Hud$HeartType",method="forPlayer")
-    static Object hearts(net.minecraft.world.entity.player.Player player) { return Panels.NO_RENDER.enabled?Panels.NO_RENDER.hearts(player):null; }
+    static Object hearts(net.minecraft.world.entity.player.Player player) { return Panels.NO_RENDER.effective()?Panels.NO_RENDER.hearts(player):null; }
 
     /** The hotbar on glass. The hearts, the food and the experience go up together with it. */
     @Patch(in="net.minecraft.client.gui.Hud",method="extractHotbarAndDecorations")
@@ -558,7 +558,7 @@ final class Patches {
                                      SubmitNodeCollector collector,CameraRenderState camera) {
         var self=Minecraft.getInstance().player;
         if (Emotes.front() && self!=null && state.id==self.getId()) return true;
-        if (NameTagHud.enabled && NameTagHud.hidesVanilla(state)) return true;
+        if (NameTagHud.effective() && NameTagHud.hidesVanilla(state)) return true;
         if (Panels.NAME_PROTECT.enabled) Panels.NAME_PROTECT.entity(state);
         return false;
     }
@@ -578,7 +578,7 @@ final class Patches {
            method="submitNameDisplay(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;I)V")
     static boolean hideStandLabel(EntityRenderer<?,?> renderer,EntityRenderState state,PoseStack poses,
                                   SubmitNodeCollector collector,CameraRenderState camera,int offset) {
-        if (NameTagHud.enabled && state instanceof ArmorStandRenderState && state.isInvisible && NameTagHud.duplicate(state,state.nameTag)) return true;
+        if (NameTagHud.effective() && state instanceof ArmorStandRenderState && state.isInvisible && NameTagHud.duplicate(state,state.nameTag)) return true;
         if (Panels.NAME_PROTECT.enabled) Panels.NAME_PROTECT.entity(state);
         return false;
     }
@@ -648,7 +648,7 @@ final class Patches {
            method="submitInner(Lnet/minecraft/client/renderer/entity/state/TextDisplayEntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;IF)V")
     static boolean hideDisplayLabel(Object renderer,TextDisplayEntityRenderState state,PoseStack poses,
                                     SubmitNodeCollector collector,int light,float partial) {
-        if (!NameTagHud.enabled) return false;
+        if (!NameTagHud.effective()) return false;
         return state.textRenderState!=null && NameTagHud.duplicate(state,state.textRenderState.text());
     }
 
@@ -678,7 +678,7 @@ final class Patches {
     /** Auto Sprint holds the key after the game has read all of them. */
     @Patch(in="net.minecraft.client.player.KeyboardInput",method="tick",at=Patch.At.RETURN)
     static void input(KeyboardInput input) {
-        if (Panels.AUTO_SPRINT.enabled) Panels.AUTO_SPRINT.press(input);
+        if (Panels.AUTO_SPRINT.effective()) Panels.AUTO_SPRINT.press(input);
     }
 
     @Patch(in="net.minecraft.client.multiplayer.ClientPacketListener",method="handlePongResponse")
@@ -707,11 +707,11 @@ final class Patches {
     /** PvP Save asks once more before a command or a button takes the player out of a fight. */
     @Patch(in="net.minecraft.client.multiplayer.ClientPacketListener",method="sendCommand")
     static boolean command(ClientPacketListener connection,String line) {
-        return Panels.PVP_SAVE.enabled && Panels.PVP_SAVE.command(line);
+        return Panels.PVP_SAVE.effective() && Panels.PVP_SAVE.command(line);
     }
     @Patch(in="net.minecraft.client.Minecraft",method="disconnectFromWorld")
     static boolean leave(Minecraft game,Component reason) {
-        return Panels.PVP_SAVE.enabled && Panels.PVP_SAVE.leaving();
+        return Panels.PVP_SAVE.effective() && Panels.PVP_SAVE.leaving();
     }
 
     /** Under a shader pack the players of an Execution are drawn by the pack, see IrisPatches.shadows for the other half. */
@@ -751,11 +751,11 @@ final class Patches {
     /** The button of Quick Report. */
     @Patch(in="net.minecraft.client.gui.screens.DeathScreen",method="extractRenderState")
     static void deathScreen(DeathScreen screen,GuiGraphicsExtractor graphics,int x,int y,float delta) {
-        if (Panels.QUICK_REPORT.enabled) Panels.QUICK_REPORT.draw(screen,graphics,x,y);
+        if (Panels.QUICK_REPORT.effective()) Panels.QUICK_REPORT.draw(screen,graphics,x,y);
     }
     @Patch(in="net.minecraft.client.gui.screens.DeathScreen",method="mouseClicked")
     static Object deathClick(DeathScreen screen,MouseButtonEvent event,boolean twice) {
-        return Panels.QUICK_REPORT.enabled && Panels.QUICK_REPORT.click(screen,event.x(),event.y())?Boolean.TRUE:null;
+        return Panels.QUICK_REPORT.effective() && Panels.QUICK_REPORT.click(screen,event.x(),event.y())?Boolean.TRUE:null;
     }
 
     /** Hide the vanilla cape on the local player while a custom Studio cape is enabled. */

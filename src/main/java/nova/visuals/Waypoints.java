@@ -129,7 +129,7 @@ final class Waypoints extends Panel {
         clearSession();
     }
 
-    @Override void switched() { if (shared && !enabled) clearSession(); }
+    @Override void switched() { if (shared && !effective()) clearSession(); }
     @Override void pressed(Key key) {
         if (shared) { place(); return; }
         updateRoom();
@@ -147,7 +147,7 @@ final class Waypoints extends Panel {
     private void place() {
         updateRoom();
         var player=Minecraft.getInstance().player;
-        if (shared && !enabled) { notice("Enable this module first"); return; }
+        if (shared && !effective()) { notice("Enable this module first"); return; }
         if (editing==null && (player==null || room.isEmpty())) { notice(shared?"Join a multiplayer server":"Join a world"); return; }
         if (shared) {
             var mark=BattleMarker.aim(Minecraft.getInstance(),kind.value);
@@ -230,7 +230,7 @@ final class Waypoints extends Panel {
     HashMap<String,Object> fields(String op) {
         var result=new HashMap<String,Object>();
         result.put("op",op);
-        if (!enabled) return result;
+        if (!effective()) return result;
         updateRoom();
         if (room.isEmpty() || !onlineRoom) return result;
         result.put("room",room);
@@ -253,7 +253,7 @@ final class Waypoints extends Panel {
 
     void receive(Map<String,?> fields,List<Signal> signals) {
         updateRoom();
-        if (!enabled || !room.equals(fields.get("room"))) return;
+        if (!effective() || !room.equals(fields.get("room"))) return;
         if (signals==null) { status="Marker service unavailable"; return; }
         if (fields.containsKey("signal")) notice(signals.stream().anyMatch(s->Friends.get().name().equals(s.owner))?"Marker sent":"Marker unavailable");
         else if (status.equals("Marker service unavailable")) status="";

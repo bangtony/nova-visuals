@@ -29,9 +29,11 @@ final class SpawnerZone {
     private static final int MOST=12;
 
     static volatile boolean enabled;
+    static boolean effective() { return enabled && !ServerPolicy.current().blocks(TrackerDialog.Widget.SPAWNER_ZONE); }
     static final boolean[] options={true,true,true,true};
     static final int[] values=INIT.clone();
 
+    private static final ZoneOverlay.Focus focus=new ZoneOverlay.Focus();
     private static final ZoneOverlay.Layer layer=new ZoneOverlay.Layer("Nova spawner zone");
 
     private SpawnerZone() {}
@@ -47,27 +49,35 @@ final class SpawnerZone {
     }
 
     static void draw(LevelRenderState state,RenderTarget target) {
-        if (!enabled) {
-            layer.close();
+        if (!effective()) {
+            close();
             return;
         }
         var game=Minecraft.getInstance();
         if (game.level==null || game.player==null) return;
+        boolean limited=ServerPolicy.limited(TrackerDialog.Widget.SPAWNER_ZONE);
+        var visible=focus.update(game,layer,net.minecraft.world.level.block.Blocks.SPAWNER,values[0],limited);
         long now=System.nanoTime();
+        if (limited && visible==null) return;
         if (layer.due(now)) {
             var at=game.player.blockPosition();
             // Within a few steps the same spawners are near.
             var key=new ZoneOverlay.Key(game.level,at.getX()&~3,at.getY()&~3,at.getZ()&~3,
                     ZoneOverlay.revision(at.getX(),at.getZ(),values[0]),HudSettings.style().visibleAccent(),settings());
-            layer.request(key,now,()->read(key));
+            layer.request(key,now,()->read(key,visible));
         }
         layer.draw(state,target);
     }
-    static void close() { layer.close(); }
+    static void close() { focus.clear(); layer.close(); }
 
-    private static ZoneOverlay.Mesh read(ZoneOverlay.Key key) {
+    private static ZoneOverlay.Mesh read(ZoneOverlay.Key key,BlockPos visible) {
         var out=new ZoneOverlay.Builder();
         var cells=new byte[CELLS];
+        if (visible!=null) {
+            places(key.level(),visible,cells);
+            emit(out,visible.getX()-key.x(),visible.getY()-key.y(),visible.getZ()-key.z(),cells,key.rgb(),key.settings());
+            return out.build(key.x(),key.y(),key.z());
+        }
         int range=key.settings()>>8&255,found=0;
         for (int cx=key.x()-range>>4;cx<=key.x()+range>>4;cx++) for (int cz=key.z()-range>>4;cz<=key.z()+range>>4;cz++) {
             var chunk=key.level().getChunkSource().getChunk(cx,cz,ChunkStatus.FULL,false);

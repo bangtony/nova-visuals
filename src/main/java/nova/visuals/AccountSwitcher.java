@@ -45,7 +45,7 @@ final class AccountSwitcher extends Panel {
     /** Called by Patches.currentUser on Minecraft.getUser() return. Zero cost when off. */
     static User resolve(User own) {
         if (originalUser == null && own != null) originalUser = own;
-        if (!Panels.ACCOUNT_SWITCHER.enabled) return own;
+        if (!Panels.ACCOUNT_SWITCHER.effective()) return own;
         User cur = activeUser;
         return cur != null ? cur : own;
     }
@@ -53,7 +53,7 @@ final class AccountSwitcher extends Panel {
     static String currentName() {
         User orig = originalUser;
         User cur = activeUser;
-        if (Panels.ACCOUNT_SWITCHER.enabled && cur != null) return cur.getName();
+        if (Panels.ACCOUNT_SWITCHER.effective() && cur != null) return cur.getName();
         if (orig != null) return orig.getName();
         return Minecraft.getInstance().getUser().getName();
     }

@@ -199,7 +199,7 @@ final class FtEvents extends Panel {
         // Auto-send /events delay once when entering a new world/anarchy if waypoints are on
         if (game.level != lastLevel) {
             lastLevel = game.level;
-            if (options.on(OPT_WAYPOINTS) && now - lastScanMs > 5_000L) {
+            if (!ServerPolicy.limited(TrackerDialog.Widget.FT_EVENTS) && options.on(OPT_WAYPOINTS) && now - lastScanMs > 5_000L) {
                 lastScanMs = now;
                 Helper.send("/events delay");
             }

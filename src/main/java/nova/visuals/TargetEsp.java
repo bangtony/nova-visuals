@@ -33,6 +33,7 @@ final class TargetEsp {
     static final int MODE=8400, PAGE=8408, TARGET=8410, HIT=8418, TRACK=8420, LESS=8430, MORE=8440;
 
     static volatile boolean enabled;
+    static boolean effective() { return enabled && !ServerPolicy.current().blocks(TrackerDialog.Widget.TARGET_ESP); }
     static volatile int mode;
     static volatile int targetMode=1;
     /** Every style has its own answer to a blow. Off: the light only grows a little. */
@@ -79,12 +80,12 @@ final class TargetEsp {
     }
 
     static void projection(Matrix4f matrix) {
-        if (enabled) projection.set(matrix);
+        if (effective()) projection.set(matrix);
     }
 
     /** Moves the light on, before the frame is drawn. */
     static void prepare(LevelRenderState state) {
-        if (!enabled) {
+        if (!effective()) {
             if (last!=0) close();
             return;
         }
@@ -130,7 +131,7 @@ final class TargetEsp {
         float bright=ConstellationRenderer.brightness(mc.level,spot.set(current.getX(),current.getY()+.5,current.getZ()),state);
         ambient=ambient<0?bright:ambient+(bright-ambient)*(float)(1-Math.exp(-dt*4));
     }
-    static boolean shown() { return enabled && current!=null && appear>0; }
+    static boolean shown() { return effective() && current!=null && appear>0; }
     static Entity targetEntity() { return current; }
     static float fade() { return appear*appear*(3-2*appear); }
     /** The feet of the target, seen from the camera. */

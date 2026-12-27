@@ -14,7 +14,14 @@ import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.concurrent.Future;
 import java.util.function.Supplier;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
@@ -156,6 +163,34 @@ final class ZoneOverlay {
         }
         private void room() { if (at+4*VERTEX>data.length) data=Arrays.copyOf(data,2*data.length); }
         Mesh build(int x,int y,int z) { return new Mesh(x,y,z,Arrays.copyOf(data,at),at/(4*VERTEX)); }
+    }
+
+    /** On restricted servers acquire one pointed block and keep it only while visible. */
+    static final class Focus {
+        private BlockPos position;
+        private boolean limited;
+        private java.lang.ref.WeakReference<ClientLevel> world=new java.lang.ref.WeakReference<>(null);
+
+        BlockPos update(Minecraft mc,Layer layer,Block block,int range,boolean restrict) {
+            BlockPos next=null;
+            if (restrict) {
+                if (mc.hitResult instanceof BlockHitResult hit && hit.getType()==HitResult.Type.BLOCK
+                        && mc.level.getBlockState(hit.getBlockPos()).is(block)) next=hit.getBlockPos();
+                else if (position!=null && world.get()==mc.level && mc.level.getBlockState(position).is(block)
+                        && position.distToCenterSqr(mc.player.getX(),mc.player.getEyeY(),mc.player.getZ())<=range*range) {
+                    var eye=mc.player.getEyePosition();
+                    var ray=mc.level.clip(new ClipContext(eye,Vec3.atCenterOf(position),
+                            ClipContext.Block.OUTLINE,ClipContext.Fluid.NONE,mc.player));
+                    if (ray.getType()==HitResult.Type.BLOCK && ray.getBlockPos().equals(position)) next=position;
+                }
+            }
+            if (restrict!=limited || world.get()!=mc.level || !java.util.Objects.equals(next,position)) layer.close();
+            limited=restrict;
+            if (world.get()!=mc.level) world=new java.lang.ref.WeakReference<>(mc.level);
+            return position=next;
+        }
+
+        void clear() { world.clear(); position=null; }
     }
 
     /** The faces of one feature on the graphics card. Main thread. */
