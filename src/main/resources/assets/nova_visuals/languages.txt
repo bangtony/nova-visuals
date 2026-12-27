@@ -1219,3 +1219,10 @@ This file cannot be opened.|Не вдалося відкрити цей файл
 This file is empty.|Цей файл порожній.|Этот файл пустой.|Este archivo está vacío.|Este arquivo está vazio.|Ten plik jest pusty.
 This file is too large.|Цей файл завеликий.|Этот файл слишком большой.|Este archivo es demasiado grande.|Este arquivo é grande demais.|Ten plik jest za duży.
 Adjust|Налаштувати|Настроить|Ajustar|Ajustar|Dostosuj
+Auto Tool|Автоінструмент|Автоинструмент|Herramienta automática|Ferramenta automática|Auto narzędzie
+Use the fastest tool and switch back after mining.|Вибирає найшвидший інструмент і повертає попередній предмет після добування.|Берёт самый быстрый инструмент и возвращает прежний предмет после добычи.|Usa la herramienta más rápida y vuelve al objeto anterior al terminar.|Usa a ferramenta mais rápida e volta ao item anterior ao terminar.|Wybiera najszybsze narzędzie i przywraca poprzedni przedmiot po kopaniu.
+Lock Slots|Захист слотів|Защита слотов|Bloquear ranuras|Bloquear espaços|Blokada slotów
+Alt + click a slot to protect it from Q and Ctrl + Q.|Alt + ЛКМ захищає слот від викидання через Q та Ctrl + Q.|Alt + ЛКМ защищает слот от выбрасывания через Q и Ctrl + Q.|Alt + clic protege la ranura de Q y Ctrl + Q.|Alt + clique protege o espaço contra Q e Ctrl + Q.|Alt + klik chroni slot przed Q i Ctrl + Q.
+Auto Refill|Автопоповнення|Автопополнение|Reposición automática|Reposição automática|Autouzupełnianie
+Refill a stack after placing its last block.|Поповнює стос після встановлення останнього блока.|Пополняет стопку после установки последнего блока.|Repone la pila al colocar el último bloque.|Repõe a pilha ao colocar o último bloco.|Uzupełnia stos po postawieniu ostatniego bloku.
+Alt + Click|Alt + ЛКМ|Alt + ЛКМ|Alt + clic|Alt + clique|Alt + klik

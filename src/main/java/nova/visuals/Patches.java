@@ -22,6 +22,7 @@ import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.components.LerpingBossEvent;
 import net.minecraft.client.gui.components.PlayerTabOverlay;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.Screen;
@@ -259,11 +260,32 @@ final class Patches {
     }
     @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="mouseClicked")
     static Object clickBesideSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,MouseButtonEvent event) {
-        return Slots.clicked(screen,event.x(),event.y(),event.button()==com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT)?Boolean.TRUE:null;
+        return Slots.clicked(screen,event)?Boolean.TRUE:null;
     }
     @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="mouseReleased")
     static Object releaseBesideSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,MouseButtonEvent event) {
         return Slots.released()?Boolean.TRUE:null;
+    }
+    @Patch(in="net.minecraft.client.multiplayer.MultiPlayerGameMode",method="startDestroyBlock")
+    static void mining(MultiPlayerGameMode mode,net.minecraft.core.BlockPos pos,net.minecraft.core.Direction face) {
+        if (Panels.AUTO_TOOL.enabled) Panels.AUTO_TOOL.start(mode,pos);
+    }
+    @Patch(in="net.minecraft.client.multiplayer.MultiPlayerGameMode",method="dropItem")
+    static boolean protectHand(MultiPlayerGameMode mode,LocalPlayer player,boolean all) {
+        return Panels.LOCK_SLOTS.enabled && Panels.LOCK_SLOTS.locked(player.getInventory().getSelectedSlot());
+    }
+    @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="keyPressed")
+    static Object protectSlot(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,net.minecraft.client.input.KeyEvent key) {
+        return Panels.LOCK_SLOTS.enabled && Minecraft.getInstance().options.keyDrop.matches(key)
+                && Panels.LOCK_SLOTS.protects(screen)?Boolean.TRUE:null;
+    }
+    @Patch(in="net.minecraft.client.multiplayer.MultiPlayerGameMode",method="useItemOn")
+    static void placing(MultiPlayerGameMode mode,LocalPlayer player,InteractionHand hand,net.minecraft.world.phys.BlockHitResult hit) {
+        if (Panels.AUTO_REFILL.enabled) Panels.AUTO_REFILL.before(player,hand);
+    }
+    @Patch(in="net.minecraft.client.multiplayer.MultiPlayerGameMode",method="useItemOn",at=Patch.At.RETURN)
+    static void placed(MultiPlayerGameMode mode,net.minecraft.world.InteractionResult result) {
+        if (Panels.AUTO_REFILL.enabled) Panels.AUTO_REFILL.after(mode,result.consumesAction());
     }
     /** Slot Timer remembers what a message about waiting can mean. */
     @Patch(in="net.minecraft.client.multiplayer.MultiPlayerGameMode",method="useItem")
