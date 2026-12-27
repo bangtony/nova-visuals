@@ -178,7 +178,7 @@ final class Patches {
     @Patch(in=CREATIVE,method="extractBackground",at=Patch.At.REPLACE,call="net.minecraft.client.gui.components.EditBox.extractRenderState")
     static void creativeSearch(CreativeModeInventoryScreen screen,net.minecraft.client.gui.components.EditBox box,GuiGraphicsExtractor g,int mx,int my,float delta) {
         if (Panels.GLASS_INVENTORY.enabled && box.isVisible())
-            TrackerGlass.tile(g.pose(),box.getX()-4,box.getY()-3,box.getWidth()+8,box.getHeight()+5,false,0xaa101016);
+            TrackerGlass.tile(g.pose(),box.getX()-4,box.getY()-1,box.getWidth()+11,box.getHeight()+2,false,0xaa101016);
         box.extractRenderState(g,mx,my,delta);
     }
     @Patch(in=CREATIVE,method="extractLabels",at=Patch.At.REPLACE,call="net.minecraft.client.gui.GuiGraphicsExtractor.text")

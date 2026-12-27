@@ -1,6 +1,5 @@
 package nova.visuals;
 
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.screens.inventory.EffectsInInventory;
 import net.minecraft.world.inventory.Slot;
@@ -79,12 +78,10 @@ final class GlassInventory extends Panel {
         int tint=ink(light,1);
         g.nextStratum();
         if (player) {
-            sheet(g,52,TOP,74,49,light,1);
+            sheet(g,53,4,72,47,light,1);
             sheet(g,34,18,18,20,light,1);
-            sheet(g,6,52,165,56,light,1);
-            sheet(g,172,110,18,20,light,1);
-        } else sheet(g,5,TOP,186,106,light,1);
-        sheet(g,6,110,165,20,light,1);
+            sheet(g,1,52,193,80,light,1);
+        } else sheet(g,1,3,193,129,light,1);
         g.nextStratum();
         if (player) {
             TrackerGlass.tile(pose,73,6,32,43,false,tint);
@@ -161,9 +158,6 @@ final class GlassInventory extends Panel {
             if (creative && slot.x==TRASH_X && slot.y==CREATIVE_BAR)
                 TrackerGlass.tile(g.pose(),slot.x-1,slot.y-1,18,18,true,0xff000000|HudPaint.warning(HudSettings.style().light()));
             else outline(g,slot.x,slot.y,1);
-        } else {
-            int selected=Minecraft.getInstance().player.getInventory().getSelectedSlot();
-            outline(g,(creative?CREATIVE_X:X)+STEP*selected,creative?CREATIVE_BAR:BAR,1);
         }
     }
 
