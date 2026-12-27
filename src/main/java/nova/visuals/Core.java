@@ -493,7 +493,7 @@ public final class Core implements Hooks {
         UiSounds.warmUp();
         Menu.SEMIBOLD.getSize();
         if (HudSettings.armor()) ArmorHud.warmUp();
-        if (HudSettings.inventory() || Panels.HOTBAR.enabled) InventoryHud.warmUp();
+        if (HudSettings.inventory() || Panels.HOTBAR.enabled || Panels.GLASS_INVENTORY.enabled) InventoryHud.warmUp();
         if (PotionHud.enabled) PotionArt.warmUp();
         if (Wings.enabled) WingRenderer.warmUp();
         Weaver.weave(Patches.class,false);

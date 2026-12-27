@@ -21,6 +21,7 @@ final class Panels {
     static final ScoreboardHud SCOREBOARD=new ScoreboardHud();
     static final NameProtect NAME_PROTECT=new NameProtect();
     static final HotbarHud HOTBAR=new HotbarHud();
+    static final GlassInventory GLASS_INVENTORY=new GlassInventory();
     static final PlayerListHud PLAYER_LIST=new PlayerListHud();
     static final SlotTimer SLOT_TIMER=new SlotTimer();
     static final NoRender NO_RENDER=new NoRender();
@@ -49,7 +50,7 @@ final class Panels {
     /** Its card stands before the others of its page and has the switch of HudSettings. */
     static final EnemyPanel ENEMY=new EnemyPanel();
 
-    private static final Panel[] NONE={},HUD={COOLDOWNS,SLOT_TIMER,HOTBAR,PLAYER_LIST,SCOREBOARD,NAME_PROTECT},WORLD={TITLE_SCREEN,CHUNK_ANIMATOR,NO_RENDER},FIRST={CUSTOM_FOV,HAND_HIGHLIGHT,HANDS_3D},COMBAT={PREDICTION,CUSTOM_HITBOX,CHORUS_PREVIEW,CLICK_PEARL},
+    private static final Panel[] NONE={},HUD={COOLDOWNS,SLOT_TIMER,HOTBAR,PLAYER_LIST,SCOREBOARD,NAME_PROTECT},WORLD={TITLE_SCREEN,CHUNK_ANIMATOR,NO_RENDER,GLASS_INVENTORY},FIRST={CUSTOM_FOV,HAND_HIGHLIGHT,HANDS_3D},COMBAT={PREDICTION,CUSTOM_HITBOX,CHORUS_PREVIEW,CLICK_PEARL},
             HELPER={new AutoCommand(),new AutoFix(),new AutoHeal(),new AutoSell(),new AutoSetHome(),AUTO_SPRINT,new KeyCommand(),new CoordDropper(),
                     CART_FINDER,new HitCounter(),ITEM_RADIUS,TNT_TIMER,PVP_SAVE,QUICK_REPORT,REGION_HELPER},
             TRADE={AUCTION_HELPER,AUCTION_FILTER,AUCTION_SELL,KIT_COLLECTOR};

@@ -18,6 +18,7 @@ import net.minecraft.client.gui.ActiveTextCollector;
 import net.minecraft.client.gui.TextAlignment;
 import net.minecraft.client.gui.components.BossHealthOverlay;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.components.LerpingBossEvent;
 import net.minecraft.client.gui.components.PlayerTabOverlay;
 import net.minecraft.client.multiplayer.PlayerInfo;
@@ -25,6 +26,10 @@ import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.gui.screens.inventory.EffectsInInventory;
+import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.util.FormattedCharSequence;
 import java.util.List;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -148,15 +153,110 @@ final class Patches {
     }
 
     // ---- The slots of open windows ----
+    private static final String CREATIVE="net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen";
+    private static boolean playerInventory(Screen screen) {
+        return screen instanceof InventoryScreen || screen instanceof CreativeModeInventoryScreen;
+    }
+
+    // Keep vanilla's item icons, tab hit boxes, search input, scroll offset and player model.
+    @Patch(in=CREATIVE,method="extractBackground",at=Patch.At.REPLACE,call="net.minecraft.client.gui.GuiGraphicsExtractor.blit")
+    static void creativeGlass(CreativeModeInventoryScreen screen,GuiGraphicsExtractor g,RenderPipeline pipeline,Identifier image,
+                              int x,int y,float u,float v,int w,int h,int tw,int th) {
+        if (Panels.GLASS_INVENTORY.enabled) Panels.GLASS_INVENTORY.creative(g,x,y,screen.isInventoryOpen());
+        else g.blit(pipeline,image,x,y,u,v,w,h,tw,th);
+    }
+    @Patch(in=CREATIVE,method="extractTabButton",at=Patch.At.REPLACE,call="net.minecraft.client.gui.GuiGraphicsExtractor.blitSprite")
+    static void creativeTab(CreativeModeInventoryScreen screen,GuiGraphicsExtractor g,RenderPipeline pipeline,Identifier sprite,int x,int y,int w,int h) {
+        if (Panels.GLASS_INVENTORY.enabled) Panels.GLASS_INVENTORY.tab(g,x,y,y<Slots.top(screen),sprite.getPath().contains("_selected_"));
+        else g.blitSprite(pipeline,sprite,x,y,w,h);
+    }
+    @Patch(in=CREATIVE,method="extractBackground",at=Patch.At.REPLACE,call="net.minecraft.client.gui.GuiGraphicsExtractor.blitSprite")
+    static void creativeScroll(CreativeModeInventoryScreen screen,GuiGraphicsExtractor g,RenderPipeline pipeline,Identifier sprite,int x,int y,int w,int h) {
+        if (Panels.GLASS_INVENTORY.enabled) Panels.GLASS_INVENTORY.scroll(g,x+w/2,y,h,Slots.top(screen),sprite.getPath().endsWith("_disabled"));
+        else g.blitSprite(pipeline,sprite,x,y,w,h);
+    }
+    @Patch(in=CREATIVE,method="extractBackground",at=Patch.At.REPLACE,call="net.minecraft.client.gui.components.EditBox.extractRenderState")
+    static void creativeSearch(CreativeModeInventoryScreen screen,net.minecraft.client.gui.components.EditBox box,GuiGraphicsExtractor g,int mx,int my,float delta) {
+        if (Panels.GLASS_INVENTORY.enabled && box.isVisible())
+            TrackerGlass.tile(g.pose(),box.getX()-4,box.getY()-3,box.getWidth()+8,box.getHeight()+5,false,0xaa101016);
+        box.extractRenderState(g,mx,my,delta);
+    }
+    @Patch(in=CREATIVE,method="extractLabels",at=Patch.At.REPLACE,call="net.minecraft.client.gui.GuiGraphicsExtractor.text")
+    static void creativeTitle(CreativeModeInventoryScreen screen,GuiGraphicsExtractor g,Font font,Component name,int x,int y,int color,boolean shadow) {
+        if (Panels.GLASS_INVENTORY.enabled) color=0xff000000|HudPaint.ink(HudSettings.style().light());
+        g.text(font,name,x,y,color,shadow);
+    }
+
+    // Replace just the texture. Minecraft still draws the player and handles recipes and all input.
+    @Patch(in="net.minecraft.client.gui.screens.inventory.InventoryScreen",method="extractBackground",at=Patch.At.REPLACE,
+            call="net.minecraft.client.gui.GuiGraphicsExtractor.blit")
+    static void inventoryGlass(InventoryScreen screen,GuiGraphicsExtractor g,RenderPipeline pipeline,Identifier image,
+                               int x,int y,float u,float v,int w,int h,int tw,int th) {
+        if (!Panels.GLASS_INVENTORY.enabled) g.blit(pipeline,image,x,y,u,v,w,h,tw,th);
+        else Panels.GLASS_INVENTORY.background(g,x,y);
+    }
+    @Patch(in="net.minecraft.client.gui.screens.inventory.InventoryScreen",method="extractLabels")
+    static boolean inventoryTitle(InventoryScreen screen,GuiGraphicsExtractor g) {
+        if (!Panels.GLASS_INVENTORY.enabled) return false;
+        g.text(Minecraft.getInstance().font,screen.getTitle(),97,6,0xff000000|HudPaint.ink(HudSettings.style().light()),false);
+        return true;
+    }
+    @Patch(in="net.minecraft.client.gui.components.ImageButton",method="extractContents",at=Patch.At.REPLACE,
+            call="net.minecraft.client.gui.GuiGraphicsExtractor.blitSprite")
+    static void inventoryBook(ImageButton button,GuiGraphicsExtractor g,RenderPipeline pipeline,Identifier sprite,int x,int y,int w,int h) {
+        if (Panels.GLASS_INVENTORY.enabled && Minecraft.getInstance().gui.screen() instanceof InventoryScreen
+                && sprite.equals(RecipeBookComponent.RECIPE_BUTTON_SPRITES.get(button.isActive(),button.isHoveredOrFocused()))) {
+            Panels.GLASS_INVENTORY.book(g,x,y,w,h,button.isHoveredOrFocused());
+        } else g.blitSprite(pipeline,sprite,x,y,w,h);
+    }
+    private static final String EFFECTS="net.minecraft.client.gui.screens.inventory.EffectsInInventory";
+    @Patch(in="net.minecraft.client.gui.screens.inventory.InventoryScreen",method="extractRenderState",at=Patch.At.REPLACE,
+            call=EFFECTS+".extractRenderState")
+    static void inventoryEffects(InventoryScreen screen,EffectsInInventory effects,GuiGraphicsExtractor g,int mx,int my) {
+        if (Panels.GLASS_INVENTORY.enabled) Panels.GLASS_INVENTORY.effects(effects,g,mx,my);
+        else effects.extractRenderState(g,mx,my);
+    }
+    @Patch(in=CREATIVE,method="extractRenderState",at=Patch.At.REPLACE,call=EFFECTS+".extractRenderState")
+    static void creativeEffects(CreativeModeInventoryScreen screen,EffectsInInventory effects,GuiGraphicsExtractor g,int mx,int my) {
+        if (Panels.GLASS_INVENTORY.enabled) Panels.GLASS_INVENTORY.effects(effects,g,mx,my);
+        else effects.extractRenderState(g,mx,my);
+    }
+    @Patch(in=EFFECTS,method="extractBackground",at=Patch.At.REPLACE,
+            call="net.minecraft.client.gui.GuiGraphicsExtractor.blitSprite")
+    static void inventoryEffect(Object effects,GuiGraphicsExtractor g,RenderPipeline pipeline,Identifier sprite,int x,int y,int w,int h) {
+        if (Panels.GLASS_INVENTORY.enabled && playerInventory(Minecraft.getInstance().gui.screen())) {
+            Panels.GLASS_INVENTORY.effect(g,x,y,w,h,sprite.getPath().endsWith("_ambient"));
+        } else g.blitSprite(pipeline,sprite,x,y,w,h);
+    }
+    @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="extractSlot",at=Patch.At.REPLACE,
+            call="net.minecraft.client.gui.GuiGraphicsExtractor.itemDecorations")
+    static void inventoryCount(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,GuiGraphicsExtractor g,
+                               Font font,ItemStack stack,int x,int y,String label) {
+        if (!Panels.GLASS_INVENTORY.enabled || !playerInventory(screen) || label!=null
+                || stack.getCount()<2 || stack.getCount()>99 || !InventoryHud.numbers()) {
+            g.itemDecorations(font,stack,x,y,label);
+            return;
+        }
+        g.itemDecorations(font,stack,x,y,"");
+        Slots.count(g,x,y,stack.getCount(),1);
+    }
     @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="mouseScrolled")
     static Object scrollBesideSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,double x,double y,double horizontal,double vertical) {
         if (Panels.KIT_COLLECTOR.enabled && Panels.KIT_COLLECTOR.scroll(screen,x,y,vertical)) return Boolean.TRUE;
         return Panels.AUCTION_HELPER.enabled && Panels.AUCTION_HELPER.scroll(screen,x,y,vertical)?Boolean.TRUE:null;
     }
     @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="extractSlotHighlightBack")
-    static void behindSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,GuiGraphicsExtractor graphics) { Slots.behind(screen,graphics); }
+    static boolean behindSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,GuiGraphicsExtractor graphics) {
+        Slots.behind(screen,graphics);
+        if (!Panels.GLASS_INVENTORY.enabled || !playerInventory(screen)) return false;
+        Panels.GLASS_INVENTORY.highlight(graphics,Slots.hovered(screen),screen instanceof CreativeModeInventoryScreen);
+        return true;
+    }
     @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="extractSlotHighlightFront")
-    static void beforeSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,GuiGraphicsExtractor graphics) { Slots.front(screen,graphics); }
+    static boolean beforeSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,GuiGraphicsExtractor graphics) {
+        Slots.front(screen,graphics);
+        return Panels.GLASS_INVENTORY.enabled && playerInventory(screen);
+    }
     @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="mouseClicked")
     static Object clickBesideSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,MouseButtonEvent event) {
         return Slots.clicked(screen,event.x(),event.y(),event.button()==com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT)?Boolean.TRUE:null;
