@@ -13,6 +13,8 @@ import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.Projection;
+import org.joml.Matrix4f;
 import net.minecraft.client.MouseHandler;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
@@ -429,13 +431,16 @@ final class Patches {
 
     /** The hotbar on glass. The hearts, the food and the experience go up together with it. */
     @Patch(in="net.minecraft.client.gui.Hud",method="extractHotbarAndDecorations")
-    static void liftHotbar(net.minecraft.client.gui.Hud hud,GuiGraphicsExtractor graphics) {
+    static boolean liftHotbar(net.minecraft.client.gui.Hud hud,GuiGraphicsExtractor graphics) {
+        if (Emotes.hidesHud()) return true;
         if (Panels.HOTBAR.enabled) Panels.HOTBAR.lift(graphics);
+        return false;
     }
     @Patch(in="net.minecraft.client.gui.Hud",method="extractHotbarAndDecorations",at=Patch.At.RETURN)
     static void lowerHotbar(net.minecraft.client.gui.Hud hud) { Panels.HOTBAR.lower(); }
     @Patch(in="net.minecraft.client.gui.Hud",method="extractItemHotbar")
     static boolean hotbar(net.minecraft.client.gui.Hud hud,GuiGraphicsExtractor graphics,net.minecraft.client.DeltaTracker delta) {
+        if (Emotes.hidesHud()) return true;
         return Panels.HOTBAR.enabled && Panels.HOTBAR.show(graphics,delta);
     }
     /** The players on glass, while the key is held. */
@@ -494,6 +499,23 @@ final class Patches {
     static float fovModifier(Camera camera,AbstractClientPlayer player,boolean first,float scale) {
         var own=Panels.CUSTOM_FOV;
         return own.enabled?own.modifier(player,first,scale):player.getFieldOfViewModifier(first,scale);
+    }
+    @Patch(in="net.minecraft.client.Camera",method="setupPerspective(FFFFF)V",at=Patch.At.REPLACE,
+           call="net.minecraft.client.renderer.Projection.setupPerspective(FFFFF)V")
+    static void aspectPerspective(Camera self,Projection projection,float zNear,float zFar,float fov,float width,float height) {
+        if (Panels.ASPECT_RATIO.enabled && !self.isPanoramicMode() && height>0f) {
+            width=height*Panels.ASPECT_RATIO.ratio();
+        }
+        projection.setupPerspective(zNear,zFar,fov,width,height);
+    }
+    @Patch(in="net.minecraft.client.Camera",method="createProjectionMatrixForCulling",at=Patch.At.REPLACE,
+           call="org.joml.Matrix4f.perspective(FFFFZ)Lorg/joml/Matrix4f;")
+    static Matrix4f aspectCulling(Camera self,Matrix4f matrix,float fovy,float aspect,float zNear,float zFar,boolean zZeroToOne) {
+        if (Panels.ASPECT_RATIO.enabled && !self.isPanoramicMode()) {
+            float target=Panels.ASPECT_RATIO.ratio();
+            aspect=Panels.ASPECT_RATIO.wideCulling()?Math.max(aspect,target):target;
+        }
+        return matrix.perspective(fovy,aspect,zNear,zFar,zZeroToOne);
     }
 
     /** The sleeves of the arms in first person get a body. */

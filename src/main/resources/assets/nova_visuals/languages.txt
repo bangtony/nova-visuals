@@ -1269,3 +1269,34 @@ Alt + click a slot to protect it from Q and Ctrl + Q.|Alt + ЛКМ захища�
 =Auto Refill|Автопоповнення|Автопополнение|Reposición automática|Reposição automática|Autouzupełnianie
 Refill a stack after placing its last block.|Поповнює стос після встановлення останнього блока.|Пополняет стопку после установки последнего блока.|Repone la pila al colocar el último bloque.|Repõe a pilha ao colocar o último bloco.|Uzupełnia stos po postawieniu ostatniego bloku.
 Alt + Click|Alt + ЛКМ|Alt + ЛКМ|Alt + clic|Alt + clique|Alt + klik
+
+Emotes|Емоції|Эмоции|Emociones|Emoções|Emocje
+Radial wheel for 3D player emotes with camera dolly, audio and customizable slots.|Радіальне колесо 3D-емоцій з камерою, звуком і налаштуванням слотів.|Радиальное колесо 3D-эмоций с камерой, звуком и настройкой слотов.|Rueda radial de emociones 3D con cámara, audio y ranuras configurables.|Roda radial de emoções 3D com câmera, áudio e espaços configuráveis.|Koło emotek 3D z kamerą, dźwiękiem i konfigurowalnymi slotami.
+Hold|Утримання|Удержание|Mantener|Segurar|Przytrzymaj
+Toggle|Перемикання|Переключение|Alternar|Alternar|Przełącz
+Audio|Звук|Звук|Audio|Áudio|Dźwięk
+Hide HUD|Ховати HUD|Скрывать HUD|Ocultar HUD|Ocultar HUD|Ukryj HUD
+Cancel on move|Зупиняти при русі|Отмена при движении|Cancelar al moverse|Cancelar ao mover|Anuluj w ruchu
+Volume|Гучність|Громкость|Volumen|Volume|Głośność
+Wheel size|Розмір колеса|Размер колеса|Tamaño de rueda|Tamanho da roda|Rozmiar koła
+Emote wheel|Колесо емоцій|Колесо эмоций|Rueda de emociones|Roda de emoções|Koło emotek
+Cigar emote|Емоція сигари|Эмоция сигары|Emoción cigarro|Emoção charuto|Emotka cygara
+Cage emote|Емоція Кейджа|Эмоция Кейджа|Emoción Cage|Emoção Cage|Emotka Cage'a
+Open wheel|Відкрити колесо|Открыть колесо|Abrir rueda|Abrir roda|Otwórz koło
+Reset slots|Скинути слоти|Сбросить слоты|Restablecer ranuras|Redefinir espaços|Resetuj sloty
+Open|Відкрити|Открыть|Abrir|Abrir|Otwórz
+Empty slot|Порожній слот|Пустой слот|Ranura vacía|Espaço vazio|Pusty slot
+Click to assign|Натисни для вибору|Нажми для выбора|Clic para asignar|Clique para atribuir|Kliknij, aby przypisać
+LMB play · RMB change|ЛКМ грати · ПКМ змінити|ЛКМ запуск · ПКМ сменить|LMB usar · RMB cambiar|LMB tocar · RMB mudar|LPM graj · PPM zmień
+Cancel active emote|Зупинити поточну емоцію|Остановить текущую эмоцию|Cancelar emoción activa|Cancelar emoção ativa|Anuluj aktywną emotkę
+Stop|Стоп|Стоп|Detener|Parar|Stop
+Terminator|Термінатор|Терминатор|Terminator|Terminator|Terminator
+Cigar (1P)|Сигара (1-е об.)|Сигара (1 лицо)|Cigarro (1ª p.)|Charuto (1ª p.)|Cygaro (1 os.)
+Cigar 1P|Сигара 1П|Сигара 1Л|Cigarro 1P|Charuto 1P|Cygaro 1P
+Johnny Cage|Джонні Кейдж|Джонни Кейдж|Johnny Cage|Johnny Cage|Johnny Cage
+Cage|Кейдж|Кейдж|Cage|Cage|Cage
+Aspect Ratio|Співвідношення сторін|Соотношение сторон|Relación de aspecto|Proporção de tela|Proporcje obrazu
+Stretch or widen the 3D world aspect ratio (4:3, 5:4, 16:10 or custom) while keeping the HUD sharp.|Розтягує або розширює 3D-світ (4:3, 5:4, 16:10 або своє), залишаючи HUD чітким.|Растягивает или расширяет 3D-мир (4:3, 5:4, 16:10 или своё), сохраняя чёткий HUD.|Estira o ensancha el mundo 3D (4:3, 5:4, 16:10 o personalizado) manteniendo el HUD nítido.|Estica ou alarga o mundo 3D (4:3, 5:4, 16:10 ou personalizado) mantendo o HUD nítido.|Rozciąga lub poszerza świat 3D (4:3, 5:4, 16:10 lub własne), zachowując ostry HUD.
+Ratio|Пропорція|Пропорция|Proporción|Proporção|Proporcja
+Wide culling|Широке відсікання|Широкое отсечение|Recorte amplio|Corte amplo|Szerokie przycinanie
+16:9 reference|Еталон 16:9|Эталон 16:9|Referencia 16:9|Referência 16:9|Odniesienie 16:9

@@ -45,8 +45,10 @@ final class EmoteAudio {
         alSource3f(source,AL_POSITION,0f,0f,0f);
         alSourcef(source,AL_ROLLOFF_FACTOR,0f);
         alSourcei(source,AL_LOOPING,AL_FALSE);
-        float vol=game.options.getSoundSourceVolume(SoundSource.MASTER)*game.options.getSoundSourceVolume(SoundSource.PLAYERS);
-        alSourcef(source,AL_GAIN,.75f*vol);
+        if (!Panels.EMOTES.enabled || !Panels.EMOTES.audio()) return;
+        float vol=Panels.EMOTES.volume()*game.options.getSoundSourceVolume(SoundSource.MASTER)*game.options.getSoundSourceVolume(SoundSource.PLAYERS);
+        if (vol<=.002f) return;
+        alSourcef(source,AL_GAIN,vol);
         alSourceRewind(source);
         alSourcePlay(source);
     }

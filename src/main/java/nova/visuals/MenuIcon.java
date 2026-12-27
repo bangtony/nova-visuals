@@ -22,7 +22,7 @@ enum MenuIcon {
     WIND, MASK, DICE, CHORUS, QUICK_PEARL, JITTER, LOSS, SESSION,
     UPLOAD, FILL, FIT, STRETCH, TURN, TRASH, POWER, COMET, NIGHT, FIR, SNOWFLAKE, GARLAND, PALM, SUNSET, PLANET,
     ALERT, SIDE_LEFT, SIDE_RIGHT, BEHIND, FRONT, DURABILITY,
-    FIRE, VIGNETTE, BLIND, BOSS_BAR, SHADOW, BUBBLES, TOTEM, SLOT_TIMER, AUCTION, PRICE_TAG, FILTER, KIT, XP_ORB, AIR_METER, LANGUAGE, SHADER, PISTOL, BLOOD;
+    FIRE, VIGNETTE, BLIND, BOSS_BAR, SHADOW, BUBBLES, TOTEM, SLOT_TIMER, AUCTION, PRICE_TAG, FILTER, KIT, XP_ORB, AIR_METER, LANGUAGE, SHADER, PISTOL, BLOOD, EMOTE;
 
     private volatile Sketch sketch;
     /** The parts of the symbol. IconMotion moves them in this order. */
@@ -2118,6 +2118,21 @@ enum MenuIcon {
                 g.drawOval(2.6,2.6,18.8,18.8);
                 g.part();
                 g.drawLine(5.6,5.6,18.4,18.4);
+            }
+            case EMOTE -> {
+                // Three curved radial sectors around a quiet center dot.
+                for (int i=0;i<3;i++) {
+                    if (i>0) g.part();
+                    double a0=Math.toRadians(-90+i*120+20),a1=Math.toRadians(-90+i*120+100);
+                    double r=8.6;
+                    g.moveTo(12+r*Math.cos(a0),12+r*Math.sin(a0));
+                    for (int k=1;k<=6;k++) {
+                        double a=a0+(a1-a0)*(k/6.);
+                        g.lineTo(12+r*Math.cos(a),12+r*Math.sin(a));
+                    }
+                }
+                g.part();
+                g.drawOval(9.8,9.8,4.4,4.4);
             }
             case GEM -> {
                 g.moveTo(6.8,3.4);
