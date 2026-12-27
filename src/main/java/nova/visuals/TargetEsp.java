@@ -15,7 +15,10 @@ import org.joml.Vector3f;
 
 /** Moving light around the one you fight with. Here is who that is and how far the light has come, TargetRenderer draws it. */
 final class TargetEsp {
-    static final String[] MODES={"Ghosts","Circle","Square","Orbit","Rings","Ribbons"};
+    static final String[] MODES={"Ghosts","Circle","Square","Orbit","Rings","Ribbons","Outline"};
+    static final String[] PAGES={"Effects","Simple"};
+    static final MenuIcon[] PAGE_ICONS={MenuIcon.TARGET_ESP,MenuIcon.RINGS};
+    private static final int[] FIRST={0,6,MODES.length};
     static final String[] TARGETS={"Pinned","Players","All"};
     static final MenuIcon[] TARGET_ICONS={MenuIcon.PIN,MenuIcon.PLAYERS,MenuIcon.GLOBE};
     static final String[] LABELS={"Speed","Size","Opacity","Glow","Light on blocks"};
@@ -24,8 +27,10 @@ final class TargetEsp {
     static final int[] INIT={100,100,90,75,100};
     static final String[] UNITS={"%","%","%","%","%"};
 
-    static final int HIT_Y=1204, HEIGHT=HIT_Y+58, TARGET_Y=678, COLOR_Y=766;
-    static final int MODE=8400, TARGET=8410, HIT=8418, TRACK=8420, LESS=8430, MORE=8440;
+    static final int PAGE_Y=AuraPanel.PAGE_Y, SHIFT=AuraPanel.SHIFT;
+    static final int HERO_Y=AuraPanel.HERO_Y, HERO_H=AuraPanel.HERO_H;
+    static final int HIT_Y=1204+SHIFT, HEIGHT=HIT_Y+58, TARGET_Y=678+SHIFT, COLOR_Y=766+SHIFT;
+    static final int MODE=8400, PAGE=8408, TARGET=8410, HIT=8418, TRACK=8420, LESS=8430, MORE=8440;
 
     static volatile boolean enabled;
     static volatile int mode;
@@ -57,9 +62,15 @@ final class TargetEsp {
 
     private TargetEsp() {}
 
+    static int page(int style) { return style<FIRST[1]?0:1; }
+    static int first(int page) { return FIRST[Math.clamp(page,0,PAGES.length-1)]; }
+    static int count(int page) {
+        int p=Math.clamp(page,0,PAGES.length-1);
+        return FIRST[p+1]-FIRST[p];
+    }
     static int modeX(int i) { return TrailPanel.styleX(i); }
-    static int modeY(int i) { return AuraPanel.tileY(i); }
-    static int rowY(int i) { return 868+64*i; }
+    static int modeY(int i) { return AuraPanel.tileY(i)+SHIFT; }
+    static int rowY(int i) { return 868+SHIFT+64*i; }
     static boolean isTrack(int id) { return id>=TRACK && id<TRACK+LABELS.length; }
 
     static void axes(Matrix4f view) {
@@ -120,6 +131,7 @@ final class TargetEsp {
         ambient=ambient<0?bright:ambient+(bright-ambient)*(float)(1-Math.exp(-dt*4));
     }
     static boolean shown() { return enabled && current!=null && appear>0; }
+    static Entity targetEntity() { return current; }
     static float fade() { return appear*appear*(3-2*appear); }
     /** The feet of the target, seen from the camera. */
     static void place(Vec3 from,Vector3f out) {
@@ -157,13 +169,21 @@ final class TargetEsp {
 
     static void close() {
         TargetRenderer.close();
+        TargetScan.close();
         forget();
         until=last=0;
     }
 
-    static int hit(double x,double y) {
-        for (int i=0;i<MODES.length;i++) {
-            if (Math.abs(x-modeX(i))<112 && Math.abs(y-modeY(i))<124) return MODE+i;
+    static int hit(int page,double x,double y) {
+        if (Math.abs(y-PAGE_Y)<=34) {
+            int tab=Menu.segmentAt(x,32,696,PAGES.length);
+            return tab<0?-1:PAGE+tab;
+        }
+        int first=first(page),count=count(page);
+        if (count==1) {
+            if (x>=32 && x<728 && y>=HERO_Y && y<HERO_Y+HERO_H) return MODE+first;
+        } else for (int i=0;i<count;i++) {
+            if (Math.abs(x-modeX(i))<112 && Math.abs(y-modeY(i))<124) return MODE+first+i;
         }
         if (Math.abs(y-TARGET_Y)<=34) {
             int target=Menu.segmentAt(x,32,696,TARGETS.length);

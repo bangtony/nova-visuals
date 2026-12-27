@@ -156,6 +156,26 @@ void scanner(float time,float flash) {
         shine(0.0,veil*(1.0+1.2*flash)*facing*seen(t)*(0.20+0.42*Params.z)*smoothstep(0.0,0.12,abs(tail)),tint(a/TAU));
     }
 }
+// Soft ambient bloom radiating off the body scanline into the air around the player (no ring around them).
+void outline(float flash) {
+    float y=Rings[0].y,tail=Rings[1].w,r=ViewRight.w*0.92;
+    vec3 mid=vec3(0.0,y,0.0);
+    float t,d=toPoint(mid,t);
+    float open=seen(t);
+    float halo=exp(-d*d/(r*r*0.75))*(0.20+0.30*Params.z);
+    float haze=0.0;
+    if (abs(tail)>0.01) {
+        vec3 a=vec3(0.0,y,0.0),b=vec3(0.0,y-tail,0.0);
+        vec3 u=b-a,w=from-a;
+        float along=dot(way,u),dw=dot(way,w);
+        float s=clamp((dot(u,w)-along*dw)/max(dot(u,u)-along*along,1e-6),0.0,1.0);
+        float ts=s*along-dw;
+        vec3 off=w+way*ts-u*s;
+        float q=dot(off,off);
+        haze=pow(1.0-s,1.9)*exp(-q/(r*r*0.85))*smoothstep(0.0,0.12,abs(tail))*seen(ts)*(0.14+0.24*Params.z);
+    }
+    shine(0.0,(halo*open+haze)*(1.0+0.85*flash),tint(0.0));
+}
 float roundBox(vec2 p,float half_,float curve) {
     vec2 q=abs(p)-half_+curve;
     return length(max(q,0.0))+min(max(q.x,q.y),0.0)-curve;
@@ -282,7 +302,8 @@ void main() {
         else if (mode==2) frame(time);
         else if (mode==3) orbits(flash);
         else if (mode==4) rings(time,flash);
-        if (mode!=2) waves();
+        else if (mode==6) outline(flash);
+        if (mode!=2 && mode!=6) waves();
     }
     if (mode!=2) sum*=1.0+0.40*flash;
     float power=Color.a*Extra.x;

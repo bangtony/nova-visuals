@@ -111,7 +111,7 @@ public final class Core implements Hooks {
                 AmbientParticles.PIPELINE,AtmosphericFog.PIPELINE,PlayerTrails.PIPELINE,PlayerTrails.MODELS,
                 PlayerAuras.PIPELINE,PlayerAuras.LIGHTS,PlayerAuras.BATS,PlayerAuras.BATS_DEPTH,PlayerAuras.BATS_GLOW,
                 ConstellationRenderer.PIPELINE,ConstellationRenderer.LIGHT_PIPELINE,
-                TargetCover.MASK,TargetCover.COLOR,TargetRenderer.PIPELINE,TargetRenderer.LIGHTS,MotionBlur.CAPTURE,MotionBlur.PIPELINE,ZoneOverlay.PIPELINE,ChorusZone.PIPELINE,MiniWorld.PIPELINE,MiniWorld.PLAYER,LanguageCard.PIPELINE,LetterStorm.PIPELINE,ShaderPage.Pipeline.PAGE,ShaderLab.SHRINK,ShaderLab.LAY,HandStage.PIPELINE,HandHighlight.BLUR,HandHighlight.PIPELINE,Prediction.SHOWN,Prediction.HIDDEN,CustomHitbox.PIPELINE,
+                TargetCover.MASK,TargetCover.COLOR,TargetRenderer.PIPELINE,TargetRenderer.LIGHTS,TargetScan.PIPELINE,TargetScan.PREVIEW,MotionBlur.CAPTURE,MotionBlur.PIPELINE,ZoneOverlay.PIPELINE,ChorusZone.PIPELINE,MiniWorld.PIPELINE,MiniWorld.PLAYER,LanguageCard.PIPELINE,LetterStorm.PIPELINE,ShaderPage.Pipeline.PAGE,ShaderLab.SHRINK,ShaderLab.LAY,HandStage.PIPELINE,HandHighlight.BLUR,HandHighlight.PIPELINE,Prediction.SHOWN,Prediction.HIDDEN,CustomHitbox.PIPELINE,
                 ShatterRenderer.CRACKS,ShatterRenderer.PIECES,ShatterRenderer.LIGHTS,
                 WingRenderer.PIPELINE,WingRenderer.PREVIEW,WingRenderer.DEMON,WingRenderer.DEMON_PREVIEW,WingHalo.BLUR,WingHalo.STAGE,WingHalo.WORLD,
                 CapeRenderer.PIPELINE,CapeRenderer.PREVIEW,
@@ -308,6 +308,7 @@ public final class Core implements Hooks {
     @Override public void extracted(Entity entity,EntityRenderState state) {
         if (after && WorldShader.shadows()) return;
         ShatterRenderer.extracted(entity,state);
+        TargetScan.extracted(entity,state);
         FriendLooks.extracted(entity,state);
     }
     @Override public boolean hides(Entity entity) { return ShatterRenderer.hides(entity); }
@@ -315,6 +316,7 @@ public final class Core implements Hooks {
         // A pack draws everything a second time for the shadows, seen from the sun.
         if (after && WorldShader.shadows()) return;
         ShatterRenderer.capture(state,model,poses.last().pose());
+
         WingRenderer.capture(state,model,poses);
         CapeRenderer.capture(state,model,poses);
         FriendLooks.capture(state,model,poses);

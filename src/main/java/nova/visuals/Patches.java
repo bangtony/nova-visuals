@@ -287,6 +287,14 @@ final class Patches {
     static void placed(MultiPlayerGameMode mode,net.minecraft.world.InteractionResult result) {
         if (Panels.AUTO_REFILL.enabled) Panels.AUTO_REFILL.after(mode,result.consumesAction());
     }
+    @Patch(in="net.minecraft.client.renderer.feature.ModelFeatureRenderer",method="prepareModel")
+    static void scanModel(Object renderer,net.minecraft.client.renderer.feature.ModelFeatureRenderer.Submit<?> submit) {
+        if (TargetScan.active()) TargetScan.begin(submit);
+    }
+    @Patch(in="net.minecraft.client.renderer.feature.ModelFeatureRenderer",method="prepareModel",at=Patch.At.RETURN)
+    static void scanPose(Object renderer) {
+        if (TargetScan.active()) TargetScan.capture();
+    }
     /** Slot Timer remembers what a message about waiting can mean. */
     @Patch(in="net.minecraft.client.multiplayer.MultiPlayerGameMode",method="useItem")
     static void use(net.minecraft.client.multiplayer.MultiPlayerGameMode mode,net.minecraft.world.entity.player.Player player,InteractionHand hand) {

@@ -279,7 +279,7 @@ The boxes of players, mobs, items and everything else in your color, as a **Box*
 
 ## Combat → Target ESP
 
-Marks your target with moving light: **Ghosts**, **Circle**, **Square**, **Orbit**, **Rings** or **Ribbons**. The light falls on the blocks around, and **Light on blocks** sets how strongly. **Hit animation** answers every hit with a movement of its own in each style. Without it the effect only swells a little. **Pinned** marks the target of Enemy tracker, **Players** and **All** whoever you aim at.
+Marks your target with moving light: **Ghosts**, **Circle**, **Square**, **Orbit**, **Rings**, **Ribbons** or **Outline**. The light falls on the blocks around, and **Light on blocks** sets how strongly. **Hit animation** answers every hit with a movement of its own in each style. Without it the effect only swells a little. **Pinned** marks the target of Enemy tracker, **Players** and **All** whoever you aim at.
 
 ## Combat → Fake Player and Mace Helper
 

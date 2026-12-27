@@ -77,27 +77,31 @@ public final class ExtraVisualsTest {
 
         // 3. TargetEsp modes, targets, color buttons, sliders, save/load
         TargetEsp.reset();
-        for (int i=0;i<TargetEsp.MODES.length;i++)
-            check(TargetEsp.hit(TargetEsp.modeX(i),TargetEsp.modeY(i))==TargetEsp.MODE+i,"TargetEsp mode "+i+" hit");
+        for (int i=0;i<TargetEsp.PAGES.length;i++)
+            check(TargetEsp.hit(0,32+696.0*(i+0.5)/TargetEsp.PAGES.length,TargetEsp.PAGE_Y)==TargetEsp.PAGE+i,"TargetEsp page "+i+" hit");
+        for (int i=0;i<TargetEsp.count(0);i++)
+            check(TargetEsp.hit(0,TargetEsp.modeX(i),TargetEsp.modeY(i))==TargetEsp.MODE+i,"TargetEsp mode "+i+" hit");
+        check(TargetEsp.hit(1,380,TargetEsp.HERO_Y+TargetEsp.HERO_H/2)==TargetEsp.MODE+6,"TargetEsp outline hero hit");
+        check(TargetEsp.page(5)==0 && TargetEsp.page(6)==1,"TargetEsp page lookup");
         for (int i=0;i<TargetEsp.TARGETS.length;i++)
-            check(TargetEsp.hit(32+696.0*(i+0.5)/TargetEsp.TARGETS.length,TargetEsp.TARGET_Y)==TargetEsp.TARGET+i,"TargetEsp target "+i+" hit");
-        check(TargetEsp.hit(144,TargetEsp.COLOR_Y)==TrackerDialog.ACCENT,"TargetEsp accent hit");
-        check(TargetEsp.hit(380,TargetEsp.COLOR_Y)==TrackerDialog.COLOR,"TargetEsp custom hit");
-        check(TargetEsp.hit(616,TargetEsp.COLOR_Y)==TrackerDialog.STOP,"TargetEsp rainbow hit");
-        check(TargetEsp.hit(380,TargetEsp.HIT_Y)==TargetEsp.HIT,"TargetEsp hit animation switch");
+            check(TargetEsp.hit(0,32+696.0*(i+0.5)/TargetEsp.TARGETS.length,TargetEsp.TARGET_Y)==TargetEsp.TARGET+i,"TargetEsp target "+i+" hit");
+        check(TargetEsp.hit(0,144,TargetEsp.COLOR_Y)==TrackerDialog.ACCENT,"TargetEsp accent hit");
+        check(TargetEsp.hit(0,380,TargetEsp.COLOR_Y)==TrackerDialog.COLOR,"TargetEsp custom hit");
+        check(TargetEsp.hit(0,616,TargetEsp.COLOR_Y)==TrackerDialog.STOP,"TargetEsp rainbow hit");
+        check(TargetEsp.hit(0,380,TargetEsp.HIT_Y)==TargetEsp.HIT,"TargetEsp hit animation switch");
         for (int i=0;i<TargetEsp.LABELS.length;i++) {
-            check(TargetEsp.hit(AuroraPanel.START,TargetEsp.rowY(i))==TargetEsp.TRACK+i,"TargetEsp track "+i);
+            check(TargetEsp.hit(0,AuroraPanel.START,TargetEsp.rowY(i))==TargetEsp.TRACK+i,"TargetEsp track "+i);
             TargetEsp.drag(TargetEsp.TRACK+i,AuroraPanel.END);
             check(TargetEsp.values[i]==TargetEsp.MAX[i],"TargetEsp drag max "+i);
             TargetEsp.adjust(TargetEsp.TRACK+i,-1);
             check(TargetEsp.values[i]==TargetEsp.MAX[i]-5,"TargetEsp adjust "+i);
         }
         props.clear();
-        TargetEsp.enabled=true; TargetEsp.mode=5; TargetEsp.targetMode=2; TargetEsp.custom=-2; TargetEsp.values[0]=155;
+        TargetEsp.enabled=true; TargetEsp.mode=6; TargetEsp.targetMode=2; TargetEsp.custom=-2; TargetEsp.values[0]=155;
         TargetEsp.save(props);
         TargetEsp.reset(); TargetEsp.enabled=false;
         TargetEsp.load(props);
-        check(TargetEsp.enabled && TargetEsp.mode==5 && TargetEsp.targetMode==2 && TargetEsp.custom==-2 && TargetEsp.values[0]==155,"TargetEsp load/save");
+        check(TargetEsp.enabled && TargetEsp.mode==6 && TargetEsp.targetMode==2 && TargetEsp.custom==-2 && TargetEsp.values[0]==155,"TargetEsp load/save");
 
         // 4. Zoom hit/drag/adjust/save/load + disabled fov identity
         Zoom.reset();
