@@ -444,6 +444,15 @@ Your arms hold the items, and the sleeves of your skin stand out in 3D.|Руки
 Arms hold items|Руки тримають предмети|Руки держат предметы|Brazos con objetos|Braços com itens|Ręce trzymają przedmioty
 3D sleeves|3D-рукави|3D-рукава|Mangas 3D|Mangas 3D|Rękawy 3D
 Sleeve depth|Об'єм рукавів|Объём рукавов|Volumen de mangas|Volume das mangas|Grubość rękawów
+Slash|Удар|Удар|Corte|Corte|Cięcie
+Block Hit|Блок-хіт|Блок-хит|Bloqueo|Bloqueio|Blok
+Bonk|Бонк|Бонк|Golpe|Pancada|Bęc
+360°|360°|360°|360°|360°|360°
+Swing speed|Швидкість помаху|Скорость взмаха|Velocidad del golpe|Velocidade do golpe|Szybkość zamachu
+Swipe|Свайп|Свайп|Barrido|Varredura|Cios
+Sweep|Змах|Взмах|Barrer|Varrida|Zamach
+Wide|Широкий|Широкий|Amplio|Amplo|Szeroki
+Stab|Випад|Выпад|Estocada|Estocada|Pchnięcie
 Custom FOV|Поле зору|Поле зрения|Campo de visión|Campo de visão|Pole widzenia
 Choose how much you see, how big your hands are, and what may change it.|Задайте, скільки ви бачите, якого розміру руки й що може це змінювати.|Задайте, сколько вы видите, какого размера руки и что может это менять.|Elige cuánto ves, el tamaño de tus manos y qué puede cambiarlo.|Escolha o quanto você vê, o tamanho das mãos e o que pode mudar isso.|Wybierz, ile widzisz, jak duże są ręce i co może to zmieniać.
 Field of view|Поле зору|Поле зрения|Campo de visión|Campo de visão|Pole widzenia
@@ -482,6 +491,7 @@ Shatter|Розбите скло|Разбитое стекло|Cristal roto|Vidro
 Each hit cracks your enemy like glass, right where it lands. A kill breaks the body into shards that fall and bounce.|Від кожного удару ворог тріскає, як скло, саме там, куди ви влучили. Після вбивства тіло розлітається на уламки, що падають і відскакують.|От каждого удара враг трескается как стекло, именно там, куда вы попали. После убийства тело разлетается на осколки, которые падают и отскакивают.|Cada golpe agrieta al enemigo como cristal, justo donde aciertas. Al matarlo se rompe en fragmentos que caen y rebotan.|Cada golpe racha o inimigo como vidro, bem onde acerta. Ao matar, o corpo se quebra em cacos que caem e quicam.|Każdy cios pęka na wrogu jak szkło, dokładnie tam, gdzie trafia. Zabójstwo rozbija ciało na odłamki, które spadają i odbijają się.
 Prism|Призма|Призма|Prisma|Prisma|Pryzmat
 Molten|Лава|Лава|Fundido|Derretido|Stopione
+Matter|Матерія|Материя|Materia|Matéria|Materia
 Shards|Уламки|Осколки|Fragmentos|Cacos|Odłamki
 Burst force|Сила вибуху|Сила взрыва|Fuerza del estallido|Força da explosão|Siła wybuchu
 Cracks last|Час тріщин|Время трещин|Duran las grietas|Duração das rachaduras|Czas pęknięć
@@ -845,6 +855,7 @@ Chain|Ланцюг|Цепь|Cadena|Corrente|Łańcuch
 Atom|Атом|Атом|Átomo|Átomo|Atom
 Blades|Леза|Лезвия|Cuchillas|Lâminas|Ostrza
 Planes|Літачки|Самолётики|Aviones|Aviões|Samoloty
+Rift|Розлом|Разлом|Grieta|Fenda|Rozpadlina
 Twist|Скручування|Скручивание|Giro|Torção|Skręt
 
 # Auras and jumps
@@ -1228,3 +1239,107 @@ Alt + click a slot to protect it from Q and Ctrl + Q.|Alt + ЛКМ захища�
 Auto Refill|Автопоповнення|Автопополнение|Reposición automática|Reposição automática|Autouzupełnianie
 Refill a stack after placing its last block.|Поповнює стос після встановлення останнього блока.|Пополняет стопку после установки последнего блока.|Repone la pila al colocar el último bloque.|Repõe a pilha ao colocar o último bloco.|Uzupełnia stos po postawieniu ostatniego bloku.
 Alt + Click|Alt + ЛКМ|Alt + ЛКМ|Alt + clic|Alt + clique|Alt + klik
+Verdict|Вирок|Приговор|Veredicto|Veredito|Wyrok
+Singularity|Сингулярність|Сингулярность|Singularidad|Singularidade|Osobliwość
+Quantum|Квант|Квант|Cuántico|Quântico|Kwant
+Dispersion|Дисперсія|Дисперсия|Dispersión|Dispersão|Dyspersja
+
+Emotes|Емоції|Эмоции|Emociones|Emoções|Emocje
+Radial wheel for 3D player emotes with camera dolly, audio and customizable slots.|Радіальне колесо 3D-емоцій з камерою, звуком і налаштуванням слотів.|Радиальное колесо 3D-эмоций с камерой, звуком и настройкой слотов.|Rueda radial de emociones 3D con cámara, audio y ranuras configurables.|Roda radial de emoções 3D com câmera, áudio e espaços configuráveis.|Koło emotek 3D z kamerą, dźwiękiem i konfigurowalnymi slotami.
+Hold|Утримання|Удержание|Mantener|Segurar|Przytrzymaj
+Toggle|Перемикання|Переключение|Alternar|Alternar|Przełącz
+Audio|Звук|Звук|Audio|Áudio|Dźwięk
+Hide HUD|Ховати HUD|Скрывать HUD|Ocultar HUD|Ocultar HUD|Ukryj HUD
+Cancel on move|Зупиняти при русі|Отмена при движении|Cancelar al moverse|Cancelar ao mover|Anuluj w ruchu
+Volume|Гучність|Громкость|Volumen|Volume|Głośność
+Wheel size|Розмір колеса|Размер колеса|Tamaño de rueda|Tamanho da roda|Rozmiar koła
+Emote wheel|Колесо емоцій|Колесо эмоций|Rueda de emociones|Roda de emoções|Koło emotek
+Cigar emote|Емоція сигари|Эмоция сигары|Emoción cigarro|Emoção charuto|Emotka cygara
+Cage emote|Емоція Кейджа|Эмоция Кейджа|Emoción Cage|Emoção Cage|Emotka Cage'a
+Open wheel|Відкрити колесо|Открыть колесо|Abrir rueda|Abrir roda|Otwórz koło
+Reset slots|Скинути слоти|Сбросить слоты|Restablecer ranuras|Redefinir espaços|Resetuj sloty
+Open|Відкрити|Открыть|Abrir|Abrir|Otwórz
+Empty slot|Порожній слот|Пустой слот|Ranura vacía|Espaço vazio|Pusty slot
+Click to assign|Натисни для вибору|Нажми для выбора|Clic para asignar|Clique para atribuir|Kliknij, aby przypisać
+LMB play · RMB change|ЛКМ грати · ПКМ змінити|ЛКМ запуск · ПКМ сменить|LMB usar · RMB cambiar|LMB tocar · RMB mudar|LPM graj · PPM zmień
+Cancel active emote|Зупинити поточну емоцію|Остановить текущую эмоцию|Cancelar emoción activa|Cancelar emoção ativa|Anuluj aktywną emotkę
+Stop|Стоп|Стоп|Detener|Parar|Stop
+Terminator|Термінатор|Терминатор|Terminator|Terminator|Terminator
+Cigar (1P)|Сигара (1-е об.)|Сигара (1 лицо)|Cigarro (1ª p.)|Charuto (1ª p.)|Cygaro (1 os.)
+Cigar 1P|Сигара 1П|Сигара 1Л|Cigarro 1P|Charuto 1P|Cygaro 1P
+Johnny Cage|Джонні Кейдж|Джонни Кейдж|Johnny Cage|Johnny Cage|Johnny Cage
+Cage|Кейдж|Кейдж|Cage|Cage|Cage
+Aspect Ratio|Співвідношення сторін|Соотношение сторон|Relación de aspecto|Proporção de tela|Proporcje obrazu
+Stretch or widen the 3D world aspect ratio (4:3, 5:4, 16:10 or custom) while keeping the HUD sharp.|Розтягує або розширює 3D-світ (4:3, 5:4, 16:10 або своє), залишаючи HUD чітким.|Растягивает или расширяет 3D-мир (4:3, 5:4, 16:10 или своё), сохраняя чёткий HUD.|Estira o ensancha el mundo 3D (4:3, 5:4, 16:10 o personalizado) manteniendo el HUD nítido.|Estica ou alarga o mundo 3D (4:3, 5:4, 16:10 ou personalizado) mantendo o HUD nítido.|Rozciąga lub poszerza świat 3D (4:3, 5:4, 16:10 lub własne), zachowując ostry HUD.
+Ratio|Пропорція|Пропорция|Proporción|Proporção|Proporcja
+Wide culling|Широке відсікання|Широкое отсечение|Recorte amplio|Corte amplo|Szerokie przycinanie
+16:9 reference|Еталон 16:9|Эталон 16:9|Referencia 16:9|Referência 16:9|Odniesienie 16:9
+
+# FT Events
+FT Events|FT Події|FT Ивенты|Eventos FT|Eventos FT|Wydarzenia FT
+Track FunTime events from /events delay with filters, notifications and waypoints.|Відстежуйте події FunTime з /events delay з фільтрами, сповіщеннями та мітками.|Отслеживайте ивенты FunTime из /events delay с фильтрами, уведомлениями и метками.|Sigue los eventos de FunTime desde /events delay con filtros, avisos y puntos.|Acompanhe eventos do FunTime via /events delay com filtros, avisos e pontos.|Śledź wydarzenia FunTime z /events delay z filtrami, powiadomieniami i punktami.
+Event or anarchy|Подія або анархія|Ивент или анархия|Evento o anarquía|Evento ou anarquia|Wydarzenie lub anarchia
+Notify start|Сповіщ. старту|Увед. старта|Avisar inicio|Avisar início|Powiad. startu
+Notify loot|Сповіщ. луту|Увед. лута|Avisar botín|Avisar saque|Powiad. łupu
+Waypoints|Мітки|Вейпоинты|Marcadores|Marcadores|Punkty
+Group same|Групувати|Группировать|Agrupar|Agrupar|Grupuj
+Nearest timer|Найближчий таймер|Ближайший таймер|Más cercano|Mais próximo|Najbliższy czas
+Anarchy number|Номер анархії|Номер анархии|Número de anarquía|Número da anarquia|Numer anarchii
+Soon|Скоро|Скоро|Pronto|Em breve|Wkrótce
+Active|Активний|Активен|Activo|Ativo|Aktywny
+Loot open|Лут відкрито|Лут открыт|Botín abierto|Saque aberto|Łup otwarty
+Open|Відкр.|Откр.|Abierto|Aberto|Otw.
+Rich+|Багатий+|Богатый+|Rico+|Rico+|Bogaty+
+Epic+|Елітний+|Элитный+|Épico+|Épico+|Elitarny+
+Legendary|Легендарний|Легендарный|Legendario|Lendário|Legendarny
+Mythic|Міфічний|Мифический|Mítico|Mítico|Mityczny
+Epic|Елітний|Элитный|Épico|Épico|Elitarny
+Rich|Багатий|Богатый|Rico|Rico|Bogaty
+Common|Звичайний|Обычный|Común|Comum|Zwykły
+Unknown|Невідомо|Неизвестно|Desconocido|Desconhecido|Nieznany
+Notify before|Сповістити за|Уведомить за|Avisar antes|Avisar antes|Powiadom przed
+Waypoint size|Розмір мітки|Размер метки|Tamaño del punto|Tamanho do ponto|Rozmiar punktu
+Scan server|Сканувати|Сканировать|Escanear|Escanear|Skanuj
+Run /events delay|Виконати /events delay|Выполнить /events delay|Ejecutar /events delay|Executar /events delay|Uruchom /events delay
+Join a server to scan /events delay|Зайдіть на сервер для /events delay|Зайдите на сервер для /events delay|Entra a un servidor para /events delay|Entre em um servidor para /events delay|Wejdź na serwer dla /events delay
+Death Chest|Скриня смерті|Сундук смерти|Cofre de la muerte|Baú da morte|Skrzynia śmierci
+Volcano|Вулкан|Вулкан|Volcán|Vulcão|Wulkan
+Meteor Shower|Метеоритний дощ|Метеоритный дождь|Lluvia de meteoros|Chuva de meteoros|Deszcz meteorów
+Killer Beacon|Маяк-вбивця|Маяк-убийца|Faro asesino|Farol assassino|Zabójcza latarnia
+Mysterious Beacon|Загадковий маяк|Загадочный маяк|Faro misterioso|Farol misterioso|Tajemnicza latarnia
+Mystic Chest|Містична скриня|Мистический сундук|Cofre místico|Baú místico|Mistyczna skrzynia
+Airdrop|Аірдроп|Аирдроп|Airdrop|Airdrop|Zrzut
+Undead Altar|Вівтар нежиті|Алтарь нежити|Altar no muerto|Altar morto-vivo|Ołtarz nieumarłych
+Altar|Вівтар|Алтарь|Altar|Altar|Ołtarz
+Geyser|Гейзер|Гейзер|Géiser|Gêiser|Gejzer
+Hell Massacre|Пекельна різанина|Адская резня|Masacre infernal|Massacre infernal|Piekielna rzeź
+All types|Усі типи|Все типы|Todos los tipos|Todos os tipos|Wszystkie typy
+No matching events|Немає підходящих подій|Нет подходящих ивентов|Sin eventos coincidentes|Sem eventos correspondentes|Brak pasujących wydarzeń
+Preview|Перегляд|Превью|Vista previa|Prévia|Podgląd
+Live|Наживо|Онлайн|En vivo|Ao vivo|Na żywo
+{0} events|{0} подія~{0} події~{0} подій|{0} ивент~{0} ивента~{0} ивентов|{0} evento~{0} eventos|{0} evento~{0} eventos|{0} wydarzenie~{0} wydarzenia~{0} wydarzeń
+Anarchy {0}|Анархія {0}|Анархия {0}|Anarquía {0}|Anarquia {0}|Anarchia {0}
+Current server|Поточний сервер|Текущий сервер|Servidor actual|Servidor atual|Obecny serwer
+Preview: /an{0}|Прев'ю: /an{0}|Превью: /an{0}|Vista previa: /an{0}|Prévia: /an{0}|Podgląd: /an{0}
+
+# Account Switcher
+Account Switcher|Перемикач акаунтів|Смена аккаунта|Cambiar cuenta|Trocar conta|Zmiana konta
+Switch between local offline nicknames in-game without restarting.|Перемикайте локальні офлайн-ніки прямо в грі без перезапуску.|Переключайте локальные оффлайн-ники прямо в игре без перезапуска.|Cambia entre apodos offline locales en el juego sin reiniciar.|Alterne entre apelidos offline locais no jogo sem reiniciar.|Przełączaj lokalne nicki offline w grze bez restartu.
+Nickname|Нікнейм|Никнейм|Apodo|Apelido|Nick
+3-16 chars (A-Z, 0-9, _)|3-16 символів (A-Z, 0-9, _)|3-16 символов (A-Z, 0-9, _)|3-16 caracteres (A-Z, 0-9, _)|3-16 caracteres (A-Z, 0-9, _)|3-16 znaków (A-Z, 0-9, _)
+Add account|Додати акаунт|Добавить аккаунт|Añadir cuenta|Adicionar conta|Dodaj konto
+Add & switch|Додати і увійти|Добавить и войти|Añadir y cambiar|Adicionar e trocar|Dodaj i przełącz
+Random account|Випадковий акаунт|Случайный аккаунт|Cuenta aleatoria|Conta aleatória|Losowe konto
+Random nick|Випадковий нік|Случайный ник|Apodo aleatorio|Apelido aleatório|Losowy nick
+Remove active|Видалити активний|Удалить активный|Eliminar activo|Remover ativo|Usuń aktywne
+Remove|Видалити|Удалить|Eliminar|Remover|Usuń
+Original session|Оригінальна сесія|Исходная сессия|Sesión original|Sessão original|Oryginalna sesja
+Restore|Повернути|Вернуть|Restaurar|Restaurar|Przywróć
+Use 3-16 characters: A-Z, 0-9, _|Використовуйте 3-16 символів: A-Z, 0-9, _|Используйте 3-16 символов: A-Z, 0-9, _|Usa 3-16 caracteres: A-Z, 0-9, _|Use 3-16 caracteres: A-Z, 0-9, _|Użyj 3-16 znaków: A-Z, 0-9, _
+Original session cannot be removed|Оригінальну сесію не можна видалити|Исходную сессию нельзя удалить|La sesión original no se puede eliminar|A sessão original não pode ser removida|Oryginalnej sesji nie można usunąć
+Active account|Активний акаунт|Активный аккаунт|Cuenta activa|Conta ativa|Aktywne konto
+No saved accounts|Немає збережених акаунтів|Нет сохранённых аккаунтов|Sin cuentas guardadas|Sem contas salvas|Brak zapisanych kont
+Offline profile|Офлайн-профіль|Оффлайн-профиль|Perfil offline|Perfil offline|Profil offline
+Active: {0}|Активний: {0}|Активен: {0}|Activo: {0}|Ativo: {0}|Aktywne: {0}
+Account: {0}|Акаунт: {0}|Аккаунт: {0}|Cuenta: {0}|Conta: {0}|Konto: {0}
+Use|Обрати|Выбрать|Usar|Usar|Użyj

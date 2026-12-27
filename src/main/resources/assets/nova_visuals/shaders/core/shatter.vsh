@@ -56,7 +56,7 @@ void main() {
     vec3 middle=place(part,Centre);
     frozen=Memory*vec4(at,1.);
     vec4 tumble=Path[path+4];
-    float t=max(0.,Offset.w-FREEZE-tumble.w);
+    float t=max(0.,Offset.w-FREEZE-Burst.z-tumble.w);
     vec3 arm=at-middle;
     float left,age;
     if(kind<2.5) {
@@ -91,8 +91,23 @@ void main() {
         age=t/(.45+.75*r.y*min(1.,Burst.w));
         left=t>0.?1.-smoothstep(.45,1.,age):0.;
     }
+    if(Core.w>3.5) {
+        // Keep every vertex of a fragment in phase, including the thin cut faces.
+        vec3 seed=random3(shard+18.);
+        float lock=smoothstep(.02,.145,Offset.w);
+        float release=1.-smoothstep(0.,.11,t);
+        vec3 vibration=sin(Offset.w*vec3(83.,103.,97.)+seed*6.283);
+        middle+=lock*release*((seed-.5)*vec3(.19,.13,.19)+vec3(0.,.10,0.)+.009*vibration);
+        left*=1.-.19*lock;
+    } else if(Core.w>2.5) {
+        // Leave dark gaps between the facets, then let the splinters taper to points.
+        left*=1.-(kind>2.5?.15:.34)*smoothstep(.0,.20,t);
+        left*=1.-smoothstep(.28,.78,age);
+    }
     at=middle+arm*left;
-    phase=vec3(min(age,1.),kind,t>0.?exp(-t*7.):smoothstep(0.,FREEZE,Offset.w));
+    float flash=t>0.?exp(-t*7.):smoothstep(0.,FREEZE,Offset.w);
+    if(Core.w>3.5) flash*=.09+.91*smoothstep(FREEZE+Burst.z-.08,FREEZE+Burst.z,Offset.w);
+    phase=vec3(min(age,1.),kind,flash);
 #endif
     ray=at+Offset.xyz;
     gl_Position=ProjMat*vec4(mat3(ModelViewMat)*ray,1.);

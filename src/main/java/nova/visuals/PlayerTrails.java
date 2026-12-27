@@ -190,7 +190,7 @@ public final class PlayerTrails implements AutoCloseable {
 
     private void upload(ByteBuffer data,Vec3 eye,double now,double lifetime,Outfit.Trail look) {
         int style=look.style();
-        int strands=switch(style) { case 0,Trails.VOLT -> 1; case 1 -> 2; case 3 -> 3; default -> 0; };
+        int strands=switch(style) { case 0,Trails.VOLT,Trails.RIFT -> 1; case 1 -> 2; case 3 -> 3; default -> 0; };
         // Each model is assembled by trail_models.vsh in the local frame of
         // the path. One draw call covers all its instances.
         int modelQuads=switch(style) {
@@ -212,7 +212,7 @@ public final class PlayerTrails implements AutoCloseable {
         };
         modelQuads+=lights;
         activePipeline=modelQuads>0?MODELS:PIPELINE;
-        boolean tangent=modelQuads>0 || style==0 || style==Trails.VOLT || style==Trails.ECHO;
+        boolean tangent=modelQuads>0 || style==0 || style==Trails.VOLT || style==Trails.ECHO || style==Trails.RIFT;
         double start=point(0).distance, end=point(count-1).distance;
         // A long frame covers more of the arc. Keep the same spatial
         // resolution on low-FPS jumps without over-tessellating short steps.
@@ -234,6 +234,7 @@ public final class PlayerTrails implements AutoCloseable {
             case Trails.ATOM -> .76;
             case Trails.BLADES -> .44;
             case Trails.PLANES -> .68*Math.max(1.,look.width()*.009);
+            case Trails.RIFT -> .30;
             default -> .24;
         };
         // Leave room for enlarged models along the path. Chain and Planes
@@ -326,7 +327,7 @@ public final class PlayerTrails implements AutoCloseable {
             // drifting above and below the visible centreline.
             float spread=switch(style) {
                 case Trails.CHAIN, Trails.VOLT, 0 -> 1.9f;
-                case Trails.ATOM, 1, 3 -> 2.8f;
+                case Trails.ATOM, Trails.RIFT, 1, 3 -> 2.8f;
                 case Trails.LUNA, Trails.BLADES, Trails.CUBES, 2 -> 3.85f;
                 default -> 3.35f;
             };
@@ -377,7 +378,7 @@ public final class PlayerTrails implements AutoCloseable {
         }
         void draw(RenderPass pass,int style) {
             if(counts[style]==0) return;
-            pass.setPipeline(RenderSystem.getCompiledPipeline(style>=Trails.CUBES?MODELS:PIPELINE));
+            pass.setPipeline(RenderSystem.getCompiledPipeline(style>=Trails.CUBES && style<=Trails.PLANES?MODELS:PIPELINE));
             pass.setUniform("TrailPath",buffer.currentBuffer().slice(style*STRIDE,SIZE));
             EffectQuads.draw(pass,counts[style]);
         }

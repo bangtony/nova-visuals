@@ -8,14 +8,16 @@ final class AuraPanel {
     static final int COLORS=681;
     static int tileY(int i) { return 238+260*(i/3); }
 
-    // The auras have two pages of tiles, so all of it starts below the tabs.
-    static final String[] PAGES={"Energy","Creatures"};
-    static final MenuIcon[] PAGE_ICONS={MenuIcon.AURAS,MenuIcon.BAT};
-    private static final int[] FIRST={0,Auras.NOCTURNE,Auras.STYLES.length};
+    // Each tab covers a consecutive range of styles.
+    static final String[] PAGES={"Energy","Creatures","Matter"};
+    static final MenuIcon[] PAGE_ICONS={MenuIcon.AURAS,MenuIcon.BAT,MenuIcon.SHATTER};
+    private static final int[] FIRST={0,Auras.NOCTURNE,Auras.SHARDS,Auras.STYLES.length};
     static final int PAGE_Y=144, SHIFT=80, AURA_COLORS=COLORS+SHIFT, HEIGHT=1080+SHIFT;
-    /** The only creature so far takes both rows. */
+    /** Pages with one or two styles use full-height previews. */
     static final int HERO_Y=TrackerDialog.HEADER+22+SHIFT, HERO_H=508, HERO_VIEW=456;
-    static int page(int style) { return style<Auras.NOCTURNE?0:1; }
+    static int largeWidth(int count) { return 708/count-12; }
+    static int largeX(int count,int i) { return 26+354*(2*i+1)/count; }
+    static int page(int style) { return style<Auras.NOCTURNE?0:style==Auras.NOCTURNE?1:2; }
     static int first(int page) { return FIRST[page]; }
     static int count(int page) { return FIRST[page+1]-FIRST[page]; }
     static int rowY(int i) { return AURA_COLORS+93+64*i; }
@@ -24,8 +26,10 @@ final class AuraPanel {
             int tab=Menu.segmentAt(x,32,696,PAGES.length);
             return tab<0?-1:MODE+tab;
         }
-        if(count(page)==1) {
-            if(x>=32 && x<728 && y>=HERO_Y && y<HERO_Y+HERO_H) return STYLE+first(page);
+        int n=count(page);
+        if(n<=2) {
+            if(y>=HERO_Y && y<HERO_Y+HERO_H)
+                for(int i=0;i<n;i++) if(Math.abs(x-largeX(n,i))<largeWidth(n)/2) return STYLE+first(page)+i;
             return hit(x,y,0,AURA_COLORS,rowY(0),Auras.PARAMS.length);
         }
         int id=hit(x,y-SHIFT,count(page),COLORS,rowY(0)-SHIFT,Auras.PARAMS.length);

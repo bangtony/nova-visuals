@@ -142,6 +142,9 @@ final class TitleMenu {
         keys.add(new Key(BAR,MenuIcon.INVITE,Component.literal(Lang.of("Friends")),true,null,()->NovaScreen.open(Menu.FRIENDS,mc)));
         keys.add(new Key(BAR,MenuIcon.LOGO,Component.literal("Nova"),true,null,()->mc.gui.setScreen(new NovaScreen(screen))));
         if (options!=null) add(BAR,MenuIcon.GEAR,options,true);
+        var account=new Key(RIGHT,MenuIcon.PERSON,Component.literal(Lang.of("Account Switcher")),false,null,()->NovaScreen.open(TrackerDialog.Widget.ACCOUNT_SWITCHER,mc));
+        account.setTooltip(Tooltip.create(Component.literal(Lang.with("Account: {0}",AccountSwitcher.currentName()))));
+        keys.add(account);
         var look=new Key(RIGHT,MenuIcon.NIGHT,Component.literal(Lang.of("Title Screen")),false,null,()->NovaScreen.open(TrackerDialog.Widget.TITLE_SCREEN,mc));
         look.setTooltip(Tooltip.create(look.getMessage()));
         keys.add(look);

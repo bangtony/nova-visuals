@@ -24,7 +24,7 @@ import net.minecraft.world.entity.Entity;
  */
 abstract class Panel {
     /** The first number of all parts. Every part has room for this many places of its own. */
-    static final int FIRST=20000, ROOM=100;
+    static final int FIRST=20000, ROOM=100, STAGE_FIRST=FIRST-64;
     static final int STAGE_H=MiniWorld.H;
 
     final String id,title,description,words;
@@ -52,6 +52,10 @@ abstract class Panel {
     void preview(GuiGraphicsExtractor g,double opacity,Appearance style) {}
     /** Frees what the preview has used. */
     void previewClosed() {}
+    /** Optional clickable areas inside the stage (returns 0..63, or -1). */
+    int stageHit(double x,double y) { return -1; }
+    /** Called when a clickable area inside the stage is clicked. */
+    void stageClick(int at) {}
     /** Something in the window is different now. */
     void changed() {}
     /** The feature was switched on or off. */
@@ -152,9 +156,19 @@ abstract class Panel {
             this.icons=icons;
             this.initial=value=initial;
         }
+        int split() { return names.length>5?(names.length+1)/2:names.length; }
         int size() { return names.length>3?20:23; }
-        @Override int half() { return 34; }
-        @Override int at(double x,double y) { return Math.abs(y-cy)>34?-1:Menu.segmentAt(x,32,696,names.length); }
+        @Override int half() { return names.length>5?74:34; }
+        @Override int at(double x,double y) {
+            if (names.length<=5) return Math.abs(y-cy)>34?-1:Menu.segmentAt(x,32,696,names.length);
+            int s=split();
+            if (Math.abs(y-(cy-40))<=34) return Menu.segmentAt(x,32,696,s);
+            if (Math.abs(y-(cy+40))<=34) {
+                int i=Menu.segmentAt(x,32,696,names.length-s);
+                return i<0?-1:s+i;
+            }
+            return -1;
+        }
         @Override void reset() { value=initial; }
         @Override void load(Properties p,String name) { value=number(p,name,initial,0,names.length-1); }
         @Override void save(Properties p,String name) { p.setProperty(name,Integer.toString(value)); }
@@ -348,6 +362,8 @@ abstract class Panel {
         return place<FIRST || i>=parts.size()?null:parts.get(i);
     }
     final int hit(double x,double y) {
+        int st=stageHit(x,y);
+        if (st>=0 && st<64) return STAGE_FIRST+st;
         for (int i=0;i<parts.size();i++) {
             var part=parts.get(i);
             int at=part.active()?part.at(x,y):-1;
@@ -362,6 +378,11 @@ abstract class Panel {
     final boolean adjust(int place,int direction) { return part(place) instanceof Slider slider && slider.set(slider.value+direction*slider.step); }
     /** A finished click. True when the layout editor has to open. */
     final boolean select(int place) {
+        if (place>=STAGE_FIRST && place<FIRST) {
+            UiSounds.play(UiSounds.Kind.CLICK);
+            stageClick(place-STAGE_FIRST);
+            return false;
+        }
         int at=place%ROOM;
         switch (part(place)) {
             case Options options -> options.on[at]=!options.on[at];

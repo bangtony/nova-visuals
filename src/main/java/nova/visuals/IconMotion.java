@@ -70,7 +70,7 @@ final class IconMotion {
             case FIRE -> 1.9;
             case SLOT_TIMER -> 5;
             case CLOCK -> 8;
-            case GEAR,SUN,SPIRAL,HEXAGRAM -> 4.4;
+            case GEAR,SUN,SPIRAL,HEXAGRAM,EMOTE -> 4.4;
             case RESET,KNIFE,MAP_ROTATE,FOG,CONSTELLATIONS,HOTBAR,EYE,PEARL,WEATHER,MINIMAP,SLIDERS,FREELOOK,FAKE_PLAYER,SPAWNER,BEACON,HOURGLASS,RADIUS -> 3.8;
             case AURAS,NEBULA,POTION,STUDIO,TRAILS,SHATTER,TARGET,CROSSHAIR,TURNTABLE,LOGO,SMOOTH,CHAT,BLOCK,ARMOR,BLOCKED,GEM,FULLBRIGHT,MOTION_BLUR,TARGET_ESP,ZOOM,MACE,ENCHANT,CHUNKS,RISE,DROP,GLIDE,BOW,TRIDENT,MOB,THROW,ANGLE,ARC,HELPER,COIN,REGION,LOCK,HAMMER -> 3.3;
             default -> 2.8;
@@ -499,6 +499,10 @@ final class IconMotion {
                 else p.grow(1+.14*arch(t),12,12);
             }
             case BLOCKED -> { if (part==1) p.turn(Math.PI*roll(t),12,12); }
+            case EMOTE -> {
+                if (part<3) p.turn(2*Math.PI*roll(t)/3.,12,12);
+                else p.grow(1+.14*arch(t),12,12);
+            }
             case GEM -> { if (part==1) p.grow(Math.cos(Math.PI*t),1,12,12); }
             case GRAPHICS_CARD -> { if (part>0) p.turn(2*Math.PI*roll(t),part==1?8:17.5,11.1); }
             case ENCHANT -> {

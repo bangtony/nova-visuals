@@ -15,10 +15,10 @@ layout(std140) uniform Shatter {
     vec4 Offset;      // to the camera, seconds since the death
     vec4 State;       // damage, opacity, brightness of the place, clock
     vec4 Sun;         // direction, strength
-    vec4 Burst;       // depth range of the device, light on blocks, unused, seconds until the shards are gone
+    vec4 Burst;       // depth range of the device, light on blocks, hold time or vortex strength, lifetime
     vec4 Screen;      // size of one pixel, impacts, flash
-    vec4 View;        // direction to a distant camera, 1 if there is one
-    vec4 Middle;      // of the light, its reach
+    vec4 View;        // xyz: orthographic view direction, w: orthographic
+    vec4 Middle;      // light or singularity centre, light reach
     vec4 Lamps[5];    // places that shine, strength
 };
 const float TAU=6.28318530718;
@@ -28,3 +28,15 @@ vec3 random3(float n) {
     return fract((p.xxy+p.yzz)*p.zyx);
 }
 vec3 spectrum(float t) { return clamp(1.5-abs(fract(t+vec3(0.,.333,.667))*6.-3.)*.75,0.,1.); }
+
+float horizon(float age) {
+    return .192*smoothstep(0.,.16,age)*(1.-smoothstep(.76,.985,age));
+}
+
+
+vec3 riftNormal() {
+    vec3 n=vec3(View.x,0.,View.z);
+    return dot(n,n)<.0001?vec3(0.,0.,1.):normalize(n);
+}
+vec3 riftRight() { return cross(vec3(0.,1.,0.),riftNormal()); }
+vec3 riftOffset() { return -.76*riftNormal()+.15*riftRight()+vec3(0.,.10,0.); }

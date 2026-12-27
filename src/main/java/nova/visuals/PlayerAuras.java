@@ -18,17 +18,22 @@ import java.util.OptionalDouble;
 
 /** A single depth-tested batch around one player: the own one in third person, or a friend. */
 public final class PlayerAuras {
-    private static final Identifier SHADER=Identifier.fromNamespaceAndPath("nova_visuals","core/player_auras");
-    public static final RenderPipeline PIPELINE=RenderPipeline.builder()
-            .withLocation(Identifier.fromNamespaceAndPath("nova_visuals","pipeline/player_auras"))
-            .withVertexShader(SHADER).withFragmentShader(SHADER)
-            .withBindGroupLayout(BindGroupLayout.builder()
-                    .withUniform("Projection",UniformType.UNIFORM_BUFFER)
-                    .withUniform("DynamicTransforms",UniformType.UNIFORM_BUFFER).build())
-            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
-            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL,false))
-            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
-            .withCull(false).build();
+    public static final RenderPipeline PIPELINE=aura("player_auras",false);
+    static final RenderPipeline SHARDS=aura("aura_shards",true);
+
+    private static RenderPipeline aura(String name,boolean writeDepth) {
+        var shader=Identifier.fromNamespaceAndPath("nova_visuals","core/"+name);
+        return RenderPipeline.builder()
+                .withLocation(Identifier.fromNamespaceAndPath("nova_visuals","pipeline/"+name))
+                .withVertexShader(shader).withFragmentShader(shader)
+                .withBindGroupLayout(BindGroupLayout.builder()
+                        .withUniform("Projection",UniformType.UNIFORM_BUFFER)
+                        .withUniform("DynamicTransforms",UniformType.UNIFORM_BUFFER).build())
+                .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
+                .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL,writeDepth))
+                .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
+                .withCull(false).build();
+    }
 
     private static RenderPipeline.Builder bats(String name) {
         var shader=Identifier.fromNamespaceAndPath("nova_visuals","core/bats");
@@ -69,6 +74,23 @@ public final class PlayerAuras {
     /** What is worn, and where the feet are. */
     private Outfit.Aura look;
     private double x,y,z;
+    private final Vector3f lag=new Vector3f();
+
+    // Integrate a moving target over the frame, in game ticks. Snap on teleports or long gaps.
+    private void follow(double dx,double dy,double dz,double ticks) {
+        if (!(ticks>=0 && ticks<=5) || dx*dx+dy*dy+dz*dz>2.25) {
+            lag.zero();
+            return;
+        }
+        double rate=ticks/1.55;
+        float gain=rate==0?1f:(float)(-Math.expm1(-rate)/rate);
+        lag.mul((float)Math.exp(-rate)).add((float)-dx*gain,(float)-dy*gain*.45f,(float)-dz*gain);
+        if (lag.lengthSquared()>.48f*.48f) lag.normalize(.48f);
+    }
+
+    private static boolean fragments(int style) {
+        return style==Auras.SHARDS || style==Auras.RIFT;
+    }
     private final Matrix4f lightView=new Matrix4f();
     private final BlockPos.MutableBlockPos spot=new BlockPos.MutableBlockPos();
     private float ambient=-1;
@@ -100,12 +122,15 @@ public final class PlayerAuras {
     }
     /** Moves the aura on, so that the light and the aura itself show the same moment. */
     void prepare(LevelRenderState state,Outfit.Aura aura,double x,double y,double z) {
+        double now=state.gameTime+(double)state.worldPartialTicks;
+        if (shown && fragments(aura.style()) && fragments(look.style()))
+            follow(x-this.x,y-this.y,z-this.z,now-previous);
+        else lag.zero();
         shown=true;
         look=aura;
         this.x=x;
         this.y=y;
         this.z=z;
-        double now=state.gameTime+(double)state.worldPartialTicks;
         if (Double.isFinite(previous)) phase+=Math.clamp(now-previous,0.,4.)*.0005*look.speed();
         previous=now;
         var level=Minecraft.getInstance().level;
@@ -133,6 +158,10 @@ public final class PlayerAuras {
                 .m03(.12f+.88f*ambient).m13(device.getDeviceInfo().isZZeroToOne()?1:2);
         origin.set((float)(x-eye.x),(float)(y-eye.y),(float)(z-eye.z));
         settings(look,(float)phase);
+        if (fragments(look.style())) {
+            origin.add(lag);
+            params.m03(8);
+        }
         if (look.style()==Auras.NOCTURNE) {
             int rgb=look.lamp(0);
             core.set((rgb>>16&255)/255f,(rgb>>8&255)/255f,(rgb&255)/255f,core.w);
@@ -199,6 +228,14 @@ public final class PlayerAuras {
     void drawStyle(RenderPass pass,int style,float time,Matrix4f view,Vector3f offset) { drawStyle(pass,Outfit.Aura.own(style),time,view,offset); }
     void drawStyle(RenderPass pass,Outfit.Aura look,float time,Matrix4f view,Vector3f offset) {
         settings(look,time);
+        if (fragments(look.style())) {
+            params.m20(lag.x).m21(lag.y).m22(lag.z);
+            pass.setPipeline(RenderSystem.getCompiledPipeline(SHARDS));
+            pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(view,core,offset,params));
+            // Eight triangles per chip, eight pairs of triangles per tear.
+            pass.draw(look.style()==Auras.RIFT?24*132+48*13:24*210,1,0,0);
+            return;
+        }
         if (look.style()==Auras.NOCTURNE) { bats(pass,look,view,offset); return; }
         int quads=switch(look.style()) {
             case 0 -> 3*192*2+3+68;

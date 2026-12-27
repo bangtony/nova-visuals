@@ -97,6 +97,13 @@ void main() {
         core=mix(core,hue,.45);
         edge=mix(edge,hue*1.1,.65);
         glass=mix(glass,glass*(.7+.6*hue),.5);
+    } else if(Core.w>3.5) {
+        float field=.5+.5*sin(State.w*9.+rest.y*18.);
+        glass=mix(glass,behind.rgb*.79+mix(edge,core,field)*.14,loose);
+    } else if(Core.w>2.5) {
+        glass=mix(behind.rgb,behind.rgb*.24+edge*.075,loose);
+        vec2 shift=(mat3(ModelViewMat)*facet).xy*.007*loose;
+        glass.rb+=.23*vec2(texture(Scene,uv-shift).r,texture(Scene,uv+shift).b);
     } else if(Core.w>1.5) {
         // Hot glass is brightest at its cuts and glows from inside.
         glass=mix(glass,behind.rgb*.62+edge*(.10+.30*halo),.7);

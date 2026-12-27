@@ -20,7 +20,7 @@ final class ShatterFlight {
 
     /** Everything a flight needs, copied on the game thread. Places are relative to the anchor. */
     record Break(Level level,Vec3 anchor,float floor,float[] places,float[] normals,
-                 float x,float y,float z,Vec3 push,Vec3 speed,float force,long seed) {}
+                 float x,float y,float z,Vec3 push,Vec3 speed,float force,long seed,int style) {}
 
     private final Break b;
     private final BlockPos.MutableBlockPos block=new BlockPos.MutableBlockPos();
@@ -59,6 +59,23 @@ final class ShatterFlight {
             double vx=b.push.x*push+ox/out1*open+hx/far*blast+random.nextGaussian()*.45;
             double vy=b.push.y*push+oy/out1*open+hy/far*blast+1.2+2.5*random.nextDouble();
             double vz=b.push.z*push+oz/out1*open+hz/far*blast+random.nextGaussian()*.45;
+            if(b.style==Shatter.QUANTUM) {
+                // Fan out around the full circle even for pieces along the centre of a limb.
+                // Keep low shards clear of the floor until the burst has spread out.
+                double angle=i*2.399963229728653+random.nextDouble()*.85;
+                double up=(y-b.floor<.45?.18:-.14)+random.nextDouble()*.80;
+                double kick=8.5+random.nextDouble()*5.0;
+                double horizontal=kick*Math.sqrt(1-up*up);
+                vx=Math.cos(angle)*horizontal;
+                vy=up*kick;
+                vz=Math.sin(angle)*horizontal;
+            } else if(b.style==Shatter.DISPERSION) {
+                // A short upward spiral before gravity takes over. Keep the impact direction.
+                double turn=1.6*random.nextDouble();
+                vx=vx*.40-oz/out1*turn;
+                vz=vz*.40+ox/out1*turn;
+                vy=2.1+random.nextDouble()*2.9+vy*.16;
+            }
             fly(out,i,x,y,z,vx*b.force+b.speed.x*.6,vy*b.force+b.speed.y*.3,vz*b.force+b.speed.z*.6,far,random);
         }
         return out;
@@ -117,7 +134,12 @@ final class ShatterFlight {
         } else { ax/=l; az/=l; }
         double halves=Math.max(1,Math.round((3.5+8*random.nextDouble())*Math.min(rest,3)/Math.PI));
         double angle=(tilt+Math.PI*(random.nextBoolean()?halves:-halves))*(rest==LONGEST?LONGEST/3:1);
-        put(out,at+16*LEGS,ax*angle,0,az*angle,far*.075+.03*random.nextDouble());
+        double delay=switch(b.style) {
+            case Shatter.QUANTUM -> .012*random.nextDouble();
+            case Shatter.DISPERSION -> Math.min(.31,far*.13)+.12*random.nextDouble();
+            default -> far*.075+.03*random.nextDouble();
+        };
+        put(out,at+16*LEGS,ax*angle,0,az*angle,delay);
     }
     /** The same way that shatter.vsh takes. Returns the seconds since this shard came loose. */
     static float at(ByteBuffer path,float[] places,int id,float since,org.joml.Vector3f out) {

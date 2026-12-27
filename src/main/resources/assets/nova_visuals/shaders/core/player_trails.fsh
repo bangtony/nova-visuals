@@ -13,7 +13,7 @@ float coverage(float distanceToAxis,float radius,float pixel) {
          - clamp(.5-(radius+distanceToAxis)/pixel,0.,1.);
 }
 
-const float VOLT=4., SAKURA=5., ECHO=6., PRISM=7., LUNA=8.;
+const float VOLT=4., SAKURA=5., ECHO=6., PRISM=7., LUNA=8., RIFT=14., RIFT_SHARD=15.;
 float edge(float sd) {
     return clamp(.5-sd/max(fwidth(sd),.00001),0.,1.);
 }
@@ -103,8 +103,71 @@ vec4 motif() {
     return vec4(color,tint.a*mix(halo,1.,mask));
 }
 
+float h1(float n) { return fract(sin(n*127.1+311.7)*43758.5453); }
+vec3 hueShift(vec3 c,float a) {
+    const vec3 k=vec3(0.57735);
+    float cs=cos(a),sn=sin(a);
+    return clamp(c*cs+cross(k,c)*sn+k*dot(k,c)*(1.-cs),0.,1.);
+}
+vec4 rift() {
+    float x=uv.x*2.1,t=light.y,twist=uv.z;
+    // Irregular sheared fault slabs along the path, with sharp dislocation at each seam.
+    float id=floor(x+0.32*sin(floor(x)*1.7));
+    float f=fract(x);
+    float r0=h1(id),r1=h1(id+19.3),r2=h1(id+47.1);
+    float shear=clamp((r0-0.5)*(0.40+0.26*twist)+0.05*sin(t*1.6+r1*6.28318),-0.48,0.48);
+    float tilt=(r1-0.5)*(0.36+0.22*twist);
+    float jag=0.11*(0.55+0.55*twist)*zig(uv.x*9.5+r2*11.0,t*0.85)
+             +0.05*(0.50+0.55*twist)*zig(uv.x*27.0-r0*7.0,-t*1.3);
+    float y=uv.y-(shear+tilt*(f-0.5)+jag);
+    float slabEnd=smoothstep(0.0,0.14,f)*smoothstep(1.0,0.86,f);
+    float gap=(0.068+0.095*r2)*(0.36+0.64*slabEnd);
+    float branch=uv.y-(shear*0.45+(f-0.35)*(0.85*(r1>0.5?1.:-1.)+0.30)+0.045*zig(uv.x*19.0,t));
+    float branchOn=step(0.30,r2)*smoothstep(0.14,0.34,f)*smoothstep(0.95,0.65,f);
+    float px=max(fwidth(y),0.001);
+    float inside=clamp((gap-abs(y))/px+0.5,0.0,1.0);
+    float lip=coverage(abs(abs(y)-gap),0.024,px);
+    float lipA=coverage(abs(y+gap+0.036),0.018,px);
+    float lipB=coverage(abs(y-gap-0.036),0.018,px);
+    float crack=coverage(abs(branch),0.013,max(fwidth(branch),0.001))*branchOn;
+    float seam=exp(-min(f,1.0-f)*14.0)*(0.35+0.55*smoothstep(-0.2,0.8,sin(t*2.2+id*2.1)));
+    float halo=(exp2(-max(0.0,abs(y)-gap)*9.0)*0.68+exp2(-abs(branch)*18.0)*0.30*branchOn)*light.x;
+    vec3 colA=hueShift(tint.rgb,-0.48),colB=hueShift(tint.rgb,0.58);
+    vec3 voidCol=mix(vec3(0.018,0.010,0.035),tint.rgb*0.18,0.32);
+    float edgeCore=max(lip,crack);
+    float pulse=0.78+0.22*cos(uv.x*7.0-t*2.6);
+    vec3 glowCol=mix(colA,colB,smoothstep(-0.25,0.25,y));
+    vec3 rgb=mix(glowCol*halo*pulse,voidCol,clamp(inside*0.92,0.0,1.0));
+    rgb=mix(rgb,colA,clamp(lipA*0.86,0.0,1.0));
+    rgb=mix(rgb,colB,clamp(lipB*0.86,0.0,1.0));
+    rgb=mix(rgb,mix(tint.rgb,vec3(1.0),0.88),clamp(edgeCore+seam*0.45*inside,0.0,1.0));
+    float a=clamp(max(max(inside*0.86,edgeCore),max(max(lipA,lipB)*0.74,min(0.86,halo*pulse))),0.0,1.0);
+    a*=1.0-smoothstep(0.86,1.0,abs(uv.y));
+    return vec4(rgb,tint.a*a);
+}
+vec4 riftShard() {
+    vec2 p=uv.xy;
+    float jag=0.14*zig(p.x*5.0+uv.z*13.0,light.y*0.6);
+    float y=p.y-jag;
+    float taper=max(1.0-abs(p.x)*1.06,0.0);
+    float w=0.38*taper;
+    float px=max(fwidth(y),0.002);
+    float maskX=step(abs(p.x),0.96);
+    float inside=clamp((w-abs(y))/px+0.5,0.0,1.0)*maskX;
+    float lip=coverage(abs(abs(y)-w),0.055,px)*maskX;
+    float split=coverage(abs(y+(uv.z>0.5?1.:-1.)*(w+0.11)),0.045,px)*step(abs(p.x),0.92);
+    float halo=exp2(-max(0.0,abs(y)-w)*5.5)*taper*0.58*light.x;
+    vec3 sideCol=hueShift(tint.rgb,uv.z>0.5?0.58:-0.48);
+    vec3 col=mix(sideCol*halo,vec3(0.02,0.012,0.04),inside*0.86);
+    col=mix(col,sideCol,clamp(split*0.86,0.0,1.0));
+    col=mix(col,mix(tint.rgb,vec3(1.0),0.86),clamp(lip,0.0,1.0));
+    float a=clamp(max(max(inside*0.84,lip),max(split*0.72,halo)),0.0,1.0);
+    return vec4(col,tint.a*a);
+}
 void main() {
     if (kind==VOLT) { fragColor=bolt(); return; }
+    if (kind==RIFT) { fragColor=rift(); return; }
+    if (kind==RIFT_SHARD) { fragColor=riftShard(); return; }
     if (kind>=SAKURA) { fragColor=motif(); return; }
     float glow=light.x;
     float core,body,halo,highlight;

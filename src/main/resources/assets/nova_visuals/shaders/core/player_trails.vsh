@@ -26,7 +26,7 @@ layout(location=3) flat out float kind;
 
 const float rails[7]=float[7](-1.,-.49,-.30,0.,.30,.49,1.);
 const float PI=3.14159265;
-const float VOLT=4., SAKURA=5., ECHO=6., PRISM=7., LUNA=8.;
+const float VOLT=4., SAKURA=5., ECHO=6., PRISM=7., LUNA=8., RIFT=14., RIFT_SHARD=15.;
 mat2 rotate2(float angle) {
     float c=cos(angle),s=sin(angle);
     return mat2(c,s,-s,c);
@@ -107,7 +107,7 @@ void main() {
         vec4 center=curve(k,float(strand),basis);
         age=center.w;
         view=center.xyz;
-        float width=Motion.x==VOLT?.32:Motion.x<.5?.39:(Motion.x<1.5?.158:.128);
+        float width=Motion.x==RIFT?.48:Motion.x==VOLT?.32:Motion.x<.5?.39:(Motion.x<1.5?.158:.128);
         // Measure width perpendicular to the projected centreline, including
         // vertical movement. The perspective divide matters on steep jumps.
         float halfWidth=width*Motion.y*(1.-.68*smoothstep(.70,1.,age));
@@ -116,14 +116,14 @@ void main() {
         halfWidth*=mix(1.,sqrt(nose*(2.-nose)),flight);
         int last=int(Counts.x)-1;
         int knot=min(int(k),last-1);
-        if (flight>.5 && (Motion.x<.5 || Motion.x==VOLT)) {
+        if (flight>.5 && (Motion.x<.5 || Motion.x==VOLT || Motion.x==RIFT)) {
             // A hoop seen from the side has no room for the inside rail of a flat ribbon. This one stands upright
             // and leans out a little. On the way between the two it gets as thin as a line.
             vec3 along=normalize(basis.xwy),outside=normalize(vec3(-along.z,0.,along.x));
             vec3 upright=normalize(cross(outside,along)+.32*outside);
             view+=mat3(ModelViewMat)*upright*(halfWidth*across*(2.*flight-1.));
             uv=vec3(basis.z,across,across);
-        } else if (Motion.x<.5 || Motion.x==VOLT) {
+        } else if (Motion.x<.5 || Motion.x==VOLT || Motion.x==RIFT) {
             halfWidth*=1.-2.*flight;
             vec3 heading=mat3(ModelViewMat)*basis.xwy;
             // Project the filtered tangent at this exact point on the path.
@@ -166,6 +166,9 @@ void main() {
         if (kind==VOLT) {
             uv.x*=.24/Glints.y;
             light.y=Motion.w*3.7;
+            uv.z=Motion.z;
+        } else if (kind==RIFT) {
+            light.y=Motion.w*2.4;
             uv.z=Motion.z;
         }
         // Feather the open ends even before the first knot has aged.
@@ -235,6 +238,20 @@ void main() {
                 rotation=.85*sin(spin)+.36;
                 radius=size*(.068+.122*rnd.z);
                 light.y=spin*2.5;
+            } else if (kind==RIFT) {
+                // Detached sharp fracture slivers peeling off along the fault path.
+                vec3 axis=mat3(ModelViewMat)*mix(Frames[lo].xwy,Frames[hi].xwy,u);
+                vec3 center=mat3(ModelViewMat)*point.xyz;
+                vec2 dir=axis.xy*(-center.z)+center.xy*axis.z;
+                if (dot(dir,dir)>1.e-7) rotation=atan(dir.y,dir.x);
+                rotation+=(rnd.y-.5)*(.55+.55*Motion.z);
+                point.xyz+=spread*vec3(cos(spin)*.8,1.55*(rnd.x-.5)+.35*sin(spin*2.),sin(spin)*.8);
+                plane.x*=1.45;
+                plane.y*=.26+.20*rnd.z;
+                radius=size*(.14+.16*rnd.z)*(.85+.25*pulse);
+                light.y=Motion.w*2.4+rnd.z*6.28318;
+                uv.z=rnd.z;
+                kind=RIFT_SHARD;
             } else {
                 point.xyz+=spread*vec3(cos(spin),2.*rnd.x-.5+.55*sin(2.7*spin),sin(spin));
                 point.y+=.55*age+.06*sin(6.*t);

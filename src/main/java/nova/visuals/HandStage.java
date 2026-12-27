@@ -118,9 +118,17 @@ final class HandStage {
         pass.setUniform("Projection",projection);
         pass.setVertexBuffer(0,buffer.slice());
         if (sword) {
-            var pose=item(swing,lowered);
-            if (holds) Hands3d.lift(pose,1,Panels.HANDS_3D.lift.value);
-            if (holds) arm(pass,new Matrix4f(camera).mul(Hands3d.grip(pose,1,0)),solid,lit);
+            var solidPanel=Panels.HANDS_3D;
+            var pose=solidPanel.swingStyle.value!=Hands3d.SWING_VANILLA
+                    ?new Matrix4f().translate(.56f,-.52f-.6f*lowered,-.72f)
+                    :item(swing,lowered);
+            if (solidPanel.swingStyle.value!=Hands3d.SWING_VANILLA) solidPanel.swingPreview(pose,swing);
+            if (holds) {
+                Hands3d.lift(pose,1,solidPanel.lift.value);
+                if (solidPanel.sideOffset.value!=0) pose.m30(pose.m30()+solidPanel.sideOffset.value*.003f);
+                arm(pass,new Matrix4f(camera).mul(Hands3d.armFor(pose,1,0,solidPanel.lift.value,solidPanel.sideOffset.value)),solid,lit);
+                if (solidPanel.scale.value!=100) pose.scale(solidPanel.scale.value*.01f);
+            }
             part(pass,new Matrix4f(camera).mul(pose).translate(1.13f/16,3.2f/16,1.13f/16).rotateY(rad(-90)).rotateZ(rad(25)).scale(.68f).translate(-.5f,-.5f,-.5f),ITEM,lit);
         } else arm(pass,new Matrix4f(camera).mul(arm(swing,lowered)),solid,lit);
     }

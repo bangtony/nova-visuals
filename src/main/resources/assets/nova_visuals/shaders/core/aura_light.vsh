@@ -73,6 +73,9 @@ void main() {
             float cycle=fract(i/6.+t*.12);
             l=vec4(polar(i*2.399-t*1.24,.88,.15+1.7*cycle),.72*smoothstep(0.,.18,cycle)*(1.-smoothstep(.7,1.,cycle)));
             h=.5+.5*sin(i*2.+t*.6);
+        } else if(mode==8) {
+            l=vec4(polar(i*2.399+t*.8,.58,.20+i*.265),.37+.10*sin(i*3.+t*2.));
+            h=.72+.22*sin(t+i);
         } else if(mode==7) {
             // Glowing wings: next to the body, the middle and the tip of each one, which beat up and down.
             float n=float(k%3),side=k<3?1.:-1.,beat=.16*n*sin(TAU*t-.7*n);

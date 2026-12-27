@@ -136,6 +136,8 @@ final class ShatterMesh implements AutoCloseable {
         for(int i=0;i<all.length;i++) all[i]=new Matrix4f();
         return all;
     }
+    int region(int part) { return area[at[part]]; }
+    boolean torso(int part) { return area[at[part]]==BODY; }
     Matrix4f matrix(Matrix4f[] all,int wanted) { return all[at[wanted]]; }
     /** The rest pose of the part in a uniform slot. */
     Matrix4f restOf(int wanted) {

@@ -81,6 +81,7 @@ public final class Core implements Hooks {
         FakePlayer.tick(game);
         Zoom.tick(game);
         Freelook.tick(game);
+        EmoteWheel.tick(game);
         Emotes.tick(game);
         Updater.tick(game);
         Friends.tick();
@@ -101,7 +102,7 @@ public final class Core implements Hooks {
         return KnockHud.key(action,event) || UpdateCard.key(window,action,event) || MenuKey.handle(window,action,event)
                 || Hands.key(window,action,event) || Minimap.key(window,action,event)
                 || Zoom.key(window,action,event) || Freelook.key(window,action,event) || Panels.key(window,action,event)
-                || Emotes.key(action,event);
+                || EmoteWheel.key(action,event);
     }
     @Override public boolean wantsGpuTime(Minecraft game) { return game.gui.screen() instanceof NovaScreen; }
     @Override public void gpuTime(Minecraft game,long nanos) {
@@ -112,10 +113,10 @@ public final class Core implements Hooks {
         TrackerPipelines.init(gui);
         var all=new ArrayList<>(List.of(NebulaSky.PIPELINE,NebulaSky.POLAR,NebulaSky.FIELD,NebulaSky.PIPELINE_BEHIND,NebulaSky.POLAR_BEHIND,
                 AmbientParticles.PIPELINE,AtmosphericFog.PIPELINE,PlayerTrails.PIPELINE,PlayerTrails.MODELS,
-                PlayerAuras.PIPELINE,PlayerAuras.LIGHTS,PlayerAuras.BATS,PlayerAuras.BATS_DEPTH,PlayerAuras.BATS_GLOW,
+                PlayerAuras.PIPELINE,PlayerAuras.SHARDS,PlayerAuras.LIGHTS,PlayerAuras.BATS,PlayerAuras.BATS_DEPTH,PlayerAuras.BATS_GLOW,
                 ConstellationRenderer.PIPELINE,ConstellationRenderer.LIGHT_PIPELINE,
-                TargetCover.MASK,TargetCover.COLOR,TargetRenderer.PIPELINE,TargetRenderer.LIGHTS,TargetScan.PIPELINE,TargetScan.PREVIEW,MotionBlur.CAPTURE,MotionBlur.PIPELINE,ZoneOverlay.PIPELINE,ChorusZone.PIPELINE,MiniWorld.PIPELINE,MiniWorld.PLAYER,LanguageCard.PIPELINE,LetterStorm.PIPELINE,ShaderPage.Pipeline.PAGE,ShaderLab.SHRINK,ShaderLab.LAY,HandStage.PIPELINE,Emotes.PIPELINE,Emotes.WORLD_SOLID,Emotes.WORLD_FX,Emotes.CAGE_WORLD,HandHighlight.BLUR,HandHighlight.PIPELINE,Prediction.SHOWN,Prediction.HIDDEN,CustomHitbox.PIPELINE,
-                ShatterRenderer.CRACKS,ShatterRenderer.PIECES,ShatterRenderer.LIGHTS,
+                TargetCover.MASK,TargetCover.COLOR,TargetRenderer.PIPELINE,TargetRenderer.LIGHTS,TargetScan.PIPELINE,TargetScan.PREVIEW,MotionBlur.CAPTURE,MotionBlur.PIPELINE,ZoneOverlay.PIPELINE,ChorusZone.PIPELINE,MiniWorld.PIPELINE,MiniWorld.PLAYER,LanguageCard.PIPELINE,LetterStorm.PIPELINE,ShaderPage.Pipeline.PAGE,ShaderLab.SHRINK,ShaderLab.LAY,HandStage.PIPELINE,Emotes.PIPELINE,Emotes.WORLD_SOLID,Emotes.WORLD_FX,Emotes.CAGE_WORLD,EmoteWheel.PIPELINE,HandHighlight.BLUR,HandHighlight.PIPELINE,Prediction.SHOWN,Prediction.HIDDEN,CustomHitbox.PIPELINE,
+                ShatterRenderer.CRACKS,ShatterRenderer.PIECES,ShatterRenderer.LENS,ShatterRenderer.INFALL,ShatterRenderer.LIGHTS,
                 WingRenderer.PIPELINE,WingRenderer.PREVIEW,WingRenderer.DEMON,WingRenderer.DEMON_PREVIEW,WingHalo.BLUR,WingHalo.STAGE,WingHalo.WORLD,
                 CapeRenderer.PIPELINE,CapeRenderer.PREVIEW,
                 StudioRenderer.ROOM,StudioRenderer.AVATAR,StudioRenderer.STARS,StudioRenderer.FADE,TrackerPipelines.studio,
@@ -351,9 +352,15 @@ public final class Core implements Hooks {
         return true;
     }
     @Override public boolean swingArm(float swingProgress,PoseStack stack,int direction,HumanoidArm arm) {
-        if (!HandsPanel.affectsItems() || !HandsPanel.hasCustomSwing()) return false;
-        HandsPanel.applyCustomSwing(swingProgress,stack,direction,arm);
-        return true;
+        if (HandsPanel.affectsItems() && HandsPanel.hasCustomSwing()) {
+            HandsPanel.applyCustomSwing(swingProgress,stack,direction,arm);
+            return true;
+        }
+        if (Panels.HANDS_3D.hasSwing()) {
+            Panels.HANDS_3D.swing(swingProgress,stack,direction,arm);
+            return true;
+        }
+        return false;
     }
     @Override public RenderPass handLayer(CommandEncoder encoder,Supplier<String> name,GpuTextureView color,
                                           Optional<Vector4fc> clear,GpuTextureView depth,OptionalDouble depthClear) {
@@ -363,6 +370,7 @@ public final class Core implements Hooks {
     @Override public void handsDone() { HandLayer.resolve(); }
 
     @Override public void hud(GuiGraphicsExtractor graphics,DeltaTracker delta) {
+        if (Emotes.hidesHud()) return;
         PlayerArrows.render(graphics,delta);
         NameTagHud.render(graphics,delta);
         MediaHud.advance(graphics.guiWidth(),graphics.guiHeight());
@@ -399,6 +407,7 @@ public final class Core implements Hooks {
     @Override public float rainLevel() { return TimeWeather.rainLevel(); }
     @Override public float thunderLevel() { return TimeWeather.thunderLevel(); }
     @Override public void disconnected() {
+        EmoteWheel.close();
         Emotes.stop();
         Minimap.release();
         PlayerArrows.reset();
@@ -441,6 +450,7 @@ public final class Core implements Hooks {
         gear.endFrame();
         LetterStorm.draw();
         GlassAbove.draw();
+        EmoteWheel.draw();
     }
     @Override public void guiReload() {
         gear.clear();
@@ -467,6 +477,7 @@ public final class Core implements Hooks {
         KnockHud.release();
         UiSounds.release();
         EmoteAudio.release();
+        EmoteWheel.release();
         IconLayer.release();
         CapeArt.close();
         FileDoor.close();
@@ -519,6 +530,7 @@ public final class Core implements Hooks {
         MenuTextures.warmUp(Minecraft.getInstance());
     }
     @Override public boolean leave(Minecraft game) {
+        EmoteWheel.close();
         Emotes.stop();
         Friends.close();
         boolean menu=game.gui.screen() instanceof NovaScreen;

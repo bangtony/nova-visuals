@@ -9,7 +9,7 @@ final class TrailPanel {
     static final int TILE_W=224, TILE_H=108;
     static final int STYLE=2000, MODE=2020, COLOR=2030, SWAP=2032, RESET=2033,
             TRACK=2040, LESS=2050, MORE=2060;
-    static int styleX(int i) { return (i>=12?262:144)+236*(i%3); }
+    static int styleX(int i) { return 144+236*(i%3); }
     static int styleY(int i) { return 168+118*(i/3); }
     static int modeX(int i) { return 148+232*i; }
     static int colorX(int i) { return Trails.solid?380:182+396*i; }

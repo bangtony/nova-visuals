@@ -1804,7 +1804,13 @@ final class Menu {
             switch(part) {
                 case Panel.Options o -> options(cy,o.icons,o.names,o.on,over);
                 case Panel.Marks m -> marks(m,over);
-                case Panel.Choice c -> segments(32,cy,696,c.names,c.icons,c.size(),c.value,over);
+                case Panel.Choice c -> {
+                    if (c.names.length>5) {
+                        int s=c.split();
+                        segments(32,cy-40,696,java.util.Arrays.copyOfRange(c.names,0,s),java.util.Arrays.copyOfRange(c.icons,0,s),c.size(),c.value<s?c.value:-1,over<s?over:-1);
+                        segments(32,cy+40,696,java.util.Arrays.copyOfRange(c.names,s,c.names.length),java.util.Arrays.copyOfRange(c.icons,s,c.icons.length),c.size(),c.value>=s?c.value-s:-1,over>=s?over-s:-1);
+                    } else segments(32,cy,696,c.names,c.icons,c.size(),c.value,over);
+                }
                 case Panel.Slider s -> parameterSlider(s.label,s.display(),s.value,s.min,s.max,cy,
                         over==Panel.Slider.LESS?AuroraPanel.LESS-AuroraPanel.TRACK:over==Panel.Slider.MORE?AuroraPanel.MORE-AuroraPanel.TRACK:over==Panel.Slider.TRACK?0:-1,
                         hotTile(),style.visibleAccent());
@@ -2384,7 +2390,8 @@ final class Menu {
         effectReset(hover,hot,tile);
         for(int i=0;i<styles.length;i++) {
             int x=TrailPanel.styleX(i),y=AuraPanel.tileY(i);
-            galleryTile(x,y,224,248,y+94,25,styles[i],i==selected,hover==TrailPanel.STYLE+i,
+            if(glass) { x=Shatter.tileX(i); y=Shatter.tileY(i); }
+            galleryTile(x,y,glass?Shatter.tileW(i):224,248,y+94,glass?22:25,styles[i],i==selected,hover==TrailPanel.STYLE+i,
                     stars?Constellations.swatch(i,0):glass?Shatter.swatch(i,0):JumpPulse.swatch(i,0),
                     stars?Constellations.swatch(i,1):glass?Shatter.swatch(i,1):JumpPulse.swatch(i,1));
         }
@@ -2425,9 +2432,13 @@ final class Menu {
         int accent=style.visibleAccent(),first=AuraPanel.first(page),count=AuraPanel.count(page);
         effectReset(hover,hotTile(),tile());
         segments(32,AuraPanel.PAGE_Y,696,AuraPanel.PAGES,AuraPanel.PAGE_ICONS,24,page,hover-TrailPanel.MODE);
-        if (count==1) {
+        if (count<=2) {
             int y=AuraPanel.HERO_Y,h=AuraPanel.HERO_H;
-            galleryTile(380,y+h/2,696,h,y+h-30,25,Auras.STYLES[first],first==Auras.style,hover==TrailPanel.STYLE+first,Auras.light(first,0),Auras.light(first,1));
+            for(int i=0;i<count;i++) {
+                int id=first+i;
+                galleryTile(AuraPanel.largeX(count,i),y+h/2,AuraPanel.largeWidth(count),h,y+h-30,25,
+                        Auras.STYLES[id],id==Auras.style,hover==TrailPanel.STYLE+id,Auras.light(id,0),Auras.light(id,1));
+            }
         } else for (int i=0;i<count;i++) {
             int x=TrailPanel.styleX(i),y=AuraPanel.tileY(i)+AuraPanel.SHIFT;
             galleryTile(x,y,224,248,y+94,25,Auras.STYLES[first+i],first+i==Auras.style,hover==TrailPanel.STYLE+first+i,Auras.light(first+i,0),Auras.light(first+i,1));

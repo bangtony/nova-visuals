@@ -1,7 +1,6 @@
 package nova.visuals;
 
 import com.mojang.blaze3d.pipeline.RenderTarget;
-import com.mojang.blaze3d.platform.InputConstants;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.commands.RenderPass;
@@ -14,7 +13,6 @@ import java.util.Optional;
 import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.input.KeyEvent;
 import net.minecraft.client.model.EntityModel;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.model.geom.ModelPart;
@@ -33,7 +31,6 @@ import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-import static org.lwjgl.sdl.SDLScancode.*;
 
 /** Local performance in first person or on the real player entity with a cinematic front camera. */
 final class Emotes {
@@ -141,6 +138,7 @@ final class Emotes {
 
     static boolean playing() { return start!=0; }
     static boolean front() { return saved!=null; }
+    static boolean hidesHud() { return front() && Panels.EMOTES.hideHud(); }
     static float anchorYaw() { return anchorYaw; }
 
     static void stop() {
@@ -156,9 +154,43 @@ final class Emotes {
         EmoteAudio.stop();
     }
 
+    static void play(int emoteId) {
+        var mc=Minecraft.getInstance();
+        if (!Panels.EMOTES.enabled || !allowed(mc)) return;
+        if (playing()) stop();
+        captured=false;
+        pendingPoseId=Integer.MIN_VALUE;
+        switch (emoteId) {
+            case EmoteWheel.CIGAR_3D -> {
+                mode=CIGAR;
+                anchorYaw=mc.player.getViewYRot(1f);
+                saved=mc.options.getCameraType();
+                mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+                EmoteAudio.play(mc);
+            }
+            case EmoteWheel.CIGAR_1P -> {
+                mode=CIGAR;
+                if (!mc.options.getCameraType().isFirstPerson()) {
+                    mc.options.setCameraType(CameraType.FIRST_PERSON);
+                }
+            }
+            case EmoteWheel.CAGE -> {
+                mode=CAGE;
+                anchorYaw=mc.player.getViewYRot(1f);
+                saved=mc.options.getCameraType();
+                mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
+            }
+            default -> { return; }
+        }
+        start=System.nanoTime();
+    }
+
     private static boolean finished(Minecraft mc,long elapsed) {
+        if (!Panels.EMOTES.enabled) return true;
         CameraType view=mc.options.getCameraType();
         long limit=mode==CAGE?4_000_000_000L:(front()?5_270_000_000L:5_000_000_000L);
+        if (Panels.EMOTES.cancelOnMove() && elapsed>350_000_000L && mc.player!=null && mc.player.input!=null
+                && mc.player.input.getMoveVector().lengthSquared()>.04f) return true;
         return elapsed>=limit || !allowed(mc)
                 || (front()?view!=CameraType.THIRD_PERSON_FRONT:!view.isFirstPerson());
     }
@@ -166,36 +198,9 @@ final class Emotes {
     private static boolean allowed(Minecraft mc) {
         return mc.player!=null && mc.player.isAlive() && !mc.player.isSpectator()
                 && !Freelook.active()
-                && mc.gui.screen()==null && mc.gui.overlay()==null && !mc.player.isUsingItem()
+                && (mc.gui.screen()==null || mc.gui.screen() instanceof EmoteWheel)
+                && mc.gui.overlay()==null && !mc.player.isUsingItem()
                 && !mc.player.isSwinging() && !mc.player.isSleeping();
-    }
-
-    static boolean key(int action,KeyEvent key) {
-        int code=key.key();
-        if ((code!=SDL_SCANCODE_B && code!=SDL_SCANCODE_J) || action!=InputConstants.PRESS || key.hasControlDown()
-                || key.hasAltDown() || InputConstants.isKeyDown(SDL_SCANCODE_F3)) return false;
-        if (playing()) stop();
-        else {
-            var mc=Minecraft.getInstance();
-            if (!allowed(mc)) return false;
-            captured=false;
-            if (code==SDL_SCANCODE_J) {
-                mode=CAGE;
-                anchorYaw=mc.player.getViewYRot(1f);
-                saved=mc.options.getCameraType();
-                mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
-            } else {
-                mode=CIGAR;
-                if (key.hasShiftDown() || !mc.options.getCameraType().isFirstPerson()) {
-                    anchorYaw=mc.player.getViewYRot(1f);
-                    saved=mc.options.getCameraType();
-                    mc.options.setCameraType(CameraType.THIRD_PERSON_FRONT);
-                    EmoteAudio.play(mc);
-                }
-            }
-            start=System.nanoTime();
-        }
-        return true;
     }
 
     static void tick(Minecraft mc) {

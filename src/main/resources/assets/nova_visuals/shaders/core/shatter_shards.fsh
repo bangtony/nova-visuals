@@ -66,7 +66,42 @@ void main() {
     vec3 light=(core*line*.42+edge*halo*.20)*(.35+.65*fade)*glow;
     light+=(core*.65+.35)*(sun*.8+lamp*(.16+.16*glow))*moved;
     if(splinter) light+=(edge*.30+core*.35*lamp)*glow;
-    if(Core.w>1.5) {
+    if(Core.w>3.5) {
+        float field=.55+.45*sin(Offset.w*29.+r.x*6.28);
+        float charge=smoothstep(0.,.12,Offset.w)*exp(-age*6.);
+        color=mix(color,body*.55+edge*.065,.78*charge);
+        light+=(core*line*(.55+.47*field)+edge*(.23*halo+.14*rim+.055*field))*charge*glow;
+        own=max(own,charge);
+    } else if(Core.w>2.5) {
+        // Cauchy's n(lambda) = A + B/lambda^2, wavelengths in micrometres.
+        // Project the three refracted directions separately. Violet bends the most.
+        const vec3 wave=vec3(.650,.530,.435);
+        vec3 eta=1./(1.48+.014/(wave*wave));
+        vec3 red=refract(-V,N,eta.r),green=refract(-V,N,eta.g),blue=refract(-V,N,eta.b);
+        mat3 view=mat3(ModelViewMat);
+        float path=(.14+.15*r.y)*smoothstep(0.,.045,age);
+        vec2 pivot=uv+path*(view*(green+V)).xy*.32;
+        vec2 lo=vec2(0.),hi=vec2(1.);
+        if(View.w>.5) { lo=vec2(Core.w*Burst.x+.001,.002); hi=vec2((Core.w+1.)*Burst.x-.001,.498); }
+        vec3 split=vec3(texture(Scene,clamp(pivot+path*(view*(red-green)).xy,lo,hi)).r,
+                        texture(Scene,clamp(pivot,lo,hi)).g,
+                        texture(Scene,clamp(pivot+path*(view*(blue-green)).xy,lo,hi)).b);
+        // A narrow white source fans out into separate colored caustics along each cut.
+        vec3 spread=path*length(cross(N,V))*(eta.r-eta)*142.;
+        vec3 stripe=(cut.x-.08-spread)/max(.075,aa*.64);
+        vec3 caustic=exp(-stripe*stripe)*broken;
+        float metal=smoothstep(.0,.035,age);
+        float heat=exp(-age*3.1);
+        vec3 obsidian=vec3(.024,.012,.024)+body*(.10+.17*r.z)+edge*(.025+.15*r.x*r.x);
+        color=mix(body*.49,obsidian+split*(.065+.23*rim),metal);
+        own=1.;
+        light=(core*line*.46+edge*(halo*.21+rim*.14))*heat*(.34+.66*r.y);
+        light+=caustic*(.17+.95*smoothstep(.55,.95,r.x))*metal*heat+split*(lamp+sun)*.74;
+        if(kind>1.5) light+=edge*(splinter?.085:.13)*heat;
+        if(splinter) color=obsidian;
+        light*=glow;
+        flash*=.095;
+    } else if(Core.w>1.5) {
         // Molten glass: white-hot when it breaks, dark and heavy once it has cooled down.
         float heat=exp(-age*(2.6+2.*r.z));
         color=mix(color,body*.30+plain.rgb*.18,.75*moved*(splinter?0.:1.));
@@ -78,7 +113,7 @@ void main() {
     own=max(own,min(1.,dot(light,vec3(.4))));
 
     // Melting: the last of the glass has the color of what is behind it.
-    float melt=smoothstep(.70,1.,age);
+    float melt=Core.w==3.?smoothstep(.36,.76,age):smoothstep(.70,1.,age);
     color=mix(color,plain.rgb,melt);
     fragColor=vec4(color,mix(clamp(plain.a+own*(1.-plain.a),0.,1.),plain.a,melt));
 }

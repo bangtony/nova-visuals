@@ -7,11 +7,11 @@ import static nova.visuals.TrailPanel.*;
 
 /** Broken glass settings. Each style keeps its own palette. */
 final class Shatter {
-    static final int CRYSTAL=0, PRISM=1, MOLTEN=2;
+    static final int CRYSTAL=0, PRISM=1, MOLTEN=2, DISPERSION=3, QUANTUM=4, SINGULARITY=5, RIFT=6, VERDICT=7;
     /** As many as one uniform block can carry. */
     static final int MAX_SHARDS=200;
-    static final String[] STYLES={"Crystal","Prism","Molten"};
-    private static final int[] DEFAULTS={0xeaf6ff,0x5cb4ff, 0xffffff,0xb07cff, 0xffd98a,0xff4d14};
+    static final String[] STYLES={"Crystal","Prism","Molten","Dispersion","Quantum","Singularity","Rift","Verdict"};
+    private static final int[] DEFAULTS={0xeaf6ff,0x5cb4ff, 0xffffff,0xb07cff, 0xffd98a,0xff4d14, 0xff956e,0xff153c, 0x9dffff,0x7654ff, 0xffe6aa,0xff682f, 0xd7ffff,0x7651ff, 0xfff0ae,0xff481c};
     private static final int[] colors=DEFAULTS.clone();
     static volatile boolean enabled,playersOnly;
     static volatile int style;
@@ -50,14 +50,20 @@ final class Shatter {
         }
     }
     static final Param[] PARAMS=Param.values();
-    // The gallery has one row, so everything below it moves up by a row of tiles.
-    static final int COLORS=AuraPanel.COLORS-260, TARGET_Y=COLORS+96, HEIGHT=TARGET_Y+68+64*PARAMS.length-14;
+    static final int COLORS=AuraPanel.COLORS, TARGET_Y=COLORS+96, HEIGHT=TARGET_Y+68+64*PARAMS.length-14;
     static int rowY(int index) { return TARGET_Y+68+64*index; }
+    private static final int FIRST_ROW=4;
+    private static int columns(int i) { return i<FIRST_ROW?FIRST_ROW:STYLES.length-FIRST_ROW; }
+    static int tileW(int i) { return Menu.optionW(columns(i)); }
+    static int tileX(int i) { return Menu.optionX(i%FIRST_ROW,columns(i)); }
+    static int tileY(int i) { return AuraPanel.tileY(i<FIRST_ROW?0:3); }
     static int hit(double x,double y) {
+        for(int i=0;i<STYLES.length;i++)
+            if(Math.abs(y-tileY(i))<124 && Math.abs(x-tileX(i))<tileW(i)/2.) return STYLE+i;
         if(Math.abs(y-TARGET_Y)<=30) {
             for(int i=0;i<2;i++) if(Math.abs(x-JumpPulse.triggerX(i))<110) return MODE+i;
         }
-        return AuraPanel.hit(x,y,STYLES.length,COLORS,rowY(0),PARAMS.length);
+        return AuraPanel.hit(x,y,0,COLORS,rowY(0),PARAMS.length);
     }
     static boolean drag(int id,double x) {
         var p=PARAMS[id-TRACK];

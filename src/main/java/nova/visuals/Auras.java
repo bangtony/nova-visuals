@@ -5,11 +5,11 @@ import java.util.Properties;
 
 /** Settings for the local player's stationary and moving aura. */
 final class Auras {
-    static final String[] STYLES={"Eclipse","Inferno","Sanctum","Tempest","Sakura","Aegis","Nocturne"};
-    static final int NOCTURNE=6;
+    static final String[] STYLES={"Eclipse","Inferno","Sanctum","Tempest","Sakura","Aegis","Nocturne","Shards","Rift"};
+    static final int NOCTURNE=6, SHARDS=7, RIFT=8;
     private static final int[] DEFAULTS={0x53e5ff,0xb977ff,0xffd45e,0xff3854,0x60ffcc,0x4691ff,
                                          0x80eaff,0x684aff,0xffdfec,0xff4184,0x44ffe5,0x147aff,
-                                         0x020001,0x1a0202};
+                                         0x020001,0x1a0202,0xff8167,0xff1746,0xff85ad,0xe81553};
     private static final int[] colors=DEFAULTS.clone();
     static volatile boolean enabled;
     static volatile int style;

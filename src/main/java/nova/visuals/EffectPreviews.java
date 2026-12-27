@@ -56,11 +56,12 @@ public final class EffectPreviews {
     private ConstellationRenderer.Preview stars;
     private ShatterRenderer.Preview glass;
     private PearlRenderer.Preview pearls;
-    private final Matrix4f[] clips={new Matrix4f(),new Matrix4f(),new Matrix4f()};
+    private final Matrix4f[] glassProjs=java.util.stream.IntStream.range(0,Shatter.STYLES.length).mapToObj(i->new Matrix4f()).toArray(Matrix4f[]::new);
+    private final Matrix4f[] clips=java.util.stream.IntStream.range(0,Shatter.STYLES.length).mapToObj(i->new Matrix4f()).toArray(Matrix4f[]::new);
     private final Matrix4f[] targetProjs={new Matrix4f(),new Matrix4f(),new Matrix4f(),new Matrix4f(),new Matrix4f(),new Matrix4f()};
     private final Matrix4f[] targetViews={new Matrix4f(),new Matrix4f(),new Matrix4f(),new Matrix4f(),new Matrix4f(),new Matrix4f()};
     private final Vector3f[] targetOffsets={new Vector3f(),new Vector3f(),new Vector3f(),new Vector3f(),new Vector3f(),new Vector3f()};
-    private final com.mojang.renderpearl.api.buffers.GpuBufferSlice[] projections=new com.mojang.renderpearl.api.buffers.GpuBufferSlice[3];
+    private final com.mojang.renderpearl.api.buffers.GpuBufferSlice[] projections=new com.mojang.renderpearl.api.buffers.GpuBufferSlice[Shatter.STYLES.length];
     private PlayerTrails.Gallery trails;
     private boolean pending,showAuras,showPulses,showStars,showGlass,showPearls,showTargetEsp,showPerson,showWings,showCapes;
     private long previous;
@@ -110,9 +111,13 @@ public final class EffectPreviews {
         }
         if(atlas.hero()) {
             pose.translate(slide,0);
-            int y=AuraPanel.HERO_Y+6;
-            atlas.blit(gui,TrackerPipelines.text,pose,380-HERO_W/2,y,380+HERO_W/2,y+AuraPanel.HERO_VIEW,.5f/W,1-.5f/W,1-.5f/H,.5f/H,alpha,
-                    light,380,AuraPanel.HERO_Y+AuraPanel.HERO_H/2,696,AuraPanel.HERO_H,AuraPanel.HERO_Y+AuraPanel.HERO_H-30);
+            int y=AuraPanel.HERO_Y+6,n=atlas.count(),w=AuraPanel.largeWidth(n);
+            for(int i=0;i<n;i++) {
+                int x=AuraPanel.largeX(n,i);
+                atlas.blit(gui,TrackerPipelines.text,pose,x-w/2+6,y,x+w/2-6,y+AuraPanel.HERO_VIEW,
+                        (float)i/n+.5f/W,(float)(i+1)/n-.5f/W,1-.5f/H,.5f/H,alpha,
+                        light,x,AuraPanel.HERO_Y+AuraPanel.HERO_H/2,w,AuraPanel.HERO_H,AuraPanel.HERO_Y+AuraPanel.HERO_H-30);
+            }
             return;
         }
         pose.translate(slide,paged?AuraPanel.SHIFT:0);
@@ -120,12 +125,14 @@ public final class EffectPreviews {
         int count=atlas.count();
         int height=tall?AURA_H:TRAIL_H;
         for(int i=0;i<count;i++) {
-            int x=TrailPanel.styleX(i)-CARD_W/2;
-            int middle=tall?AuraPanel.tileY(i):TrailPanel.styleY(i),y=middle-(tall?117:51);
-            float u=(i%3)/3f,v=(float)(i/3)/rows;
+            int width=atlas.showGlass?Shatter.tileW(i)-9:CARD_W,columns=atlas.showGlass?count:3;
+            int x=(atlas.showGlass?Shatter.tileX(i):TrailPanel.styleX(i))-width/2;
+            int middle=atlas.showGlass?Shatter.tileY(i):tall?AuraPanel.tileY(i):TrailPanel.styleY(i),y=middle-(tall?117:51);
+            float du=atlas.showGlass?(W/columns)/(float)W:1f/columns;
+            float u=(i%columns)*du,v=(float)(i/columns)/rows;
             atlas.blit(gui,tall?TrackerPipelines.text:TrackerPipelines.trailPreview,pose,
-                    x,y,x+CARD_W,y+height,u+.5f/W,u+1f/3-.5f/W,v+1f/rows-.5f/H,v+.5f/H,alpha,
-                    light,x+CARD_W/2,middle,TrailPanel.TILE_W,tall?248:TrailPanel.TILE_H,middle+(tall?94:29));
+                    x,y,x+width,y+height,u+.5f/W,u+du-.5f/W,v+1f/rows-.5f/H,v+.5f/H,alpha,
+                    light,x+width/2,middle,atlas.showGlass?Shatter.tileW(i):TrailPanel.TILE_W,tall?248:TrailPanel.TILE_H,middle+(tall?94:29));
         }
     }
 
@@ -240,7 +247,7 @@ public final class EffectPreviews {
         return showPerson?1:showTargetEsp?TargetEsp.count(auraPage):showPearls?PearlHelper.STYLES.length:showGlass?Shatter.STYLES.length:showStars?Constellations.STYLES.length:showPulses?JumpPulse.STYLES.length:showAuras?AuraPanel.count(auraPage):Trails.STYLES.length;
     }
     /** One style on the whole atlas. */
-    private boolean hero() { return (showAuras && AuraPanel.count(auraPage)==1) || (showTargetEsp && TargetEsp.count(auraPage)==1); }
+    private boolean hero() { return (showAuras && AuraPanel.count(auraPage)<=2) || (showTargetEsp && TargetEsp.count(auraPage)==1); }
 
     private void render() {
         long now=System.nanoTime();
@@ -274,7 +281,7 @@ public final class EffectPreviews {
         }
         if(tall) EffectQuads.prepare(showPearls?PearlRenderer.INDICES:showStars?ConstellationRenderer.INDICES:showAuras?6*2048:6);
         boolean hero=hero();
-        int cell=hero?W:CELL,height=hero?H:tall?H/2:H/5;
+        int columns=showGlass?Shatter.STYLES.length:3,cell=hero?W/count():W/columns,height=hero?H:tall?H/2:H/5;
         int count=count(),first=showAuras?AuraPanel.first(auraPage):showTargetEsp?TargetEsp.first(auraPage):0;
         var uniforms=RenderSystem.getDynamicUniforms();
         for(int i=0;i<count;i++) focus[i]+=((hover==first+i?1f:0f)-focus[i])*(float)(1.-Math.exp(-dt*10.));
@@ -302,19 +309,19 @@ public final class EffectPreviews {
                 ()->"Nova effect previews",target.getColorTextureView(),TRANSPARENT,
                 target.getDepthTextureView(),OptionalDouble.of(0.))) {
             for(int i=0;i<count;i++) {
-                int x=(i%3)*cell,y=(i/3)*height;
+                int x=(i%columns)*cell,y=(i/columns)*height;
                 pass.enableScissor(x,y,cell,height);
                 float auraScale=showAuras?PlayerAuras.scale(first+i):1f;
-                float size=showPerson?1.66f:showTargetEsp?2.95f:showPearls?PearlRenderer.Preview.SIZE:showGlass?3.5f:showStars?4.3f:showPulses?1.92f:showAuras?2.83f*Math.max(1f,auraScale):trails.viewWidth(i);
+                float size=showPerson?1.66f:showTargetEsp?2.95f:showPearls?PearlRenderer.Preview.SIZE:showGlass?(Shatter.tileW(i)-9)/(i==Shatter.RIFT?49f:71f):showStars?4.3f:showPulses?1.92f:showAuras?2.83f*Math.max(1f,auraScale):trails.viewWidth(i);
                 // A shard carries the picture of a body that stood still, so this gallery does not zoom.
                 float zoom=(showGlass?1:1+.04f*focus[i])/size;
                 // Account for the atlas-to-card aspect ratio. One block must
                 // occupy the same number of displayed pixels on both axes.
                 float scaleX=cell*zoom;
-                float scaleY=height*CARD_W*zoom/(tall?AURA_H:TRAIL_H);
+                float scaleY=height*(showGlass?Shatter.tileW(i)-9:CARD_W)*zoom/(tall?AURA_H:TRAIL_H);
                 if(hero) {
                     scaleY=H*(1+.03f*focus[i])/(HERO_BLOCKS*Math.max(1f,auraScale));
-                    scaleX=scaleY*W*AuraPanel.HERO_VIEW/(H*HERO_W);
+                    scaleX=scaleY*cell*AuraPanel.HERO_VIEW/(H*(AuraPanel.largeWidth(count)-12));
                 }
                 // Projection is a single mat4. Allocate it from the frame's
                 // uniform arena, so no per-tile GPU buffer has to be created.
@@ -322,11 +329,14 @@ public final class EffectPreviews {
                         .m30((2f*x+cell)/W-1).m31((2f*y+height)/H-1).m32(.88f);
                 // Something that flies around needs depth: what is nearer is larger.
                 float distance=hero?HERO_DISTANCE*Math.max(1f,auraScale):5;
+                // Shift each perspective view in clip space in proportion to its depth.
                 if(hero) projection.m00(projection.m00()*distance).m11(projection.m11()*distance)
-                        .m22(0).m23(-1).m32(.05f).m33(0);
+                        .m20(-projection.m30()).m30(0).m22(0).m23(-1).m32(.05f).m33(0);
                 if(showTargetEsp) projection.set(targetProjs[i]);
                 else if(!tall) projection.m31(projection.m31()-trails.centerY(i)*projection.m11());
-                var written=uniforms.writeTransform(projection).slice(0,64);
+                // Consecutive broken avatars skip the transform between projections. The uniform
+                // cache retains the matrix reference, so each glass tile needs a distinct one.
+                var written=uniforms.writeTransform(showGlass?glassProjs[i].set(projection):projection).slice(0,64);
                 pass.setUniform("Projection",written);
                 if(showPerson) {
                     view.rotationX(.06f).rotateY(-.36f+.16f*(float)Math.sin(now%8_000_000_000L*1e-9*Math.PI/4));
@@ -366,7 +376,7 @@ public final class EffectPreviews {
             }
         }
         if(showTargetEsp) TargetRenderer.drawPreviews(target,first,count,cell,height);
-        if(showGlass) glass.draw(target,view,offset,clips,projections,phase,CELL,height);
+        if(showGlass) glass.draw(target,view,offset,clips,projections,phase,cell,height,skin.body().texturePath());
         if(!tall) trails.finish();
         if(showPearls) pearls.finish();
     }

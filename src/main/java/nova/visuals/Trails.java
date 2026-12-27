@@ -7,9 +7,9 @@ import java.util.Properties;
 final class Trails {
     // Persisted indices also identify the geometry in player_trails.vsh.
     static final int VOLT=4, SAKURA=5, ECHO=6, PRISM=7, LUNA=8;
-    static final int CUBES=9, CHAIN=10, ATOM=11, BLADES=12, PLANES=13;
+    static final int CUBES=9, CHAIN=10, ATOM=11, BLADES=12, PLANES=13, RIFT=14;
     static final String[] STYLES={"Ribbon","Helix","Sparks","Wave","Volt","Sakura","Echo","Prism","Luna",
-            "Cubes","Chain","Atom","Blades","Planes"};
+            "Cubes","Chain","Atom","Blades","Planes","Rift"};
     static final String[] MODES={"Solid","Gradient","Rainbow"};
     private static final int START=0x57ECFF, END=0xB475FF;
     static volatile boolean enabled, solid, rainbow;
