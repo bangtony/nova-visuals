@@ -18,16 +18,16 @@ import net.minecraft.network.chat.Component;
 final class FtEvents extends Panel {
     // ---- Event types matching FunTime event_* identifiers ----
     enum Kind {
-        DEATH_CHEST("event_deathchest", "Death Chest", MenuIcon.INVENTORY, "сундук смерти", "death chest", "deathchest"),
-        VOLCANO("event_volcano", "Volcano", MenuIcon.FIRE, "вулкан", "volcano"),
+        DEATH_CHEST("event_deathchest", "Death Chest", MenuIcon.CHEST, "сундук смерти", "death chest", "deathchest"),
+        VOLCANO("event_volcano", "Volcano", MenuIcon.VOLCANO, "вулкан", "volcano"),
         METEOR("event_meteor", "Meteor Shower", MenuIcon.COMET, "метеорит", "meteor"),
         BEACON("event_beacon", "Killer Beacon", MenuIcon.BEACON, "маяк-убийца", "маяк убийца", "killer beacon"),
         MYST_BEACON("event_myst_beacon", "Mysterious Beacon", MenuIcon.STAR, "загадочный маяк", "mysterious beacon", "myst beacon"),
         MYSTIC("event_mystic", "Mystic Chest", MenuIcon.GEM, "мистический сундук", "мистик", "mystic chest", "mystic"),
-        AIRDROP("event_airdrop", "Airdrop", MenuIcon.DROP, "аирдроп", "airdrop", "air drop"),
-        ALTAR_UNDEAD("event_altarundead", "Undead Altar", MenuIcon.SPAWNER, "алтарь нежити", "undead altar", "altarundead"),
-        ALTAR("event_altar", "Altar", MenuIcon.CONSTELLATIONS, "алтарь", "altar"),
-        GEYSER("event_geyser", "Geyser", MenuIcon.BUBBLES, "гейзер", "geyser"),
+        AIRDROP("event_airdrop", "Airdrop", MenuIcon.AIRDROP, "аирдроп", "airdrop", "air drop"),
+        ALTAR_UNDEAD("event_altarundead", "Undead Altar", MenuIcon.SKULL, "алтарь нежити", "undead altar", "altarundead"),
+        ALTAR("event_altar", "Altar", MenuIcon.ALTAR, "алтарь", "altar"),
+        GEYSER("event_geyser", "Geyser", MenuIcon.GEYSER, "гейзер", "geyser"),
         HELL_MASSACRE("event_hellm", "Hell Massacre", MenuIcon.SWORDS, "адская резня", "hell massacre", "hellm");
 
         final String id, title;
@@ -94,21 +94,19 @@ final class FtEvents extends Panel {
     private static final int SERIES_ALL = 0; // 1=100, 2=200, 3=300, 4=400, 5=500+
     private static final int STAGE_ALL = 0;  // 1=Soon, 2=Active, 3=Loot open
     private static final int RARITY_ALL = 0; // 1=Rich+, 2=Epic+, 3=Legendary
-    private static final int MAX_LIVE = 48, MAX_BOARD_ROWS = 4;
-    private static final int CARD_X = 44, CARD_W = 672, CARD_H = 38, CARD_GAP = 5, LIST_TOP = Menu.STAGE_Y + 34;
-    private static final int JOIN_W = 72;
+    private static final int MAX_LIVE = 48;
 
+    { list = new RowList(3, 4); }
     private final Text search = add(new Text("search", "Search", MenuIcon.SEARCH, "", "Event or anarchy", 28));
     private final Options options = add(new Options("options",
             names("Notify start", "Notify loot", "Waypoints", "Group same"),
-            icons(MenuIcon.BELL, MenuIcon.GEM, MenuIcon.PIN, MenuIcon.COPY),
+            icons(MenuIcon.BELL, MenuIcon.GEM, MenuIcon.WAYPOINT, MenuIcon.COPY),
             true, true, true, true));
     private final Choice sort = add(new Choice("sort",
             names("Nearest timer", "Anarchy number"),
             icons(MenuIcon.CLOCK, MenuIcon.SLIDERS), SORT_TIMER));
     private final Choice series = add(new Choice("series",
-            names("All", "100", "200", "300", "400", "500+"),
-            icons(MenuIcon.WORLD, MenuIcon.DOT, MenuIcon.DOT, MenuIcon.DOT, MenuIcon.DOT, MenuIcon.DOT), SERIES_ALL));
+            names("All", "100", "200", "300", "400", "500+"), null, SERIES_ALL));
     private final Choice stageFilter = add(new Choice("stage",
             names("All", "Soon", "Active", "Loot open"),
             icons(MenuIcon.FILTER, MenuIcon.HOURGLASS, MenuIcon.PULSE, MenuIcon.OPEN), STAGE_ALL));
@@ -120,26 +118,24 @@ final class FtEvents extends Panel {
     private final Action scan = add(new Action("Scan server", MenuIcon.SEARCH, MenuIcon.SEND, () -> "Run /events delay", this::requestScan));
 
     // ---- State ----
-    private static final Pattern P_ANARCHY = Pattern.compile("(?:/?an|анархи[яийю]-?|ан-?)\\s*(\\d{2,4})", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern P_ANARCHY = Pattern.compile("(?<![\\p{L}\\d])(?:/?an|анархи[яийюе]|ан)[-№#\\s]*(\\d{2,4})(?!\\d)", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern P_HMS = Pattern.compile("(\\d{1,2}):(\\d{2}):(\\d{2})");
     private static final Pattern P_MS = Pattern.compile("(\\d{1,3}):(\\d{2})");
-    private static final Pattern P_MIN_SEC = Pattern.compile("(?:(\\d{1,3})\\s*(?:мин|м|m|min)\\.?\\s*)?(\\d{1,3})\\s*(?:сек|с|s|sec)\\.?", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
-    private static final Pattern P_MIN_ONLY = Pattern.compile("(\\d{1,3})\\s*(?:мин|м|m|min)\\.?", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern P_MIN_SEC = Pattern.compile("(?<!\\d)(?:(\\d{1,3})\\s*(?:мин(?:ут[аыу]?)?|м|min(?:utes?)?|m)\\.?\\s*)?(\\d{1,3})\\s*(?:сек(?:унд[аыу]?)?|с|sec(?:onds?)?|s)(?!\\p{L})", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
+    private static final Pattern P_MIN_ONLY = Pattern.compile("(?<!\\d)(\\d{1,3})\\s*(?:мин(?:ут[аыу]?)?|м|min(?:utes?)?|m)(?!\\p{L})", Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE);
     private static final Pattern P_COORDS = Pattern.compile("(-?\\d{1,6})\\s*[,;\\s]+(-?\\d{1,3})\\s*[,;\\s]+(-?\\d{1,6})");
 
     private final ArrayList<Entry> live = new ArrayList<>();
     private final ArrayList<Entry> sample = new ArrayList<>();
     private final ArrayList<Entry> view = new ArrayList<>();
     private final HudSpace.Spot spot = new HudSpace.Spot();
-    private final Quads pen = new Quads();
-    private final ArrayList<IconLayer.Icon> iconsBuf = new ArrayList<>(MAX_BOARD_ROWS + 2);
     private int currentAnarchy;
     private Object lastLevel;
     private long lastScanMs;
     private int typeFilter = -1; // -1 = all, else Kind.ordinal()
 
     FtEvents() {
-        super("ft_events", "FT Events", MenuIcon.COMET,
+        super("ft_events", "FT Events", MenuIcon.EVENTS,
                 "Track FunTime events from /events delay with filters, notifications and waypoints.",
                 "funtime events ftevents event airdrop volcano meteor beacon mystic deathchest altar geyser hellm ивенты фантайм анархия сундук смерти вулкан метеорит маяк мистик аирдроп алтарь гейзер адская резня");
         buildSample();
@@ -185,10 +181,6 @@ final class FtEvents extends Panel {
         lastScanMs = 0;
     }
 
-    @Override void changed() {
-        refreshView();
-    }
-
     @Override void tick(Minecraft game) {
         var player = Helper.player(game);
         if (player == null) {
@@ -199,7 +191,7 @@ final class FtEvents extends Panel {
         // Auto-send /events delay once when entering a new world/anarchy if waypoints are on
         if (game.level != lastLevel) {
             lastLevel = game.level;
-            if (!ServerPolicy.limited(TrackerDialog.Widget.FT_EVENTS) && options.on(OPT_WAYPOINTS) && now - lastScanMs > 5_000L) {
+            if (!ServerPolicy.limited(widget) && options.on(OPT_WAYPOINTS) && now - lastScanMs > 5_000L && funTime(game)) {
                 lastScanMs = now;
                 Helper.send("/events delay");
             }
@@ -213,19 +205,27 @@ final class FtEvents extends Panel {
                 live.remove(i);
                 continue;
             }
+            if (e.stage == Stage.SOON && left <= 0) e.stage = Stage.ACTIVE;
             if (options.on(OPT_START) && !e.notifiedStart && e.stage == Stage.SOON && left > 0 && left <= warnMs) {
                 e.notifiedStart = true;
-                String sub = (e.anarchy > 0 ? Lang.with("Anarchy {0}", e.anarchy) : Lang.of("Current server"))
-                        + " · " + Lang.of(e.rarity.label);
+                String sub = where(e) + rarity(e);
                 NotificationsHud.done(e.kind.icon, e.kind.title, sub, Helper.time(Math.max(0, (int)(left / 1000L))), true);
             }
             if (options.on(OPT_LOOT) && !e.notifiedLoot && e.stage == Stage.LOOT) {
                 e.notifiedLoot = true;
-                String sub = (e.anarchy > 0 ? Lang.with("Anarchy {0}", e.anarchy) : Lang.of("Current server"))
-                        + " · " + Lang.of("Loot open");
+                String sub = where(e) + " · " + Lang.of("Loot open");
                 NotificationsHud.done(e.kind.icon, e.kind.title, sub, e.anarchy > 0 ? "/an" + e.anarchy : "!", true);
             }
         }
+    }
+
+    private static String where(Entry e) { return e.anarchy > 0 ? Lang.with("Anarchy {0}", e.anarchy) : Lang.of("Current server"); }
+    private static String rarity(Entry e) { return e.rarity == Rarity.UNKNOWN ? "" : " · " + Lang.of(e.rarity.label); }
+
+    /** Other servers do not know the command and would answer it in the chat. */
+    private static boolean funTime(Minecraft game) {
+        var server = game.getCurrentServer();
+        return server != null && server.ip.toLowerCase(Locale.ROOT).contains("funtime");
     }
 
     // ---- Chat parsing for /events delay and server announcements ----
@@ -256,6 +256,8 @@ final class FtEvents extends Panel {
         Stage stage = parseStage(lower, delayMs);
         Rarity rarity = parseRarity(lower);
         double[] coords = parseCoords(clean);
+        // Players also talk about altars and volcanoes. An event has a time, a place or a state.
+        if (delayMs < 0 && coords == null && stage == Stage.SOON) return;
         long now = System.currentTimeMillis();
         long targetMs = delayMs >= 0 ? now + delayMs : now + 60_000L;
 
@@ -263,7 +265,7 @@ final class FtEvents extends Panel {
         Entry match = null;
         for (int i = 0; i < live.size(); i++) {
             var e = live.get(i);
-            if (e.kind == kind && e.anarchy == anarchy && Math.abs(e.targetMs - targetMs) < 15_000L) {
+            if (e.kind == kind && e.anarchy == anarchy && (delayMs < 0 || Math.abs(e.targetMs - targetMs) < 15_000L)) {
                 match = e;
                 break;
             }
@@ -287,14 +289,14 @@ final class FtEvents extends Panel {
         if (stage == Stage.ACTIVE && options.on(OPT_START) && !match.notifiedStart) {
             match.notifiedStart = true;
             NotificationsHud.done(kind.icon, kind.title,
-                    (anarchy > 0 ? Lang.with("Anarchy {0}", anarchy) : Lang.of("Started")) + " · " + Lang.of(match.rarity.label),
-                    anarchy > 0 ? "/an" + anarchy : "NOW", true);
+                    where(match) + rarity(match),
+                    anarchy > 0 ? "/an" + anarchy : "!", true);
         }
         if (stage == Stage.LOOT && options.on(OPT_LOOT) && !match.notifiedLoot) {
             match.notifiedLoot = true;
             NotificationsHud.done(kind.icon, kind.title,
-                    (anarchy > 0 ? Lang.with("Anarchy {0}", anarchy) : Lang.of("Loot open")),
-                    anarchy > 0 ? "/an" + anarchy : "OPEN", true);
+                    where(match) + " · " + Lang.of("Loot open"),
+                    anarchy > 0 ? "/an" + anarchy : "!", true);
         }
     }
 
@@ -368,7 +370,7 @@ final class FtEvents extends Panel {
     // ---- Filtering, grouping & sorting ----
     private void refreshView() {
         view.clear();
-        List<Entry> source = live.isEmpty() ? sample : live;
+        List<Entry> source = preview() ? sample : live;
         long now = System.currentTimeMillis();
         if (source == sample && !sample.isEmpty() && sample.get(0).targetMs < now - 30_000L) {
             buildSample();
@@ -435,119 +437,48 @@ final class FtEvents extends Panel {
         }
     }
 
-    // ---- Interactive stage: click any event row to join /anXXX, or header type pill to cycle ----
-    @Override int stageHit(double x, double y) {
-        if (y >= Menu.STAGE_Y + 6 && y <= Menu.STAGE_Y + 28 && x >= 520 && x <= 716) {
-            return 0; // cycle event type filter
+    // ---- The list: a row joins its anarchy, the button above goes through the kinds that are there ----
+    /** Examples, until there is something real or a server that could send it. */
+    private boolean preview() { return live.isEmpty() && !funTime(Minecraft.getInstance()); }
+
+    @Override RowList.View view() {
+        refreshView();
+        boolean preview = preview();
+        long now = System.currentTimeMillis();
+        int accent = HudTag.accent(HudSettings.style());
+        var rows = new ArrayList<RowList.Row>(view.size());
+        for (var e : view) {
+            int sec = (int)((e.targetMs - now + 999) / 1000L);
+            boolean loot = e.stage == Stage.LOOT;
+            rows.add(new RowList.Row(e.kind.icon, loot ? accent : 0, Lang.of(e.kind.title) + (e.count > 1 ? " \u00d7" + e.count : ""),
+                    where(e) + " · " + Lang.of(e.stage.label) + rarity(e), sec > 0 ? Helper.time(sec) : null,
+                    e.anarchy > 0 ? "/an" + e.anarchy : null, false, false, List.of()));
         }
-        int rows = Math.min(MAX_BOARD_ROWS, view.size());
-        for (int i = 0; i < rows; i++) {
-            int ry = LIST_TOP + i * (CARD_H + CARD_GAP);
-            if (x >= CARD_X && x <= CARD_X + CARD_W && y >= ry && y <= ry + CARD_H) {
-                return 1 + i;
-            }
-        }
-        return -1;
+        String count = Lang.count(view.size(), "{0} event", "{0} events");
+        var kind = typeFilter < 0 ? null : Kind.values()[typeFilter];
+        boolean nothing = !preview && live.isEmpty();
+        return new RowList.View(preview ? Lang.of("Preview") + " · " + count : count, kind == null ? MenuIcon.FILTER : kind.icon,
+                Lang.of(kind == null ? "All types" : kind.title), kind != null, rows, icon,
+                Lang.of(nothing ? "No events yet" : "No matching events"), Lang.of(nothing ? "Scan the server to see them" : "Change the filters below"));
     }
 
-    @Override void stageClick(int at) {
-        if (at == 0) {
-            typeFilter++;
-            if (typeFilter >= Kind.values().length) typeFilter = -1;
-            refreshView();
+    @Override void picked(int row, int tool) {
+        if (row < 0) {
+            nextType();
             return;
         }
-        int idx = at - 1;
-        if (idx >= 0 && idx < view.size()) {
-            var e = view.get(idx);
-            if (e.anarchy > 0) {
-                if (live.isEmpty()) {
-                    Helper.tell("FT Events", Lang.with("Preview: /an{0}", e.anarchy));
-                } else {
-                    Helper.send("/an" + e.anarchy);
-                }
-            }
-        }
+        if (row >= view.size()) return;
+        var e = view.get(row);
+        if (e.anarchy <= 0) return;
+        if (preview()) Helper.tell(title, Lang.with("Preview: /an{0}", e.anarchy));
+        else Helper.send("/an" + e.anarchy);
     }
-
-    // ---- Calm Nova-native board preview inside the Panel stage (696×200) ----
-    @Override void preview(GuiGraphicsExtractor g, double opacity, Appearance style) {
-        if (!HudText.ready() || opacity <= 0.01) return;
-        refreshView();
-        long now = System.currentTimeMillis();
-        boolean light = style.light();
-        int ink = HudPaint.ink(light);
-        int dim = HudPaint.dim(light);
-        int accent = HudTag.accent(style);
-        int tile = light ? 0xeceef6 : 0x222226;
-        int iconBg = light ? 0xe2e6ef : 0x1a1a1d;
-
-        pen.clear();
-        iconsBuf.clear();
-
-        // Top header bar inside stage: status on left, clickable event type filter on right
-        boolean isPreview = live.isEmpty();
-        String headerLeft = isPreview
-                ? Lang.of("Preview") + " · " + Lang.with("{0} events", view.size())
-                : Lang.of("Live") + " · " + Lang.with("{0} events", view.size());
-        HudText.put(pen, headerLeft, CARD_X + 2, Menu.STAGE_Y + 17, 13.5f, Quads.fade(dim, 0.95));
-
-        // Type filter capsule
-        String typeLabel = typeFilter < 0 ? Lang.of("All types") : Lang.of(Kind.values()[typeFilter].title);
-        float typeW = Math.min(190, HudText.width(typeLabel, 12.5f) + 28);
-        float typeX = CARD_X + CARD_W - typeW;
-        HudText.bar(pen, typeX + 11, typeX + typeW - 11, Menu.STAGE_Y + 17, 22, Quads.fade(typeFilter >= 0 ? accent : tile, typeFilter >= 0 ? 0.22 : 0.95));
-        float tlW = HudText.width(typeLabel, 12.5f);
-        HudText.put(pen, typeLabel, typeX + (typeW - tlW) * 0.5f, Menu.STAGE_Y + 17, 12.5f, Quads.fade(typeFilter >= 0 ? accent : ink, 0.95));
-
-        // Event rows (up to 4 cleanly fitted cards)
-        int shown = Math.min(MAX_BOARD_ROWS, view.size());
-        if (shown == 0) {
-            String empty = Lang.of("No matching events");
-            HudText.put(pen, empty, CARD_X + (CARD_W - HudText.width(empty, 15)) * 0.5f, LIST_TOP + 68, 15, Quads.fade(dim, 0.9));
-        } else {
-            for (int i = 0; i < shown; i++) {
-                var e = view.get(i);
-                float ry = LIST_TOP + i * (CARD_H + CARD_GAP);
-                float cy = ry + CARD_H * 0.5f;
-                // Card surface (calm rounded pill bar)
-                HudText.bar(pen, CARD_X + 14, CARD_X + CARD_W - 14, cy, CARD_H, Quads.fade(tile, 0.94));
-
-                // Quiet neutral icon tile on left
-                HudText.bar(pen, CARD_X + 20, CARD_X + 22, cy, 26, Quads.fade(iconBg, 0.95));
-                iconsBuf.add(HudText.icon(e.kind.icon, CARD_X + 21, cy, 16, e.stage == Stage.LOOT ? accent : dim));
-
-                // Title + optional xN merge badge
-                String title = Lang.of(e.kind.title);
-                if (e.count > 1) title = title + " \u00d7" + e.count;
-                HudText.put(pen, title, CARD_X + 46, ry + 13.0f, 14.0f, Quads.fade(ink, 0.98));
-
-                // Single muted metadata line
-                String anPart = e.anarchy > 0 ? Lang.with("Anarchy {0}", e.anarchy) : Lang.of("Server");
-                String meta = anPart + " \u00b7 " + Lang.of(e.stage.label);
-                if (e.rarity != Rarity.UNKNOWN) meta += " \u00b7 " + Lang.of(e.rarity.label);
-                HudText.put(pen, meta, CARD_X + 46, ry + 26.5f, 11.5f, Quads.fade(dim, 0.92));
-
-                // Right: tabular timer + clean /anXXX button
-                int sec = Math.max(0, (int)((e.targetMs - now) / 1000L));
-                String timer = e.stage == Stage.LOOT ? Lang.of("Open") : Helper.time(sec);
-                float tw = HudText.width(timer, 13.5f);
-                float jx = CARD_X + CARD_W - JOIN_W - 12;
-                HudText.put(pen, timer, jx - tw - 14, cy, 13.5f, Quads.fade(e.stage == Stage.LOOT ? accent : ink, 0.95));
-
-                if (e.anarchy > 0) {
-                    String join = "/an" + e.anarchy;
-                    HudText.bar(pen, jx + 11, jx + JOIN_W - 11, cy, 22, Quads.fade(accent, 0.18));
-                    float jw = HudText.width(join, 12.0f);
-                    HudText.put(pen, join, jx + (JOIN_W - jw) * 0.5f, cy, 12.0f, Quads.fade(accent, 1.0));
-                }
-            }
+    private void nextType() {
+        var source = preview() ? sample : live;
+        while (++typeFilter < Kind.values().length) {
+            for (var e : source) if (e.kind.ordinal() == typeFilter) return;
         }
-
-        HudText.draw(g, pen.shape(), 32, Menu.STAGE_Y, MiniWorld.W, STAGE_H, opacity);
-        if (!iconsBuf.isEmpty()) {
-            HudText.icons(g, iconsBuf.toArray(new IconLayer.Icon[0]), 32, Menu.STAGE_Y, MiniWorld.W, STAGE_H, opacity);
-        }
+        typeFilter = -1;
     }
 
     // ---- World waypoints via HudSpace + HudTag ----
@@ -567,7 +498,8 @@ final class FtEvents extends Panel {
 
         for (int i = 0; i < live.size(); i++) {
             var e = live.get(i);
-            if (!e.hasCoords) continue;
+            // A place on another anarchy is nowhere near this one.
+            if (!e.hasCoords || e.anarchy > 0 && currentAnarchy > 0 && e.anarchy != currentAnarchy) continue;
             if (!e.tag.follow(true)) continue;
             if (!HudSpace.at(e.x, e.y, e.z, 1.05f, spot)) continue;
             int sec = Math.max(0, (int)((e.targetMs - now) / 1000L));
@@ -576,7 +508,7 @@ final class FtEvents extends Panel {
                 e.cachedSec = sec;
                 e.cachedMeters = meters;
                 e.cachedLabel = Lang.of(e.kind.title);
-                e.cachedMeta = meters + (Lang.cyrillic() ? " м" : " m") + " · " + Helper.time(sec);
+                e.cachedMeta = Lang.unit(meters + " m") + " · " + Helper.time(sec);
             }
             float s = unit * (float)Math.clamp(16 / Math.max(spot.far, 1), 0.75, 1.15);
             e.tag.draw(g, e.kind.icon, e.cachedLabel, e.cachedMeta, accent, ink, spot.x, spot.y - HudTag.H * s, s, 1, 0);

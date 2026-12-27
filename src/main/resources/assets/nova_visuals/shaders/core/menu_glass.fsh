@@ -10,7 +10,7 @@ layout(location=1) in vec4 vertexColor;
 layout(location=0) out vec4 fragColor;
 
 void main() {
-    // Menu.shell uses a 2150 x 1400 canvas. The pane is at 530, 15 and its header ends at 115.
+    // Menu.shell uses a 2150 x 1400 canvas. The pane is at 434, 15 and its header ends at 115.
     vec2 p=texCoord0*vec2(2150.0,1400.0);
     vec2 slope=vec2(dFdx(p.x),dFdy(p.y));
     float unit=1.0/abs(slope.x);
@@ -18,7 +18,7 @@ void main() {
     float edge=frameEdge(p,vec2(2150.0,1400.0)-p,slope,36.0*unit,still);
     float coverage=clamp(0.5-edge,0.0,1.0);
     if (coverage<=0.0) discard;
-    float pane=frameEdge(p-vec2(530.0,15.0),vec2(2135.0,1384.0)-p,slope,26.0*unit,still);
+    float pane=frameEdge(p-vec2(434.0,15.0),vec2(2135.0,1384.0)-p,slope,26.0*unit,still);
     float header=frameSide(gl_FragCoord.y,p.y-115.0,slope.y,still);
     float line=frameLine();
 

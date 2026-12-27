@@ -63,7 +63,7 @@ public final class PlayerArrows {
             double dx=point.x-origin.x,dz=point.z-origin.z;
             if (dx*dx+dz*dz<.0025 && (!volume || Math.abs(point.y-playerY)<.05)) continue;
             double alpha=limited?ArrowMotion.distanceAlpha(self.distanceTo(point),near,far):1;
-            if (alpha<=0 || ServerPolicy.limited(TrackerDialog.Widget.ARROWS) && !mc.player.hasLineOfSight(player)) {
+            if (alpha<=0 || ServerPolicy.limited(TrackerDialog.Widget.ARROWS) && !ServerPolicy.sees(mc.player,player)) {
                 markers.remove(player.getUUID());
                 continue;
             }

@@ -32,7 +32,7 @@ final class EmoteWheel extends Screen {
 
     private static final String[] EMOTE_NAMES={"Empty slot","Terminator","Cigar (1P)","Johnny Cage"};
     private static final String[] SHORT_NAMES={"+","Terminator","Cigar 1P","Cage"};
-    private static final MenuIcon[] EMOTE_ICONS={null,MenuIcon.FIRE,MenuIcon.HANDS,MenuIcon.MASK};
+    private static final MenuIcon[] EMOTE_ICONS={null,MenuIcon.THUMB,MenuIcon.CIGAR,MenuIcon.GLASSES};
 
     static final RenderPipeline PIPELINE=RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath("nova_visuals","pipeline/emote_wheel"))
@@ -101,6 +101,9 @@ final class EmoteWheel extends Screen {
     static boolean isOpen() { return open; }
 
     static String emoteName(int id) { return Lang.of(EMOTE_NAMES[Math.clamp(id,0,EMOTE_COUNT-1)]); }
+    /** Not translated yet, for a painter that does it. */
+    static String title(int id) { return EMOTE_NAMES[Math.clamp(id,0,EMOTE_COUNT-1)]; }
+    static MenuIcon icon(int id) { return EMOTE_ICONS[Math.clamp(id,0,EMOTE_COUNT-1)]; }
     static String shortName(int id) { return Lang.of(SHORT_NAMES[Math.clamp(id,0,EMOTE_COUNT-1)]); }
 
     static void open(boolean hold) {
@@ -160,7 +163,7 @@ final class EmoteWheel extends Screen {
         return h;
     }
 
-    private static float angleOffset(int count) {
+    static float angleOffset(int count) {
         // 3-slot wheel matches the iconic top-gap triangle (top-right, bottom, top-left).
         // Even slot counts (4/6/8) put slot 0 cleanly at 12 o'clock.
         return count==3?(float)(-Math.PI*.5+Math.PI/3.):(float)(-Math.PI*.5);
@@ -201,7 +204,9 @@ final class EmoteWheel extends Screen {
     static void tick(Minecraft mc) {
         if (open && holdOpened) {
             int wheelKey=Panels.EMOTES.wheelKey();
-            if (wheelKey==0 || !mc.isWindowActive() || !InputConstants.isKeyDown(wheelKey)) {
+            // Another window took the keyboard: nothing was chosen.
+            if (!mc.isWindowActive()) close();
+            else if (wheelKey==0 || !InputConstants.isKeyDown(wheelKey)) {
                 commitSelection();
             }
         }
@@ -529,79 +534,51 @@ final class EmoteWheel extends Screen {
         g.setColor(new Color(key.light?0x7a859c:0x1b1b1b));
         g.fill(new RoundRectangle2D.Double(0,0,w,h,22,22));
 
-        double cx=w*.5,cy=h*.5;
-        double rOut=94,rIn=50,gap=3.2,pop=5.0;
-        int count=key.count;
+        // The wheel stands on the left, what is chosen on it is read on the right.
+        double cx=206,cy=h*.5,outer=88,inner=34,gap=3.4,pop=4;
+        int count=key.count,active=key.hovered,ink=0xf4f5f8;
         int[] slots=Panels.EMOTES.slots();
-        double offset=angleOffset(count);
-        double step=TWO_PI/count;
-        int ink=0xf4f5f8;
-        Font nameFont=Menu.SEMIBOLD.deriveFont(count>=8?9.5f:10.5f);
-        Font centerFont=Menu.SEMIBOLD.deriveFont(12f);
-
+        double offset=angleOffset(count),step=TWO_PI/count;
         for (int i=0;i<count;i++) {
-            boolean hot=i==key.hovered;
-            double mid=offset+i*step;
-            double dx=Math.cos(mid)*(hot?pop:0),dy=Math.sin(mid)*(hot?pop:0);
-            double a0=mid-step*.5,a1=mid+step*.5;
-            double gapAngIn=Math.asin(Math.min(.45,gap/rIn));
-            double gapAngOut=Math.asin(Math.min(.45,gap/rOut));
-            var shape=new java.awt.geom.Path2D.Double();
-            int steps=24;
-            for (int k=0;k<=steps;k++) {
-                double a=a0+gapAngOut+(a1-a0-gapAngOut*2)*(k/(double)steps);
-                double px=cx+dx+Math.cos(a)*rOut,py=cy+dy+Math.sin(a)*rOut;
-                if (k==0) shape.moveTo(px,py); else shape.lineTo(px,py);
-            }
-            for (int k=steps;k>=0;k--) {
-                double a=a0+gapAngIn+(a1-a0-gapAngIn*2)*(k/(double)steps);
-                shape.lineTo(cx+dx+Math.cos(a)*rIn,cy+dy+Math.sin(a)*rIn);
-            }
-            shape.closePath();
-
-            Color fill=hot?blend(0x1f2129,key.accent,.24f):new Color(0x1c1e26,false);
-            g.setColor(new Color(fill.getRed(),fill.getGreen(),fill.getBlue(),hot?228:188));
+            boolean hot=i==active;
+            double mid=offset+i*step,x=cx+Math.cos(mid)*(hot?pop:0),y=cy+Math.sin(mid)*(hot?pop:0);
+            var shape=sector(x,y,mid-step*.5,mid+step*.5,inner,outer,gap);
+            g.setColor(hot?blend(0x1f2129,key.accent,.30f):new Color(0x26272e));
             g.fill(shape);
-            g.setStroke(new BasicStroke(hot?2.1f:1.1f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
-            g.setColor(hot?new Color((0xe0<<24)|key.accent,true):new Color(0x3affffff,true));
-            g.draw(shape);
-
-            double rm=(rIn+rOut)*.5;
-            double sx=cx+dx+Math.cos(mid)*rm,sy=cy+dy+Math.sin(mid)*rm;
-            int id=slots[i];
-            if (id==NONE) {
-                float arm=count>=8?5.5f:6.5f;
-                g.setColor(new Color(ink));
-                g.setStroke(new BasicStroke(2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+            if (hot) {
+                g.setStroke(new BasicStroke(2.2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+                g.setColor(new Color(key.accent));
+                g.draw(shape);
+            }
+            double middle=(inner+outer)*.5+(count>=8?6:2),sx=x+Math.cos(mid)*middle,sy=y+Math.sin(mid)*middle,size=count>=8?22:count>=6?26:30;
+            if (slots[i]!=NONE) EMOTE_ICONS[slots[i]].draw(g,sx,sy,size,hot?ink:0xb6b8c4);
+            else {
+                double arm=size*.28;
+                g.setColor(new Color(hot?ink:0x8b8d98));
+                g.setStroke(new BasicStroke(2.2f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
                 g.draw(new Line2D.Double(sx-arm,sy,sx+arm,sy));
                 g.draw(new Line2D.Double(sx,sy-arm,sx,sy+arm));
-            } else {
-                EMOTE_ICONS[id].draw(g,sx,sy-(count>=8?4:5.5),count>=8?13.5:15.5,hot?key.accent:ink);
-                String lbl=shortName(id);
-                Font nf=nameFont;
-                float tw=HudPaint.width(g,nf,lbl);
-                double maxW=count>=6?34:46;
-                if (tw>maxW) {
-                    nf=nameFont.deriveFont((float)(nameFont.getSize2D()*maxW/tw));
-                    tw=HudPaint.width(g,nf,lbl);
-                }
-                if (count<=6) HudPaint.text(g,nf,lbl,ink,sx-tw*.5,sy+8.5);
             }
         }
-        // Center readout of the highlighted sector.
-        int activeId=slots[key.hovered];
-        String label=activeId==NONE?Lang.of("Empty slot"):emoteName(activeId);
-        float tw=HudPaint.width(g,centerFont,label);
-        double pw=Math.max(88,tw+24),ph=26;
-        g.setColor(new Color(0xd014161d,true));
-        g.fill(new RoundRectangle2D.Double(cx-pw*.5,cy-ph*.5,pw,ph,ph,ph));
-        g.setStroke(new BasicStroke(1.2f));
-        g.setColor(new Color(0x66000000|key.accent,true));
-        g.draw(new RoundRectangle2D.Double(cx-pw*.5,cy-ph*.5,pw,ph,ph,ph));
-        HudPaint.text(g,centerFont,label,0xf4f5f8,cx-tw*.5,cy);
+        double left=352;
+        String name=slots[active]==NONE?Lang.of("Empty slot"):emoteName(slots[active]);
+        Font big=HudPaint.font(Menu.SEMIBOLD,30,name);
+        float wide=HudPaint.width(g,big,name);
+        if (wide>w-left-32) big=big.deriveFont(30*(float)(w-left-32)/wide);
+        HudPaint.text(g,big,name,ink,left,cy-15);
+        HudPaint.text(g,Menu.MEDIUM.deriveFont(20f),Lang.with("Slot {0} of {1}",active+1,count),0xb6b8c4,left,cy+20);
         return key.hashCode();
     }
 
+    static java.awt.geom.Path2D sector(double cx,double cy,double from,double to,double inner,double outer,double gap) {
+        // The gap has the same width at both ends.
+        double near=Math.asin(gap*.5/inner),far=Math.asin(gap*.5/outer);
+        var shape=new java.awt.geom.Path2D.Double();
+        shape.append(new java.awt.geom.Arc2D.Double(cx-outer,cy-outer,2*outer,2*outer,-Math.toDegrees(from+far),-Math.toDegrees(to-from-2*far),java.awt.geom.Arc2D.OPEN),false);
+        shape.append(new java.awt.geom.Arc2D.Double(cx-inner,cy-inner,2*inner,2*inner,-Math.toDegrees(to-near),Math.toDegrees(to-from-2*near),java.awt.geom.Arc2D.OPEN),true);
+        shape.closePath();
+        return shape;
+    }
     private static Color blend(int a,int b,float t) {
         int ar=a>>16&255,ag=a>>8&255,ab=a&255;
         int br=b>>16&255,bg=b>>8&255,bb=b&255;

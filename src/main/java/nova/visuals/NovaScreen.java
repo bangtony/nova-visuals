@@ -20,7 +20,7 @@ public final class NovaScreen extends Screen {
     private CloseFade closing;
     // The World switches share their animation state across menu sessions.
     private static final Toggle[] toggles = Menu.toggles();
-    private final Toggle[] combatToggles=Menu.toggles(Menu.COMBAT,new Toggle(HudSettings.enabled()),new Toggle(Constellations.enabled),new Toggle(Shatter.enabled),new Toggle(PearlHelper.enabled),new Toggle(TargetEsp.enabled),new Toggle(FakePlayer.enabled),new Toggle(MaceHelper.enabled));
+    private final Toggle[] combatToggles=Menu.toggles(Menu.COMBAT,new Toggle(HudSettings.enabled()),new Toggle(PearlHelper.enabled),new Toggle(TargetEsp.enabled),new Toggle(FakePlayer.enabled),new Toggle(MaceHelper.enabled));
     private final Toggle[] playerToggles=Menu.toggles(Menu.PLAYERS,new Toggle(NameTagHud.enabled));
     private final Toggle[] helperToggles=Menu.toggles(Menu.HELPER),auctionToggles=Menu.toggles(Menu.AUCTION),pointToggles=Menu.toggles(Menu.POINTS);
     private final Toggle[] firstToggles=Menu.toggles(Menu.FIRST_PERSON,new Toggle(BlockOutline.enabled),new Toggle(ArrowPanel.enabled),new Toggle(CrosshairHud.enabled),new Toggle(Zoom.enabled),new Toggle(Freelook.enabled));
@@ -29,6 +29,15 @@ public final class NovaScreen extends Screen {
     /** In the order of Studio.NAMES. */
     private final Toggle[] studioToggles={new Toggle(Trails.enabled),new Toggle(Auras.enabled),new Toggle(JumpPulse.enabled),new Toggle(Wings.enabled),new Toggle(Hands.enabled),new Toggle(Capes.enabled)};
     private Studio studio;
+    /** The other pages of the Studio, the page that is still or already on the screen, and how much of it is there. */
+    private KillStudio kills;
+    private EmoteStudio emotes;
+    private int studioPage=KillStudio.page,overPages=-1;
+    private double turned=1;
+    private long lastTurn;
+    /** In the order of KillStudio.NAMES, and the one of the emotes. */
+    private final Toggle[] killToggles={new Toggle(KillStudio.enabled(0)),new Toggle(KillStudio.enabled(1)),new Toggle(KillStudio.enabled(2))},
+            emoteToggles={new Toggle(Panels.EMOTES.enabled)};
     private HomePage home;
     /** The settings that open in the studio as soon as the previous ones have closed. */
     private TrackerDialog.Widget following;
@@ -212,7 +221,7 @@ public final class NovaScreen extends Screen {
         if (transition!=null || control<Menu.SIZE_CONTROL) control=-1;
         // The Equip button switches the knife on as well.
         if (page==Menu.STUDIO && studioToggles[Studio.HANDS].isOn()!=Hands.enabled) studioToggles[Studio.HANDS].flip();
-        if (page==Menu.STUDIO) advanceStudio(frame,(mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h,covered || picker.open);
+        if (page==Menu.STUDIO) advanceStudio(frame,(mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h,covered || picker.open || keyboard.visible());
         Toggle[] switches=Menu.widgetPage(page)?switches(page):toggles;
         double percent=page==Menu.COMBAT?HudSettings.scale():scale.preview();
         if (Menu.widgetPage(page)) refreshSwitches(switches,Menu.switchIndex(control),frame);
@@ -508,12 +517,7 @@ public final class NovaScreen extends Screen {
         var scene=tracker.scene();
         if (tracker.fog()) FogStage.point(tracker,picker.open);
         if (tracker.swings()) {
-            var editor=Panels.HANDS_3D.editor;
-            editor.advance(tracker.hover);
-            int cursor=SwingEditor.LEFT+Math.round(editor.phase*(SwingEditor.RIGHT-SwingEditor.LEFT)),ink=(int)(255*t)<<24|style.visibleAccent();
-            int cy=SwingEditor.BAR;
-            g.fill(SwingEditor.LEFT,cy-4,cursor,cy+4,ink);
-            g.fill(cursor-4,cy-10,cursor+4,cy+10,ink);
+            SwingArt.live(g,t,style,tracker.hover);
         }
         if (scene!=null) MiniWorld.preview(g,scene,t,style);
         if (tracker.panel()!=null) tracker.panel().preview(g,t,style);
@@ -550,6 +554,8 @@ public final class NovaScreen extends Screen {
         if (home!=null) return home;
         var pages=new Toggle[HomePage.PAGES.length][];
         for (int i=0;i<pages.length;i++) pages[i]=switches(HomePage.PAGES[i]);
+        // All pages of the Studio count.
+        pages[pages.length-1]=java.util.stream.Stream.of(studioToggles,killToggles,emoteToggles).flatMap(java.util.Arrays::stream).toArray(Toggle[]::new);
         var tiles=new Toggle[HomePage.FAVORITES.length];
         for (int i=0;i<tiles.length;i++) tiles[i]=switches(HomePage.FAVORITES[i][0])[HomePage.FAVORITES[i][1]];
         return home=new HomePage(tiles,pages);
@@ -594,6 +600,8 @@ public final class NovaScreen extends Screen {
         if (action>=HomePage.CARD) {
             if (action==HomePage.CARD+HomePage.PLAYER) {
                 var card=HomePage.CARDS[HomePage.PLAYER];
+                // The player on this card is the one of the cosmetics.
+                KillStudio.page=studioPage=0;
                 select(Menu.STUDIO);
                 entrance=new Entrance(card.x(),card.y(),card.w(),card.h(),HomePage.RADIUS,-1);
             } else {
@@ -609,7 +617,11 @@ public final class NovaScreen extends Screen {
     }
 
     private void advanceStudio(long now,double px,double py,boolean covered) {
-        if (studio==null) studio=new Studio();
+        turnPage(now);
+        overPages=covered?-1:KillStudio.Pages.hit(px,py);
+        if (studioPage==0 && studio==null) studio=new Studio();
+        if (studioPage==KillStudio.Pages.KILLS && (kills==null || kills.duel.closed())) kills=new KillStudio(new KillDuel());
+        if (studioPage==KillStudio.Pages.EMOTES && emotes==null) emotes=new EmoteStudio();
         // The settings come after the stage has grown out of the search.
         boolean grown=entrance==null || openedAt!=0 && (now-openedAt)*1e-6>=CONTROLS_AT;
         if (following!=null && !tracker.visible() && grown) {
@@ -621,11 +633,14 @@ public final class NovaScreen extends Screen {
             else tracker.dock(Studio.RIGHT,Studio.Y+Studio.H*.5);
             following=null;
         }
+        if (studioPage!=0) walk.forget();
+        else {
         studio.open(following!=null?Studio.of(following):tracker.isOpen()?Studio.of(tracker.widget()):-1);
         boolean model=leading() && !typing() && closing==null;
         if (!model) walk.forget();
         studio.steer(model?axis(MenuWalk.RIGHT,MenuWalk.LEFT):0,model?axis(MenuWalk.BACKWARDS,MenuWalk.FORWARDS):0,
                 model && walk.runs(),model && walk.down(MenuWalk.JUMP));
+        }
         double left=Studio.PANEL_X,top=Studio.Y,right=Studio.RIGHT,bottom=Studio.Y+Studio.H;
         if (following==null && !tracker.isOpen()) left=right=Studio.X;
         else if (tracker.visible()) {
@@ -634,8 +649,153 @@ public final class NovaScreen extends Screen {
             right=tracker.edge(1);
             bottom=tracker.bottom();
         }
+        if (studioPage==KillStudio.Pages.KILLS) {
+            kills.open(following!=null?KillStudio.of(following):tracker.isOpen()?KillStudio.of(tracker.widget()):-1);
+            kills.advance(now,px,py,left,top,right,bottom,covered);
+            if (!tracker.visible()) Panels.previewClosed();
+            refreshSwitches(killToggles,kills.hover>=KillStudio.SWITCH && kills.hover<KillStudio.SETUP?kills.hover-KillStudio.SWITCH:-1,now);
+            return;
+        }
+        if (studioPage==KillStudio.Pages.EMOTES) {
+            emotes.advance(now,px,py,left,top,right,bottom,covered);
+            if (!tracker.visible()) Panels.previewClosed();
+            refreshSwitches(emoteToggles,emotes.hover==EmoteStudio.SWITCH?0:-1,now);
+            return;
+        }
         studio.advance(now,px,py,left,top,right,bottom,style.light(),covered);
         refreshSwitches(studioToggles,studio.hover>=Studio.SWITCH && studio.hover<Studio.POSE?studio.hover-Studio.SWITCH:-1,now);
+    }
+
+    /** The old page of the Studio goes before the new one comes. */
+    private void turnPage(long now) {
+        double dt=lastTurn==0?0:Math.clamp((now-lastTurn)*1e-9,0.,.05);
+        lastTurn=now;
+        if (studioPage==KillStudio.page) turned=Math.min(1,turned+dt/.26);
+        else {
+            turned-=dt/.16;
+            if (turned<=0) {
+                turned=0;
+                studioPage=KillStudio.page;
+                studio=null;
+                emotes=null;
+                leaveKills();
+            }
+        }
+    }
+    private void leaveKills() {
+        if (kills!=null) KillStage.leave(kills);
+        kills=null;
+    }
+    private void showStudioPage(int next) {
+        if (KillStudio.page==next) return;
+        openInStudio(null);
+        KillStudio.page=next;
+        if (studio!=null) studio.letGo();
+        if (kills!=null) kills.letGo();
+        if (emotes!=null) emotes.letGo();
+        UiSounds.play(UiSounds.Kind.TAB);
+        HudSettings.save();
+    }
+    /** The scene of the shown page in this frame. */
+    private void drawScene(GuiGraphicsExtractor g,int alpha,double left,double top,double width,double height,double radius,double over) {
+        if (studioPage==0) StudioRenderer.submit(g,studio,alpha,motion.shell(),left,top,width,height,radius,over);
+        else if (studioPage==KillStudio.Pages.EMOTES) EmoteStage.submit(g,emotes,alpha,motion.shell(),left,top,width,height,radius,over);
+        else KillStage.submit(g,kills,alpha,motion.shell(),left,top,width,height,radius,over);
+    }
+    /** The pages, in the line of the title. */
+    private void drawPages(GuiGraphicsExtractor g,int alpha,boolean free) {
+        var texture=textures.pages(new Menu.PagesLook(KillStudio.page,overPages,style));
+        if (texture==null) return;
+        var pose=g.pose();
+        var shell=motion.shell();
+        int wide=KillStudio.Pages.ART_W,high=KillStudio.Pages.ART_H;
+        pose.pushMatrix();
+        pose.translate(shell.x(),shell.y()).scale(shell.zoom(),shell.zoom());
+        pose.translate(KillStudio.Pages.X-KillStudio.Pages.PAD,KillStudio.Pages.Y-KillStudio.Pages.PAD);
+        g.blit(RenderPipelines.GUI_TEXTURED,texture,0,0,0f,0f,wide,high,wide,high,wide,high,alpha<<24|0xffffff);
+        aim(pose,free);
+        drawIcons(pose,icons.pages,textures.pagesIcons(),wide,high,alpha);
+        pose.popMatrix();
+    }
+    private void killAction(int action) {
+        if (action<0 || action>=KillStudio.STAGE) return;
+        if (action>=KillStudio.SLOW) {
+            if (action==KillStudio.SLOW || action==KillStudio.SPIN) {
+                boolean on=action==KillStudio.SLOW?(kills.slow=!kills.slow):(kills.spin=!kills.spin);
+                UiSounds.play(on?UiSounds.Kind.TOGGLE_ON:UiSounds.Kind.TOGGLE_OFF);
+                return;
+            }
+            if (action==KillStudio.PLACE) {
+                kills.nextPlace();
+                UiSounds.play(UiSounds.Kind.TAB);
+                HudSettings.save();
+                return;
+            }
+            UiSounds.play(UiSounds.Kind.CLICK);
+            if (action==KillStudio.AGAIN) kills.again();
+            else kills.front();
+        } else if (action>=KillStudio.CHOICE) {
+            if (KillStudio.choice()==action-KillStudio.CHOICE) return;
+            KillStudio.choose(action-KillStudio.CHOICE);
+            // The open window shows the same choice.
+            tracker.worldRevision++;
+            kills.again();
+            UiSounds.play(UiSounds.Kind.TAB);
+            HudSettings.save();
+        } else if (action>=KillStudio.SWITCH && action<KillStudio.SETUP) switchKill(action-KillStudio.SWITCH);
+        else {
+            int effect=action>=KillStudio.SETUP?action-KillStudio.SETUP:action;
+            var widget=KillStudio.WIDGETS[effect];
+            // The first click on a card shows the effect, the next one opens its settings.
+            boolean settings=action>=KillStudio.SETUP || KillStudio.chosen==effect || following!=null || tracker.isOpen();
+            if (KillStudio.chosen!=effect) {
+                kills.show(effect);
+                UiSounds.play(UiSounds.Kind.TAB);
+                HudSettings.save();
+            }
+            if (settings) openInStudio(inStudio(widget)?null:widget);
+        }
+    }
+
+    private void switchKill(int effect) {
+        killToggles[effect].flip();
+        boolean on=killToggles[effect].isOn();
+        switch(effect) {
+            case 0 -> Constellations.enabled=on;
+            case 1 -> Shatter.enabled=on;
+            default -> {
+                Panels.EXECUTION.enabled=on;
+                Panels.EXECUTION.switched();
+            }
+        }
+        switched(KillStudio.NAMES[effect],on);
+    }
+    private static void switched(String name,boolean on) {
+        NotificationsHud.module(name,on);
+        UiSounds.play(on?UiSounds.Kind.TOGGLE_ON:UiSounds.Kind.TOGGLE_OFF);
+        HudSettings.save();
+    }
+    /** A finished click on the page of the emotes. What it does to the player and the wheel has already happened there. */
+    private void emoteAction(int action) {
+        if (action<0 || action>=EmoteStudio.STAGE) return;
+        if (action==EmoteStudio.SWITCH) {
+            emoteToggles[0].flip();
+            Panels.EMOTES.enabled=emoteToggles[0].isOn();
+            Panels.EMOTES.switched();
+            switched(Panels.EMOTES.title,Panels.EMOTES.enabled);
+        } else if (action==EmoteStudio.SETUP) {
+            UiSounds.play(UiSounds.Kind.CLICK);
+            openInStudio(inStudio(TrackerDialog.Widget.EMOTES)?null:TrackerDialog.Widget.EMOTES);
+        } else if (action==EmoteStudio.GAME) {
+            if (!emotes.playable()) return;
+            Emotes.playAfterMenu(EmoteStudio.chosen);
+            onClose();
+        } else {
+            // The open window shows the same wheel.
+            tracker.worldRevision++;
+            UiSounds.play(action==EmoteStudio.PLAY || action==EmoteStudio.VIEW || action==EmoteStudio.CLEAR?UiSounds.Kind.CLICK:UiSounds.Kind.TAB);
+            HudSettings.save();
+        }
     }
 
     private int axis(int more,int less) { return (walk.down(more)?1:0)-(walk.down(less)?1:0); }
@@ -646,17 +806,31 @@ public final class NovaScreen extends Screen {
             return;
         }
         double opacity=PageMotion.stageOpacity(ms-(entrance==null?0:CONTROLS_AT),opening);
+        int whole=(int)Math.round(255*opacity);
+        opacity*=turned*turned*(3-2*turned);
         int alpha=(int)Math.round(255*opacity);
         if (entrance!=null) {
             double p=ThemeTransition.radiusFraction(ms/GROWTH);
             drawEntrance(g,ms,p);
             if (p>=1 && alpha==255) entrance=null;
         } else {
-            if (alpha==0) return;
             g.nextStratum();
-            StudioRenderer.submit(g,studio,alpha,motion.shell(),Studio.X,Studio.Y,Studio.W,Studio.H,Studio.RADIUS,Studio.OVER);
+            if (alpha>0) drawScene(g,alpha,Studio.X,Studio.Y,Studio.W,Studio.H,Studio.RADIUS,Studio.OVER);
+        }
+        boolean open=!picker.open && !keyboard.visible() && transition==null;
+        if (whole>0) {
+            g.nextStratum();
+            drawPages(g,whole,open && !tracker.contains((mouseX-x)*Menu.WIDTH/w,(mouseY-y)*Menu.HEIGHT/h));
         }
         if (alpha==0) return;
+        if (studioPage==KillStudio.Pages.KILLS) {
+            drawKills(g,opacity,alpha,open);
+            return;
+        }
+        if (studioPage==KillStudio.Pages.EMOTES) {
+            drawEmotes(g,opacity,open);
+            return;
+        }
         var controls=textures.studio(new Menu.StudioLook(studio.hover,studio.open(),
                 following==TrackerDialog.Widget.STUDIO || following==null && tracker.isOpen() && tracker.studio(),Studio.pose,Studio.spin,style),studioToggles);
         if (controls==null) return;
@@ -676,6 +850,75 @@ public final class NovaScreen extends Screen {
         pose.popMatrix();
     }
 
+    private void drawKills(GuiGraphicsExtractor g,double opacity,int alpha,boolean open) {
+        var controls=textures.kills(new Menu.KillLook(kills.hover,kills.open(),KillStudio.chosen,KillStudio.choice(),KillStudio.scene,kills.slow,kills.spin,style),killToggles);
+        if (controls==null) return;
+        g.nextStratum();
+        var pose=g.pose();
+        var shell=motion.shell();
+        int wide=KillStudio.ART_W,high=KillStudio.ART_H;
+        pose.pushMatrix();
+        pose.translate(shell.x(),shell.y()).scale(shell.zoom(),shell.zoom());
+        pose.translate((float)kills.dockX(),(float)(kills.dockY()+16*(1-opacity))).scale((float)kills.dockSize());
+        pose.translate(-KillStudio.PAD,-KillStudio.PAD);
+        g.blit(RenderPipelines.GUI_TEXTURED,controls,0,0,0f,0f,wide,high,wide,high,wide,high,alpha<<24|0xffffff);
+        aim(pose,open && !tracker.contains((mouseX-x)*Menu.WIDTH/w,(mouseY-y)*Menu.HEIGHT/h));
+        drawIcons(pose,icons.dock,textures.killIcons(),wide,high,alpha);
+        pose.popMatrix();
+    }
+
+    /** The emotes on the left, the wheel on the right and the time below the stage. Each gives way to a window that lies over it. */
+    private final IconStage.Clock[] emoteClocks={new IconStage.Clock(.3),new IconStage.Clock(.3),new IconStage.Clock(.2),new IconStage.Clock(.1)};
+    private void drawEmotes(GuiGraphicsExtractor g,double opacity,boolean open) {
+        var look=emotes.look(style,inStudio(TrackerDialog.Widget.EMOTES));
+        boolean ready=textures.emotes(look,emoteToggles[0]);
+        if (!ready) return;
+        g.nextStratum();
+        var pose=g.pose();
+        var shell=motion.shell();
+        pose.pushMatrix();
+        pose.translate(shell.x(),shell.y()).scale(shell.zoom(),shell.zoom());
+        boolean free=open && !tracker.contains((mouseX-x)*Menu.WIDTH/w,(mouseY-y)*Menu.HEIGHT/h);
+        for (int part=0;part<EmoteStudio.PARTS;part++) {
+            double there=emotes.shown(part)*opacity;
+            if (there<=.004) continue;
+            int alpha=(int)Math.round(255*there),wide=EmoteStudio.artW(part),high=EmoteStudio.artH(part);
+            var canvas=textures.emotePart(part);
+            pose.pushMatrix();
+            pose.translate((float)(emotes.left(part)+(part==EmoteStudio.LIST?-26:part==EmoteStudio.WHEEL?26:0)*(1-there)-EmoteStudio.PAD),
+                    (float)(emotes.top(part)+(part==EmoteStudio.BAR?16:0)*(1-there)-EmoteStudio.PAD));
+            g.blit(RenderPipelines.GUI_TEXTURED,canvas.slot.id,0,0,0f,0f,wide,high,wide,high,wide,high,alpha<<24|0xffffff);
+            if (part==EmoteStudio.BAR) {
+                // The time that has passed, and its knob.
+                int from=EmoteStudio.PAD+EmoteStudio.TRACK_X,at=from+(int)Math.round(emotes.part()*EmoteStudio.TRACK_W),middle=EmoteStudio.PAD+EmoteStudio.BAR_H/2;
+                if (at>from+4) g.fill(from+3,middle-3,at,middle+3,alpha<<24|style.visibleAccent()&0xffffff);
+                var knob=textures.emotePart(EmoteStudio.KNOB);
+                int side=EmoteStudio.KNOB_SIZE;
+                pose.pushMatrix();
+                pose.translate((float)(from+emotes.part()*EmoteStudio.TRACK_W),middle).scale((float)emotes.knob());
+                g.blit(RenderPipelines.GUI_TEXTURED,knob.slot.id,-side/2,-side/2,0f,0f,side,side,side,side,side,side,alpha<<24|0xffffff);
+                pose.popMatrix();
+            }
+            aim(pose,free && !emotes.carrying());
+            drawIcons(pose,emoteClocks[part],canvas.icons,wide,high,alpha);
+            pose.popMatrix();
+        }
+        if (emotes.carrying()) {
+            // What is carried to the wheel hangs at the cursor.
+            var ghost=textures.emotePart(EmoteStudio.GHOST);
+            int side=EmoteStudio.GHOST_SIZE,alpha=(int)Math.round(255*opacity);
+            g.nextStratum();
+            pose.pushMatrix();
+            pose.translate((float)emotes.carriedX(),(float)emotes.carriedY()).scale((float)emotes.lifted());
+            g.blit(RenderPipelines.GUI_TEXTURED,ghost.slot.id,-side/2,-side/2,0f,0f,side,side,side,side,side,side,alpha<<24|0xffffff);
+            pose.translate(-side/2f,-side/2f);
+            aim(pose,false);
+            drawIcons(pose,emoteClocks[EmoteStudio.PARTS],ghost.icons,side,side,alpha);
+            pose.popMatrix();
+        }
+        pose.popMatrix();
+    }
+
     /** The card of the result becomes the stage: it grows into its place, and the scene comes through its picture. */
     private void drawEntrance(GuiGraphicsExtractor g,double ms,double p) {
         double x=entrance.left,y=entrance.top,width=entrance.width,height=entrance.height;
@@ -686,7 +929,7 @@ public final class NovaScreen extends Screen {
         int scene=(int)Math.round(255*Math.clamp(ms/110,0.0,1.0)),card=(int)Math.round(255*Math.clamp(1-(ms-10)/100,0.0,1.0));
         if (entrance.home()) drawHome(g,textures.palette(style.light()),style,Double.MAX_VALUE,0,1-Math.clamp(ms/170,0.0,1.0));
         g.nextStratum();
-        if (scene>0) StudioRenderer.submit(g,studio,scene,motion.shell(),x,y,width,height,
+        if (scene>0) drawScene(g,scene,x,y,width,height,
                 entrance.radius+(Studio.RADIUS-entrance.radius)*p,Studio.OVER*p);
         var results=card==0 || entrance.home()?null:textures.results(search,style);
         if (results==null) return;
@@ -881,21 +1124,21 @@ public final class NovaScreen extends Screen {
         int blink=(int)Math.round(search.cursor(now)*255);
         var field=textures.input(search,style,blink);
         if (field!=null) g.blit(RenderPipelines.GUI_TEXTURED,field,37,140,
-                0f,0f,456,56,456,56,456,56,0xffffffff);
+                0f,0f,Menu.FIELD_W,56,Menu.FIELD_W,56,Menu.FIELD_W,56,0xffffffff);
         if (field!=null && blink>0 && blink<255 && textures.blinkingInput()!=null)
             g.blit(RenderPipelines.GUI_TEXTURED,textures.blinkingInput(),37,140,
-                    0f,0f,456,56,456,56,456,56,(blink<<24)|0xffffff);
+                    0f,0f,Menu.FIELD_W,56,Menu.FIELD_W,56,Menu.FIELD_W,56,(blink<<24)|0xffffff);
         aim(g.pose(),!keyboard.visible() && !picker.open && !tracker.visible());
         if (field!=null) {
-            icons.add(icons.field,textures.inputIcons(),0,0,456,56,37,140,1,1);
-            icons.submit(g.pose(),37,140,456,56);
+            icons.add(icons.field,textures.inputIcons(),0,0,Menu.FIELD_W,56,37,140,1,1);
+            icons.submit(g.pose(),37,140,Menu.FIELD_W,56);
         }
         double fade=search.listAmount();
         if (fade<=0) return;
         int background=(int)Math.round(255*Math.min(1,fade*1.8));
         int alpha=(int)Math.round(255*Math.max(0,(fade-.55)/.45));
         int ground=style.light()?0xfafafd:0x0e0e0e;
-        g.fill(10,220,528,Menu.STUDIO_Y-2,background<<24|ground);
+        g.fill(10,220,Menu.SIDE-2,Menu.STUDIO_Y-2,background<<24|ground);
         var results=textures.results(search,style);
         if (results==null) return;
         int width=MenuSearch.WIDTH, header=MenuSearch.HEADER, row=search.rowHeight(), shown=Math.max(row,search.shownHeight());
@@ -959,7 +1202,7 @@ public final class NovaScreen extends Screen {
     private void drawStars(GuiGraphicsExtractor g,int row,int from,int to,int opacity,long now) {
         var star=textures.studioStar();
         if (star==null) return;
-        double seconds=now*1e-9%10000,room=search.stageHeight(),span=190,start=MenuSearch.ROW_X+search.rowWidth()-StudioCard.ART-span*.5;
+        double seconds=now*1e-9%10000,room=search.stageHeight(),span=140,start=MenuSearch.ROW_X+search.rowWidth()-StudioCard.ART-span*.5;
         int rgb=style.light()?0xffffff:StudioPanel.card(1);
         for (int k=0;k<8;k++) {
             double seed=(row*9+k)*.6180339887%1,other=(row*9+k)*.7548776662%1;
@@ -1040,8 +1283,8 @@ public final class NovaScreen extends Screen {
         int alpha=(int)Math.round(255*motion.shell().opacity()*Math.clamp(opening?ms/200:1,0.,1.)),ground=style.light()?0xfafafd:0x0e0e0e;
         int top=Navigation.listTop(),bottom=Navigation.listBottom(),soft=Navigation.SOFT;
         int before=(int)Math.round(alpha*Math.clamp(navigation.between()*4,0.,1.)),after=(int)Math.round(alpha*Math.min(1,(Navigation.range()-navigation.scrolled())/(double)soft));
-        if (before>0) g.fillGradient(9,top,508,top+soft,before<<24|ground,ground);
-        if (after>0) g.fillGradient(9,bottom-soft,508,bottom,ground,after<<24|ground);
+        if (before>0) g.fillGradient(9,top,Menu.SIDE-22,top+soft,before<<24|ground,ground);
+        if (after>0) g.fillGradient(9,bottom-soft,Menu.SIDE-22,bottom,ground,after<<24|ground);
         var dot=textures.dot();
         if (dot==null) return;
         double wide=navigation.barWidth();
@@ -1185,7 +1428,8 @@ public final class NovaScreen extends Screen {
     private double swingX(MouseButtonEvent e) { return ((e.x()-x)*Menu.WIDTH/w-tracker.left())/tracker.zoom(); }
     private double swingY(MouseButtonEvent e) { return ((e.y()-y)*Menu.HEIGHT/h-tracker.top())/tracker.zoom(); }
     @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical) {
-        if(swingWindow()) { Panels.HANDS_3D.editor.scroll(vertical);return true; }
+        if(swingWindow()) { Panels.HANDS_3D.editor.scroll(vertical,tracker.hover);return true; }
+        if (closing==null && tracker.isOpen() && tracker.wheel((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h,vertical)) return true;
         if (closing==null && search.coversLinks() && overResults((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h)) {
             search.wheel(vertical);
             return true;
@@ -1203,8 +1447,18 @@ public final class NovaScreen extends Screen {
             shaderPage.wheel((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h,vertical);
             return true;
         }
-        if (page==Menu.STUDIO && studio!=null && closing==null && !keyboard.visible()) {
+        if (page==Menu.STUDIO && (studio!=null || kills!=null || emotes!=null) && closing==null && !keyboard.visible()) {
             double px=(mx-x)*Menu.WIDTH/w,py=(my-y)*Menu.HEIGHT/h;
+            if (kills!=null) {
+                if (tracker.contains(px,py) || picker.hit(px,py)!=-1 || kills.hit(px,py)<0) return super.mouseScrolled(mx,my,horizontal,vertical);
+                kills.zoom(vertical,px,py);
+                return true;
+            }
+            if (emotes!=null) {
+                if (tracker.contains(px,py) || picker.hit(px,py)!=-1 || emotes.hit(px,py)!=EmoteStudio.STAGE) return super.mouseScrolled(mx,my,horizontal,vertical);
+                emotes.zoom(vertical);
+                return true;
+            }
             if (!tracker.contains(px,py) && picker.hit(px,py)==-1 && studio.hit(px,py)>=0) {
                 studio.zoom(vertical,px,py);
                 return true;
@@ -1259,7 +1513,7 @@ public final class NovaScreen extends Screen {
         }
         if (MenuSearch.field(px,py)) {
             long now=System.nanoTime();
-            if (search.focused && px>=436 && !search.query.isEmpty()) {
+            if (search.focused && px>=Menu.SLASH_X-4 && !search.query.isEmpty()) {
                 search.anchor=0;
                 search.caret=search.query.length();
                 search.insert("",now);
@@ -1293,7 +1547,23 @@ public final class NovaScreen extends Screen {
             if (shaderPage!=null && transition==null) shaderPage.press(px,py,doubleClick);
             return true;
         }
-        if (page==Menu.STUDIO && studio!=null && studio.press(px,py)) {
+        if (page==Menu.STUDIO && KillStudio.Pages.hit(px,py)>=0) {
+            transition=null;
+            showStudioPage(KillStudio.Pages.hit(px,py));
+            return true;
+        }
+        if (page==Menu.STUDIO && kills!=null && studioPage==KillStudio.page && kills.press(px,py)) {
+            transition=null;
+            // Two quick blows are no wish for another camera.
+            if (doubleClick && kills.hover==KillStudio.STAGE && !kills.onTarget()) kills.front();
+            return true;
+        }
+        if (page==Menu.STUDIO && emotes!=null && studioPage==KillStudio.page && emotes.press(px,py)) {
+            transition=null;
+            if (doubleClick && emotes.hit(px,py)==EmoteStudio.STAGE) emotes.front();
+            return true;
+        }
+        if (page==Menu.STUDIO && studio!=null && studioPage==KillStudio.page && studio.press(px,py)) {
             transition=null;
             if (doubleClick && studio.hit(px,py)==Studio.STAGE) studio.front();
             return true;
@@ -1398,6 +1668,10 @@ public final class NovaScreen extends Screen {
                 HudSettings.save();
                 UiSounds.play(UiSounds.Kind.TAB);
             }
+            return true;
+        } else if (control==Menu.ACCOUNT) {
+            transition = null;
+            tracker.show(TrackerDialog.Widget.ACCOUNT_SWITCHER);
             return true;
         } else if (control==Menu.WIDGETS) {
             transition = null;
@@ -1526,7 +1800,7 @@ public final class NovaScreen extends Screen {
     }
 
     private static boolean overResults(double px,double py) {
-        return px>=0 && px<=530 && py>=MenuSearch.TOP && py<Menu.STUDIO_Y;
+        return px>=0 && px<=Menu.SIDE && py>=MenuSearch.TOP && py<Menu.STUDIO_Y;
     }
 
     @Override public boolean mouseDragged(MouseButtonEvent event,double dx,double dy) {
@@ -1557,6 +1831,14 @@ public final class NovaScreen extends Screen {
         if (event.button()!=InputConstants.MOUSE_BUTTON_LEFT && !tracker.erasing()) return false;
         if (studio!=null && studio.dragging()) {
             studio.drag((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
+            return true;
+        }
+        if (kills!=null && kills.dragging()) {
+            kills.drag((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
+            return true;
+        }
+        if (emotes!=null && emotes.dragging()) {
+            emotes.drag((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
             return true;
         }
         if (tracker.visible()) {
@@ -1601,6 +1883,14 @@ public final class NovaScreen extends Screen {
         if (studio!=null && studio.dragging()) {
             double px=(event.x()-x)*Menu.WIDTH/w,py=(event.y()-y)*Menu.HEIGHT/h;
             studioAction(studio.release(px,py));
+            return true;
+        }
+        if (kills!=null && kills.dragging()) {
+            killAction(kills.release((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h));
+            return true;
+        }
+        if (emotes!=null && emotes.dragging()) {
+            emoteAction(emotes.release((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h));
             return true;
         }
         if (tracker.visible()) {
@@ -1651,7 +1941,7 @@ public final class NovaScreen extends Screen {
 
     /** Turns the feature of a card on or off. */
     private void switchFeature(int page,int index) {
-        if (ServerPolicy.current().blocks(Menu.featureWidget(page,index))) return;
+        if (ServerPolicy.refuses(Menu.featureWidget(page,index))) return;
         var toggle=switches(page)[index];
         toggle.flip();
         boolean on=toggle.isOn();
@@ -1673,12 +1963,10 @@ public final class NovaScreen extends Screen {
             case Menu.PLAYERS -> NameTagHud.enabled=on;
             case Menu.COMBAT -> {
                 switch(index) {
-                    case 1 -> Constellations.enabled=on;
-                    case 2 -> Shatter.enabled=on;
-                    case 3 -> PearlHelper.enabled=on;
-                    case 4 -> TargetEsp.enabled=on;
-                    case 5 -> FakePlayer.enabled=on;
-                    case 6 -> MaceHelper.enabled=on;
+                    case 1 -> PearlHelper.enabled=on;
+                    case 2 -> TargetEsp.enabled=on;
+                    case 3 -> FakePlayer.enabled=on;
+                    case 4 -> MaceHelper.enabled=on;
                     default -> HudSettings.enabled(on);
                 }
             }
@@ -1715,6 +2003,8 @@ public final class NovaScreen extends Screen {
             tracker.dismiss();
             following=null;
             studio=null;
+            emotes=null;
+            leaveKills();
         }
         entrance=null;
         direction=Menu.linkBounds(next).y>Menu.linkBounds(page).y?1:-1;
@@ -1738,6 +2028,8 @@ public final class NovaScreen extends Screen {
         for(var toggle:helperToggles) toggle.settle();
         for(var toggle:firstToggles) toggle.settle();
         for(var toggle:studioToggles) toggle.settle();
+        for (var toggle:killToggles) toggle.settle();
+        for (var toggle:emoteToggles) toggle.settle();
         for (Toggle widget:hudToggles) widget.settle();
         for (Toggle toggle : toggles) toggle.settle();
     }
@@ -1805,7 +2097,7 @@ public final class NovaScreen extends Screen {
 
     private void updateSearchArea() {
         minecraft.textInputManager().setTextInputArea((int)(x+25*w/Menu.WIDTH),(int)(y+130*h/Menu.HEIGHT),
-                (int)Math.ceil(x+505*w/Menu.WIDTH),(int)Math.ceil(y+205*h/Menu.HEIGHT));
+                (int)Math.ceil(x+(Menu.SIDE-25)*w/Menu.WIDTH),(int)Math.ceil(y+205*h/Menu.HEIGHT));
     }
 
     private void blurSearch() {
@@ -1835,13 +2127,22 @@ public final class NovaScreen extends Screen {
         blurSearch();
         boolean grows=result.studio() && page!=Menu.STUDIO;
         select(result.page());
+        if (result.studio()) {
+            int next=result.studioPage(),kill=result.index()-MenuSearch.KILL;
+            if (kill>=0 && kill<KillStudio.CARDS) {
+                if (kills!=null) kills.show(kill);
+                else KillStudio.chosen=kill;
+            }
+            if (grows) KillStudio.page=studioPage=next;
+            else showStudioPage(next);
+        }
         if (grows) entrance=new Entrance(MenuSearch.LEFT+MenuSearch.ROW_X,MenuSearch.TOP+search.rowTop(row)-search.scroll()+MenuSearch.STAGE_INSET,
                 search.rowWidth(),search.stageHeight(),MenuSearch.STAGE_RADIUS,search.rowTop(row)+MenuSearch.STAGE_INSET);
         hint.clear();
         if (result.page()==Menu.COMBAT && result.index()>=Menu.rowCount(Menu.COMBAT)) tracker.show(TrackerDialog.Widget.ENEMY);
-        if (result.page()==Menu.STUDIO && result.index()>0) {
-            var widget=Studio.WIDGETS[result.index()-1];
-            if (!inStudio(widget)) openInStudio(widget);
+        if (result.studio()) {
+            var widget=result.window();
+            if (widget!=null && !inStudio(widget)) openInStudio(widget);
         }
         highlighted=result.page()==Menu.STUDIO || result.page()==Menu.FRIENDS || result.page()==Menu.SHADERS?null:result;
         highlightStart=0;
@@ -1877,7 +2178,7 @@ public final class NovaScreen extends Screen {
     }
 
     /** Whether the keys lead the model of the studio and not the player. */
-    private boolean leading() { return page==Menu.STUDIO && Studio.pose==Studio.CONTROL; }
+    private boolean leading() { return page==Menu.STUDIO && KillStudio.page==0 && Studio.pose==Studio.CONTROL; }
     /** Whether the letters go into the menu and not to the player. */
     /** A line or a dialog takes the keys. */
     boolean writes() { return typing(); }
@@ -2068,8 +2369,11 @@ public final class NovaScreen extends Screen {
         for(var toggle:helperToggles) toggle.settle();
         for(var toggle:firstToggles) toggle.settle();
         for(var toggle:studioToggles) toggle.settle();
+        for (var toggle:killToggles) toggle.settle();
+        for (var toggle:emoteToggles) toggle.settle();
         for (Toggle widget:hudToggles) widget.settle();
         for (Toggle toggle : toggles) toggle.settle();
+        leaveKills();
         releaseTexture();
         if (languages!=null) languages.close();
         languages=null;

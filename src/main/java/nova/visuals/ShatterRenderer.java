@@ -90,6 +90,20 @@ public final class ShatterRenderer {
             .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL,false))
             .withColorTargetState(ColorTargetState.DEFAULT).build();
 
+    /** Seal, sword, flash and sparks of the styles that take the body whole. Light only, one draw. */
+    private static final Identifier AROUND=Identifier.fromNamespaceAndPath("nova_visuals","core/shatter_air");
+    static final RenderPipeline AIR=RenderPipeline.builder()
+            .withLocation(Identifier.fromNamespaceAndPath("nova_visuals","pipeline/shatter_air"))
+            .withVertexShader(AROUND).withFragmentShader(AROUND)
+            .withBindGroupLayout(BindGroupLayout.builder()
+                    .withUniform("Projection",UniformType.UNIFORM_BUFFER)
+                    .withUniform("DynamicTransforms",UniformType.UNIFORM_BUFFER)
+                    .withUniform("Shatter",UniformType.UNIFORM_BUFFER).build())
+            .withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withCull(false)
+            .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL,false))
+            .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA)).build();
+    private static final int AIR_QUADS=4+120;
+
     private static final Identifier BODY=Identifier.fromNamespaceAndPath("nova_visuals","core/shatter_infall");
     static final RenderPipeline INFALL=RenderPipeline.builder()
             .withLocation(Identifier.fromNamespaceAndPath("nova_visuals","pipeline/shatter_infall"))
@@ -120,15 +134,16 @@ public final class ShatterRenderer {
 
     /** Repeated in shatter.glsl and shatter.vsh. */
     private static final int IMPACTS=8, LAMPS=5, BYTES=16*(3*ShatterMesh.MAX_PARTS+ShatterMesh.MAX_PARTS/4+IMPACTS+4+9+LAMPS), PART=(BYTES+255)/256*256;
-    private static final float FREEZE=.13f, LOCK=.38f;
+    private static final float FREEZE=.13f, LOCK=.10f;
     private static float hold(int style) { return style==Shatter.QUANTUM?LOCK:0; }
     private static final int SLOTS=4, MODELS=8;
     private static final float PIXEL=1/16f, FADE=1.2f;
     private static boolean infall(int style) { return style==Shatter.SINGULARITY || style==Shatter.RIFT || style==Shatter.VERDICT; }
     private static float collapse(int style) {
-        if(style==Shatter.VERDICT) return 1.60f+.14f*FALL.value;
+        if(style==Shatter.VERDICT) return 2.15f+.16f*FALL.value;
         return style==Shatter.RIFT?1.56f+.30f*FALL.value:.86f+.23f*FALL.value;
     }
+    private static boolean whole(Glass g) { return g.broken() && infall(g.deathStyle); }
     private static float ending(Glass g) {
         return infall(g.deathStyle)?collapse(g.deathStyle):FREEZE+FALL.value*1.25f+.6f;
     }
@@ -158,6 +173,60 @@ public final class ShatterRenderer {
         float range,light;
         int deathStyle;
         final Matrix4f memory=new Matrix4f();
+        /** The light of a body that is taken whole. Its own numbers already mean other things. */
+        Glass glow;
+        boolean lamp;
+
+        /** The seal, the sword, the hole and the tear light the ground, each at its own moment. */
+        Glass glow() {
+            if(glow==null) {
+                glow=new Glass();
+                glow.lamp=true;
+            }
+            var o=glow;
+            float life=collapse(deathStyle),t=dead/life;
+            java.util.Arrays.fill(o.lamps,0);
+            o.deathStyle=deathStyle;
+            o.dead=dead;
+            o.bright=bright;
+            o.clock=clock;
+            o.range=RenderSystem.getDevice().getDeviceInfo().isZZeroToOne()?1:2;
+            o.light=LIGHT.value*.01f*(Constellations.enabled?.8f:1.5f);
+            float x=middle[0],y=middle[1],z=middle[2];
+            if(deathStyle==Shatter.VERDICT) {
+                float after=(t-.512f)*life;
+                o.lamp(0,x,middle[3]+.30f,z,.62f*ramp(t,.02f,.25f)*(1-ramp(t,.84f,.98f)));
+                o.lamp(1,x,middle[3]+.80f,z,after<0?.35f*ramp(t,.14f,.40f):1.9f*(float)Math.exp(-after*4)+.75f*(1-ramp(t,.70f,.92f)));
+                y=middle[3]+.6f;
+            } else {
+                boolean rift=deathStyle==Shatter.RIFT;
+                float end=(t-(rift?.945f:.90f))*life;
+                if(rift) {
+                    // riftOffset of shatter.glsl.
+                    float l=(float)Math.sqrt(viewX*viewX+viewZ*viewZ),nx=l<.01f?0:viewX/l,nz=l<.01f?1:viewZ/l;
+                    x+=-.76f*nx+.15f*nz;
+                    y+=.10f;
+                    z+=-.76f*nz-.15f*nx;
+                }
+                float flash=end<0?(float)Math.exp(end*26):(float)Math.exp(-end*9);
+                o.lamp(0,x,y,z,(rift?.85f:.70f)*ramp(t,.04f,.26f)*(1-ramp(t,.80f,.94f))+1.3f*flash);
+            }
+            o.middle[0]=x;
+            o.middle[1]=y;
+            o.middle[2]=z;
+            o.middle[3]=5.2f;
+            return o;
+        }
+        private void lamp(int i,float x,float y,float z,float strength) {
+            lamps[4*i]=x;
+            lamps[4*i+1]=y;
+            lamps[4*i+2]=z;
+            lamps[4*i+3]=strength;
+        }
+        private static float ramp(float v,float from,float to) {
+            v=Math.clamp((v-from)/(to-from),0f,1f);
+            return v*v*(3-2*v);
+        }
         int count;
         float damage,opacity=1,bright=1,clock,dead=-1,flash,sunX,sunY=1,sunZ,sun,viewX,viewY,viewZ,distant;
 
@@ -174,10 +243,11 @@ public final class ShatterRenderer {
             // In the frame of the death every crack opens at once.
             four(out,flash>0?1.7f:damage,opacity,bright,clock);
             four(out,sunX,sunY,sunZ,sun);
-            float power=style==Shatter.SINGULARITY?(HomeSmoke.view()==null?0:1):light;
-            four(out,range,power,infall(style)?FORCE.value*.01f:hold(style),
+            boolean whole=infall(style) && !lamp;
+            float power=whole && style==Shatter.SINGULARITY?(HomeSmoke.view()==null?0:1):light;
+            four(out,range,power,whole?FORCE.value*.01f:hold(style),
                     infall(style)?collapse(style):FALL.value);
-            four(out,1f/width,1f/height,count,infall(style)?worn:flash);
+            four(out,1f/width,1f/height,count,whole?worn:flash);
             four(out,viewX,viewY,viewZ,distant);
             for(float v:middle) out.putFloat(v);
             for(float v:lamps) out.putFloat(v);
@@ -223,6 +293,7 @@ public final class ShatterRenderer {
         ShatterMesh mesh;
         Matrix4f[] pose;
         EntityRenderState state;
+        Identifier texture;
         Vec3 anchor=Vec3.ZERO,eye,look=new Vec3(0,0,1);
         // The last blow: a slot of the model and a place on it.
         int struck=-1;
@@ -243,8 +314,14 @@ public final class ShatterRenderer {
             position=target.position();
             glass.bright=-1;
         }
+        /** The one on the arena of the Studio. */
+        Body() {
+            target=null;
+            combat=null;
+            position=Vec3.ZERO;
+        }
         void close() {
-            combat.release();
+            if(combat!=null) combat.release();
             if(picture==null) return;
             pictureView.close();
             picture.close();
@@ -388,6 +465,8 @@ public final class ShatterRenderer {
         b.anchor=Minecraft.getInstance().gameRenderer.gameRenderState().levelRenderState.cameraRenderState.pos;
         b.position=b.target.position();
         b.posed=true;
+        if(infall(Shatter.style) && Minecraft.getInstance().getEntityRenderDispatcher().getRenderer(b.target) instanceof LivingEntityRenderer renderer)
+            b.texture=renderer.getTextureLocation(state);
         if(b.eye!=null) strike(b);
     }
 
@@ -550,11 +629,10 @@ public final class ShatterRenderer {
     }
 
     /** Only photograph a body actually drawn in this frame. */
-    private static void photograph(Body b,RenderTarget target,Matrix4f view) {
+    private static void photograph(Body b,RenderTarget target,Matrix4f clip) {
         var g=b.glass;
         var source=target.getColorTexture();
         int w=source.getWidth(0),h=source.getHeight(0);
-        var clip=new Matrix4f(projection).mul(view);
         float x1=-1,y1=-1;
         boolean around=false;
         for(var box:b.mesh.boxes) {
@@ -580,8 +658,54 @@ public final class ShatterRenderer {
 
     private static void shatter(Body b,RenderTarget target,Matrix4f view) {
         var g=b.glass;
-        if(b.posed && projection!=null) photograph(b,target,view);
+        if(b.posed && projection!=null) photograph(b,target,new Matrix4f(projection).mul(view));
         else g.memory.zero(); // No frozen UVs. Use the shader's tinted glass instead of the empty background.
+        var body=b.position;
+        var push=new Vec3(b.look.x,0,b.look.z);
+        push=push.lengthSqr()<1e-4?Vec3.ZERO:push.normalize().add(0,.12,0);
+        var speed=new Vec3(body.x-b.target.xo,body.y-b.target.yo,body.z-b.target.zo).scale(20);
+        if(!b.posed || speed.lengthSqr()>100) speed=Vec3.ZERO;
+        // Keep the tear in place even if the camera turns after the hit.
+        var toward=view.transpose(new Matrix4f()).transformDirection(new Vector3f(0,0,1));
+        if(infall(Shatter.style)) {
+            // Here the light says which texture there is to read. The cracks can have left another number.
+            g.light=b.target instanceof AbstractClientPlayer || Shatter.style==Shatter.SINGULARITY?1:b.texture!=null?2:0;
+            if(b.target instanceof Player && Shatter.style!=Shatter.SINGULARITY) g.captureArmor(b.target);
+        }
+        var whole=fall(b,level,push,speed,toward);
+        if(g.deathStyle==Shatter.VERDICT && Minecraft.getInstance().player!=null) {
+            // The killer's eyes, independent of third-person or free camera direction.
+            var eyes=Minecraft.getInstance().player.getEyePosition();
+            face(g,(float)(eyes.x-b.anchor.x),(float)(eyes.y-body.y-1.34),(float)(eyes.z-b.anchor.z));
+        }
+        // Nothing moves before the end of the freeze, so the first frames can do with any flight.
+        if(whole!=null) flights[b.slot]=upload(flights[b.slot],whole);
+        else if(flights[b.slot]==null) flights[b.slot]=upload(null,ByteBuffer.allocateDirect(ShatterFlight.BYTES));
+        if(SOUND.value==0) return;
+        var sound=switch(g.deathStyle) {
+            case Shatter.SINGULARITY -> SoundEvents.BEACON_DEACTIVATE;
+            case Shatter.RIFT -> SoundEvents.ENDERMAN_TELEPORT;
+            case Shatter.VERDICT -> SoundEvents.BEACON_POWER_SELECT;
+            default -> SoundEvents.GLASS_BREAK;
+        };
+        level.playLocalSound(body.x,body.y+b.target.getBbHeight()*.5,body.z,sound,
+                SoundSource.PLAYERS,SOUND.value*.01f,(infall(g.deathStyle)?.62f:.82f)+.2f*level.getRandom().nextFloat(),false);
+    }
+    /** The Verdict turns to the one who strikes. The height is measured from the chest. */
+    private static void face(Glass g,float x,float up,float z) {
+        float dx=x-g.middle[0],dz=z-g.middle[2];
+        if(dx*dx+dz*dz<=.0001f) return;
+        float l=(float)Math.sqrt(dx*dx+up*up+dz*dz);
+        g.viewX=dx/l;
+        g.viewY=up/l;
+        g.viewZ=dz/l;
+    }
+    /**
+     * The body breaks now. A worker finds the way of every piece. Without a world there is only the floor at the feet.
+     * A style that keeps the body whole gives its boxes back instead, they take the buffer of the flight.
+     */
+    private static ByteBuffer fall(Body b,ClientLevel level,Vec3 push,Vec3 speed,Vector3f toward) {
+        var g=b.glass;
         var geometry=b.mesh.geometry();
         float[] places=new float[geometry.centre().length],normals=new float[places.length];
         var p=new Vector3f();
@@ -593,44 +717,26 @@ public final class ShatterRenderer {
         }
         if(b.struck>=0) b.mesh.matrix(b.pose,b.struck).transformPosition(p.set(b.mark));
         else load(p,places,0);
-        var body=b.position;
-        var push=new Vec3(b.look.x,0,b.look.z);
-        push=push.lengthSqr()<1e-4?Vec3.ZERO:push.normalize().add(0,.12,0);
-        var speed=new Vec3(body.x-b.target.xo,body.y-b.target.yo,body.z-b.target.zo).scale(20);
-        if(!b.posed || speed.lengthSqr()>100) speed=Vec3.ZERO;
         g.deathStyle=Shatter.style;
+        ByteBuffer whole=null;
         if(infall(g.deathStyle)) {
             chest(g,b.mesh,places);
-            g.middle[3]=(float)(body.y-b.anchor.y);
-            if(g.deathStyle==Shatter.RIFT || g.deathStyle==Shatter.VERDICT) {
-                if(b.target instanceof Player) g.captureArmor(b.target);
-                g.light=b.target instanceof AbstractClientPlayer?1:0;
-                // Keep the tear in place even if the camera turns after the hit.
-                var toward=view.transpose(new Matrix4f()).transformDirection(new Vector3f(0,0,1));
-                if(g.deathStyle==Shatter.VERDICT && Minecraft.getInstance().player!=null) {
-                    // The killer's eyes, independent of third-person or free camera direction.
-                    var eyes=Minecraft.getInstance().player.getEyePosition();
-                    double dx=eyes.x-b.anchor.x-g.middle[0],dz=eyes.z-b.anchor.z-g.middle[2];
-                    if(dx*dx+dz*dz>.0001)
-                        toward.set((float)dx,(float)(eyes.y-body.y-1.34),(float)dz).normalize();
-                }
+            g.middle[3]=(float)(b.position.y-b.anchor.y);
+            if(g.deathStyle!=Shatter.SINGULARITY) {
                 g.viewX=toward.x;
                 g.viewY=toward.y;
                 g.viewZ=toward.z;
             }
-            flights[b.slot]=upload(flights[b.slot],boxes(b.mesh));
+            whole=boxes(b.mesh);
         } else {
-            var plan=new ShatterFlight.Break(level,b.anchor,(float)(body.y-b.anchor.y),places,normals,p.x,p.y,p.z,push,speed,
+            var plan=new ShatterFlight.Break(level,b.anchor,(float)(b.position.y-b.anchor.y),places,normals,p.x,p.y,p.z,push,speed,
                     FORCE.value*.01f,System.nanoTime(),g.deathStyle);
             b.plan=CompletableFuture.supplyAsync(()->ShatterFlight.plan(plan),Workers.POOL);
         }
-        // Nothing moves before the end of the freeze, so the first frames can do with any flight.
-        if(flights[b.slot]==null) flights[b.slot]=upload(null,ByteBuffer.allocateDirect(ShatterFlight.BYTES));
         b.places=places;
         g.dead=0;
         b.waited=0;
-        if(SOUND.value>0 && !infall(g.deathStyle)) level.playLocalSound(body.x,body.y+b.target.getBbHeight()*.5,body.z,SoundEvents.GLASS_BREAK,
-                SoundSource.PLAYERS,SOUND.value*.01f,.82f+.2f*level.getRandom().nextFloat(),false);
+        return whole;
     }
     // Aim at the torso in the captured pose. Non-humanoid models can lack a named body.
     private static void chest(Glass g,ShatterMesh mesh,float[] places) {
@@ -680,9 +786,11 @@ public final class ShatterRenderer {
                 strength/=.62f+.12f*g.count;
             } else {
                 int n=b.places.length/3,id=(2*i+1)*n/(2*LAMPS);
-                float t=ShatterFlight.at(b.path,b.places,id,g.dead-FREEZE-hold(g.deathStyle),p),age=Math.max(0,t)/(FALL.value*1.1f);
+                float t=ShatterFlight.at(b.path,b.places,id,g.dead-FREEZE-hold(g.deathStyle),g.deathStyle,FALL.value,p),age=Math.max(0,t)/(FALL.value*1.1f);
                 float left=Math.clamp((1-age)/.55f,0f,1f);
                 strength=.67f*left*left*(3-2*left)+.88f*(float)Math.exp(-Math.max(0,t)*5);
+                // Pieces that still wait for the wind keep their light, so they get less of it.
+                if(g.deathStyle==Shatter.DISPERSION) strength*=.55f;
             }
             // Blows share the lamps. A lamp stands in the middle of its blows.
             int k=4*(i%LAMPS);
@@ -737,12 +845,15 @@ public final class ShatterRenderer {
         int w=target.getColorTexture().getWidth(0),h=target.getColorTexture().getHeight(0);
         ConstellationLight.capture(target);
         if(frame==null) frame=new MappableRingBuffer(()->"Nova glass bodies",
-                GpuBuffer.USAGE_UNIFORM|GpuBuffer.USAGE_MAP_WRITE,PART*SLOTS);
+                GpuBuffer.USAGE_UNIFORM|GpuBuffer.USAGE_MAP_WRITE,2*PART*SLOTS);
         try(var mapped=frame.currentBuffer().map(false,true)) {
             var data=mapped.data();
             for(var b:bodies) if(b.visible) shine(b);
-            for(var b:bodies) if(b.visible) b.glass.write(data,PART*b.slot,b.glass.broken()?b.glass.deathStyle:Shatter.style,(float)(b.anchor.x-eye.x),
-                    (float)(b.anchor.y-eye.y),(float)(b.anchor.z-eye.z),w,h);
+            for(var b:bodies) if(b.visible) {
+                float x=(float)(b.anchor.x-eye.x),y=(float)(b.anchor.y-eye.y),z=(float)(b.anchor.z-eye.z);
+                b.glass.write(data,PART*b.slot,b.glass.broken()?b.glass.deathStyle:Shatter.style,x,y,z,w,h);
+                if(whole(b.glass)) b.glass.glow().write(data,PART*(SLOTS+b.slot),b.glass.deathStyle,x,y,z,w,h);
+            }
         }
         written=true;
         try(var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova glass",
@@ -755,7 +866,7 @@ public final class ShatterRenderer {
                 var slice=frame.currentBuffer().slice(PART*b.slot,BYTES);
                 if(b.glass.broken() && infall(b.glass.deathStyle)) {
                     if(pieces) lens(pass,transform,slice,b.glass.deathStyle,b.glass,ConstellationLight.scene(),b.mesh,flights[b.slot],b.pictureView,
-                            b.target instanceof AbstractClientPlayer player?player.getSkin().body().texturePath():null);
+                            b.target instanceof AbstractClientPlayer player?player.getSkin().body().texturePath():b.texture);
                     continue;
                 }
                 draw(pass,b.mesh,pieces,transform,slice,
@@ -773,8 +884,7 @@ public final class ShatterRenderer {
             pass.setUniform("Scene",ConstellationLight.scene(),sampler);
             pass.setUniform("WorldDepth",target.getDepthTextureView(),sampler);
             for(var b:bodies) if(b.visible) {
-                if(b.glass.broken() && infall(b.glass.deathStyle)) continue;
-                pass.setUniform("Shatter",frame.currentBuffer().slice(PART*b.slot,BYTES));
+                pass.setUniform("Shatter",frame.currentBuffer().slice(PART*(whole(b.glass)?SLOTS+b.slot:b.slot),BYTES));
                 pass.draw(3,1,0,0);
             }
         }
@@ -842,6 +952,11 @@ public final class ShatterRenderer {
         }
         pass.setUniform("Frozen",picture==null?scene:picture,sampler);
         pass.draw(6*6*16*16*boxCount(mesh)*(state.worn==0?1:3),1,0,0);
+        // After the body, so that the sword goes through it and the sparks fly around it.
+        pass.setPipeline(RenderSystem.getCompiledPipeline(AIR));
+        pass.setUniform("DynamicTransforms",transform);
+        pass.setUniform("Shatter",glass);
+        pass.draw(6*AIR_QUADS,1,0,0);
     }
     private static void draw(RenderPass pass,ShatterMesh mesh,boolean pieces,GpuBufferSlice transform,GpuBufferSlice glass,
                              GpuTextureView scene,GpuBuffer flight,GpuTextureView picture) {
@@ -886,6 +1001,148 @@ public final class ShatterRenderer {
         ConstellationLight.close();
     }
 
+    /** One endless fight on the arena of the Studio, with the current settings, see KillDuel. The feet of the victim are the zero of its world. */
+    static final class Arena implements AutoCloseable {
+        private Body b=new Body();
+        private ShatterMesh mesh;
+        private GpuBuffer flight;
+        private MappableRingBuffer data;
+        private boolean kill,shown,written;
+        private float wound,clock;
+        private Vec3 strike=Vec3.ZERO;
+
+        /** Somebody new stands there, still whole. */
+        void begin() {
+            b.close();
+            b=new Body();
+            kill=false;
+            wound=0;
+        }
+        /** The model is cut on a worker while its owner is still coming. */
+        boolean ready() { return mesh!=null && mesh.ready(); }
+        /** A blow from this eye along this way. The place is found on the pose of the next picture. */
+        void hit(Vec3 eye,Vec3 look,float wound) {
+            b.eye=strike=eye;
+            b.look=look;
+            this.wound=wound;
+        }
+        void kill() { kill=true; }
+        /** The pieces have taken the place of the body. */
+        boolean broken() { return b.glass.broken(); }
+        boolean over() { return broken() && b.glass.dead>=ending(b.glass); }
+
+        /** Outside of a pass. The limbs are the ones of the avatar, the base leads from its model to the arena. */
+        void prepare(net.minecraft.client.model.HumanoidModel<?> model,Matrix4f base,StudioRenderer.Pose limbs,float dt) {
+            var g=b.glass;
+            float step=dt*SPEED.value*.01f;
+            g.clock=clock+=step;
+            g.flash=0;
+            if(g.broken()) {
+                if(b.plan!=null && b.plan.isDone()) {
+                    b.path=b.plan.join();
+                    flight=upload(flight,b.path);
+                    b.plan=null;
+                }
+                g.dead=b.plan==null?g.dead+step:Math.min(g.dead+step,FREEZE);
+                return;
+            }
+            if(mesh==null || mesh.root!=model.root() || mesh.shards!=SHARDS.value) {
+                if(mesh!=null) mesh.close();
+                mesh=new ShatterMesh(model.root(),SHARDS.value);
+                b.mesh=null;
+            }
+            if(b.mesh!=mesh) {
+                b.mesh=mesh;
+                b.pose=mesh.matrices();
+            }
+            mesh.ready();
+            for(int i=0;i<g.count;i++) g.impacts[4*i+3]+=step;
+            g.damage+=(wound-g.damage)*(1-(float)Math.exp(-dt*12));
+            model.resetPose();
+            model.rightArm.xRot=-limbs.rightArm;
+            model.rightArm.zRot=limbs.rightOut;
+            model.leftArm.xRot=-limbs.leftArm;
+            model.leftArm.zRot=-limbs.leftOut;
+            model.rightLeg.xRot=-limbs.rightLeg;
+            model.leftLeg.xRot=-limbs.leftLeg;
+            model.head.yRot=-limbs.headYaw;
+            model.head.xRot=limbs.headPitch;
+            mesh.pose(base,b.pose,g.rows);
+            mesh.grow(g.grow,.64f,.40f,.40f,.40f,.40f);
+            model.resetPose();
+            b.posed=true;
+            if(b.eye!=null) strike(b);
+        }
+        /** After the bodies are in the picture and before the scene is copied. The clip leads from the arena to the picture, the sun is where the light comes from. */
+        void write(RenderTarget target,Matrix4f clip,Matrix4f view,Vector3f eye,Vector3f sun) {
+            var g=b.glass;
+            if(kill && !g.broken() && mesh.ready()) {
+                kill=false;
+                photograph(b,target,clip);
+                var push=new Vec3(b.look.x,0,b.look.z);
+                var toward=view.transpose(new Matrix4f()).transformDirection(new Vector3f(0,0,1));
+                var whole=fall(b,null,push.lengthSqr()<1e-4?Vec3.ZERO:push.normalize().add(0,.12,0),Vec3.ZERO,toward);
+                if(g.deathStyle==Shatter.VERDICT) face(g,(float)strike.x,(float)strike.y-1.34f,(float)strike.z);
+                if(whole!=null) flight=upload(flight,whole);
+                else if(flight==null) flight=upload(null,ByteBuffer.allocateDirect(ShatterFlight.BYTES));
+                g.flash=.6f;
+            }
+            if(Shatter.style==Shatter.SINGULARITY) HomeSmoke.warmUp();
+            shown=g.broken()?g.dead<ending(g):!infall(Shatter.style) && g.count>0 && mesh.ready();
+            if(!shown) return;
+            g.bright=.62f;
+            g.sunX=sun.x;
+            g.sunY=sun.y;
+            g.sunZ=sun.z;
+            g.sun=.9f;
+            shine(b);
+            // The styles that keep the body whole read here whether they have its skin.
+            if(whole()) g.light=1;
+            else g.light=LIGHT.value*.01f*1.5f;
+            if(data==null) data=new MappableRingBuffer(()->"Nova arena glass",GpuBuffer.USAGE_UNIFORM|GpuBuffer.USAGE_MAP_WRITE,2*PART);
+            else if(written) data.rotate();
+            written=true;
+            try(var mapped=data.currentBuffer().map(false,true)) {
+                g.write(mapped.data(),0,g.broken()?g.deathStyle:Shatter.style,-eye.x,-eye.y,-eye.z,target.width,target.height);
+                if(whole()) g.glow().write(mapped.data(),PART,g.deathStyle,-eye.x,-eye.y,-eye.z,target.width,target.height);
+            }
+        }
+        boolean shown() { return shown; }
+        private boolean whole() { return ShatterRenderer.whole(b.glass); }
+        void draw(RenderPass pass,GpuBufferSlice projection,Matrix4f view,GpuTextureView scene,Identifier skin) {
+            if(!shown) return;
+            pass.setUniform("Projection",projection);
+            if(whole()) {
+                if(b.glass.flash==0) lens(pass,RenderSystem.getDynamicUniforms().writeTransform(view),data.currentBuffer().slice(0,BYTES),
+                        b.glass.deathStyle,b.glass,scene,mesh,flight,b.pictureView,skin);
+                return;
+            }
+            ShatterRenderer.draw(pass,mesh,b.glass.broken() && b.glass.flash==0,RenderSystem.getDynamicUniforms().writeTransform(view),
+                    data.currentBuffer().slice(0,BYTES),scene,flight,b.pictureView);
+        }
+        /** The glow over everything, without the depth in the pass. */
+        void light(RenderPass pass,GpuBufferSlice projection,Matrix4f view,GpuTextureView scene,GpuTextureView depth) {
+            if(!shown || LIGHT.value==0 && GLOW.value==0) return;
+            var sampler=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
+            pass.setPipeline(RenderSystem.getCompiledPipeline(LIGHTS));
+            pass.setUniform("Projection",projection);
+            pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(view));
+            pass.setUniform("Scene",scene,sampler);
+            pass.setUniform("WorldDepth",depth,sampler);
+            pass.setUniform("Shatter",data.currentBuffer().slice(whole()?PART:0,BYTES));
+            pass.draw(3,1,0,0);
+        }
+        @Override public void close() {
+            b.close();
+            if(mesh!=null) mesh.close();
+            if(flight!=null) flight.close();
+            if(data!=null) data.close();
+            mesh=null;
+            flight=null;
+            data=null;
+        }
+    }
+
     /** A looping fight for the settings panel: five blows and a kill. */
     static final class Preview implements AutoCloseable {
         private static final int TILES=Shatter.STYLES.length;
@@ -904,8 +1161,8 @@ public final class ShatterRenderer {
 
         private float time(int i,double phase) {
             if(infall(i)) return (float)((phase+(i==Shatter.RIFT?3.05:2.65))%(KILL+collapse(i)+.18));
-            if(i==Shatter.QUANTUM) return (float)((phase+2.45)%(KILL+FREEZE+LOCK+FALL.value*1.25f+REST));
-            if(i==Shatter.DISPERSION) return (float)((phase+1.85)%(KILL+FREEZE+FALL.value*.70f+REST*.5f));
+            if(i==Shatter.QUANTUM) return (float)((phase+2.17)%(KILL+FREEZE+LOCK+FALL.value+REST));
+            if(i==Shatter.DISPERSION) return (float)((phase+1.85)%(KILL+FREEZE+FALL.value+REST*.5f));
             return (float)((phase+i*1.55)%(KILL+FREEZE+FALL.value*1.25f+REST));
         }
         /** The avatar is replaced by its shards after the kill. */
@@ -1001,7 +1258,7 @@ public final class ShatterRenderer {
                 g.viewZ=toward.z;
                 g.distant=1;
                 g.range=cell/(float)w;
-                if(i==Shatter.RIFT || i==Shatter.VERDICT) g.light=1;
+                if(infall(i)) g.light=1;
             }
             if(data==null) data=new MappableRingBuffer(()->"Nova glass preview",
                     GpuBuffer.USAGE_UNIFORM|GpuBuffer.USAGE_MAP_WRITE,PART*TILES);

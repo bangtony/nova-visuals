@@ -116,7 +116,7 @@ public final class Core implements Hooks {
                 PlayerAuras.PIPELINE,PlayerAuras.SHARDS,PlayerAuras.LIGHTS,PlayerAuras.BATS,PlayerAuras.BATS_DEPTH,PlayerAuras.BATS_GLOW,
                 ConstellationRenderer.PIPELINE,ConstellationRenderer.LIGHT_PIPELINE,
                 TargetCover.MASK,TargetCover.COLOR,TargetRenderer.PIPELINE,TargetRenderer.LIGHTS,TargetScan.PIPELINE,TargetScan.PREVIEW,MotionBlur.CAPTURE,MotionBlur.PIPELINE,ZoneOverlay.PIPELINE,ChorusZone.PIPELINE,MiniWorld.PIPELINE,MiniWorld.PLAYER,LanguageCard.PIPELINE,LetterStorm.PIPELINE,ShaderPage.Pipeline.PAGE,ShaderLab.SHRINK,ShaderLab.LAY,HandStage.PIPELINE,Emotes.PIPELINE,Emotes.WORLD_SOLID,Emotes.WORLD_FX,Emotes.CAGE_WORLD,EmoteWheel.PIPELINE,HandHighlight.BLUR,HandHighlight.PIPELINE,Prediction.SHOWN,Prediction.HIDDEN,CustomHitbox.PIPELINE,
-                ShatterRenderer.CRACKS,ShatterRenderer.PIECES,ShatterRenderer.LENS,ShatterRenderer.INFALL,ShatterRenderer.LIGHTS,
+                ShatterRenderer.CRACKS,ShatterRenderer.PIECES,ShatterRenderer.LENS,ShatterRenderer.INFALL,ShatterRenderer.AIR,ShatterRenderer.LIGHTS,
                 WingRenderer.PIPELINE,WingRenderer.PREVIEW,WingRenderer.DEMON,WingRenderer.DEMON_PREVIEW,WingHalo.BLUR,WingHalo.STAGE,WingHalo.WORLD,
                 CapeRenderer.PIPELINE,CapeRenderer.PREVIEW,
                 StudioRenderer.ROOM,StudioRenderer.AVATAR,StudioRenderer.STARS,StudioRenderer.FADE,TrackerPipelines.studio,
@@ -131,6 +131,8 @@ public final class Core implements Hooks {
         for (var p:List.of(SpaceScene.TITLE,SpaceScene.CAMP,SpaceScene.MIRAGE)) all.addAll(List.of(p.solid,p.glow,p.air,p.galaxy,p.deep,p.cast));
         all.addAll(WeatherStage.ALL);
         all.addAll(ExecutionStage.ALL);
+        all.addAll(KillStage.ALL);
+        all.addAll(EmoteStage.ALL);
         all.addAll(ChunkAnimator.Pipelines.OURS.values());
         return all;
     }
@@ -382,7 +384,10 @@ public final class Core implements Hooks {
                                           Optional<Vector4fc> clear,GpuTextureView depth,OptionalDouble depthClear) {
         return HandLayer.begin(encoder,name,color,clear,depth,depthClear);
     }
-    @Override public void hand(RenderPass pass) { if (Emotes.playing()) Emotes.draw(pass); else Hands.renderHand(pass); }
+    @Override public void hand(RenderPass pass) {
+        if (!Emotes.playing() || !Emotes.hidesHands()) Hands.renderHand(pass);
+        if (Emotes.playing()) Emotes.draw(pass);
+    }
     @Override public void handsDone() { HandLayer.resolve(); }
 
     @Override public void hud(GuiGraphicsExtractor graphics,DeltaTracker delta) {
@@ -457,6 +462,8 @@ public final class Core implements Hooks {
         Minimap.renderPending();
         EffectPreviews.renderPending();
         StudioRenderer.renderPending();
+        KillStage.renderPending();
+        EmoteStage.renderPending();
         HomeStage.renderPending();
         LobbyStage.renderPending();
         MiniWorld.renderPending();
@@ -475,6 +482,8 @@ public final class Core implements Hooks {
         // The blocks have other places in the new atlas.
         MiniWorld.release();
         TitleStage.release();
+        KillStage.release();
+        EmoteStage.release();
     }
     @Override public void guiClosed() {
         gear.clear();
@@ -484,6 +493,8 @@ public final class Core implements Hooks {
         HudMerge.release();
         EffectPreviews.release();
         StudioRenderer.release();
+        KillStage.release();
+        EmoteStage.release();
         HomeStage.close();
         LobbyStage.release();
         TitleStage.release();

@@ -14,7 +14,7 @@ layout(std140) uniform Execution {
     vec4 Lying;   // the middle of the body on the ground, how strong its shadow is
     vec4 Tilt;    // how far the head was tilted aside at the shot, a number of this scene, the blood on the screen, the width of the screen, below 0 when it is upside down
     vec4 Rows[60];
-    vec4 Pack;    // how much of the light measured under a shader pack is new in this picture
+    vec4 Pack;    // how much of the light measured under a shader pack is new in this picture, in the Studio which place it is, from 1, and where the light comes from there
 };
 float hash(vec3 p) {
     p=fract(p*0.1031);
@@ -60,7 +60,17 @@ float splat(vec2 p,float seed,float run,float ahead) {
 // The two lights of the game, and the flash of the shot.
 vec3 lightAt(vec3 n,vec3 p) {
     float lit=min(1.0,0.46+0.56*(max(dot(n,normalize(vec3(0.2,1.0,-0.7))),0.0)+max(dot(n,normalize(vec3(-0.2,1.0,0.7))),0.0)));
-    vec3 to=Muzzle.xyz-p;
+    vec3 to=Muzzle.xyz-p,room=lit*Light.rgb;
     float far=dot(to,to);
-    return lit*Light.rgb+vec3(1.0,0.66,0.32)*Right.w*(max(dot(n,to*inversesqrt(far+1e-4)),0.0)*0.85+0.15)/(0.35+1.6*far);
+    if (dot(Pack.yzw,Pack.yzw)>0.5) {
+        // The places of the Studio, see lit in arena.glsl: the eclipse, the red sky, the lava below and the blue fires.
+        vec3 c=vec3(2.15,1.22,0.66)*max(dot(n,Pack.yzw),0.0)+vec3(0.265,0.150,0.160)*(0.65+0.35*n.y)+vec3(0.34,0.32,0.38)*max(dot(n,normalize(vec3(Eye.x,0.35*length(Eye.xz),Eye.z))),0.0)
+            +vec3(0.62,0.20,0.05)*max(-n.y,0.0)+vec3(0.05,0.16,0.23);
+        float sun=max(dot(n,Pack.yzw),0.0),front=max(dot(n,normalize(vec3(Eye.x,0.35*length(Eye.xz),Eye.z))),0.0);
+        // The grey room, and the courtyard at night with its lanterns.
+        if (Pack.x>2.5) c=0.72*(vec3(0.62,0.86,1.36)*sun+vec3(0.135,0.185,0.330)*(0.70+0.30*n.y)+vec3(0.24,0.25,0.30)*front+vec3(0.22,0.12,0.06));
+        else if (Pack.x>1.5) c=0.80*(vec3(1.62,1.52,1.38)*sun+vec3(0.47,0.52,0.60)*(0.70+0.30*n.y)+vec3(0.06)*front);
+        room=c*(1.0+c*0.12)/(1.0+c*0.40);
+    }
+    return room+vec3(1.0,0.66,0.32)*Right.w*(max(dot(n,to*inversesqrt(far+1e-4)),0.0)*0.85+0.15)/(0.35+1.6*far);
 }

@@ -26,6 +26,7 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.player.PlayerSkin;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
@@ -458,7 +459,7 @@ final class Execution extends Panel {
         if (enabled) return;
         closed();
         ExecutionSounds.close();
-        if (sample==null) Deagle.close();
+        if (sample==null && arena==null) Deagle.close();
     }
     @Override void closed() {
         while (!foes.isEmpty()) forget(foes.getLast());
@@ -527,6 +528,77 @@ final class Execution extends Panel {
     @Override void previewClosed() {
         if (sample!=null) sample.close();
         sample=null;
-        if (!enabled) Deagle.close();
+        if (!enabled && arena==null) Deagle.close();
+    }
+
+    // ---- The arena of the Studio ----
+    private Show arena;
+    /** Somebody new stands at the zero of the arena and waits. The player will come from there. */
+    void arenaBegin(Vector3f from,float facing,PlayerSkin foe) {
+        arenaClose();
+        var mc=Minecraft.getInstance();
+        var scene=new ExecutionScene(ExecutionFlight.FLOOR,facing,from,true,what.on(HAT),true,close());
+        var stage=new ExecutionStage(new ExecutionStage.Dress(Lobby.mine(mc),new String[4]),new ExecutionStage.Dress(foe,new String[]{"diamond","diamond",null,null}));
+        var start=scene.start(System.nanoTime());
+        arena=new Show(0,0,0,scene,stage,Workers.POOL.submit(()->new ExecutionFlight(ExecutionFlight.FLOOR,start).fly()));
+    }
+    /** The clock runs only while somebody dies. */
+    void arenaAdvance(double dt,boolean runs) {
+        if (arena.flight==null && arena.job.isDone()) arena.flight=PixelPatch.result(arena.job);
+        if (!runs) return;
+        arena.t+=dt*pace(arena);
+        if (arena.flight==null) arena.t=Math.min(arena.t,ExecutionScene.SHOT-.01);
+    }
+    double arenaTime() { return arena==null?0:arena.t; }
+    /** Whether the window has changed something that belongs to the whole scene. */
+    boolean arenaStale() { return arena!=null && arena.t==0 && (arena.scene.close!=close() || arena.scene.flies!=what.on(HAT)); }
+    /** Where the film looks from and to, and how much of the picture belongs to it. */
+    float arenaCamera(Vector3f from,Vector3f to) {
+        if (arena==null || arena.t==0 || view.value==ExecutionScene.FREE) return 0;
+        double t=arena.t,s=t-ExecutionScene.SHOT;
+        arena.scene.camera(view.value,t,from,to);
+        if (s>0) {
+            // The blow of the shot.
+            float shake=.035f*(float)Math.exp(-s*8);
+            to.add(shake*(float)Math.sin(s*83),shake*(float)Math.sin(s*71+.8),0);
+        }
+        return ExecutionScene.smooth(0,ExecutionScene.DASH,t)*(1-ExecutionScene.smooth(ExecutionScene.BACK,ExecutionScene.END,t));
+    }
+    boolean arenaFirst() { return view.value==ExecutionScene.FIRST_PERSON; }
+    /** Outside of a render pass. The clip leads from the arena to the picture and the shade to its shadows, here is how much of the victim is there. */
+    void arenaPrepare(Matrix4f clip,org.joml.Matrix4fc camera,Vector3f eye,Matrix4f shade,Vector3f sun,int place,float taken,float here,float wide) {
+        look.eye.set(eye);
+        look.clip.set(clip);
+        axes(camera);
+        look.light.set(.92f,.70f,.62f);
+        look.inside=arenaFirst() && taken>.85f;
+        look.actor=1;
+        look.splash=taken>.5f && view1()?1:0;
+        look.wide=wide;
+        settings(arena.t);
+        double s=arena.t-ExecutionScene.SHOT;
+        look.left=1-ExecutionScene.smooth(3.0,3.6,s);
+        look.body=here*look.left;
+        look.shade=shade;
+        look.sun=sun;
+        look.place=place+1;
+        arena.stage.prepare(arena.scene,arena.flight,arena.t,look);
+        look.shade=null;
+        look.sun=null;
+    }
+    boolean arenaFlashes() { return arena!=null && arena.stage.flashes(); }
+    void arenaFlash(RenderPass pass,com.mojang.renderpearl.api.textures.GpuTextureView depth) { arena.stage.light(pass,depth); }
+    void arenaCast(RenderPass pass) { if (arena!=null) arena.stage.cast(pass); }
+    void arenaDraw(RenderPass pass) {
+        if (arena!=null) arena.stage.draw(pass);
+    }
+    void arenaSplash(RenderPass pass) { if (arena!=null) arena.stage.splash(pass); }
+    /** The end of the barrel, for the light of the shot. */
+    Vector3f arenaMuzzle() { return arena.scene.muzzle; }
+    void arenaClose() {
+        if (arena==null) return;
+        arena.close();
+        arena=null;
+        if (!enabled && sample==null) Deagle.close();
     }
 }

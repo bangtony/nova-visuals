@@ -60,7 +60,7 @@ final class FriendsPage {
             LIST_AT=new Place(SIDE_X,TOP,SIDE,738),RECENT_AT=new Place(WIDE_X,TOP,MAIN,436),ALERTS_AT=new Place(WIDE_X,TOP,MAIN,280),
             SCENE_AT=new Place(SIDE_X,TOP,SIDE,424),
             FORM_AT=new Place(WIDE_X,TOP,MAIN,738),CHAT_AT=new Place(WIDE_X,Studio.Y+209,MAIN,1018),
-            LOBBY_AT=new Place(Studio.X,Studio.Y,Studio.W,Studio.H),DECK_AT=new Place(Studio.X+60,Studio.Y+997,1484,232);
+            LOBBY_AT=new Place(Studio.X,Studio.Y,Studio.W,Studio.H),DECK_AT=new Place(Studio.X+60,Studio.Y+997,Studio.W-121,232);
     private static final int ROW=76,ROW_H=72,ALERT_W=174,TILE_H=156,FRIEND_W=298,FRIEND_H=330;
 
     // The kinds of friends.fsh.

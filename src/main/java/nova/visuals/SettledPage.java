@@ -30,13 +30,13 @@ final class SettledPage {
         scrolled=nav.scrolled();
         this.palette=palette;
         pose=new Matrix3x2f(matrix);
-        digitBounds=bounds(0,1300,530,95);
+        digitBounds=bounds(0,1300,Menu.SIDE,95);
         // Avoid shading the wallpaper behind the opaque part of the card.
         // Below the last full row the shorter panel exposes the wallpaper.
         int bottom=Menu.fullBottom(page)-15;
         shell=new Group(setup,bounds(0,0,Menu.WIDTH,Menu.HEIGHT),new BlitRenderState[]{
                 background(setup,0,0,Menu.WIDTH,260),
-                background(setup,0,260,620,bottom),
+                background(setup,0,260,Menu.LEFT+30,bottom),
                 background(setup,Menu.panelRight(page)-30,260,Menu.WIDTH,bottom),
                 background(setup,0,bottom,Menu.WIDTH,Menu.HEIGHT)});
         var card=new ArrayList<BlitRenderState>(4);

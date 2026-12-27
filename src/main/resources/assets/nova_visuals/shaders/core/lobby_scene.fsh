@@ -1,5 +1,6 @@
 #version 330
 #extension GL_ARB_separate_shader_objects : require
+#extension GL_ARB_gpu_shader5 : require
 
 layout(std140) uniform DynamicTransforms {
     mat4 ModelViewMat;

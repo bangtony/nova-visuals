@@ -316,6 +316,8 @@ public final class StandaloneSmoke {
             // The features made of panels. "held", "thrown" and "crowd" are the views of the others without them.
             panels(scene.equals("boxes")?"custom_hitbox":scene.equals("aim")?"prediction":scene.equals("arms")?"hands_3d":scene.equals("glow")?"hand_highlight"
                     :scene.equals("chunks")?"chunk_animator":scene.equals("helper")?"*":"");
+            // "arms" is the Combo, which draws the arm of the player.
+            if(scene.equals("arms")) member(member(((java.lang.reflect.Field)field("Panels","HANDS_3D")).get(null),"swingStyle"),"value",1);
             if(java.util.List.of("held","arms","glow","chunks","helper","thrown","aim","crowd","boxes").contains(scene)) {
                 mc.player.setPos(327.5,120,300.5); mc.player.setXRot(8);
                 command(mc,"tp @a 327.5 120 300.5 180 8","kill @e[type=villager]","item replace entity @a weapon.mainhand with "+(scene.equals("thrown") || scene.equals("aim")?"snowball":"diamond_sword"));

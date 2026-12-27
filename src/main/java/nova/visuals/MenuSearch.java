@@ -7,17 +7,23 @@ import java.util.regex.Pattern;
 
 /** Search state lives only as long as the menu. All times are render-clock nanoseconds. */
 final class MenuSearch {
-    static final int WIDTH=510, HEADER=76, TOP=220, HEIGHT=Menu.STUDIO_Y-TOP-16;
+    static final int WIDTH=Menu.SIDE-20, HEADER=76, TOP=220, HEIGHT=Menu.STUDIO_Y-TOP-16;
     /** The list on the page, and the part of a row that a result fills. */
     static final int LEFT=10, ROW_X=15;
-    private static final int ROW_W=480;
+    private static final int ROW_W=Menu.LINK_W;
+    /** The second page of the Studio and its effects, then the third page. */
+    static final int KILLS=Studio.CAPES+2,KILL=KILLS+1,EMOTES=KILL+3;
     /** In the Studio 0 is the Studio itself, and a cosmetic has its number there plus one. */
     record Hit(int page,int index,String name,String keywords) {
         Hit { keywords=normalize(keywords); }
         boolean world() { return page==Menu.VISUALS; }
         /** Shown as a card of its own and opened by growing into the Studio. */
         boolean studio() { return page==Menu.STUDIO; }
-        MenuIcon icon() { return index==0?MenuIcon.STUDIO:Studio.ICONS[index-1]; }
+        MenuIcon icon() { return index==0?MenuIcon.STUDIO:index==EMOTES?MenuIcon.EMOTE:index>=KILL?KillStudio.ICONS[index-KILL]:index==KILLS?MenuIcon.SWORDS:Studio.ICONS[index-1]; }
+        /** The page of the Studio with it. */
+        int studioPage() { return index==EMOTES?KillStudio.Pages.EMOTES:index>=KILLS?KillStudio.Pages.KILLS:KillStudio.Pages.COSMETICS; }
+        /** Its window there, or null. */
+        TrackerDialog.Widget window() { return index==0 || index==KILLS || index==EMOTES?null:index>=KILL?KillStudio.WIDGETS[index-KILL]:Studio.WIDGETS[index-1]; }
         boolean wide() { return page==Menu.SETTINGS && cell()==Menu.LANGUAGE_CELL; }
         int cell() { return page==Menu.SETTINGS?(index==2?-1:index>2?index-1:index):index; }
         int height() { return cell()<0?190:Menu.CELL_H; }
@@ -32,7 +38,7 @@ final class MenuSearch {
     /** The picture of the list has room for every feature. */
     static final int PICTURE=HEADER+index.size()*((HEIGHT-HEADER)/SHOWN);
     /** The scrollbar ends in line with the search field and grows to the left under the pointer. The rows leave room for it. */
-    static final int BAR_END=505, SOFT=24;
+    static final int BAR_END=Menu.SIDE-25, SOFT=24;
     private static final int BAR_W=10, BAR_WIDE=16, BAR_ROOM=24, LIST=TOP+HEADER;
     List<Hit> results=List.of();
     String query="";
@@ -60,11 +66,11 @@ final class MenuSearch {
         for(int i=0;i<aliases.length;i++)
             index.add(new Hit(Menu.VISUALS,i,Menu.rowName(i),Menu.rowDetail(i)+" "+aliases[i]+" world visuals"));
         index.add(new Hit(Menu.STUDIO,0,"Studio","studio 3d scene preview player model character cosmetics rotate turn pose wardrobe trails auras wings knives background stars mirror reflection color студія студия фон зірки звёзды дзеркало зеркало сцена персонаж гравець модель косметика прев'ю прев’ю превью крутити гардероб"));
+        index.add(new Hit(Menu.STUDIO,KILLS,"Kill Effects","studio kill effects arena duel death finisher constellations shatter execution кіллефекти кілефекти ефекти вбивства смерть арена киллэффекты килл эффекты убийства"));
         index.add(new Hit(Menu.STUDIO,1,"Trails","studio cosmetics ribbon helix sparks wave rainbow gradient слід сліди шлейф трейли хвіст след трейлы"));
         index.add(new Hit(Menu.STUDIO,2,"Auras","studio cosmetics eclipse inferno sanctum tempest sakura aegis nocturne bat bats creature swarm кажан кажани миші fire lightning shield aura аура аури ауры полум’я блискавки сакура щит"));
         index.add(new Hit(Menu.STUDIO,3,"Jump Pulse","studio cosmetics ripple mosaic solar vortex lotus runes jump landing circle wave blocks стрибок стрибки приземлення хвиля пульс коло прыжок приземление волна"));
         index.add(new Hit(Menu.PLAYERS,0,"NameTag","visuals players nametag nick name tag f5 third person blur health ник неймтег имя над головой ф5"));
-        index.add(new Hit(Menu.PLAYERS,1,"Emotes","visuals players emotes wheel radial menu animation cigar terminator johnny cage middle finger эмоции эмоция колесо меню анимации сигара терминатор джонни кейдж"));
         index.add(new Hit(Menu.STUDIO,Studio.WINGS+1,"Wings","studio cosmetics angel demon devil dragon bat wings feathers cosmetic back fly flap крила ангел демон диявол дракон пір'я пір’я крыла крылья дьявол перья"));
         index.add(new Hit(Menu.STUDIO,Studio.CAPES+1,"Capes","studio cosmetics cape cloak cloth physics silk nova logo angel flame wave wind flutter плащ лого нова физика фізика тканина развиваться ветер вітер кастомный own picture flag image gif png upload custom свой свій флаг прапор картинка анимация анімація"));
         index.add(new Hit(Menu.FIRST_PERSON,2,"Crosshair","visuals first person sight dot reticle dynamic target прицел приціл перекрестие точка"));
@@ -84,8 +90,10 @@ final class MenuSearch {
         index.add(new Hit(Menu.SETTINGS,8,"Language","translation locale english ukrainian russian spanish portuguese polish мова переклад українська російська іспанська португальська польська англійська язык перевод русский украинский английский испанский португальский польский idioma lengua traducción español inglés tradução português język tłumaczenie polski settings"));
         index.add(new Hit(Menu.HUD,0,Menu.hudName(0),"hud player items slots hotbar backpack inventory інвентар хотбар предмети рюкзак инвентарь"));
         index.add(new Hit(Menu.COMBAT,0,Menu.combatName(0),"combat pvp бій бой target hud targethud on target distance ping combo events totem health hp дистанция комбо пинг привязка player ворог противник гравець здоров'я ціль хп цель враг трекер"));
-        index.add(new Hit(Menu.COMBAT,1,Menu.combatName(1),"combat pvp visuals stars lines hit kill fight astral nebula zodiac сузір'я сузір’я зірки зорі удар бій перемога созвездия звезды"));
-        index.add(new Hit(Menu.COMBAT,2,Menu.combatName(2),"combat pvp visuals glass broken cracks shards hit kill fight crystal prism molten скло розбите тріщина тріщини уламки друзки осколки удар вбивство стекло разбитое трещина трещины"));
+        index.add(new Hit(Menu.STUDIO,KILL,KillStudio.NAMES[0],"studio kill effects combat pvp visuals stars lines hit kill fight astral nebula zodiac сузір'я сузір’я зірки зорі удар бій перемога созвездия звезды"));
+        index.add(new Hit(Menu.STUDIO,KILL+1,KillStudio.NAMES[1],"studio kill effects combat pvp visuals glass broken cracks shards hit kill fight crystal prism molten скло розбите тріщина тріщини уламки друзки осколки удар вбивство стекло разбитое трещина трещины"));
+        index.add(new Hit(Menu.STUDIO,KILL+2,KillStudio.NAMES[2],"studio kill effects combat pvp "+Panels.EXECUTION.words));
+        index.add(new Hit(Menu.STUDIO,EMOTES,Panels.EMOTES.title,"studio "+Panels.EMOTES.words));
         index.add(new Hit(Menu.HUD,1,Menu.hudName(1),"hud player armor armour equipment durability helmet boots leggings chestplate броня броні міцність прочность"));
         index.add(new Hit(Menu.HUD,2,Menu.hudName(2),"hud player potions potion effects timers buffs зілля ефекти таймер зелья эффекты"));
         index.add(new Hit(Menu.HUD,3,Menu.hudName(3),"hud map compass terrain navigation мапа мінікарта карта миникарта компас навігація"));
@@ -94,18 +102,19 @@ final class MenuSearch {
         index.add(new Hit(Menu.HUD,6,Menu.hudName(6),"hud notifications toasts alert armor toggle уведомления тосты сповіщення"));
         index.add(new Hit(Menu.HUD,7,Menu.hudName(7),"hud media player music song track spotify youtube soundcloud browser equalizer cover pause skip seek музика музыка пісня песня трек плеєр плеер спотіфай спотифай ютуб обкладинка обложка"));
         index.add(new Hit(Menu.HUD,8,Menu.hudName(8),"hud enchant enchantments tooltip numeric arabic roman highlight чары зачарования цифры подсветка"));
-        index.add(new Hit(Menu.COMBAT,3,Menu.combatName(3),"combat pvp ender pearl enderpearl trajectory path aim line landing beam marker throw teleport перл перли ендер траєкторія крива лінія промінь маркер приціл телепорт кидок жемчуг эндер траектория луч бросок"));
-        index.add(new Hit(Menu.COMBAT,4,Menu.combatName(4),"combat pvp target esp targetesp ghosts circle square orbit rings ribbons таргет есп призраки круг квадратик орбита кольца ленты примари кільця стрічки"));
-        index.add(new Hit(Menu.COMBAT,5,Menu.combatName(5),"combat pvp fake player fakeplayer dummy bot test манекен фейк плеер игрок бот тест"));
-        index.add(new Hit(Menu.COMBAT,6,Menu.combatName(6),"combat pvp mace smash damage helper fall charged булава урон хелпер падение"));
+        index.add(new Hit(Menu.COMBAT,1,Menu.combatName(1),"combat pvp ender pearl enderpearl trajectory path aim line landing beam marker throw teleport перл перли ендер траєкторія крива лінія промінь маркер приціл телепорт кидок жемчуг эндер траектория луч бросок"));
+        index.add(new Hit(Menu.COMBAT,2,Menu.combatName(2),"combat pvp target esp targetesp ghosts circle square orbit rings ribbons таргет есп призраки круг квадратик орбита кольца ленты примари кільця стрічки"));
+        index.add(new Hit(Menu.COMBAT,3,Menu.combatName(3),"combat pvp fake player fakeplayer dummy bot test манекен фейк плеер игрок бот тест"));
+        index.add(new Hit(Menu.COMBAT,4,Menu.combatName(4),"combat pvp mace smash damage helper fall charged булава урон хелпер падение"));
         index.add(new Hit(Menu.COMBAT,Menu.rowCount(Menu.COMBAT),"Widget size","combat enemy tracker scale resize розмір масштаб размер віджет виджет"));
         index.add(new Hit(Menu.COMBAT,Menu.rowCount(Menu.COMBAT)+1,"Widget position","combat enemy tracker edit layout move position перемістити позиція віджет виджет"));
         index.add(new Hit(Menu.FRIENDS,0,"Friends","chat messages requests social status google microsoft add friend invite server notifications nickname online account друзі друзья повідомлення сообщения чат"));
         index.add(new Hit(Menu.SHADERS,0,"Shader Editor","shader shaders shader pack shaderpack optifine iris sodium complementary bsl photon light shadows water шейдер шейдери шейдеры редактор ефект эффект фільтр фильтр графіка графика кольори цвета"));
-        for (int page:new int[]{Menu.HUD,Menu.FIRST_PERSON,Menu.COMBAT,Menu.VISUALS,Menu.HELPER,Menu.AUCTION,Menu.POINTS}) {
+        for (int page:new int[]{Menu.HUD,Menu.PLAYERS,Menu.FIRST_PERSON,Menu.COMBAT,Menu.VISUALS,Menu.HELPER,Menu.AUCTION,Menu.POINTS}) {
             var panels=Panels.on(page);
             String words=switch(page) {
                 case Menu.HUD -> "hud ";
+                case Menu.PLAYERS -> "visuals players ";
                 case Menu.FIRST_PERSON -> "visuals first person ";
                 case Menu.COMBAT -> "combat pvp ";
                 case Menu.POINTS -> "waypoints markers вейпоинты метки точки ";
@@ -118,7 +127,7 @@ final class MenuSearch {
         return List.copyOf(index);
     }
 
-    static boolean field(double x,double y) { return x>=25 && x<505 && y>=130 && y<205; }
+    static boolean field(double x,double y) { return x>=25 && x<Menu.SIDE-25 && y>=130 && y<205; }
     void focus(long now) {
         if (!focused) {
             query="";

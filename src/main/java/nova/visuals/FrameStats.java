@@ -4,7 +4,7 @@ package nova.visuals;
 final class FrameStats {
     static final String[] GLYPHS={"0","1","2","3","4","5","6","7","8","9",".","—","ms","FPS","GPU"};
     static final int WIDTH=72, ROW=52, HEIGHT=GLYPHS.length*ROW, CENTER=1348;
-    private static final int SIDEBAR_WIDTH=530, READING_GAP=80;
+    private static final int READING_GAP=54;
     private static final long INTERVAL=500_000_000L;
     private long since, changedAt, gpuNanos;
     private int frames, samples;
@@ -70,7 +70,7 @@ final class FrameStats {
     void draw(PageMotion.Painter out,double x,double y,double zoom,double opacity) {
         if (shown==0) return;
         double cy=y+CENTER*zoom;
-        double left=x+(SIDEBAR_WIDTH-rate.width-READING_GAP-time.width)*zoom/2;
+        double left=x+(Menu.SIDE-rate.width-READING_GAP-time.width)*zoom/2;
         draw(rate,0,out,left,cy,zoom,opacity);
         draw(time,STEP,out,left+(rate.width+READING_GAP)*zoom,cy,zoom,opacity);
     }

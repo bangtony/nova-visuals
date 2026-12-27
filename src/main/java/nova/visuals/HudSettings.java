@@ -54,6 +54,8 @@ final class HudSettings {
                 Wings.load(values);
                 Capes.load(values);
                 Studio.load(values);
+                KillStudio.load(values);
+                EmoteStudio.load(values);
                 StudioPanel.load(values);
                 Hands.load(values);
                 BlockOutline.load(values);
@@ -193,6 +195,8 @@ final class HudSettings {
         Wings.save(values);
         Capes.save(values);
         Studio.save(values);
+        KillStudio.save(values);
+        EmoteStudio.save(values);
         StudioPanel.save(values);
         Hands.save(values);
         BlockOutline.save(values);

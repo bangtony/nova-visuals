@@ -5,7 +5,7 @@ import java.awt.geom.RoundRectangle2D;
 
 /** The indicator moves behind stationary text. A new click starts at its visible position. */
 final class Navigation {
-    static final int W=480;
+    static final int W=Menu.LINK_W;
     static final int PAD=16, MASK_W=W+2*PAD;
     private static final Rectangle FIRST=Menu.linkBounds(Menu.HOME), WORLD=Menu.linkBounds(Menu.WORLD);
     /** The picture and the list on the screen begin here, with the heading above the first link. */
@@ -13,7 +13,7 @@ final class Navigation {
     static final int MASK_H=Menu.linkBounds(Menu.SETTINGS).y+FIRST.height+PAD-TOP;
     /** On the picture the links that stay begin here. */
     private static final int CUT=Menu.linkBounds(Menu.FRIENDS).y-18;
-    static final int SOFT=24, BAR_END=521;
+    static final int SOFT=24, BAR_END=Menu.SIDE-9;
     private static final int BAR_W=6, BAR_WIDE=10;
     /** On the screen the links that scroll end here. */
     private static int view=CUT-Menu.OVERFLOW;
@@ -112,7 +112,7 @@ final class Navigation {
         if (Math.abs(scroll-wanted)<.1) scroll=wanted;
         barTime=Math.clamp(barTime+dt*1000/(grip>=0 || overBar(x,y)?200:-260),0.0,1.0);
     }
-    static boolean over(double x,double y) { return range()>0 && x>=0 && x<=530 && y>=TOP && y<view; }
+    static boolean over(double x,double y) { return range()>0 && x>=0 && x<=Menu.SIDE && y>=TOP && y<view; }
     int linkAt(double x,double y) {
         if (y>=CUT-Menu.OVERFLOW) {
             int link=Menu.linkAt(x,y+Menu.OVERFLOW);
@@ -137,7 +137,7 @@ final class Navigation {
     double thumbTop() { return barTop()+(barHeight()-thumbHeight())*scroll/Math.max(1,range()); }
     double barHeat() { return barTime*barTime*(3-2*barTime); }
     double barWidth() { return BAR_W+(BAR_WIDE-BAR_W)*barHeat(); }
-    boolean overBar(double x,double y) { return range()>0 && x>=507 && x<530 && y>=barTop() && y<barTop()+barHeight(); }
+    boolean overBar(double x,double y) { return range()>0 && x>=Menu.SIDE-23 && x<Menu.SIDE && y>=barTop() && y<barTop()+barHeight(); }
     boolean grabbed() { return grip>=0; }
     void grab(double y) {
         double top=thumbTop(),height=thumbHeight();

@@ -103,66 +103,50 @@ vec4 motif() {
     return vec4(color,tint.a*mix(halo,1.,mask));
 }
 
-float h1(float n) { return fract(sin(n*127.1+311.7)*43758.5453); }
-vec3 hueShift(vec3 c,float a) {
-    const vec3 k=vec3(0.57735);
-    float cs=cos(a),sn=sin(a);
-    return clamp(c*cs+cross(k,c)*sn+k*dot(k,c)*(1.-cs),0.,1.);
+vec3 far(vec2 cell) {
+    vec3 h=fract(cell.xyx*vec3(.1031,.1030,.0973));
+    h+=dot(h,h.yzx+33.33);
+    return fract((h.xxy+h.yzz)*h.zyx);
+}
+/** What is seen through the cut: a dark sky with stars that stay in their places while the player runs on. */
+vec3 beyond(float t) {
+    vec2 p=gl_FragCoord.xy/17.;
+    vec3 h=far(floor(p));
+    float d=length(fract(p)-.3-.4*h.xy)*17.;
+    float star=step(.62,h.z)*(1.-smoothstep(.5,1.9,d))*(.6+.4*sin(t*1.6+h.x*40.));
+    return vec3(.012,.006,.030)+tint.rgb*.10+mix(tint.rgb,vec3(1.),.7)*star;
 }
 vec4 rift() {
-    float x=uv.x*2.1,t=light.y,twist=uv.z;
-    // Irregular sheared fault slabs along the path, with sharp dislocation at each seam.
-    float id=floor(x+0.32*sin(floor(x)*1.7));
-    float f=fract(x);
-    float r0=h1(id),r1=h1(id+19.3),r2=h1(id+47.1);
-    float shear=clamp((r0-0.5)*(0.40+0.26*twist)+0.05*sin(t*1.6+r1*6.28318),-0.48,0.48);
-    float tilt=(r1-0.5)*(0.36+0.22*twist);
-    float jag=0.11*(0.55+0.55*twist)*zig(uv.x*9.5+r2*11.0,t*0.85)
-             +0.05*(0.50+0.55*twist)*zig(uv.x*27.0-r0*7.0,-t*1.3);
-    float y=uv.y-(shear+tilt*(f-0.5)+jag);
-    float slabEnd=smoothstep(0.0,0.14,f)*smoothstep(1.0,0.86,f);
-    float gap=(0.068+0.095*r2)*(0.36+0.64*slabEnd);
-    float branch=uv.y-(shear*0.45+(f-0.35)*(0.85*(r1>0.5?1.:-1.)+0.30)+0.045*zig(uv.x*19.0,t));
-    float branchOn=step(0.30,r2)*smoothstep(0.14,0.34,f)*smoothstep(0.95,0.65,f);
-    float px=max(fwidth(y),0.001);
-    float inside=clamp((gap-abs(y))/px+0.5,0.0,1.0);
-    float lip=coverage(abs(abs(y)-gap),0.024,px);
-    float lipA=coverage(abs(y+gap+0.036),0.018,px);
-    float lipB=coverage(abs(y-gap-0.036),0.018,px);
-    float crack=coverage(abs(branch),0.013,max(fwidth(branch),0.001))*branchOn;
-    float seam=exp(-min(f,1.0-f)*14.0)*(0.35+0.55*smoothstep(-0.2,0.8,sin(t*2.2+id*2.1)));
-    float halo=(exp2(-max(0.0,abs(y)-gap)*9.0)*0.68+exp2(-abs(branch)*18.0)*0.30*branchOn)*light.x;
-    vec3 colA=hueShift(tint.rgb,-0.48),colB=hueShift(tint.rgb,0.58);
-    vec3 voidCol=mix(vec3(0.018,0.010,0.035),tint.rgb*0.18,0.32);
-    float edgeCore=max(lip,crack);
-    float pulse=0.78+0.22*cos(uv.x*7.0-t*2.6);
-    vec3 glowCol=mix(colA,colB,smoothstep(-0.25,0.25,y));
-    vec3 rgb=mix(glowCol*halo*pulse,voidCol,clamp(inside*0.92,0.0,1.0));
-    rgb=mix(rgb,colA,clamp(lipA*0.86,0.0,1.0));
-    rgb=mix(rgb,colB,clamp(lipB*0.86,0.0,1.0));
-    rgb=mix(rgb,mix(tint.rgb,vec3(1.0),0.88),clamp(edgeCore+seam*0.45*inside,0.0,1.0));
-    float a=clamp(max(max(inside*0.86,edgeCore),max(max(lipA,lipB)*0.74,min(0.86,halo*pulse))),0.0,1.0);
-    a*=1.0-smoothstep(0.86,1.0,abs(uv.y));
-    return vec4(rgb,tint.a*a);
+    float x=uv.x*2.1,t=light.y,y=uv.y,open=uv.z;
+    // Two calm lips. Each has its own wave, and the cut gets wider and thinner on its way.
+    float wide=.30+.085*sin(x*1.35-t*.7)+.05*sin(x*3.1+t*.9);
+    wide*=open;
+    float sway=.075*sin(x*1.9+t*.6)+.035*sin(x*5.3-t);
+    y-=sway;
+    float above=y-wide-.030*open*sin(x*6.7+t*1.7),below=-y-wide-.030*open*sin(x*7.9-t*1.4);
+    float sd=max(above,below),px=max(1.e-5,1.12*length(vec2(dFdx(uv.y),dFdy(uv.y))));
+    float hole=clamp(.5-sd/px,0.,1.);
+    float line=coverage(abs(sd),.026,px);
+    // A thin thread floats outside of every lip and breaks off now and then.
+    float thread=coverage(abs(sd-.115-.045*sin(x*4.3-t*1.2+(y>0.?0.:2.4))),.011,px)*smoothstep(-.25,.35,sin(x*2.7+t*.8+(y>0.?0.:3.)))*open;
+    float pulse=pow(.5+.5*sin(x*3.-t*2.8),6.);
+    float halo=(.50*exp2(-max(0.,sd)*15.)+.16*exp2(-max(0.,sd)*5.))*light.x*(1.-smoothstep(.72,1.,abs(uv.y)));
+    vec3 inside=beyond(t)+tint.rgb*light.x*(.62*exp2(sd*16.)+.22*pulse*exp2(sd*7.));
+    vec3 color=mix(tint.rgb,inside,hole);
+    color=mix(color,mix(tint.rgb,vec3(1.),.55+.35*pulse),max(line,thread*.75));
+    float a=max(max(hole*.93,line),max(thread*.70,halo));
+    return vec4(color,tint.a*a);
 }
+/** A small crystal that came loose: dark inside, with a bright edge and a line down the middle. */
 vec4 riftShard() {
-    vec2 p=uv.xy;
-    float jag=0.14*zig(p.x*5.0+uv.z*13.0,light.y*0.6);
-    float y=p.y-jag;
-    float taper=max(1.0-abs(p.x)*1.06,0.0);
-    float w=0.38*taper;
-    float px=max(fwidth(y),0.002);
-    float maskX=step(abs(p.x),0.96);
-    float inside=clamp((w-abs(y))/px+0.5,0.0,1.0)*maskX;
-    float lip=coverage(abs(abs(y)-w),0.055,px)*maskX;
-    float split=coverage(abs(y+(uv.z>0.5?1.:-1.)*(w+0.11)),0.045,px)*step(abs(p.x),0.92);
-    float halo=exp2(-max(0.0,abs(y)-w)*5.5)*taper*0.58*light.x;
-    vec3 sideCol=hueShift(tint.rgb,uv.z>0.5?0.58:-0.48);
-    vec3 col=mix(sideCol*halo,vec3(0.02,0.012,0.04),inside*0.86);
-    col=mix(col,sideCol,clamp(split*0.86,0.0,1.0));
-    col=mix(col,mix(tint.rgb,vec3(1.0),0.86),clamp(lip,0.0,1.0));
-    float a=clamp(max(max(inside*0.84,lip),max(split*0.72,halo)),0.0,1.0);
-    return vec4(col,tint.a*a);
+    vec2 p=abs(uv.xy);
+    float sd=(p.x+p.y-.80)*.7071,px=max(fwidth(sd),.002);
+    float body=clamp(.5-sd/px,0.,1.),line=coverage(abs(sd),.050,px),ridge=coverage(p.y,.030,max(fwidth(uv.y),.002))*body;
+    float halo=.40*exp2(-max(0.,sd)*11.)*light.x*(1.-smoothstep(.8,1.,max(p.x,p.y)));
+    float flash=pow(.5+.5*sin(light.y*2.),4.);
+    vec3 color=mix(tint.rgb,vec3(.016,.009,.036)+tint.rgb*(.18+.45*flash),body);
+    color=mix(color,mix(tint.rgb,vec3(1.),.6+.3*flash),max(line,ridge*.6));
+    return vec4(color,tint.a*max(max(body*.88,line),halo));
 }
 void main() {
     if (kind==VOLT) { fragColor=bolt(); return; }

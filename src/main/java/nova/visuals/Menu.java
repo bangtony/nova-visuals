@@ -13,9 +13,11 @@ import nova.visuals.TrackerDialog.Widget;
 
 final class Menu {
     static final int WIDTH = 2150, HEIGHT = 1400;
+    /** The list of the pages is this wide, and a line in it. The page takes the rest: menu_glass.fsh and the PAGE of friends.fsh and lab.fsh know it. */
+    static final int SIDE=434, LINK_W=SIDE-50, PAGE_W=WIDTH-15-SIDE, LEFT=SIDE+60;
     static final int HOME = 0, PLAYER = 1, VISUALS = 2, WORLD = 3, SETTINGS = 4, HUD = 5, COMBAT = 6, PLAYERS = 7, FIRST_PERSON = 8, STUDIO = 9, HELPER = 10;
     static final int FRIENDS=11, AUCTION=12, SHADERS=13, POINTS=14;
-    private static final String[] NAMES = {"Home", "Player", "Visuals", "World", "Settings", "HUD", "Combat", "Players", "First Person", "Studio", "Helper", "Friends", "Auction", "Shader Editor", "Waypoints"};
+    private static final String[] NAMES = {"Home", "Player", "Visuals", "World", "Settings", "HUD", "Combat", "Players", "First Person", "Studio", "Helper", "Friends", "Auction", "Shader Editor", "Markers"};
     // Reserve the footer above the FPS / GPU readout, independent of the list.
     static final int SETTINGS_Y = HEIGHT - 195, STUDIO_Y = SETTINGS_Y - 80, FRIENDS_Y = STUDIO_Y - 80;
     /** Friends, Studio and Settings stay at the bottom. The links above them scroll when they need more room, see Navigation. */
@@ -24,14 +26,11 @@ final class Menu {
     static final int OVERFLOW = Math.max(0, LIST_END + 36 - FRIENDS_Y);
     static boolean pinned(int link) { return link==FRIENDS || link==STUDIO || link==SETTINGS; }
     private static final Rectangle[] LINKS = {
-        new Rectangle(25,295,480,75), new Rectangle(25,375,480,75),
-        new Rectangle(25,455,480,75), new Rectangle(85,535,420,68),
-        new Rectangle(25,SETTINGS_Y+OVERFLOW,480,75), new Rectangle(25,774,480,75),
-        new Rectangle(25,854,480,75), new Rectangle(85,607,420,68),
-        new Rectangle(85,679,420,68), new Rectangle(25,STUDIO_Y+OVERFLOW,480,75),
-        new Rectangle(25,934,480,75), new Rectangle(25,FRIENDS_Y+OVERFLOW,480,75),
-        new Rectangle(25,1014,480,75), new Rectangle(25,1094,480,75), new Rectangle(25,1174,480,75)
+        link(295), link(375), link(455), child(535), link(SETTINGS_Y+OVERFLOW), link(774), link(854), child(607), child(679),
+        link(STUDIO_Y+OVERFLOW), link(934), link(FRIENDS_Y+OVERFLOW), link(1014), link(1094), link(1174)
     };
+    private static Rectangle link(int y) { return new Rectangle(25,y,LINK_W,75); }
+    private static Rectangle child(int y) { return new Rectangle(85,y,LINK_W-60,68); }
     static final int LINK_COUNT=LINKS.length;
     private static final java.util.List<Integer> PAGE_ORDER=java.util.List.of(HOME,PLAYER,VISUALS,PLAYERS,FIRST_PERSON,HUD,COMBAT,HELPER,AUCTION,SHADERS,POINTS,FRIENDS,STUDIO,SETTINGS);
     static int adjacentPage(int page,int step) {
@@ -91,6 +90,7 @@ final class Menu {
             "Set how clear the outline of the widgets is, and whether attached ones flow into one piece of glass. Hold Shift while you move a widget to attach it.");
     private static final Row SHORTCUT_ROW=new Row(MenuIcon.KEY,"Menu shortcut",
             "Choose a key or a combination of keys to open and close Nova Visuals.");
+    private static final Row ACCOUNT_ROW=new Row(MenuIcon.ACCOUNTS,Panels.ACCOUNT_SWITCHER.title,Panels.ACCOUNT_SWITCHER.description);
     private static final Row[] HUD_ROWS=rows(HUD,
         new Row(Widget.INVENTORY,MenuIcon.INVENTORY,"Inventory",
                 "Show your inventory and hotbar with live stack counts. Drag the panel in chat or use Edit layout to move and resize it."),
@@ -125,13 +125,10 @@ final class Menu {
                 "Look closer while you hold the key, C at first. Turn the wheel to zoom further."),
         new Row(Widget.FREELOOK,MenuIcon.FREELOOK,"Freelook",
                 "Look around yourself while you keep walking in the same direction. Hold the key, Left Alt at first."));
+    /** The effects of a kill are in the Studio, see KillStudio.NAMES. */
     private static final Row[] COMBAT_ROWS=rows(COMBAT,
         new Row(Widget.ENEMY,MenuIcon.TARGET,"Enemy tracker",
                 "See the health, the gear and the moves of your enemy. A hit pins the player for 60 seconds, and the card can stand beside them."),
-        new Row(Widget.CONSTELLATIONS,MenuIcon.CONSTELLATIONS,"Constellations",
-                "Each hit lights a star around your enemy and lines join them into a figure. A kill sets it off in a burst of light."),
-        new Row(Widget.SHATTER,MenuIcon.SHATTER,"Shatter",
-                "Each hit cracks your enemy like glass, right where it lands. A kill breaks the body into shards that fall and bounce."),
         new Row(Widget.PEARL,MenuIcon.PEARL,"Pearl Helper",
                 "Hold an ender pearl to see exactly where it will land. A beam and the minimap then mark the spot."),
         new Row(Widget.TARGET_ESP,MenuIcon.TARGET_ESP,"Target ESP",
@@ -210,7 +207,7 @@ final class Menu {
     }
 
     // The static card, animated controls, search highlight and mouse all share this grid.
-    static final int COLUMNS=3, CELL_W=489, CELL_H=220, GRID_X=599, ROW_TOP=245;
+    static final int COLUMNS=3, CELL_W=(PAGE_W-138)/3, CELL_H=220, GRID_X=LEFT+9, ROW_TOP=245;
     private static final int CARD_INSET_X=9, CARD_INSET_Y=12, CARD_RADIUS=23;
     private static final int CARD_W=CELL_W-2*CARD_INSET_X, CARD_H=CELL_H-2*CARD_INSET_Y;
     static final int STRIP_W=113, ROW_H=108, STRIP_H=ROW_H*LONGEST;
@@ -242,6 +239,8 @@ final class Menu {
     /** The icon of a feature by the name on its card. */
     static MenuIcon iconOf(String title) {
         for (int i=0;i<Studio.NAMES.length;i++) if (Studio.NAMES[i].equalsIgnoreCase(title)) return Studio.ICONS[i];
+        for (int i=0;i<KillStudio.NAMES.length;i++) if (KillStudio.NAMES[i].equalsIgnoreCase(title)) return KillStudio.ICONS[i];
+        if (Panels.EMOTES.title.equalsIgnoreCase(title)) return Panels.EMOTES.icon;
         for (int page:new int[]{HUD,PLAYERS,FIRST_PERSON,COMBAT,VISUALS,HELPER,AUCTION,POINTS})
             for (var row:features(page)) if (row.title.equalsIgnoreCase(title)) return row.icon;
         return MenuIcon.SPARKLES;
@@ -297,7 +296,7 @@ final class Menu {
     static Row featureAt(int page,double x,double y) {
         int i=cellAt(page,x,y);
         if (i>=0) return features(page)[i];
-        return page==SETTINGS && x>=590 && x<2075 && y>=SHORTCUT_Y && y<SHORTCUT_Y+190?SHORTCUT_ROW:null;
+        return page!=SETTINGS || x<LEFT || x>=2075 || y<SHORTCUT_Y || y>=SHORTCUT_Y+320?null:y<ACCOUNT_Y-65?SHORTCUT_ROW:ACCOUNT_ROW;
     }
 
     static void paintSwitches(BufferedImage strip,Toggle[] switches,Appearance style) {
@@ -453,7 +452,7 @@ final class Menu {
     }
 
     // The upper part contains the title and panel, the lower part just the rows.
-    static final int LAYER_X=580, LAYER_W=1504, ROW_OFFSET=MAX_BOTTOM-ROW_TOP+25, LAYER_H=ROW_OFFSET+MAX_BOTTOM+10;
+    static final int LAYER_X=LEFT-10, LAYER_W=PAGE_W-101, ROW_OFFSET=MAX_BOTTOM-ROW_TOP+25, LAYER_H=ROW_OFFSET+MAX_BOTTOM+10;
     private static final int LIGHT_CARD_EDGE=0xf2f2f2;
     static void paintLayers(BufferedImage buffer,int page,int hover,Appearance style) {
         render(buffer,LAYER_W,LAYER_H,style,menu -> {
@@ -593,12 +592,15 @@ final class Menu {
         box(0,0,WIDTH,HEIGHT,36,light?0xfafafd:0x0e0e0e);
         // menu_glass.fsh draws the outlines of the window, of the pane and the line below its header.
         sidebar(page,hover);
-        Shape pane = new RoundRectangle2D.Double(530,15,1605,1369,52,52);
+        Shape pane = new RoundRectangle2D.Double(SIDE,15,PAGE_W,1369,52,52);
         g.setColor(new Color(light?0xffffff:0x060606));
         g.fill(pane);
         g.setClip(pane);
         // Friends and the Shader Editor have their own scene behind everything.
-        if (page!=FRIENDS && page!=SHADERS) g.drawImage(light?LightBackground.CONTOURS:CONTOURS,530,115,null);
+        if (page!=FRIENDS && page!=SHADERS) {
+            var lines=light?LightBackground.CONTOURS:CONTOURS;
+            g.drawImage(lines,SIDE,115,PAGE_W,PAGE_W*lines.getHeight()/lines.getWidth(),null);
+        }
         g.setClip(null);
     }
 
@@ -613,7 +615,7 @@ final class Menu {
             else if (page==FIRST_PERSON) panel(MenuIcon.TARGET,"First Person",bottom,panelRight(page),tail);
             else if (page==PLAYERS) panel(MenuIcon.PLAYERS,"Players",bottom,panelRight(page),tail);
             else if (page==HELPER) panel(MenuIcon.HELPER,"Helper",bottom,panelRight(page),tail);
-            else if (page==POINTS) panel(MenuIcon.PIN,"Waypoints",bottom,panelRight(page),tail);
+            else if (page==POINTS) panel(MenuIcon.WAYPOINT,"Markers",bottom,panelRight(page),tail);
             else if (page==AUCTION) panel(MenuIcon.AUCTION,"Auction",bottom,panelRight(page),tail);
             else if (page==COMBAT) panel(MenuIcon.SWORDS,"Combat",bottom,panelRight(page),tail);
             else if (page==VISUALS) panel(MenuIcon.GLOBE,"World",bottom,panelRight(page),tail);
@@ -675,10 +677,10 @@ final class Menu {
 
     private void sidebar(int page, int hover) {
         // TitleMark draws the logo, the name and the version.
-        box(25,130,480,75,20,light?0xe4e7ef:0x1b1b1b);
+        box(25,130,LINK_W,75,20,light?0xe4e7ef:0x1b1b1b);
         if (light) {
             stroke(1.6f,0xc7ccda);
-            g.drawRoundRect(25,130,480,75,40,40);
+            g.drawRoundRect(25,130,LINK_W,75,40,40);
         }
         searchHint();
         if (page<0) return;
@@ -707,21 +709,23 @@ final class Menu {
     static String hudName(int i) { return HUD_ROWS[i].title; }
     static String combatName(int i) { return i<COMBAT_ROWS.length?COMBAT_ROWS[i].title:WIDGET_OPTIONS[i-COMBAT_ROWS.length].title; }
 
+    /** The field of the search, and at its end the key that opens it, later the cross. */
+    static final int FIELD_W=LINK_W-24, SLASH_X=LINK_W-40;
     private void searchHint() {
-        zone(25,130,480,75);
+        zone(25,130,LINK_W,75);
         MenuIcon.SEARCH.draw(g,65.,168.,36.324,light?0x575968:0xbcbcbc);
         label("Search",93,168,29,REGULAR,muted);
-        box(440,146,43,43,13,light?0xfafafa:0x252525);
+        box(SLASH_X,146,43,43,13,light?0xfafafa:0x252525);
         stroke(1.2f,light?0xd2d2dc:0x414141);
-        g.drawRoundRect(440,146,43,43,26,26);
-        label("/",456,168,25,MEDIUM,muted);
+        g.drawRoundRect(SLASH_X,146,43,43,26,26);
+        label("/",SLASH_X+16,168,25,MEDIUM,muted);
     }
 
     static void paintInput(BufferedImage image,Appearance style,MenuSearch search,double p,double blink) {
-        render(image,456,56,style,m -> {
+        render(image,FIELD_W,56,style,m -> {
             var g=m.g;
             g.translate(-37,-140);
-            m.box(37,140,456,56,8,m.light?0xe4e7ef:0x1b1b1b);
+            m.box(37,140,FIELD_W,56,8,m.light?0xe4e7ef:0x1b1b1b);
             if (p<1) {
                 g.setComposite(AlphaComposite.SrcOver.derive((float)(1-p)));
                 g.translate(0,-9*p);
@@ -730,16 +734,16 @@ final class Menu {
             }
             g.setComposite(AlphaComposite.SrcOver.derive((float)p));
             if (!search.query.isEmpty()) {
-                m.zone(440,146,43,43);
-                MenuIcon.CROSS.draw(g,461,167,33,m.secondary);
+                m.zone(SLASH_X,146,43,43);
+                MenuIcon.CROSS.draw(g,SLASH_X+21,167,33,m.secondary);
             }
-            g.clipRect(45,140,391,55);
+            g.clipRect(45,140,SLASH_X-49,55);
             Font face=REGULAR.canDisplayUpTo(search.query)<0?REGULAR:new Font("Dialog",Font.PLAIN,29);
             Font font=face.deriveFont(29f);
             var context=g.getFontRenderContext();
             int caret=(int)Math.round(font.getStringBounds(search.query,0,search.caret,context).getWidth());
             int anchor=(int)Math.round(font.getStringBounds(search.query,0,search.anchor,context).getWidth());
-            int left=52-Math.max(0,caret-374);
+            int left=52-Math.max(0,caret-(SLASH_X-66));
             if (anchor!=caret) {
                 g.setComposite(AlphaComposite.SrcOver.derive((float)(.32*p)));
                 m.box(left+Math.min(anchor,caret),147,Math.abs(anchor-caret),41,5,style.accent());
@@ -753,7 +757,7 @@ final class Menu {
         });
     }
 
-    static final int HIGHLIGHT_X=598, HIGHLIGHT_W=1469;
+    static final int HIGHLIGHT_X=LEFT+8, HIGHLIGHT_W=PAGE_W-136;
 
     static final int FRAME_TILE=320, FRAME_CORNER=144;
     static final int BADGE_W=434, BADGE_H=88;
@@ -869,7 +873,7 @@ final class Menu {
             int count=search.results.size();
             m.label(count==0?"No results":Lang.count(count,"1 result","{0} results"),41,43,26,MEDIUM,m.muted);
             if (count==0) {
-                m.label("Try another name",41,MenuSearch.HEADER+38,27,REGULAR,m.secondary,410);
+                m.label("Try another name",41,MenuSearch.HEADER+38,27,REGULAR,m.secondary,LINK_W-70);
             }
             for (int i=0;i<count;i++) {
                 var hit=search.results.get(i);
@@ -884,8 +888,8 @@ final class Menu {
                 int link=pageLink(hit.page());
                 m.zone(MenuSearch.ROW_X,y-h/2+3,search.rowWidth(),h-6);
                 m.navIcon(link,60,y,37,active?ink:m.muted);
-                m.label(hit.name(),97,y-16,29,MEDIUM,ink,390);
-                m.label(subLink(link)?Lang.of(NAMES[VISUALS])+"  /  "+Lang.of(NAMES[link]):NAMES[link],97,y+20,22,REGULAR,m.muted,390);
+                m.label(hit.name(),97,y-16,29,MEDIUM,ink,search.rowWidth()-90-(active?36:0));
+                m.label(subLink(link)?Lang.of(NAMES[VISUALS])+"  /  "+Lang.of(NAMES[link]):NAMES[link],97,y+20,22,REGULAR,m.muted,search.rowWidth()-90-(active?36:0));
                 if (active) {
                     m.stroke(3,ink);
                     int tip=search.rowWidth()-22;
@@ -941,8 +945,8 @@ final class Menu {
         g.fillRoundRect(60-tile/2,cy-tile/2,tile,tile,26,26);
         zone(x,y,w,h);
         hit.icon().draw(g,60,cy,30,accent);
-        label(hit.name(),97,cy-16,29,active?SEMIBOLD:MEDIUM,text,390);
-        label(hit.index()==0?"Your character":"Studio",97,cy+20,22,REGULAR,light?0x4c5366:0xb6b6bc,390);
+        label(hit.name(),97,cy-16,29,active?SEMIBOLD:MEDIUM,text,w-90-(active?36:0));
+        label(hit.index()==0?"Your character":"Studio",97,cy+20,22,REGULAR,light?0x4c5366:0xb6b6bc,w-90-(active?36:0));
         if (active) {
             stroke(3,light?0x292c45:0xffffff);
             int tip=w-22;
@@ -963,7 +967,7 @@ final class Menu {
 
     // The title of a page. A tab inside Visuals has the way back in front of it, a button with a picture of its own:
     // the name, the name under the cursor and the icon, each in its own row.
-    private static final int TITLE_X=590,TITLE_Y=64,TITLE_ICON=35,TITLE_NAME=TITLE_ICON+10;
+    private static final int TITLE_X=LEFT,TITLE_Y=64,TITLE_ICON=35,TITLE_NAME=TITLE_ICON+10;
     private static final int BACK_LENGTH=TITLE_NAME+(int)Math.ceil(MEDIUM.deriveFont(32f)
             .getStringBounds(NAMES[VISUALS],new java.awt.font.FontRenderContext(null,true,true)).getWidth());
     static final double BACK_GROWTH=1.09;
@@ -1004,12 +1008,12 @@ final class Menu {
     }
 
     private void panel(MenuIcon icon,String title,int bottom,int right,int tail) {
-        int titleX=675;
+        int titleX=LEFT+85;
         int end = titleX+33+g.getFontMetrics(SEMIBOLD.deriveFont(38f)).stringWidth(Lang.of(title));
         // A single contour keeps the reverse corner at the tab seamless at any scale.
         Path2D p = new Path2D.Double();
-        p.moveTo(590,195);
-        p.quadTo(590,170,615,170);
+        p.moveTo(LEFT,195);
+        p.quadTo(LEFT,170,LEFT+25,170);
         p.lineTo(end-25,170);
         p.quadTo(end,170,end,195);
         p.lineTo(end,225);
@@ -1025,12 +1029,12 @@ final class Menu {
         }
         p.lineTo(tail,bottom-25);
         p.quadTo(tail,bottom,tail-25,bottom);
-        p.lineTo(615,bottom);
-        p.quadTo(590,bottom,590,bottom-25);
+        p.lineTo(LEFT+25,bottom);
+        p.quadTo(LEFT,bottom,LEFT,bottom-25);
         p.closePath();
         drawCard(p);
-        zone(590,170,end-590,75);
-        icon.draw(g,640,206,41,text);
+        zone(LEFT,170,end-LEFT,75);
+        icon.draw(g,LEFT+50,206,41,text);
         label(title,titleX,206,38,SEMIBOLD,text);
     }
 
@@ -1051,10 +1055,12 @@ final class Menu {
         }
     }
 
-    static final int THEME_X=2068, THEME_Y=65, SLIDER_X=GRID_X+108, SLIDER_Y=ROW_TOP+ACTION_Y, SLIDER_W=174;
+    static final int THEME_X=2068, THEME_Y=65, SLIDER_X=GRID_X+108, SLIDER_Y=ROW_TOP+ACTION_Y, SLIDER_W=CELL_W-315;
     static final int THEME_BUTTON=10, SIZE_CONTROL=11, PALETTE=12, PALETTE_OPEN=13;
     static final int SMALLER=14, LARGER=15;
-    static final int SHORTCUT=16, SHORTCUT_TOP=ROW_TOP+3*CELL_H+35, SHORTCUT_Y=SHORTCUT_TOP+90, SHORTCUT_H=296;
+    static final int SHORTCUT=16, SHORTCUT_TOP=ROW_TOP+3*CELL_H+35, SHORTCUT_Y=SHORTCUT_TOP+90, SHORTCUT_H=426;
+    /** Below the key of the menu: who is playing. The middle of the row and its button. */
+    static final int ACCOUNT=49, ACCOUNT_Y=SHORTCUT_Y+225, ACCOUNT_X=1580, ACCOUNT_W=440;
     static final int OPACITY=32, OPACITY_LESS=33, OPACITY_MORE=34;
     static final int BLUR=20, BLUR_LESS=21, BLUR_MORE=22;
     static final int EDIT_LAYOUT=18, UI_SOUNDS=43, TITLE_VIOLET=44, TITLE_ACCENT=45, WIDGETS=48;
@@ -1074,6 +1080,7 @@ final class Menu {
 
     static int controlAt(int page,double x,double y) {
         if (Math.abs(x-THEME_X)<=44 && Math.abs(y-THEME_Y)<=44) return THEME_BUTTON;
+        if (page==SETTINGS && x>=ACCOUNT_X && x<ACCOUNT_X+ACCOUNT_W && Math.abs(y-ACCOUNT_Y)<=50) return ACCOUNT;
         int i=cellAt(page,x,y);
         if (i<0) return -1;
         if (widgetPage(page) && overSwitch(i,x,y)) return switchId(i);
@@ -1093,16 +1100,16 @@ final class Menu {
     }
 
     static void paintShortcut(BufferedImage image,Appearance style,java.util.List<Integer> keys,boolean hot,
-                              RoundRectangle2D bounds) {
-        paintShortcut(image,style,keys,hot,bounds,false);
-    }
-
-    static void paintShortcut(BufferedImage image,Appearance style,java.util.List<Integer> keys,boolean hot,
-                              RoundRectangle2D bounds,boolean detached) {
+                              RoundRectangle2D bounds,boolean detached,String account,boolean accountHot) {
         render(image,LAYER_W,SHORTCUT_H,style,m -> {
             m.g.translate(-LAYER_X,-SHORTCUT_OFFSET);
-            m.panel(MenuIcon.KEYBOARD,"Shortcuts",435);
+            int y=ACCOUNT_Y-SHORTCUT_TOP+SHORTCUT_OFFSET;
+            m.panel(MenuIcon.KEYBOARD,"Menu & account",565);
             m.feature(SHORTCUT_ROW,340);
+            m.g.setColor(new Color(m.line));
+            m.g.fillRect(LEFT+35,y-66,2075-2*35-LEFT,2);
+            m.feature(ACCOUNT_ROW,y);
+            ShortcutArt.account(m.g,style,account,accountHot,y);
             ShortcutArt.binding(m.g,style,keys,hot,bounds,detached);
         });
     }
@@ -1155,9 +1162,9 @@ final class Menu {
     }
 
     private void feature(Row row,int y) {
-        zone(610,y-50,420,100);
-        row.icon.draw(g,647,y,37,light?secondary:0xc9c9cc);
-        label(row.title,683,y,32,SEMIBOLD,text,345);
+        zone(LEFT+20,y-50,420,100);
+        row.icon.draw(g,LEFT+57,y,37,light?secondary:0xc9c9cc);
+        label(row.title,LEFT+93,y,32,SEMIBOLD,text,345);
     }
 
     static void paintControlBackground(BufferedImage image,int hover,Appearance style) {
@@ -1187,7 +1194,7 @@ final class Menu {
         });
     }
 
-    private int gearColor(boolean hot) {
+    int gearColor(boolean hot) {
         int c=style.visibleAccent();
         int lift=light?(hot?15:8):(hot?46:25);
         int rgb=0;
@@ -1323,7 +1330,6 @@ final class Menu {
         stroke(1.6f,light?0xdde0eb:0x2a2a2e);
         g.drawLine(1,header,w-1,header);
         if(dialog.swings()) {
-            effectReset(hover,hotTile(),tile());
             new SwingArt(this,hover).paint();
             return;
         }
@@ -1661,9 +1667,15 @@ final class Menu {
     /** The light behind a model. Only an effect that shines by itself colors its background. */
     private static final int PLAIN=0xffffff;
     /** The floor under a live preview. */
-    void stage(int y,int h) {
-        box(32,y,696,h,22,floor());
-        shine(32,y,696,h,22,1,PLAIN);
+    void stage(int y,int h) { stage(32,y,696,h); }
+    void stage(int x,int y,int w,int h) {
+        box(x,y,w,h,22,floor());
+        shine(x,y,w,h,22,1,PLAIN);
+    }
+    /** The row of a list that is the chosen one. */
+    void chosen(int x,int y,int w,int h,int radius) {
+        g.setColor(new Color(0x40000000|style.visibleAccent()&0xffffff,true));
+        g.fillRoundRect(x,y,w,h,radius*2,radius*2);
     }
     private static boolean pale(int rgb) {
         int r=rgb>>16&255,g=rgb>>8&255,b=rgb&255,top=Math.max(r,Math.max(g,b));
@@ -1719,7 +1731,7 @@ final class Menu {
         }
         return image;
     }
-    private void outline(int x,int y,int w,int h,int radius) {
+    void outline(int x,int y,int w,int h,int radius) {
         g.setColor(new Color(0x1e000000|style.accent()&0xffffff,true));
         g.fillRoundRect(x,y,w,h,radius*2,radius*2);
         stroke(2.5f,style.visibleAccent());
@@ -1793,6 +1805,244 @@ final class Menu {
             }
         });
     }
+    record KillLook(int hover,int open,int effect,int choice,int place,boolean slow,boolean spin,Appearance style) {}
+    /** The controls of the kill effects: the main choice of the chosen one and the camera, then a card for each of them. */
+    static void paintKills(BufferedImage image,Toggle[] switches,KillLook look) {
+        render(image,KillStudio.ART_W,KillStudio.ART_H,look.style,m -> {
+            m.g.translate(KillStudio.PAD,KillStudio.PAD);
+            m.g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_PURE);
+            int over=look.hover;
+            var every=KillStudio.choices();
+            var names=new String[KillStudio.slots()];
+            int now=-1,aimedAt=-1;
+            for (int i=0;i<names.length;i++) {
+                int one=KillStudio.inSlot(i);
+                names[i]=every[one];
+                if (one==look.choice) now=i;
+                if (over==KillStudio.CHOICE+one) aimedAt=i;
+            }
+            m.segments(0,KillStudio.BUTTON/2,KillStudio.CHOICE_W,names,KillStudio.choiceIcons(),22,now,aimedAt);
+            // The dots say that there are more, and which one this is.
+            if (every.length>names.length) for (int i=0;i<every.length;i++) {
+                boolean on=i==look.choice;
+                m.g.setColor(new Color(on?look.style.visibleAccent():m.secondary&0xffffff|0x60000000,true));
+                m.g.fill(new java.awt.geom.Ellipse2D.Double(KillStudio.CHOICE_W/2.+(i-(every.length-1)/2.)*11-(on?2.6:2),KillStudio.BUTTON-10-(on?2.6:2),on?5.2:4,on?5.2:4));
+            }
+            // Every click shows the next place.
+            int left_=KillStudio.CHOICE_W+KillStudio.GAP,tall=KillStudio.BUTTON;
+            boolean aim=over==KillStudio.PLACE;
+            m.box(left_,0,KillStudio.PLACE_W,tall,tall/2,aim?m.hotTile():m.tile());
+            m.zone(left_,0,KillStudio.PLACE_W,tall);
+            KillStudio.PLACE_ICONS[look.place].draw(m.g,left_+36,tall/2,30,m.gearColor(aim));
+            m.label(KillStudio.PLACES[look.place],left_+62,tall/2,22,SEMIBOLD,m.text,KillStudio.PLACE_W-62-20);
+            MenuIcon[] icons={MenuIcon.HOURGLASS,MenuIcon.SWORDS,MenuIcon.TURNTABLE,MenuIcon.RESET};
+            for (int i=0;i<KillStudio.BUTTONS;i++) {
+                int x=KillStudio.buttonX(i),side=KillStudio.BUTTON;
+                boolean on=i==0 && look.slow || i==2 && look.spin,hot=over==KillStudio.SLOW+i;
+                m.box(x,0,side,side,side/2,hot?m.hotTile():m.tile());
+                if (on) m.outline(x,0,side,side,side/2);
+                m.zone(x,0,side,side);
+                icons[i].draw(m.g,x+side/2,side/2,30,on?m.gearColor(hot):hot?m.text:m.secondary);
+            }
+            for (int i=0;i<KillStudio.CARDS;i++) {
+                int x=KillStudio.cardX(i),y=KillStudio.CARDS_Y,w=KillStudio.CARD_W,h=KillStudio.CARD_H;
+                boolean on=switches[i].isOn(),chosen=look.effect==i,hot=over==KillStudio.CARD+i || over==KillStudio.SWITCH+i || over==KillStudio.SETUP+i;
+                m.box(x,y,w,h,24,hot?m.hotTile():m.tile());
+                if (chosen) m.outline(x,y,w,h,24);
+                m.zone(x,y,w,h);
+                KillStudio.ICONS[i].draw(m.g,x+41,y+37,38,chosen || on?m.gearColor(hot):m.secondary);
+                m.label(KillStudio.NAMES[i],x+72,y+37,25,SEMIBOLD,m.text,KillStudio.GEAR_X-KillStudio.GEAR/2-78);
+                m.label(KillStudio.HINTS[i],x+24,y+KillStudio.SWITCH_Y,18,MEDIUM,m.secondary,KillStudio.SWITCH_X-40-30);
+                int gear=KillStudio.GEAR,left=x+KillStudio.GEAR_X-gear/2,top=y+KillStudio.GEAR_Y-gear/2;
+                boolean aimed=over==KillStudio.SETUP+i,opened=look.open==i;
+                if (aimed || opened) m.box(left,top,gear,gear,15,m.light?0xcfd5e6:0x414149);
+                m.zone(left,top,gear,gear);
+                MenuIcon.GEAR.draw(m.g,x+KillStudio.GEAR_X,y+KillStudio.GEAR_Y,27,opened?m.gearColor(aimed):aimed?m.text:m.secondary);
+                switches[i].draw(m.g,x+KillStudio.SWITCH_X,y+KillStudio.SWITCH_Y,.66,look.style);
+            }
+        });
+    }
+    /** The controls of EmoteStudio, each part on a picture of its own. */
+    static void paintEmotes(BufferedImage image,int part,Toggle power,EmoteStudio.Look look) {
+        int knob=EmoteStudio.KNOB_SIZE,ghost=EmoteStudio.GHOST_SIZE;
+        render(image,part==EmoteStudio.KNOB?knob:part==EmoteStudio.GHOST?ghost:EmoteStudio.artW(part),
+                part==EmoteStudio.KNOB?knob:part==EmoteStudio.GHOST?ghost:EmoteStudio.artH(part),look.style(),m -> {
+            m.g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_PURE);
+            if (part==EmoteStudio.KNOB) {
+                m.g.setColor(new Color(look.style().visibleAccent()));
+                m.g.fill(new java.awt.geom.Ellipse2D.Double(1,1,knob-2,knob-2));
+                m.g.setColor(Color.WHITE);
+                m.g.fill(new java.awt.geom.Ellipse2D.Double(knob*.27,knob*.27,knob*.46,knob*.46));
+                return;
+            }
+            if (part==EmoteStudio.GHOST) {
+                m.box(2,2,ghost-4,ghost-4,(ghost-4)/2,m.hotTile());
+                m.outline(2,2,ghost-4,ghost-4,(ghost-4)/2);
+                if (look.cargo()!=EmoteWheel.NONE) EmoteWheel.icon(look.cargo()).draw(m.g,ghost/2.,ghost/2.,44,m.gearColor(true));
+                return;
+            }
+            m.g.translate(EmoteStudio.PAD,EmoteStudio.PAD);
+            if (part==EmoteStudio.LIST) m.emoteCards(power,look);
+            else if (part==EmoteStudio.WHEEL) m.emoteWheel(look);
+            else m.emoteTime(look);
+        });
+    }
+    private void emoteCards(Toggle power,EmoteStudio.Look look) {
+        int w=EmoteStudio.LIST_W,head=EmoteStudio.HEAD;
+        box(0,0,w,head,24,tile());
+        zone(0,0,w,head);
+        MenuIcon.EMOTE.draw(g,39,head/2,36,power.isOn()?gearColor(false):secondary);
+        label(Panels.EMOTES.title,70,head/2,27,SEMIBOLD,text,w-180);
+        power.draw(g,w-56,head/2.,.78,style);
+        for (int i=0;i<EmoteStudio.EMOTES.length;i++) {
+            int emote=EmoteStudio.EMOTES[i],y=EmoteStudio.cardY(i),h=EmoteStudio.CARD_H;
+            boolean on=look.shown()==emote,hot=look.hover()==EmoteStudio.CARD+i;
+            box(0,y,w,h,24,hot?hotTile():tile());
+            if (on) outline(0,y,w,h,24);
+            zone(0,y,w,h);
+            int side=68;
+            g.setColor(on?new Color(0x40000000|style.visibleAccent()&0xffffff,true):new Color(light?0xdde1ee:0x2d2d33));
+            g.fillRoundRect(20,y+(h-side)/2,side,side,40,40);
+            EmoteWheel.icon(emote).draw(g,20+side/2.,y+h/2.,40,on?gearColor(hot):hot?text:secondary);
+            int places=0,first=-1;
+            for (int k=0;k<look.slots().size();k++) if (look.slots().get(k)==emote) {
+                if (first<0) first=k;
+                places++;
+            }
+            label(EmoteWheel.title(emote),106,y+h/2-17,25,SEMIBOLD,text,w-106-20);
+            label(EmoteStudio.firstPerson(emote)?"First person":"Third person",106,y+h/2+19,19,MEDIUM,secondary,places>0?w-106-96:w-106-20);
+            // On which places of the wheel it lies.
+            if (places>0) {
+                String number=places>1?"×"+places:Integer.toString(first+1);
+                int wide=62,left=w-wide-16,cy=y+h/2+19;
+                g.setColor(new Color(0x30000000|style.visibleAccent()&0xffffff,true));
+                g.fillRoundRect(left,cy-15,wide,30,30,30);
+                stroke(2.2f,gearColor(false));
+                g.draw(new java.awt.geom.Ellipse2D.Double(left+11,cy-7,14,14));
+                plain(number,left+33,cy,19,SEMIBOLD,text);
+            }
+        }
+    }
+    private void emoteWheel(EmoteStudio.Look look) {
+        double c=EmoteStudio.DISC*.5,step=2*Math.PI/look.count(),offset=EmoteWheel.angleOffset(look.count());
+        int accent=style.visibleAccent();
+        for (int i=0;i<look.count();i++) {
+            int emote=look.slots().get(i);
+            boolean hot=look.hover()==EmoteStudio.SLOT+i || look.target()==i,on=emote!=EmoteWheel.NONE && emote==look.shown(),taken=look.origin()==i;
+            double mid=offset+i*step,push=hot?EmoteStudio.POP:0,x=c+Math.cos(mid)*push,y=c+Math.sin(mid)*push;
+            var shape=EmoteWheel.sector(x,y,mid-step*.5,mid+step*.5,EmoteStudio.INNER,EmoteStudio.OUTER,9);
+            // Round corners come from a line of the same color.
+            g.setColor(new Color(hot?hotTile():tile()));
+            g.fill(shape);
+            if (look.target()==i || on) {
+                g.setColor(new Color((look.target()==i?0x52000000:0x26000000)|accent&0xffffff,true));
+                g.fill(shape);
+                g.setStroke(new BasicStroke(3f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+                g.setColor(new Color(accent));
+                g.draw(shape);
+            }
+            double far=(EmoteStudio.INNER+EmoteStudio.OUTER)*.5+2,sx=x+Math.cos(mid)*far,sy=y+Math.sin(mid)*far,size=look.count()>=8?38:46;
+            var turned=shape.getBounds2D();
+            zone(turned.getX(),turned.getY(),turned.getWidth(),turned.getHeight());
+            if (emote!=EmoteWheel.NONE && !taken) EmoteWheel.icon(emote).draw(g,sx,sy,size,on?gearColor(hot):hot?text:secondary);
+            else {
+                double arm=hot?13:10;
+                stroke(3.2f,hot?text:muted);
+                g.draw(new java.awt.geom.Line2D.Double(sx-arm,sy,sx+arm,sy));
+                g.draw(new java.awt.geom.Line2D.Double(sx,sy-arm,sx,sy+arm));
+            }
+            double low=EmoteStudio.OUTER-19;
+            String number=Integer.toString(i+1);
+            g.setFont(SEMIBOLD.deriveFont(17f));
+            double wide=g.getFontMetrics().stringWidth(number);
+            double corner=mid-step*.5+Math.min(step*.30,.28);
+            plain(number,x+Math.cos(corner)*low-wide*.5,y+Math.sin(corner)*low,17,SEMIBOLD,hot || on?text:muted);
+        }
+        // In the middle: what lies below the cursor, or how the wheel is opened.
+        int middle=(int)c,inner=EmoteStudio.INNER-10,at=look.target()>=0?look.target():look.hover()>=EmoteStudio.SLOT && look.hover()<EmoteStudio.COUNT?look.hover()-EmoteStudio.SLOT:-1;
+        box(middle-inner,middle-inner,2*inner,2*inner,inner,tile());
+        int room=2*inner-36;
+        if (at>=0) {
+            int emote=look.target()>=0?look.cargo():look.slots().get(at);
+            words(emote==EmoteWheel.NONE?"Empty slot":EmoteWheel.title(emote),middle,middle-14,24,SEMIBOLD,text,room,true);
+            String place=Lang.with("Slot {0} of {1}",at+1,look.count());
+            words(place,middle,middle+20,18,MEDIUM,secondary,room,true);
+        } else {
+            String key=Lang.of(look.key());
+            g.setFont(SEMIBOLD.deriveFont(26f));
+            int wide=Math.max(58,Math.min(room,g.getFontMetrics().stringWidth(key)+34));
+            box(middle-wide/2,middle-55,wide,54,16,light?0xd7dcea:0x36363d);
+            g.setColor(new Color(0x30000000|accent&0xffffff,true));
+            g.fillRoundRect(middle-wide/2,middle-55,wide,54,32,32);
+            centeredControl(look.key(),middle,middle-28,26,text,wide-20);
+            words("Drag an emote onto the wheel",middle,middle+34,24,MEDIUM,secondary,room,true);
+        }
+        int y=EmoteStudio.DISC+EmoteStudio.GAP,row=EmoteStudio.ROW;
+        var names=new String[EmoteWheel.SLOT_COUNTS.length];
+        int now=0;
+        for (int i=0;i<names.length;i++) {
+            names[i]=Integer.toString(EmoteWheel.SLOT_COUNTS[i]);
+            if (EmoteWheel.SLOT_COUNTS[i]==look.count()) now=i;
+        }
+        segments(0,y+row/2,EmoteStudio.COUNTS_W,names,null,24,now,look.hover()>=EmoteStudio.COUNT && look.hover()<EmoteStudio.CLEAR?look.hover()-EmoteStudio.COUNT:-1);
+        round(EmoteStudio.COUNTS_W+EmoteStudio.GAP,y,row,MenuIcon.RESET,30,false,look.hover()==EmoteStudio.CLEAR,true);
+        round(EmoteStudio.WHEEL_W-row,y,row,MenuIcon.GEAR,30,look.setup(),look.hover()==EmoteStudio.SETUP,true);
+    }
+    private void round(int x,int y,int side,MenuIcon icon,int size,boolean on,boolean hot,boolean works) {
+        box(x,y,side,side,side/2,hot && works?hotTile():tile());
+        if (on) outline(x,y,side,side,side/2);
+        zone(x,y,side,side);
+        icon.draw(g,x+side/2.,y+side/2.,size,!works?muted:on?gearColor(hot):hot?text:secondary);
+    }
+    private void emoteTime(EmoteStudio.Look look) {
+        int w=EmoteStudio.BAR_W,h=EmoteStudio.BAR_H,cy=h/2,over=look.hover();
+        box(0,0,w,h,h/2,tile());
+        // Play, or stop at this moment.
+        g.setColor(new Color(over==EmoteStudio.PLAY?gearColor(true):style.visibleAccent()));
+        g.fill(new java.awt.geom.Ellipse2D.Double(10,10,h-20,h-20));
+        g.setColor(Color.WHITE);
+        if (look.playing()) for (int i=0;i<2;i++) g.fill(new java.awt.geom.RoundRectangle2D.Double(cy-9.5+i*12,cy-11,7,22,4,4));
+        else {
+            var sign=new java.awt.geom.Path2D.Double();
+            sign.moveTo(cy-5,cy-9);
+            sign.lineTo(cy+10,cy);
+            sign.lineTo(cy-5,cy+9);
+            sign.closePath();
+            g.setStroke(new BasicStroke(4f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+            g.fill(sign);
+            g.draw(sign);
+        }
+        box(EmoteStudio.TRACK_X,cy-3,EmoteStudio.TRACK_W,6,3,light?0xc9cfdf:0x45454b);
+        String all=String.format(java.util.Locale.ROOT,"%.1f",Emotes.Stage.length(look.shown()))+(Lang.cyrillic()?" с":" s");
+        centeredControl(all,EmoteStudio.TIME_X+6,cy,20,secondary,64);
+        int side=EmoteStudio.SMALL,y=(h-side)/2;
+        small(EmoteStudio.LOOP_X,y,side,MenuIcon.TURNTABLE,look.loop(),over==EmoteStudio.LOOP,true);
+        small(EmoteStudio.VIEW_X,y,side,MenuIcon.EYE,false,over==EmoteStudio.VIEW,true);
+        int gx=EmoteStudio.GAME_X,gw=EmoteStudio.GAME_W;
+        boolean works=look.playable(),hot=works && over==EmoteStudio.GAME;
+        box(gx,y,gw,side,side/2,hot?(light?0xd3d9ea:0x3b3b43):hotTile());
+        zone(gx,y,gw,side);
+        MenuIcon.EMOTE.draw(g,gx+31,cy,28,works?gearColor(hot):muted);
+        label("Play in game",gx+53,cy,20,SEMIBOLD,works?text:muted,gw-53-18);
+    }
+    /** A round button on a bar. Its ground only shows below the cursor. */
+    private void small(int x,int y,int side,MenuIcon icon,boolean on,boolean hot,boolean works) {
+        if (on) {
+            g.setColor(new Color(0x40000000|style.visibleAccent()&0xffffff,true));
+            g.fillOval(x,y,side,side);
+        } else if (hot && works) box(x,y,side,side,side/2,hotTile());
+        zone(x,y,side,side);
+        icon.draw(g,x+side/2.,y+side/2.,28,!works?muted:on?gearColor(hot):hot?text:secondary);
+    }
+    record PagesLook(int page,int over,Appearance style) {}
+    /** The pages of the Studio. */
+    static void paintPages(BufferedImage image,PagesLook look) {
+        render(image,KillStudio.Pages.ART_W,KillStudio.Pages.ART_H,look.style,m -> {
+            m.g.translate(KillStudio.Pages.PAD,KillStudio.Pages.PAD);
+            m.g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL,RenderingHints.VALUE_STROKE_PURE);
+            m.segments(0,KillStudio.Pages.H/2,KillStudio.Pages.W,KillStudio.Pages.NAMES,KillStudio.Pages.ICONS,23,look.page,look.over);
+        });
+    }
     /** A line with an icon and a button on the right, like the way to the layout editor. */
     private void action(int cy,MenuIcon icon,String title,MenuIcon buttonIcon,String button,boolean over) {
         rowZone(cy);
@@ -1809,15 +2059,16 @@ final class Menu {
         int ink=hover==TrailPanel.RESET?text:secondary;
         box(TrailPanel.RESET_X-60,21,120,50,16,hover==TrailPanel.RESET?hot:tile);
         zone(TrailPanel.RESET_X-60,21,120,50);
-        MenuIcon.RESET.draw(g,TrailPanel.RESET_X-35,46,27,ink);
-        centeredControl("Reset",TrailPanel.RESET_X+14,46,22,ink,76);
+        MenuIcon.RESET.draw(g,TrailPanel.RESET_X-40,46,25,ink);
+        centeredControl("Reset",TrailPanel.RESET_X+17,46,22,ink,70);
     }
 
     /** A window that is put together from parts, see Panel. */
     private void panelControls(TrackerDialog dialog,Panel panel) {
         int hover=dialog.hover;
         effectReset(hover,hotTile(),tile());
-        stage(STAGE_Y,panel.stageHeight());
+        if (panel.list!=null) panel.list.paint(this,hover-Panel.STAGE_FIRST);
+        else stage(STAGE_Y,panel.stageHeight());
         for (var part:panel.parts) {
             if (!panel.shown(part)) continue;
             boolean active=part.active();
@@ -1835,7 +2086,7 @@ final class Menu {
                 }
                 case Panel.Marks m -> marks(m,over);
                 case Panel.Choice c -> {
-                    if (c.names.length>5) {
+                    if (c.split()<c.names.length) {
                         int s=c.split();
                         segments(32,cy-40,696,Lang.things(java.util.Arrays.copyOfRange(c.names,0,s)),java.util.Arrays.copyOfRange(c.icons,0,s),c.size(),c.value<s?c.value:-1,over<s?over:-1);
                         segments(32,cy+40,696,Lang.things(java.util.Arrays.copyOfRange(c.names,s,c.names.length)),java.util.Arrays.copyOfRange(c.icons,s,c.icons.length),c.size(),c.value>=s?c.value-s:-1,over>=s?over-s:-1);
@@ -2823,7 +3074,7 @@ final class Menu {
         box(actionX(0),SLIDER_Y-38,CONTROLS_W,76,18,gridControlColor(hot));
     }
 
-    private void sliderTrack(int start,int end,int y,double fraction,boolean hot,int radius) {
+    void sliderTrack(int start,int end,int y,double fraction,boolean hot,int radius) {
         int ink=style.visibleAccent();
         double thumb=start+(end-start)*Math.clamp(fraction,0,1);
         stroke(8,light?0xced3e0:0x454547);
@@ -3003,11 +3254,12 @@ final class Menu {
     }
 
     private void emptyPage(int page) {
-        drawCard(new RoundRectangle2D.Double(1102,571,460,272,56,56));
-        navIcon(page,1332,658,84,style.accent());
+        int middle=SIDE+PAGE_W/2;
+        drawCard(new RoundRectangle2D.Double(middle-230,571,460,272,56,56));
+        navIcon(page,middle,658,84,style.accent());
         g.setFont(SEMIBOLD.deriveFont(38f));
         int w = g.getFontMetrics().stringWidth(Lang.of(NAMES[page]));
-        label(NAMES[page],1332-w/2,761,38,SEMIBOLD,text);
+        label(NAMES[page],middle-w/2,761,38,SEMIBOLD,text);
     }
 
     /** A text of the mod, in the language of the player. */
@@ -3082,7 +3334,7 @@ final class Menu {
             case COMBAT -> MenuIcon.SWORDS;
             case HELPER -> MenuIcon.HELPER;
             case AUCTION -> MenuIcon.AUCTION;
-            case POINTS -> MenuIcon.PIN;
+            case POINTS -> MenuIcon.WAYPOINT;
             case FRIENDS -> MenuIcon.CHAT;
             case SHADERS -> MenuIcon.SHADER;
             case STUDIO -> MenuIcon.STUDIO;

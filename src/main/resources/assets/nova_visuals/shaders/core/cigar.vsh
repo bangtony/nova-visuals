@@ -68,10 +68,11 @@ void main() {
         } else {
             vec3 size,center;
             vec3 silver=vec3(.64,.69,.76);
-            if(part==2) { size=vec3(.119,.155,.066); center=vec3(0,-.262,0); }
+            if(part==2) { size=vec3(.119,.155,.066); center=vec3(0,-.262,0); kind=f==1?8:7; }
             else if(part==3) { size=vec3(.079,.057,.049); center=vec3(0,-.052,0); kind=2; }
             else if(part==4) {
                 size=vec3(.119,.065,.066);
+                kind=7;
                 float angle=2.28*smoothstep(1.98,2.235,t)*(1.-smoothstep(3.84,4.09,t));
                 center=vec3(-.119,-.107,0);
                 v*=size;
@@ -85,7 +86,7 @@ void main() {
             else { size=vec3(.12,.009,.067); center=vec3(0,-.405,0); }
             p=center+v*size;
             p.xz=turn(-.32)*p.xz; n.xz=turn(-.32)*n.xz;
-            paint.rgb=silver*(.78+.36*sin(p.x*39.)+.45*smoothstep(.07,.1,p.x));
+            paint.rgb=silver*(kind>=7?1.25:.78+.36*sin(p.x*39.)+.45*smoothstep(.07,.1,p.x));
             p+=wick;
         }
     } else if(q<144) {
@@ -109,21 +110,33 @@ void main() {
         if(q==144) {
             kind=3;
             float h=(.128+.25*drop)*flicker*fire;
-            p=wick+vec3(.062*xy.x*fire-.02-.063*st.y+.012*sin(t*32.)*st.y,.015+h*(1.+xy.y),-.021);
+            p=wick+vec3(.092*xy.x*fire-.02-.063*st.y,.015+1.12*h*(1.+xy.y),-.021);
         } else if(q<=146) {
             kind=4;
             p=(q==145?wick+vec3(-.02,.105,-.125):tip+vec3(0,0,-.07))+vec3(xy*(q==145?.31:.153),0);
             paint=vec4(1.,.42,.075,q==145?.32*fire*flicker:.23*smoothstep(2.5,2.8,t)*flicker);
+        } else if(q>=179) {
+            // Sparks from the flint.
+            float id=float(q-179),r=hash(id*1.7),s=hash(id*2.9+5.),k=hash(id*4.3+9.);
+            float age=(t-2.08-.10*r)/(.18+.20*s);
+            if(age<=0. || age>=1.) {gl_Position=vec4(2.,2.,0.,1.);return;}
+            kind=9;
+            float a=mix(.25,2.35,k),far=(.24+.30*s)*age*(1.-.35*age);
+            vec2 go=vec2(cos(a),sin(a)),now=normalize(go*(1.-.7*age)-vec2(0.,1.5*age));
+            p=wick+vec3(.065+go.x*far,.02+go.y*far-.22*age*age,-.08);
+            p.xy+=now*xy.x*.036+vec2(-now.y,now.x)*xy.y*.009;
+            paint=vec4(1.,1.,1.,1.-age*age);
         } else {
             kind=5;
             float id=float(q-147);
             float age=fract((t-2.5)*.81+id/32.);
             if(t<2.5 || age>(t-2.5)*.81) {gl_Position=vec4(2.,2.,0.,1.);return;}
-            float radius=.036+.12*age;
+            heat=hash(id+3.);
+            float radius=.044+.17*age;
             float wind=.083*sin(8.*age-2.*t)+.19*age+.05*(hash(id)-.5);
             p=tip+vec3(wind*smoothstep(0.,.3,age),.026+age*.91+.32*(finish-smoothstep(4.08,4.68,t-age/.81)),-.16);
             p.xy+=turn(id+t)*xy*radius;
-            paint=vec4(.81,.825,.85,.21*(1.-age)*smoothstep(0.,.09,age)*(1.-smoothstep(4.65,5.,t)));
+            paint=vec4(.86,.875,.90,.32*(1.-age)*smoothstep(0.,.09,age)*(1.-smoothstep(4.65,5.,t)));
         }
         gl_Position=vec4(p.x*ColorModulator.y,p.y,.32,p.z);
         return;

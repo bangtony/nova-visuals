@@ -44,8 +44,8 @@ final class LanguageCard {
 
     // ---- The layout. language.fsh knows the sizes. ----
     private static final int COUNT=Lang.NAMES.length;
-    static final int X=Menu.cellX(Menu.LANGUAGE_CELL)+9,Y=Menu.cellY(Menu.LANGUAGE_CELL)+12,W=960,H=196;
-    private static final int LEFT=25,TOP=88,WIDE=910,TALL=90,ROOM=30;
+    static final int X=Menu.cellX(Menu.LANGUAGE_CELL)+9,Y=Menu.cellY(Menu.LANGUAGE_CELL)+12,W=2*Menu.CELL_W-18,H=196;
+    private static final int LEFT=25,TOP=88,WIDE=W-50,TALL=90,ROOM=30;
     private static final double STEP=WIDE/(double)COUNT;
     static int hit(double x,double y) {
         x-=X+LEFT;

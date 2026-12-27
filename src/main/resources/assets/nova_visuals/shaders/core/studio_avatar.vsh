@@ -80,7 +80,13 @@ void main() {
         // Darker under the arm.
         own=face==(part==2?2:1)?.80:1.;
         p.y-=4.;
+#ifdef TURNED
+        // Both turns in one number, see EmoteStage.
+        float other=floor((TextureMat[2].w+2048.)/4096.),turn=(part==2?TextureMat[2].w-4096.*other:other)*3.14159265/2047.;
+        p=spread(yawed(swing(p,a.x),turn),side*a.y); n=spread(yawed(swing(n,a.x),turn),side*a.y);
+#else
         p=spread(swing(p,a.x),side*a.y); n=spread(swing(n,a.x),side*a.y);
+#endif
         p.y+=4.;
     } else if(part>3) {
         float a=part==4?TextureMat[1].x:TextureMat[1].y;

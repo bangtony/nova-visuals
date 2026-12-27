@@ -33,12 +33,13 @@ import org.joml.Matrix3x2f;
  * a place on the bar as well.
  */
 final class TitleMenu {
-    private static final MethodHandle CLEAR,ADD,REASON;
+    private static final MethodHandle CLEAR,ADD,SHOW,REASON;
     static {
         try {
             var screen=MethodHandles.privateLookupIn(Screen.class,MethodHandles.lookup());
             CLEAR=screen.findVirtual(Screen.class,"clearWidgets",MethodType.methodType(void.class));
             ADD=screen.findVirtual(Screen.class,"addWidget",MethodType.methodType(GuiEventListener.class,GuiEventListener.class));
+            SHOW=screen.findVirtual(Screen.class,"addRenderableWidget",MethodType.methodType(GuiEventListener.class,GuiEventListener.class));
             REASON=MethodHandles.privateLookupIn(TitleScreen.class,MethodHandles.lookup())
                     .findVirtual(TitleScreen.class,"getMultiplayerDisabledReason",MethodType.methodType(Component.class));
         } catch (ReflectiveOperationException e) {
@@ -87,6 +88,47 @@ final class TitleMenu {
         @Override public void playDownSound(SoundManager sounds) { UiSounds.play(UiSounds.Kind.CLICK); }
         boolean chosen() { return isFocused() && Minecraft.getInstance().getLastInputType().isKeyboard(); }
     }
+
+    private static void accounts() { NovaScreen.open(TrackerDialog.Widget.ACCOUNT_SWITCHER,Minecraft.getInstance()); }
+    /** The same button on the screen of the game, when the one of Nova is off. It draws itself. */
+    private static final class Account extends AbstractButton {
+        private static final int HIGH=20;
+        private final Quads pen=new Quads();
+        private String name="";
+        private float warm;
+        private long last;
+        Account() { super(0,0,HIGH,HIGH,Component.literal(Panels.ACCOUNT_SWITCHER.title)); }
+        @Override public void onPress(InputWithModifiers input) { accounts(); }
+        @Override public void playDownSound(SoundManager sounds) { UiSounds.play(UiSounds.Kind.CLICK); }
+        @Override protected void updateWidgetNarration(NarrationElementOutput out) { defaultButtonNarrationText(out); }
+        @Override protected void extractContents(GuiGraphicsExtractor g,int mx,int my,float delta) {
+            if (!HudText.ready()) return;
+            var mc=Minecraft.getInstance();
+            var style=HudSettings.style();
+            name=Panels.NAME_PROTECT.mask(NameProtect.HUD,mc.getUser().getName());
+            int wide=(int)Math.ceil(HudText.width(name,9))+31;
+            if (getWidth()!=wide || getX()!=mc.gui.screen().width-wide-6) setRectangle(wide,HIGH,mc.gui.screen().width-wide-6,6);
+            long now=System.nanoTime();
+            boolean hot=isHovered() || isFocused();
+            warm+=((hot?1:0)-warm)*(float)(1-Math.exp(-16*Math.clamp((now-last)*1e-9,0.,.05)));
+            last=now;
+            int back=Quads.fade(style.light()?0xf4f5fa:0x17171a,.86);
+            float x=getX(),y=getY(),cy=y+HIGH*.5f;
+            pen.clear();
+            HudText.bar(pen,x,x+wide,cy,HIGH,back);
+            if (warm>.01f) HudText.bar(pen,x+2,x+wide-2,cy,HIGH-4,Quads.fade(HudTag.accent(style),.24*warm));
+            HudText.put(pen,name,x+23,cy,9,Quads.fade(HudPaint.ink(style.light()),1));
+            HudText.draw(g,pen.shape(),getX()-2,getY()-2,wide+4,HIGH+4,1);
+            HudText.icons(g,new IconLayer.Icon[]{HudText.icon(MenuIcon.ACCOUNTS,x+13,cy,12,HudTag.accent(style))},getX(),getY(),wide,HIGH,1);
+        }
+    }
+    private static void account(TitleScreen screen) {
+        for (var child:screen.children()) if (child instanceof Account) return;
+        try { SHOW.invoke((Screen)screen,(GuiEventListener)new Account()); }
+        catch (Throwable e) { throw new IllegalStateException("Cannot put the account on the title screen",e); }
+    }
+    /** Whose name stands on the button. */
+    private static String player="";
 
     private static TitleScreen owner;
     private static final List<Key> keys=new ArrayList<>();
@@ -142,8 +184,9 @@ final class TitleMenu {
         keys.add(new Key(BAR,MenuIcon.INVITE,Component.literal(Lang.of("Friends")),true,null,()->NovaScreen.open(Menu.FRIENDS,mc)));
         keys.add(new Key(BAR,MenuIcon.LOGO,Component.literal("Nova"),true,null,()->mc.gui.setScreen(new NovaScreen(screen))));
         if (options!=null) add(BAR,MenuIcon.GEAR,options,true);
-        var account=new Key(RIGHT,MenuIcon.PERSON,Component.literal(Lang.of("Account Switcher")),false,null,()->NovaScreen.open(TrackerDialog.Widget.ACCOUNT_SWITCHER,mc));
-        account.setTooltip(Tooltip.create(Component.literal(Lang.with("Account: {0}",AccountSwitcher.currentName()))));
+        player=mc.getUser().getName();
+        var account=new Key(RIGHT,MenuIcon.ACCOUNTS,Component.literal(Panels.NAME_PROTECT.mask(NameProtect.HUD,player)),true,null,TitleMenu::accounts);
+        account.setTooltip(Tooltip.create(Component.literal(Panels.ACCOUNT_SWITCHER.title)));
         keys.add(account);
         var look=new Key(RIGHT,MenuIcon.NIGHT,Component.literal(Lang.of("Title Screen")),false,null,()->NovaScreen.open(TrackerDialog.Widget.TITLE_SCREEN,mc));
         look.setTooltip(Tooltip.create(look.getMessage()));
@@ -320,8 +363,11 @@ final class TitleMenu {
                 restore(screen);
                 release();
             }
+            account(screen);
             return false;
         }
+        // Somebody else plays now: the button gets another width.
+        if (ours(screen) && !player.equals(mc.getUser().getName())) restore(screen);
         if (!ours(screen)) install(screen);
         TitleStage.show(true);
         if (mark==null) {

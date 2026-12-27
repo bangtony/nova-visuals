@@ -13,7 +13,16 @@ layout(location=3) in vec4 skin;
 layout(location=0) in vec4 frozen;
 layout(location=1) in vec3 eyeRay;
 layout(location=2) in float pull;
+layout(location=6) in vec4 rest;
 layout(location=0) out vec4 fragColor;
+/** The body goes pixel by pixel. Returns how hot a pixel is just before it is gone, below zero once it is gone. */
+float ember(float gone,float spread) {
+    // The faces of a box lie on whole numbers, so the cells are moved away from them.
+    vec3 cell=floor(rest.xyz+.37);
+    float when=mix(random3(dot(cell,vec3(1.,37.,71.))).x,clamp(rest.w/1.15,0.,1.),spread);
+    float left=when*.86+.14-gone;
+    return left<=0.?-1.:1.-smoothstep(0.,.17,left);
+}
 void main() {
     vec3 center=mat3(ModelViewMat)*(Offset.xyz+Middle.xyz);
     float depth=View.w>.5?1.:center.z/min(-.0001,eyeRay.z);
@@ -31,7 +40,16 @@ void main() {
         vec3 V=View.w>.5?vec3(0.,0.,1.):normalize(-eyeRay);
         float side=1.-abs(dot(normal,V));
         float reveal=smoothstep(.05,.46,pull);
-        vec3 material=skin.z>.5?texture(BodySkin,skin.xy).rgb:Edge.rgb*.20;
+        bool mob=Burst.y>1.5;
+        vec4 painted=skin.z>.5?texture(BodySkin,skin.xy):vec4(Edge.rgb*.20,1.);
+        if(mob && skin.z>.5 && painted.a<.1) discard;
+        vec3 material=painted.rgb;
+        if(!mob && skin.z>.5) {
+            // The second layer of the skin lies on the first one.
+            vec2 over=skin.y<.25?vec2(.5,0.):skin.y<.5?vec2(0.,.25):skin.x<.5?vec2(-.25,0.):vec2(.25,0.);
+            vec4 coat=texture(BodySkin,skin.xy+over);
+            material=mix(material,coat.rgb,coat.a);
+        }
         float visible=known?smoothstep(.035,.31,skin.w):0.;
         float ambient=View.w>.5?1.:clamp(State.z,.24,1.);
         body=mix(material*ambient,body,visible*(1.-max(0.,skin.z-1.)));
@@ -41,24 +59,42 @@ void main() {
                        equipment==3?texture(Legs,armorUV):texture(Boots,armorUV);
             if(texel.a<.2) discard;
             body=texel.rgb*(.42+.58*ambient)*shade;
+        } else if(mob) {
+            // What was seen at the last moment has clothes and wool as well. The other sides come from the texture.
+            float seen=known?smoothstep(.05,.20,skin.w):0.;
+            body=mix(material*max(.35,ambient)*mix(.62,1.,shade),texture(Frozen,uv).rgb,seen);
         } else if(skin.z>.5) {
             body=material*max(.35,ambient);
         }
         if(Core.w==7.) {
-            fragColor=vec4(body*(equipment==0?shade:1.),1.);
+            float age=Offset.w/Burst.w,since=(age-.512)*Burst.w;
+            float hot=ember((age-.545)/.30,.62);
+            if(hot<0.) discard;
+            body*=equipment==0?shade:1.;
+            // Light from the seal below, then the blow fills the body from inside.
+            float low=smoothstep(.02,.25,age)*(.5-.5*normal.y)*.30+smoothstep(.02,.25,age)*.10*side;
+            float blow=since>0.?exp(-since*3.2):0.;
+            vec3 color=body*(1.-.55*hot)+Edge.w*(Edge.rgb*(low+.42*blow*(.35+side))+Core.rgb*.16*blow);
+            color+=(Edge.rgb*hot*1.15+Core.rgb*hot*hot*hot*1.1)*(.45+.55*Edge.w);
+            fragColor=vec4(color,1.);
             return;
         }
         float contact=exp(-abs(gap)*9.);
         float edgeLight=pow(side,2.)*.54+.13+max(0.,dot(normal,-n))*.39;
         vec3 color=body*mix(1.,shade,reveal)+Edge.w*(Edge.rgb*edgeLight*reveal+
                    mix(Edge.rgb,Core.rgb,contact)*contact*1.35);
-        float sink=smoothstep(.44,.94,pull);
-        color=mix(color,Edge.rgb*.26+body*.12,sink);
-        fragColor=vec4(color,1.-smoothstep(.72,.96,pull));
+        float sink=smoothstep(.44,.94,pull),burn=ember((pull-.52)/.42,0.);
+        if(burn<0.) discard;
+        color=mix(color,Edge.rgb*.30+body*.22,sink);
+        color+=(Edge.rgb*burn+Core.rgb*burn*burn*burn)*(.4+.6*Edge.w);
+        fragColor=vec4(color,1.);
         return;
     }
     float hot=smoothstep(.04,.77,pull);
-    vec3 color=mix(body,body*.55+mix(Edge.rgb,Core.rgb,hot)*Edge.w,hot);
+    float burn=ember((pull-.30)/.62,.0);
+    if(burn<0.) discard;
+    vec3 color=mix(body,body*.60+mix(Edge.rgb,Core.rgb,hot)*.42*Edge.w,hot);
+    color+=(Edge.rgb*burn+Core.rgb*burn*burn*burn)*(.4+.6*Edge.w);
     // Reveal the near side of the tilted disc as it crosses the silhouette.
     vec2 d=local/max(.0001,size);
     float across=dot(d,vec2(-sin(.29),cos(.29)));

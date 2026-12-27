@@ -84,8 +84,10 @@ public final class MenuTextures implements AutoCloseable {
             // The first search does not have to load the code of its drawings in the middle of a frame.
             var search=new MenuSearch();
             search.insert("a",0);
-            PaintTape.record(()->Menu.paintInput(size.image(456,56),style,search,1,1));
-            PaintTape.record(()->Menu.paintResults(size.image(456,56),style,search));
+            PaintTape.record(()->Menu.paintInput(size.image(Menu.FIELD_W,56),style,search,1,1));
+            PaintTape.record(()->Menu.paintResults(size.image(Menu.FIELD_W,56),style,search));
+            // The window of the swings has more words than any other, their letters are measured ahead.
+            PaintTape.record(()->Menu.render(size.image(SwingEditor.W,SwingEditor.H),SwingEditor.W,SwingEditor.H,style,m->new SwingArt(m,-1).paint()));
         });
     }
 
@@ -294,7 +296,7 @@ public final class MenuTextures implements AutoCloseable {
     private record SwitchKey(int page,int revision,Appearance style,ServerPolicy policy) {}
     private record ControlKey(int hover,Appearance style,double scale) {}
     private record GlassKey(int hover,int blur,int opacityHover,int opacity,boolean sounds,int titleHover,boolean titleAccent,boolean widgets,Appearance style) {}
-    private record ShortcutKey(List<Integer> keys,boolean hot,boolean detached,Appearance style) {}
+    private record ShortcutKey(List<Integer> keys,boolean hot,boolean detached,String account,boolean accountHot,Appearance style) {}
 
     final class Palette {
         final Sheet background;
@@ -479,9 +481,10 @@ public final class MenuTextures implements AutoCloseable {
                         HudSettings.titleAccent(),control==Menu.WIDGETS,look);
                 blur().update(glass,()->()->Menu.paintGlassControls(blur.image,look,glass.hover,glass.blur,
                         glass.opacityHover,glass.opacity,glass.sounds,glass.titleHover,glass.titleAccent,glass.widgets));
-                var binding=new ShortcutKey(MenuKey.current(),control==Menu.SHORTCUT,detach,look);
+                var binding=new ShortcutKey(MenuKey.current(),control==Menu.SHORTCUT,detach,
+                        Panels.NAME_PROTECT.mask(NameProtect.HUD,AccountSwitcher.currentName()),control==Menu.ACCOUNT,look);
                 shortcut().update(binding,()->PaintTape.record(()->Menu.paintShortcut(shortcut.image,look,
-                        binding.keys,binding.hot,shortcutBounds,binding.detached)));
+                        binding.keys,binding.hot,shortcutBounds,binding.detached,binding.account,binding.accountHot)));
                 boolean own=control==Menu.SMALLER || control==Menu.LARGER || control==Menu.SIZE_CONTROL
                         || control==Menu.PALETTE || control==Menu.PALETTE_OPEN;
                 var controls=new ControlKey(own?control:-1,look,scale);
@@ -672,6 +675,40 @@ public final class MenuTextures implements AutoCloseable {
         return ready?studioCanvas.slot.id:null;
     }
     IconLayer.Icon[] studioIcons() { return studioCanvas.icons; }
+    private record KillKey(Menu.KillLook look,int revision) {}
+    private Canvas killCanvas,pagesCanvas;
+    /** The controls of the kill effects, and the two pages of the Studio. Null until painted. */
+    Identifier kills(Menu.KillLook look,Toggle[] switches) {
+        if (killCanvas==null) killCanvas=canvas("studio_kills",KillStudio.ART_W,KillStudio.ART_H);
+        return killCanvas.update(new KillKey(look,switchRevision),
+                ()->PaintTape.record(()->Menu.paintKills(killCanvas.image,switches,look)))?killCanvas.slot.id:null;
+    }
+    IconLayer.Icon[] killIcons() { return killCanvas.icons; }
+    private record EmoteKey(EmoteStudio.Look look,int part,int revision) {}
+    /** The parts of the controls of EmoteStudio. */
+    private Canvas[] emoteCanvases;
+    Canvas emotePart(int part) { return emoteCanvases[part]; }
+    /** False until all of them are painted. */
+    boolean emotes(EmoteStudio.Look look,Toggle power) {
+        if (emoteCanvases==null) {
+            int knob=EmoteStudio.KNOB_SIZE,ghost=EmoteStudio.GHOST_SIZE;
+            emoteCanvases=new Canvas[]{canvas("studio_emotes",EmoteStudio.artW(0),EmoteStudio.artH(0)),canvas("studio_wheel",EmoteStudio.artW(1),EmoteStudio.artH(1)),
+                    canvas("studio_time",EmoteStudio.artW(2),EmoteStudio.artH(2)),canvas("studio_knob",knob,knob),canvas("studio_ghost",ghost,ghost)};
+        }
+        boolean ready=true;
+        for (int i=0;i<emoteCanvases.length;i++) {
+            int part=i;
+            var canvas=emoteCanvases[i];
+            ready&=canvas.update(new EmoteKey(look.only(part),part,part==EmoteStudio.LIST?switchRevision:0),
+                    ()->PaintTape.record(()->Menu.paintEmotes(canvas.image,part,power,look)));
+        }
+        return ready;
+    }
+    Identifier pages(Menu.PagesLook look) {
+        if (pagesCanvas==null) pagesCanvas=canvas("studio_pages",KillStudio.Pages.ART_W,KillStudio.Pages.ART_H);
+        return pagesCanvas.update(look,()->PaintTape.record(()->Menu.paintPages(pagesCanvas.image,look)))?pagesCanvas.slot.id:null;
+    }
+    IconLayer.Icon[] pagesIcons() { return pagesCanvas.icons; }
 
     private record BoardKey(int revision,Appearance style) {}
     private record MorphKey(List<Integer> keys,boolean hot,Appearance style) {}
@@ -749,7 +786,7 @@ public final class MenuTextures implements AutoCloseable {
     private Canvas titleCanvas;
     /** The shapes of the logo and of the version. Null until painted. */
     TextureSetup title() {
-        if (titleCanvas==null) titleCanvas=canvas("title",TitleMark.W,TitleMark.H);
+        if (titleCanvas==null) titleCanvas=canvas("title",TitleMark.OWN_W,TitleMark.OWN_H);
         return titleCanvas.update(nova.boot.Boot.version(),()->()->TitleMark.paint(titleCanvas.image))?titleCanvas.slot.setup():null;
     }
 
@@ -757,13 +794,13 @@ public final class MenuTextures implements AutoCloseable {
     private Canvas inputCanvas,cursorCanvas;
     /** Null until the field has been painted once. */
     Identifier input(MenuSearch search,Appearance style,int blink) {
-        if (inputCanvas==null) inputCanvas=canvas("input",456,56);
+        if (inputCanvas==null) inputCanvas=canvas("input",Menu.FIELD_W,56);
         double focus=search.focusAmount();
         var key=new InputKey(search.query,search.caret,search.anchor,focus,style);
         inputCanvas.update(key,()->PaintTape.record(()->Menu.paintInput(inputCanvas.image,style,search,focus,
                 focus==1?0:blink/255.0)));
         if (focus==1) {
-            if (cursorCanvas==null) cursorCanvas=canvas("input_cursor",456,56);
+            if (cursorCanvas==null) cursorCanvas=canvas("input_cursor",Menu.FIELD_W,56);
             cursorCanvas.update(key,()->PaintTape.record(()->Menu.paintInput(cursorCanvas.image,style,search,1,1)));
         }
         if (inputCanvas.shown==null) return null;
@@ -840,7 +877,7 @@ public final class MenuTextures implements AutoCloseable {
 
     @Override public void close() {
         for (var canvas:new Canvas[]{titleCanvas,badgeCanvas,glintCanvas,frameCanvas,inputCanvas,cursorCanvas,resultCanvas,starCanvas,dotCanvas,hintCanvas,
-                padCanvas,pickerCanvas,keyboardCanvas,dialogCanvas,morphCanvas,iconCanvas,studioCanvas}) if (canvas!=null) canvas.release();
+                padCanvas,pickerCanvas,keyboardCanvas,dialogCanvas,morphCanvas,iconCanvas,studioCanvas,killCanvas,pagesCanvas}) if (canvas!=null) canvas.release();
         if (friendsAtlas!=null) friendsAtlas.close();
         highlights.values().forEach(Canvas::release);
         if (keyHighlight!=null) keyHighlight.release();

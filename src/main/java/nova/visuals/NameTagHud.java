@@ -147,7 +147,7 @@ public final class NameTagHud {
             float alpha=self?1f:Math.clamp((values[2]-dist)/6f,0f,1f);
             if (alpha<=0.02f) continue;
 
-            if (!self && (!participant(mc,player) || ServerPolicy.limited(TrackerDialog.Widget.NAMETAG) && !mc.player.hasLineOfSight(player))) continue;
+            if (!self && (!participant(mc,player) || ServerPolicy.limited(TrackerDialog.Widget.NAMETAG) && !ServerPolicy.sees(mc.player,player))) continue;
             var id=player.getUUID();
             var tag=tags.get(id);
             if (tag==null) {

@@ -53,11 +53,13 @@ abstract class Panel {
     void preview(GuiGraphicsExtractor g,double opacity,Appearance style) {}
     /** Frees what the preview has used. */
     void previewClosed() {}
-    /** Optional clickable areas inside the stage (returns 0..63, or -1). */
-    int stageHeight() { return STAGE_H; }
-    int stageHit(double x,double y) { return -1; }
-    /** Called when a clickable area inside the stage is clicked. */
-    void stageClick(int at) {}
+    /** Stands in the place of the stage. Set before the first part is added. */
+    RowList list;
+    int stageHeight() { return list==null?STAGE_H:list.height(); }
+    /** What the list shows now. */
+    RowList.View view() { return null; }
+    /** A click on a row of the list, or on its button from 1. The row -1 is the button above the list. */
+    void picked(int row,int tool) {}
     /** Something in the window is different now. */
     void changed() {}
     /** The feature was switched on or off. */
@@ -164,11 +166,12 @@ abstract class Panel {
             this.icons=icons;
             this.initial=value=initial;
         }
-        int split() { return names.length>5?(names.length+1)/2:names.length; }
+        /** Without icons there is room for more in one row. */
+        int split() { return icons!=null && names.length>5?(names.length+1)/2:names.length; }
         int size() { return names.length>3?20:23; }
-        @Override int half() { return names.length>5?74:34; }
+        @Override int half() { return split()<names.length?74:34; }
         @Override int at(double x,double y) {
-            if (names.length<=5) return Math.abs(y-cy)>34?-1:Menu.segmentAt(x,32,696,names.length);
+            if (split()==names.length) return Math.abs(y-cy)>34?-1:Menu.segmentAt(x,32,696,names.length);
             int s=split();
             if (Math.abs(y-(cy-40))<=34) return Menu.segmentAt(x,32,696,s);
             if (Math.abs(y-(cy+40))<=34) {
@@ -375,8 +378,8 @@ abstract class Panel {
         return place<FIRST || i>=parts.size()?null:parts.get(i);
     }
     final int hit(double x,double y) {
-        int st=stageHit(x,y);
-        if (st>=0 && st<64) return STAGE_FIRST+st;
+        int row=list==null?-1:list.hit(x,y);
+        if (row>=0) return STAGE_FIRST+row;
         for (int i=0;i<parts.size();i++) {
             var part=parts.get(i);
             int at=part.active()?part.at(x,y):-1;
@@ -393,7 +396,7 @@ abstract class Panel {
     final boolean select(int place) {
         if (place>=STAGE_FIRST && place<FIRST) {
             UiSounds.play(UiSounds.Kind.CLICK);
-            stageClick(place-STAGE_FIRST);
+            picked(list.row(place-STAGE_FIRST),list.tool(place-STAGE_FIRST));
             return false;
         }
         int at=place%ROOM;

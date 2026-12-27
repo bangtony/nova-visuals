@@ -70,7 +70,10 @@ final class IconMotion {
             case FIRE -> 1.9;
             case SLOT_TIMER -> 5;
             case CLOCK -> 8;
-            case GEAR,SUN,SPIRAL,HEXAGRAM,EMOTE -> 4.4;
+            case GEAR,SUN,SPIRAL,HEXAGRAM -> 4.4;
+            case EMOTE,AIRDROP -> 2.6;
+            case EVENTS,ACCOUNTS,REFILL,ASPECT,EYE_OFF,SHIELD,CHEST,SKULL,SLOT_LOCK -> 3.3;
+            case ALTAR,GEYSER,WAYPOINT -> 2.2;
             case RESET,KNIFE,MAP_ROTATE,FOG,CONSTELLATIONS,HOTBAR,EYE,PEARL,WEATHER,MINIMAP,SLIDERS,FREELOOK,FAKE_PLAYER,SPAWNER,BEACON,HOURGLASS,RADIUS -> 3.8;
             case AURAS,NEBULA,POTION,STUDIO,TRAILS,SHATTER,TARGET,CROSSHAIR,TURNTABLE,LOGO,SMOOTH,CHAT,BLOCK,ARMOR,BLOCKED,GEM,FULLBRIGHT,MOTION_BLUR,TARGET_ESP,ZOOM,MACE,ENCHANT,CHUNKS,RISE,DROP,GLIDE,BOW,TRIDENT,MOB,THROW,ANGLE,ARC,HELPER,COIN,REGION,LOCK,HAMMER -> 3.3;
             default -> 2.8;
@@ -81,11 +84,10 @@ final class IconMotion {
     static void pose(MenuIcon icon,int part,double t,Pose p) {
         p.rest();
         switch (icon) {
-            // Checks stay still.
-            case CHECK -> p.grow(1+.12*arch(t),12,12);
-            case BACK -> p.move(-1.5*arch(t),0);
+            case CHECK -> p.turn(.10*sway(t),12,12).grow(1+.20*arch(t),12,12);
+            case BACK -> p.move(-2.2*arch(t),0);
             case INVITE -> { if (part==1) p.grow(1,1-.55*arch(t),12,7.6); }
-            case DOWN -> p.move(0,1.5*arch(t));
+            case DOWN -> p.move(0,2.2*arch(t));
             case STAR -> {
                 p.grow(1+.12*arch(t),12,12.8);
                 p.turn(.30*sway(t),12,12.8);
@@ -95,11 +97,11 @@ final class IconMotion {
                 else if (part==2) p.turn(Math.PI/2*roll(t),19,8.6).grow(1+.12*arch(t),19,8.6);
             }
             case SCOREBOARD -> {
-                if (part>0) p.grow(1-.16*arch(t,.16*(part-1),.16*(part-1)+.53),1,6,12);
+                if (part>0) p.grow(1-.34*arch(t,.16*(part-1),.16*(part-1)+.53),1,6,12);
             }
             // The rows step aside one after another.
             case PLAYER_LIST -> {
-                if (part>0) p.move(1.1*arch(t,.16*(part-1),.16*(part-1)+.53),0);
+                if (part>0) p.move(1.9*arch(t,.16*(part-1),.16*(part-1)+.53),0);
             }
             case HOME -> { if (part==1) p.grow(1-.64*arch(t),1,9,21.5); }
             case EYE -> {
@@ -116,8 +118,8 @@ final class IconMotion {
                 }
             }
             case SEARCH -> circle(p,t,1.5);
-            case CROSS -> p.turn(.16*sway(t),12,12).grow(1-.13*arch(t),12,12);
-            case SWAP -> p.move((part==0?1.5:-1.5)*sway(t),0);
+            case CROSS -> p.turn(.28*sway(t),12,12).grow(1-.13*arch(t),12,12);
+            case SWAP -> p.move((part==0?2:-2)*sway(t),0);
             case MAP_ROTATE -> p.turn(Math.PI*roll(t),12,12);
             case OPEN -> { if (part==1) p.turn(Math.PI/2*roll(t),12,12); }
             case CLOSE -> { if (part==1) p.turn(Math.PI*roll(t),12,12); }
@@ -133,16 +135,16 @@ final class IconMotion {
             case FLIP -> { if (part==1) p.grow(Math.cos(Math.PI*t),1,12,12); }
             // It hangs from the shoulders and swings in the wind, the folds a little later.
             case CAPE -> p.turn(.10*sway(part==0?t:t-.08),12,3.4).grow(1+.05*sway(t-.2),1,12,3.4);
-            case WIND -> p.move((part==1?1.5:1.1)*sway(t-.12*part),0);
-            case MASK -> { if (part==0) p.turn(.05*sway(t),12,12); else p.turn(.05*sway(t),12,12).grow(1,1-.86*arch(t,.40,.60),12,11.2); }
+            case WIND -> p.move((part==1?2.2:1.7)*sway(t-.12*part),0);
+            case MASK -> { if (part==0) p.turn(.12*sway(t),12,12); else p.turn(.12*sway(t),12,12).grow(1,1-.86*arch(t,.40,.60),12,11.2); }
             case DICE -> p.turn(Math.PI/2*roll(t),12,12).grow(1+.05*arch(t),12,12);
-            case CHORUS -> { if (part==1) p.turn(.20*sway(t),12,7.2); else if (part==2) p.grow(1-.25*arch(t),12,14); else p.grow(1+.05*arch(t),12,14); }
+            case CHORUS -> { if (part==1) p.turn(.34*sway(t),12,5.8); else if (part==2) p.turn(.5*sway(t),12,14); else p.grow(1+.09*arch(t),12,14); }
             case QUICK_PEARL -> { if (part==0) p.move(0,1.2*arch(t,0,.34)); else if (part==1) p.stream(t); else p.move(1.3*arch(t,.14,.8),-1.3*arch(t,.14,.8)); }
             case JITTER -> p.shimmer(t);
-            case UPLOAD -> { if (part==1) p.move(0,-1.8*arch(t)); }
-            case FILL -> { if (part==1) p.grow(1-.35*arch(t),12,12); }
-            case FIT -> { if (part==1) p.grow(1+.18*arch(t),12,12); }
-            case STRETCH -> p.move(0,(part==0?-1:part==1?1:0)*arch(t));
+            case UPLOAD -> { if (part==1) p.move(0,-2.6*arch(t)); }
+            case FILL -> { if (part==1) p.grow(1,1-.5*arch(t),12,12); }
+            case FIT -> { if (part==1) p.grow(1,1+.8*arch(t),12,12); }
+            case STRETCH -> { if (part==2) p.grow(1,1-.3*arch(t),12,12); else p.move(0,(part==0?2:-2)*arch(t)); }
             case TURN -> { if (part==0) p.turn(Math.PI/2*glide(t,.1,.9),8,16); }
             case POWER -> {
                 if (part==0) p.shimmer(t);
@@ -155,36 +157,36 @@ final class IconMotion {
             case FIRE -> { if (part==0) p.turn(.05*sway(t),12,22).grow(1-.04*arch(t),1+.05*arch(t),12,22); else p.grow(1+.10*arch(2*t%1),1+.24*arch(2*t%1),12,22); }
             // The slide goes back and the gun jumps.
             case PISTOL -> { p.turn(-.20*arch(t,.10,.60),5,19); if (part==0) p.move(-1.9*arch(t,.08,.34),0); }
-            case BLOOD -> { if (part==0) p.grow(1-.07*arch(t),1+.08*arch(t),12,21.4); else p.move(0,.5*arch(t)); }
-            case VIGNETTE -> { if (part==1) p.grow(1-.24*arch(t),12,12); }
-            case BLIND -> p.move(0,(part==0?.8:1.5)*arch(t));
-            case BOSS_BAR -> { if (part==0) p.move(0,-.8*arch(2*t%1)); else if (part==2) p.grow(1-.7*arch(t),1,5,19); }
+            case BLOOD -> { if (part==0) p.grow(1-.12*arch(t),1+.10*arch(t),12,21.4); else p.move(.5*arch(t),1.1*arch(t)).show(1-.6*arch(t)); }
+            case VIGNETTE -> { if (part==1) p.grow(1-.42*arch(t),12,12); }
+            case BLIND -> p.move(0,(part==0?1.4:2.4)*arch(t));
+            case BOSS_BAR -> { if (part==0) p.move(0,-1.4*arch(2*t%1)); else if (part==2) p.grow(1-.7*arch(t),1,5,19); }
             case SHADOW -> { if (part==0) p.move(0,-1.4*arch(t)); else p.grow(1-.26*arch(t),12,18.7); }
-            case BUBBLES -> p.move(.5*sway(t+.2*part),-1.5*arch(t,.14*part,.14*part+.62));
-            case XP_ORB -> { if (part<2) p.move(0,-1.1*arch(t)); else p.grow(1-.55*arch(t,.25*(part-2),.25*(part-2)+.6),part==2?3.2:20.6,part==2?3.9:20.1); }
+            case BUBBLES -> p.move(.7*sway(t+.2*part),-2*arch(t,.14*part,.14*part+.62));
+            case XP_ORB -> { if (part<2) p.move(0,-1.8*arch(t)); else p.grow(1-.7*arch(t,.25*(part-2),.25*(part-2)+.6),part==2?3.2:20.6,part==2?3.9:20.1); }
             // The ray comes in, and the colors leave one after another.
-            case SHADER -> { if (part==0) p.shimmer(t); else if (part==1) p.move(1.2*arch(t,0,.4),-.55*arch(t,0,.4)); else p.move(1.3*arch(t,.22+.12*(part-2),.72+.12*(part-2)),(part-3)*.6*arch(t,.22+.12*(part-2),.72+.12*(part-2))); }
+            case SHADER -> { if (part==0) p.shimmer(t); else if (part==1) p.move(1.1*arch(t,0,.4),-.5*arch(t,0,.4)); else p.move(1.3*arch(t,.22+.12*(part-2),.72+.12*(part-2)),(part-3)*.6*arch(t,.22+.12*(part-2),.72+.12*(part-2))); }
             // The sheets rise one after another.
-            case LANGUAGE -> { if (part==0) p.move(0,-1.5*arch(t,0,.5)); else p.move(0,-1.7*arch(t,.32,.86)); }
-            case AIR_METER -> { if (part>0) p.grow(1-.10*arch(t),part==1?9.4:14.6,12.5); }
+            case LANGUAGE -> { if (part==0) p.move(0,-2.2*arch(t,0,.5)); else p.move(0,-2.2*arch(t,.32,.86)); }
+            case AIR_METER -> { if (part>0) p.grow(1-.20*arch(t),part==1?9.4:14.6,12.5); }
             case TOTEM -> { if (part==0) p.move(0,-.6*arch(t)); else p.move(0,-.6*arch(t)).turn((part==1?.42:-.42)*arch(t),part==1?8.4:15.6,12.8); }
             case SLOT_TIMER -> { if (part==2) p.turn(2*Math.PI*glide(t),16.5,16.5); }
             case AUCTION -> { if (part==0) p.turn(-.30*arch(t,0,.42)+.10*arch(t,.42,.6),21,20.2); else p.grow(1+.14*arch(t,.40,.62),1,8,21.4); }
             case PRICE_TAG -> p.turn(.17*sway(t),8.1,8.1);
-            case FILTER -> p.grow(1,1+.07*arch(t),12,3.4);
-            case KIT -> { if (part==1) p.move(0,-.8*arch(t)); else if (part==2) p.move(0,.0).grow(1,1-.24*arch(t),12,21.8); else if (part==3) p.grow(1-.5*arch(t),1,12,10.6); }
-            case ALERT -> { if (part==1) p.grow(1+.16*arch(2*t%1),12,12.6); }
-            case SIDE_LEFT -> { if (part==1) p.move(1.6*arch(t),0); }
-            case SIDE_RIGHT -> { if (part==1) p.move(-1.6*arch(t),0); }
+            case FILTER -> p.turn(.16*sway(t),12,12).grow(1,1+.08*arch(t),12,3.4);
+            case KIT -> { if (part==1) p.grow(1,1+.45*arch(t),12,5.6); else if (part==2) p.grow(1,1-.34*arch(t),12,21.8); else if (part==3) p.grow(1-.5*arch(t),1,12,10.6); }
+            case ALERT -> { p.turn(.09*sway(2*t)*arch(t),12,13); if (part==1) p.grow(1+.22*arch(2*t%1),12,12.6); }
+            case SIDE_LEFT -> { if (part==1) p.move(2*arch(t),0); }
+            case SIDE_RIGHT -> { if (part==1) p.move(-2*arch(t),0); }
             case BEHIND -> { if (part==1) p.move(-1.5*arch(t),1.5*arch(t)); }
             case FRONT -> { if (part==1) p.move(-1.5*arch(t),-1.5*arch(t)); }
-            case DURABILITY -> { if (part==0) p.move(0,-.6*arch(t)); else if (part==1) p.grow(1-.42*arch(t),1,3,20.6); }
-            case PLANET -> { if (part==0) p.move(0,.5*sway(t)); else p.turn(.10*sway(t),12,12); }
-            case PALM -> { if (part==0) p.turn(.10*sway(t),13,8.2); else p.turn(.02*sway(t),9.4,21.4); }
+            case DURABILITY -> { if (part==0) p.turn(.12*sway(t),12,9).move(0,-.9*arch(t)); else if (part==1) p.grow(1-.6*arch(t),1,3,20.6); }
+            case PLANET -> { if (part==0) p.grow(1+.08*arch(t),12,12); else p.turn(.22*sway(t),12,12); }
+            case PALM -> { if (part==0) p.turn(.18*sway(t),13,8.2); else p.turn(.02*sway(t),9.4,21.4); }
             case SUNSET -> {
-                if (part==0) p.move(0,1.6*arch(t));
-                else if (part==1) p.move(0,1.2*arch(t)).grow(1+.10*arch(t),12,12);
-                else p.move(.9*sway(t),0);
+                if (part==0) p.move(0,1.9*arch(t));
+                else if (part==1) p.move(0,1.5*arch(t)).grow(1+.12*arch(t),12,12);
+                else p.move(1.5*sway(t),0);
             }
             case SNOWFLAKE -> p.turn(Math.PI/3*glide(t),12,12);
             case GARLAND -> { if (part>0) p.turn(.22*sway(t-.12*part),6.4*part-.8,4.8+(part==2?4.2:2.2)); }
@@ -195,7 +197,7 @@ final class IconMotion {
             }
             case TRASH -> { if (part==1) p.turn(-.22*arch(t),2.6,5.8); }
             case SESSION -> { if (part==1) p.turn(2*Math.PI*roll(t),12,12); }
-            case LOSS -> { if (part==1) p.grow(1+.22*arch(t),18.2,18); }
+            case LOSS -> { if (part==1) p.turn(Math.PI/2*roll(t),18.2,18).grow(1+.18*arch(t),18.2,18); }
             case WINGS,DEMON_WINGS,BAT -> {
                 double flap=arch(2*t%1);
                 p.grow(1-.36*flap,1+.05*flap,12,12).move(0,-.9*arch(t));
@@ -206,7 +208,7 @@ final class IconMotion {
                 else if (part==2) p.turn(2*Math.PI*t,12,12);
             }
             case BARS -> p.grow(1,1+(part%2==0?-.62:.4)*arch(t,part*.07,part*.07+.44)+(part%2==0?.16:-.5)*arch(t,.42+part*.07,.72+part*.07),12,12);
-            case VIDEO -> { if (part==1) p.grow(1+.22*arch(t),12,12).move(.7*arch(t),0); }
+            case VIDEO -> { if (part==1) p.grow(1+.42*arch(t),12,12).move(.7*arch(t),0); }
             case WATERMARK -> {
                 if (part==1) p.grow(1+.3*arch(t,0,.55),6.8,12);
                 else if (part==2) p.grow(1+.55*arch(t,.15,.8),1,12,12);
@@ -246,12 +248,12 @@ final class IconMotion {
                 if (part==1) p.grow(1-.24*arch(t),12,9.4);
             }
             case SPEED,RING,TAB -> p.shimmer(t);
-            case HEART -> p.grow(1+.14*arch(t,0,.5)+.08*arch(t,.36,1),12,12.5);
+            case HEART -> p.grow(1+.18*arch(t,0,.5)+.11*arch(t,.36,1),12,12.5);
             case SWITCH -> { if (part==1) p.move(-7.8*visit(t),0); }
             case SWITCH_OFF -> { if (part==1) p.move(8*visit(t),0); }
             case CORNER -> { if (part==1) p.move(4*visit(t),0).show(1-visit(t)); }
             case DOT -> { if (part==1) p.grow(1+.26*arch(t),12,12); }
-            case PULSE -> p.grow(part==0?1-.3*arch(t):1+.13*arch(t),12,12);
+            case PULSE -> p.grow(part==0?1-.45*arch(t):1+.18*arch(t),12,12);
             case SPEAKER -> {
                 // The waves go out one after the other.
                 if (part>0) {
@@ -277,10 +279,10 @@ final class IconMotion {
                 else if (t<.64) p.move(0,-5.5*glide(t,0,.62)).show(1-glide(t,.36,.62));
                 else p.show(glide(t,.7,1));
             }
-            case PERSON -> { if (part==0) p.move(1.2*sway(t),-.5*arch(t)); }
+            case PERSON -> { if (part==0) p.move(1.7*sway(t),-.8*arch(t)); }
             case PLAYERS -> {
-                if (part==0) p.move(0,-1.1*arch(t,0,.62));
-                else if (part==2) p.move(1.1*arch(t,.34,1),0);
+                if (part==0) p.move(0,-1.7*arch(t,0,.62));
+                else if (part==2) p.move(1.6*arch(t,.34,1),0);
             }
             case TRAILS -> {
                 if (part==0) twinkle(p,t,17.1,6.8,.28);
@@ -338,9 +340,9 @@ final class IconMotion {
                 else if (part==1) p.turn(Math.PI/2*t,12,12).grow(1-.12*arch(t),12,12);
                 else p.grow(1+.45*arch(t),12,12);
             }
-            case MOVE -> p.grow(1+.17*arch(t,part*.14,part*.14+.54),12,12);
+            case MOVE -> p.grow(1+.2*arch(t,part*.14,part*.14+.54),12,12);
             case BRUSH -> p.turn(.22*sway(t),3,20);
-            case COPY -> p.move((part==0?-1.1:1.1)*arch(t),(part==0?-1.1:1.1)*arch(t));
+            case COPY -> p.move((part==0?-1.4:1.4)*arch(t),(part==0?-1.4:1.4)*arch(t));
             case RINGS -> {
                 if (part==1) p.grow(1+.45*arch(t,0,.7),12,12);
                 else p.grow(1-.14*arch(t,.2,1),12,12);
@@ -388,14 +390,14 @@ final class IconMotion {
             case EXPAND -> { double d=(part==0?1.5:-1.5)*arch(t); p.move(-d,d); }
             case ERASER -> { if (part==0) p.move(1.5*sway(t),0); else p.stream(t); }
             case BUCKET -> { if (part==0) p.turn(.16*sway(t),9.6,12); else p.move(0,-1.4*arch(t,0,.55)).grow(1-.3*arch(t,0,.55),20.6,18); }
-            case UNDO -> p.move(-1.5*arch(t),0);
-            case REDO -> p.move(1.5*arch(t),0);
+            case UNDO -> p.move(-2.2*arch(t),0);
+            case REDO -> p.move(2.2*arch(t),0);
             case DROPPER -> {
                 p.move(-.9*arch(t),.9*arch(t));
                 if (part==1) p.stream(t);
             }
-            case LINK -> { double d=(part==0?.75:-.75)*sway(t); p.move(-d,d); }
-            case UNLINK -> { double d=(part==0?1:-1)*arch(t); p.move(-d,d); }
+            case LINK -> { if (part==2) p.grow(1-.34*arch(t),12,12); else { double d=(part==0?-1.5:1.5)*arch(t); p.move(-d,d); } }
+            case UNLINK -> { if (part==2) p.show(1-.75*arch(t)); else { double d=(part==0?1.5:-1.5)*sway(t); p.move(-d,d); } }
             case KEY -> p.turn(.24*sway(t),17,7);
             case FULLBRIGHT -> {
                 if (part==0) p.grow(1+.06*arch(t),12,10);
@@ -411,13 +413,12 @@ final class IconMotion {
                 else p.grow(1-.35*arch(t),12,12);
             }
             case ZOOM -> {
-                if (part==1) p.grow(1+.35*arch(t),9.8,9.8);
-                else if (part==0) p.grow(1+.05*arch(t),9.8,9.8);
-                else p.move(.4*arch(t),.4*arch(t));
+                if (part==1) p.grow(1-.55*arch(t),9.8,9.8);
+                circle(p,t,1.1);
             }
             case FREELOOK -> {
-                if (part==0) p.grow(1,1-.82*arch(t,.42,.62),12,12);
-                else if (part==1) p.move(2*sway(t),0).grow(1,1-.82*arch(t,.42,.62),12,12);
+                if (part==0) p.grow(1,1-.82*arch(t,.42,.62),12,15);
+                else if (part==1) p.move(2.4*sway(t),0).grow(1,1-.82*arch(t,.42,.62),12,15);
                 else p.turn(.18*sway(t),12,12);
             }
             case FAKE_PLAYER -> {
@@ -439,9 +440,9 @@ final class IconMotion {
                 p.turn(-swing,3.4,20.6);
             }
             case HOURGLASS -> { if (part==0) p.turn(Math.PI*roll(t),12,12); else p.turn(Math.PI*roll(t),12,12).grow(1+.5*arch(t),1,12,18.2); }
-            case CHUNKS -> p.move(0,(part==0?-1.1:part==1?-.2:.9)*arch(t,.08*part,.7+.15*part));
-            case RISE -> { if (part==0) p.move(0,-1.1*arch(t)); else p.move(0,-1.3*arch(t,.08,.9)); }
-            case DROP -> { if (part==0) p.move(0,1.1*arch(t)); else p.move(0,1.3*arch(t,.08,.9)); }
+            case CHUNKS -> p.move(0,(part==0?-1.3:part==1?.2:1.2)*arch(t,.08*part,.7+.15*part));
+            case RISE -> { if (part==0) p.move(0,-1.3*arch(t)); else p.move(0,-1.9*arch(t,.08,.9)); }
+            case DROP -> { if (part==0) p.move(0,1.3*arch(t)); else p.move(0,1.9*arch(t,.08,.9)); }
             case GLIDE -> { if (part==0) p.move(1.1*arch(t),0); else p.stream(t); }
             case BOW -> {
                 if (part==0) p.grow(1-.04*arch(t),12,12);
@@ -450,9 +451,9 @@ final class IconMotion {
             }
             case TRIDENT -> p.move(1.3*arch(t),-1.3*arch(t));
             case MOB -> {
-                if (part==0) p.turn(.05*sway(t),12,12);
-                else if (part==1) p.grow(1,1-.85*arch(t,.35,.65),12,9.5);
-                else p.move(0,.5*arch(t));
+                p.turn(.12*sway(t),12,12);
+                if (part==1) p.grow(1,1-.85*arch(t,.35,.65),12,9.5);
+                else if (part==2) p.move(0,.6*arch(t));
             }
             case THROW -> { if (part==0) p.move(.9*arch(t),-.9*arch(t)); else p.stream(t); }
             case ANGLE -> {
@@ -461,12 +462,12 @@ final class IconMotion {
                 else p.move(-1.6*arch(t),0);
             }
             case HIGHLIGHT -> { if (part==1) p.show(1-.75*arch(t)).grow(1-.12*arch(t),12,12); }
-            case CUBE -> { if (part==0) p.move(-.6*arch(t),.6*arch(t)); else if (part==1) p.move(.6*arch(t),-.6*arch(t)); else p.grow(1+.35*arch(t),18.5,5.6); }
+            case CUBE -> { if (part==0) p.move(-1*arch(t),arch(t)); else if (part==1) p.move(arch(t),-1*arch(t)); else p.grow(1+.35*arch(t),18.5,5.6); }
             case ARC -> {
                 if (part==0) p.stream(t);
                 else p.grow(1+.14*arch(t,.45,1),16.4,18);
             }
-            case HITBOX -> { if (part==0) p.move(0,-.6*arch(t)); else p.grow(1-.10*arch(t),12,12); }
+            case HITBOX -> { if (part==0) p.move(0,-1*arch(t)); else p.grow(1-.17*arch(t),12,12); }
             case TNT -> {
                 if (part==1) p.stream(t,.4);
                 else if (part==2) p.turn(.5*sway(t),16.4,4.4).grow(1+.25*arch(2*t%1),16.4,4.4);
@@ -487,14 +488,14 @@ final class IconMotion {
                 else p.turn(2*Math.PI*t,part==2?7.6:16.4,20.2);
             }
             case COMBO -> {
-                if (part==0) p.move(0,.9*arch(t,0,.5));
-                else p.move(0,-1.5*arch(t,part==1?.25:.1,part==1?.95:.8));
+                if (part==0) p.move(0,1.5*arch(t,0,.5));
+                else p.move(0,-2.2*arch(t,part==1?.25:.1,part==1?.95:.8));
             }
             case RADIUS -> {
                 if (part==0) p.grow(1-.10*arch(t),12,12);
                 else if (part==2) p.turn(2*Math.PI*t,12,12);
             }
-            case LOCK -> { if (part==1) p.move(0,-1.5*arch(t)); }
+            case LOCK -> { if (part==1) p.move(0,-1.9*arch(t)); else p.grow(1+.05*arch(t),12,16); }
             case REPORT -> { if (part==1) p.grow(1-.14*arch(t),1+.05*sway(t),4,8.6); }
             case REGION -> {
                 if (part==0) p.shimmer(t);
@@ -503,8 +504,85 @@ final class IconMotion {
             }
             case BLOCKED -> { if (part==1) p.turn(Math.PI*roll(t),12,12); }
             case EMOTE -> {
-                if (part<3) p.turn(2*Math.PI*roll(t)/3.,12,12);
-                else p.grow(1+.14*arch(t),12,12);
+                // The hips stay over the feet, the shoulders lean and the arms wave.
+                double lean=.07*sway(t);
+                if (part==0) p.move(12*lean,-.7*arch(2*t%1));
+                else if (part==1) p.turn(lean,12,21.8);
+                else p.turn((part==2?.38:-.42)*sway(t),12,9.8).move(12*lean,0);
+            }
+            case EVENTS -> {
+                if (part==1) p.move(0,-.9*arch(2*t%1));
+                else if (part==2) twinkle(p,t,12,15.5,.30);
+            }
+            case WAYPOINT -> {
+                if (part<2) p.move(0,-1.5*arch(t));
+                else p.grow(1-.30*arch(t),12,19.6);
+                if (part==1) p.grow(1-.20*arch(t),12,7.8);
+            }
+            case MARKER -> {
+                if (part==0) p.move(0,.9*arch(2*t%1));
+                else {
+                    double gone=arch(t,part==1?0:.18,part==1?.8:1);
+                    p.show(1-.85*gone).grow(1-.22*gone,12,10.4);
+                }
+            }
+            case ACCOUNTS -> {
+                if (part==0) p.grow(1+.08*arch(t),12,12);
+                else p.turn(Math.PI*roll(t),12,12);
+            }
+            case REFILL -> {
+                if (part==0) p.grow(1-.22*arch(t),12,12);
+                else p.turn(Math.PI*roll(t),12,12);
+            }
+            case ASPECT -> {
+                if (part==0) p.grow(1+.34*arch(t),1-.16*arch(t),12,12);
+                else p.move((part==1?-1.4:1.4)*arch(t),0);
+            }
+            // It swings up, strikes and comes back from the stone.
+            case PICKAXE -> p.turn(-.34*arch(t,0,.62)+.13*arch(t,.5,.86),3.2,20.8);
+            case SLOT_LOCK -> {
+                if (part==0) p.shimmer(t);
+                else if (part==2) p.move(0,-1.1*arch(t));
+            }
+            case PENCIL -> {
+                if (part==0) p.move(1.1*sway(t),-.5*arch(2*t%1));
+                else p.stream(t);
+            }
+            case EYE_OFF -> {
+                if (part==0) p.grow(1,1-.30*arch(t),12,12);
+                else p.grow(1-.34*arch(t),12,12);
+            }
+            case SHIELD -> {
+                p.turn(.09*sway(t),12,21.8);
+                if (part==1) p.grow(1-.20*arch(t),12,10.4);
+            }
+            // The lid opens a little and falls shut.
+            case CHEST -> { if (part>0) p.turn(-.20*arch(t,.05,.75),3,11); }
+            case VOLCANO -> {
+                if (part>0) {
+                    double up=arch(t,.12*(part-1),.12*(part-1)+.76);
+                    p.move((part==1?0:part==2?-.8:.8)*up,-1.3*up).show(1-.8*up);
+                }
+            }
+            case THUMB -> p.turn(-.16*arch(t),4,21).move(0,-1.1*arch(t));
+            case CIGAR -> {
+                if (part==0) p.turn(.05*sway(t),3,19);
+                else {
+                    double up=arch(t,.12*(part-1),.12*(part-1)+.84);
+                    p.move(.7*sway(t+.2*part),-1.2*up).show(1-.65*up);
+                }
+            }
+            case GLASSES -> { p.move(0,1.3*arch(t)); if (part==1) p.stream(t); }
+            case AIRDROP -> p.turn((part==0?.11:.15)*sway(part==0?t:t-.05),12,1.6);
+            case SKULL -> {
+                if (part==0) p.move(0,-.9*arch(t));
+                else if (part==1) p.grow(1,1-.86*arch(t,.38,.62),12,10.1).move(0,-.9*arch(t));
+                else p.move(0,1.1*arch(2*t%1));
+            }
+            case ALTAR -> { if (part==1) p.grow(1-.16*arch(2*t%1),1+.20*arch(2*t%1),12,9.8).turn(.18*sway(t),12,9.8); }
+            case GEYSER -> {
+                if (part==1) p.grow(1,1-.26*arch(t),12,20.4);
+                else if (part>1) p.move((part==2?.5:-.5)*arch(t),2.2*arch(t));
             }
             case GEM -> { if (part==1) p.grow(Math.cos(Math.PI*t),1,12,12); }
             case GRAPHICS_CARD -> { if (part>0) p.turn(2*Math.PI*roll(t),part==1?8:17.5,11.1); }
@@ -512,7 +590,7 @@ final class IconMotion {
                 if (part==0) p.move(0,-.35*arch(t));
                 else p.move(0,-.8*arch(t)).turn(Math.PI/2*t,12,3.9).grow(1+.2*arch(t),12,3.9);
             }
-            default -> p.grow(1+.08*arch(t),12,12);
+            default -> p.grow(1+.16*arch(t),12,12);
         }
     }
 

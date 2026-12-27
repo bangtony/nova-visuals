@@ -28,7 +28,7 @@ vec3 turned(vec3 c,float by) {
 }
 
 // ---- The pictures ----
-const vec2 STAGE=vec2(1541.,720.),CARD=vec2(386.,217.);
+const vec2 STAGE=vec2(1637.,720.),CARD=vec2(386.,217.);
 /** Units of the board, and how high its wide pictures are. */
 vec3 board() {
     vec2 b=vec2(textureSize(Sampler1,0));
@@ -74,7 +74,7 @@ vec2 along(vec2 p,vec2 s,float r) {
 // ---- The room ----
 /** A field of points. Waves run over it, it opens around the cursor, and the closer the studio is the calmer it gets. */
 vec4 room() {
-    const vec2 PAGE=vec2(1605.,1269.);
+    const vec2 PAGE=vec2(1701.,1269.);
     vec2 p=place,mouse=pair;
     // The stage covers it.
     if (p.x>72. && p.x<1533. && p.y>64. && p.y<704.) discard;

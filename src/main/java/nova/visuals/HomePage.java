@@ -58,14 +58,14 @@ final class HomePage {
     }
     static final int RADIUS=28;
     static final int HERO=0,PLAYER=1,SKY=2,SPEED=3,QUICK=4,PARTS=5;
-    static final Place[] CARDS={new Place(590,152,982,430),new Place(1594,152,480,732),new Place(590,604,480,280),
-            new Place(1092,604,480,280),new Place(590,906,982,436),new Place(1594,906,480,436)};
-    private static final int TILE_W=221,TILE_H=156,ROW_H=52,DISC=31,DISC_ROOM=48;
+    static final Place[] CARDS={new Place(494,152,1046,430),new Place(1562,152,512,732),new Place(494,604,512,280),
+            new Place(1028,604,512,280),new Place(494,906,1046,436),new Place(1562,906,512,436)};
+    private static final int TILE_W=237,TILE_H=156,ROW_H=52,DISC=31,DISC_ROOM=48;
     static final int DISC_Y=834,VERSION_X=384;
 
     /** The switches on the page: a page of the menu and the feature on it. */
     static final int[][] FAVORITES={{Menu.VISUALS,Menu.NEBULA_ROW},{Menu.VISUALS,Menu.PARTICLE_ROW},{Menu.HUD,3},{Menu.HUD,7},
-            {Menu.COMBAT,0},{Menu.COMBAT,2},{Menu.COMBAT,3},{Menu.FIRST_PERSON,2}};
+            {Menu.COMBAT,0},{Menu.COMBAT,1},{Menu.COMBAT,2},{Menu.FIRST_PERSON,2}};
     /** The pages with features, and their icons. The Studio is the last one. */
     static final int[] PAGES={Menu.VISUALS,Menu.HUD,Menu.COMBAT,Menu.FIRST_PERSON,Menu.PLAYERS,Menu.STUDIO};
     private static final MenuIcon[] PAGE_ICONS={MenuIcon.WORLD,MenuIcon.HUD,MenuIcon.SWORDS,MenuIcon.TARGET,MenuIcon.PLAYERS,MenuIcon.STUDIO};
@@ -73,12 +73,12 @@ final class HomePage {
 
     private static final Place[] TILES=new Place[FAVORITES.length],ROWS=new Place[PAGES.length];
     static {
-        Arrays.setAll(TILES,i->new Place(614+(int)Math.round(i%4*237.67),990+i/4*(TILE_H+16),TILE_W,TILE_H));
-        Arrays.setAll(ROWS,i->new Place(1610,983+i*56,448,ROW_H));
+        Arrays.setAll(TILES,i->new Place(CARDS[QUICK].x+24+(int)Math.round(i%4*253.67),990+i/4*(TILE_H+16),TILE_W,TILE_H));
+        Arrays.setAll(ROWS,i->new Place(CARDS[PARTS].x+16,983+i*56,480,ROW_H));
     }
     static Place tile(int i) { return TILES[i]; }
     static Place row(int i) { return ROWS[i]; }
-    static int discX(int i) { return (int)Math.round(1834+(i-(OUTFIT-1)*.5)*Math.min(82,410./(OUTFIT-.5))); }
+    static int discX(int i) { return (int)Math.round(CARDS[PLAYER].x+256+(i-(OUTFIT-1)*.5)*Math.min(82,410./(OUTFIT-.5))); }
 
     // What can be pressed.
     static final int TILE=100,DISCS=200,ROW=300,CARD=400;
@@ -125,7 +125,7 @@ final class HomePage {
 
     // ---- The speed of the last minute ----
     static final class Speed {
-        private static final int SECONDS=66;
+        private static final int SECONDS=70;
         private static final int[] ring=new int[SECONDS];
         private static int next;
         private static long last;
@@ -309,7 +309,7 @@ final class HomePage {
     }
 
     // ---- The graph ----
-    private static final int POINTS=64,GRAPH_H=128,BOTTOM=14;
+    private static final int POINTS=68,GRAPH_H=128,BOTTOM=14;
     private static final float STEP=8;
     private static int mean() {
         long sum=0;
@@ -345,7 +345,7 @@ final class HomePage {
         var card=CARDS[SPEED];
         int at=-1;
         if (card.has(px,py)) {
-            at=Math.clamp(POINTS-3-Math.round((px-card.x)/STEP+Speed.phase(now)),1,59);
+            at=Math.clamp(POINTS-3-Math.round((px-card.x)/STEP+Speed.phase(now)),1,POINTS-5);
             if (Speed.back(at)<=0) at=-1;
         }
         if (at>=0) fps.show(Speed.back(at),now,.12);
@@ -583,11 +583,11 @@ final class HomePage {
             double come=rowCome(i,ms),middle=r.y+r.h*.5;
             at(cardX+22*(1-come),cardY,cardZoom,cardAlpha*come);
             put(LINE,rowHover[i],0,0,0,accent,1,r.x,r.y,r.w,r.h,0,0,r.w,r.h);
-            words(r.x,r.y,240,r.h);
+            words(r.x,r.y,272,r.h);
             int n=pips[i].length;
             double w=(130-5*(n-1))/(double)n;
             for (int k=0;k<n;k++) {
-                double x=246+k*(w+5);
+                double x=278+k*(w+5);
                 put(PIP,0,Math.round(63*pips[i][k])+64*Math.round(w),x+i*150,0,accent,1,r.x+x,middle-4.5,w,9,0,0,Math.round(w),9);
             }
             write(Math.round(counts[i].value(now)));
@@ -599,7 +599,7 @@ final class HomePage {
         var matrix=new Matrix3x2f(pose);
         // The time repeats after 64 seconds.
         int phase=(int)(System.nanoTime()/976_562L&0xffff);
-        return new Layer(pictures,matrix,new ScreenRectangle(580,115,1504,1260).transformMaxBounds(matrix),
+        return new Layer(pictures,matrix,new ScreenRectangle(Menu.LAYER_X,115,Menu.LAYER_W,1260).transformMaxBounds(matrix),
                 Arrays.copyOf(numbers,count*SIZE),Arrays.copyOf(codes,count*CODES),phase,(float)circle);
     }
 
@@ -610,7 +610,7 @@ final class HomePage {
             // The right point of the last piece is still outside of the card.
             int back=POINTS-3-i;
             if (Speed.back(back)<=0) continue;
-            double rise=glide(Math.clamp(grow*2-i/61.,0.,1.));
+            double rise=glide(Math.clamp(grow*2-i/(POINTS-3.),0.,1.));
             double a=height(back+1)*rise,b=height(back)*rise,c=height(back-1)*rise,d=height(Math.max(0,back-2))*rise;
             double left=Math.max(0,(i-shift)*STEP),right=Math.min(p.w,(i+1-shift)*STEP),top=Math.min(p.h,Math.max(b,c)+34);
             if (right<=left) continue;

@@ -31,17 +31,29 @@ final class Sketch {
     private final List<List<Mark>> marks=new ArrayList<>();
     private List<Mark> open=new ArrayList<>();
     private Path2D.Double path=new Path2D.Double();
-    private final AffineTransform turn=new AffineTransform();
+    private final AffineTransform turn=new AffineTransform(),lean=new AffineTransform();
     private final ArrayList<float[]> pieces=new ArrayList<>();
     Part[] parts;
     /** All parts together, for an icon at rest. */
     Part whole;
 
     // The names of Graphics2D and Path2D, so that a symbol reads like any other drawing.
-    void moveTo(double x,double y) { path.moveTo(x,y); }
-    void lineTo(double x,double y) { path.lineTo(x,y); }
-    void quadTo(double x1,double y1,double x,double y) { path.quadTo(x1,y1,x,y); }
-    void curveTo(double x1,double y1,double x2,double y2,double x,double y) { path.curveTo(x1,y1,x2,y2,x,y); }
+    void moveTo(double x,double y) { var p=lean(x,y); path.moveTo(p[0],p[1]); }
+    void lineTo(double x,double y) { var p=lean(x,y); path.lineTo(p[0],p[1]); }
+    void quadTo(double x1,double y1,double x,double y) { var p=lean(x1,y1,x,y); path.quadTo(p[0],p[1],p[2],p[3]); }
+    void curveTo(double x1,double y1,double x2,double y2,double x,double y) { var p=lean(x1,y1,x2,y2,x,y); path.curveTo(p[0],p[1],p[2],p[3],p[4],p[5]); }
+    /**
+     * Everything after it, paths as well, is drawn upright and stands at this angle around the middle. So a sword or a hammer
+     * is the same on both sides of its handle.
+     */
+    void tilt(double degrees) {
+        lean.setToRotation(Math.toRadians(degrees),12,12);
+        turn.setTransform(lean);
+    }
+    private double[] lean(double... points) {
+        lean.transform(points,0,points,0,points.length/2);
+        return points;
+    }
     void closePath() { path.closePath(); }
     /** Angles in degrees, against the clock, like Arc2D. */
     void arc(double cx,double cy,double r,double start,double extent) {

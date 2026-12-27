@@ -60,7 +60,7 @@ final class TntTimer extends Panel {
         for (var entity:game.level.entitiesForRendering()) {
             int left=fuse(entity);
             if (left<0 || entity.isRemoved() || entity.distanceToSqr(game.player)>most) continue;
-            if (ServerPolicy.limited(TrackerDialog.Widget.TNT_TIMER) && (entity.isInvisibleTo(game.player) || !game.player.hasLineOfSight(entity))) continue;
+            if (ServerPolicy.limited(TrackerDialog.Widget.TNT_TIMER) && !ServerPolicy.sees(game.player,entity)) continue;
             Fuse fuse=null;
             for (var old:fuses) if (old.entity==entity) fuse=old;
             if (fuse==null) {
@@ -101,7 +101,7 @@ final class TntTimer extends Panel {
         for (int i=fuses.size()-1;i>=0;i--) {
             var one=fuses.get(i);
             boolean gone=!one.live || one.entity.isRemoved(),wanted=one.shown && !gone && drawn<MOST;
-            if (ServerPolicy.limited(TrackerDialog.Widget.TNT_TIMER) && (gone || !game.player.hasLineOfSight(one.entity))) { fuses.remove(i); continue; }
+            if (ServerPolicy.limited(TrackerDialog.Widget.TNT_TIMER) && (gone || !ServerPolicy.sees(game.player,one.entity))) { fuses.remove(i); continue; }
             boolean visible=one.tag.follow(wanted);
             if (wanted) drawn++;
             if (!visible) {

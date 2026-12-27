@@ -37,6 +37,9 @@ final class TitleMark {
             .withCull(false).build();
     /** The part of the window with the title and its light. title_mark.fsh knows these numbers. */
     static final int X=8,Y=12,W=512,H=106;
+    /** In the menu it is a little smaller, so the picture has fewer points. The middle of its height stays. */
+    private static final float OWN=.83f,OWN_X=15,OWN_Y=62;
+    static final int OWN_W=Math.round(W*OWN),OWN_H=Math.round(H*OWN);
     // The logo ends here, and the name begins.
     private static final int NAME=129;
     // Where the name ends and the version begins. The font decides.
@@ -139,7 +142,8 @@ final class TitleMark {
 
     /** With the pose of the window. Everything left of the edge belongs to the other theme. */
     static void draw(Matrix3x2f matrix,TextureSetup shapes,Appearance style,double opacity,double edge) {
-        add(new Matrix3x2f(matrix),shapes,style,opacity,(float)Math.max(X,edge),X+W,version,dye());
+        var pose=new Matrix3x2f(matrix).translate(OWN_X,OWN_Y).scale(OWN,OWN).translate(-X,-OWN_Y);
+        add(pose,shapes,style,opacity,(float)Math.max(X,X+(edge-OWN_X)/OWN),X+W,version,dye());
     }
     /** The logo, the name or both on a bar, always in the accent. The pose begins at the left end and in the middle of the height. */
     static void drawSmall(Matrix3x2f matrix,TextureSetup shapes,Appearance style,double opacity,boolean logo,boolean name,int end) {

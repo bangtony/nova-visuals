@@ -22,7 +22,7 @@ import static nova.visuals.FriendsApi.*;
  */
 final class Friends {
     /** The page on the menu, with the same edges as Home. */
-    static final int X=590,Y=152,W=1484,H=1190;
+    static final int X=Menu.LEFT,Y=152,W=Menu.PAGE_W-121,H=1190;
     static final List<String> STATUSES=List.of("Online","Away","Busy","Invisible");
     enum Page {
         LOGIN,GOOGLE,MICROSOFT,NICKNAME,HUB,ADD,PROFILE,CHAT,PERSON,LOBBY;

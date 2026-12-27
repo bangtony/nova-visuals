@@ -6,6 +6,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.phys.HitResult;
+import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.CollisionContext;
 
 /** A ping names a player once. Each viewer follows only what their own client can see. */
@@ -71,7 +72,8 @@ final class BattleMarker {
     }
 
     String label() { return Lang.of(TYPES[type])+(nick.isEmpty()?"":" · "+nick); }
-    double x() { return live?player.getX():position.getX()+.5; }
-    double y() { return live?player.getY()+player.getBbHeight()+.65:position.getY()+(uuid==null?1.15:2.35); }
-    double z() { return live?player.getZ():position.getZ()+.5; }
+    /** Where its label stands in this frame. */
+    Vec3 at(float partial) {
+        return live?player.getPosition(partial).add(0,player.getBbHeight()+.65,0):new Vec3(position.getX()+.5,position.getY()+(uuid==null?1.15:2.35),position.getZ()+.5);
+    }
 }

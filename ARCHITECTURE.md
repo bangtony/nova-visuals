@@ -37,9 +37,9 @@ Use `Panel` (handles window layout, height, search, saving, Reset automatically)
 |---|---|---|---|
 | `VISUALS` | `WORLD` (`8` manual + `6` panels) | `14 / 15` | `1` |
 | `HUD` | `HUD` (`9` manual + `6` panels) | `15 / 15` | `0` (full) |
-| `PLAYERS` | `PLAYERS` (`1` manual + `2` panels) | `3 / 15` | `12` |
+| `PLAYERS` | `PLAYERS` (`1` manual + `1` panels) | `2 / 15` | `13` |
 | `FIRST_PERSON` | `FIRST` (`5` manual + `7` panels) | `12 / 15` | `3` |
-| `COMBAT` | `COMBAT` (`7` manual + `4` panels) | `11 / 15` | `4` |
+| `COMBAT` | `COMBAT` (`5` manual + `3` panels) | `8 / 15` | `7` |
 | `HELPER` | `HELPER` (`0` manual + `15` panels) | `15 / 15` | `0` (full) |
 | `AUCTION` | `TRADE` (`0` manual + `4` panels) | `4 / 15` | `11` |
 
@@ -61,6 +61,9 @@ Use `Panel` (handles window layout, height, search, saving, Reset automatically)
 | `Panel.stageHit(x, y)` / `stageClick(at)` | Optional interactive regions inside the stage (IDs `0..63`, mapped to `STAGE_FIRST + at`) |
 | `Helper` | `player(mc)`, `send("/cmd")`, `tell(title, words)`, `time(sec)`, `Pause` cooldown helper |
 | `HudText` + `Quads` | **Textured single-call HUD/stage renderer** (Latin + Cyrillic + `× → · … —`). **`Quads` has no `rect`/`border`** — draw rounded pills/cards with `HudText.bar(pen, x0, x1, cy, thick, color)` in the same batch! |
+| `RowList(least, limit)` + `Panel.view()` / `picked(row, tool)` | A list with tools inside of a `Panel` window (waypoints, accounts, events) |
+| `ServerPolicy.refuses(widget)` / `sees(player, entity)` | A click on something the server does not allow, with a notice / whether the player really sees an entity (remembered for a moment) |
+| `Sketch.tilt(degrees)` | Leans everything drawn after it, for the motions of icons |
 | `HudSpace` + `HudTag` | World-to-screen projection (`HudSpace.begin(w,h)`, `at(x,y,z,edge,spot)`) + glass world/crosshair tag cards |
 | `NotificationsHud` | `module(name, on)`, `info(title, sub)`, `done(icon, title, sub, value, calm)` (updates existing card instead of stacking duplicates) |
 | `TrackerGlass` / `GlassAbove` | Shared frosted-glass blur (single pass per frame) |
@@ -72,7 +75,7 @@ Use `Panel` (handles window layout, height, search, saving, Reset automatically)
 
 - Dialog width: `TrackerDialog.W = 760`, header: `HEADER = 92`, content: `x = 32..728` (`696` wide).
 - Preview stage in `Panel.preview(g, opacity, style)`: `x = 32..728`, `y = Menu.STAGE_Y (112) .. Menu.STAGE_Y + MiniWorld.H (312)`, `MiniWorld.W = 696`, `MiniWorld.H = 200`.
-- Menu canvas: `Menu.WIDTH = 2150`, `Menu.HEIGHT = 1400`.
+- Menu canvas: `Menu.WIDTH = 2150`, `Menu.HEIGHT = 1400`. The sidebar ends at `Menu.SIDE = 434`, a page is `Menu.PAGE_W` wide and its content begins at `Menu.LEFT`. Derive every width from them, also in pictures, shaders and `blit` calls. Never write the number.
 - Control ID ranges: `TrailPanel.RESET = 2033`, `Panel.STAGE_FIRST = 19936` (`..19999`), `Panel.FIRST = 20000`, `CrosshairPad.ID = 90000`.
 
 ## Project Gotchas
@@ -82,4 +85,5 @@ Use `Panel` (handles window layout, height, search, saving, Reset automatically)
 - **Hidden profiler output**: `Run-NovaMenuBench.ps1` and `Run-NovaBench.ps1` wrappers print only `NOVA_SMOKE`. Read `NOVA_SLOW` / `NOVA_PROF` directly from `build/smoke/arena-fabric/stdout.log`.
 - **Multiple contributors push to `main`**: always `git fetch` before commit/push/release; keep history, never force-push.
 - **Ignore untracked local artifacts** when staging (e.g. `Recording (*.mp3)`, `tools/release/`) — stage `src/` or explicit files, never blind `git add .`.
+- **Item in the hand**: after a hit that misses, Minecraft resets the swap timer and lowers the item. A swing of `Hands3d` that has to stay in view takes this back (`missed`/`raised`), the real change of an item keeps its motion. The keyframes of the Combo are in `ComboSwing`.
 - **Zero-cost disabled check**: every `Patches.*` hook and `Panels.*` callback checks `enabled` on line 1.

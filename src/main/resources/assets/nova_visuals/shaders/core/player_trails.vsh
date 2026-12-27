@@ -169,7 +169,9 @@ void main() {
             uv.z=Motion.z;
         } else if (kind==RIFT) {
             light.y=Motion.w*2.4;
-            uv.z=Motion.z;
+            // The lips meet at both ends of the cut.
+            float first=basis.z-Frames[0].z,last2=Frames[int(Counts.x)-1].z-basis.z;
+            uv.z=sqrt(smoothstep(0.,.55,last2))*sqrt(smoothstep(0.,.55,first))*(1.-smoothstep(.55,1.,age));
         }
         // Feather the open ends even before the first knot has aged.
         float lengthSoFar=Frames[int(Counts.x)-1].z-Frames[0].z;
@@ -244,11 +246,10 @@ void main() {
                 vec3 center=mat3(ModelViewMat)*point.xyz;
                 vec2 dir=axis.xy*(-center.z)+center.xy*axis.z;
                 if (dot(dir,dir)>1.e-7) rotation=atan(dir.y,dir.x);
-                rotation+=(rnd.y-.5)*(.55+.55*Motion.z);
+                rotation+=(rnd.y-.5)*.9+.35*sin(spin);
                 point.xyz+=spread*vec3(cos(spin)*.8,1.55*(rnd.x-.5)+.35*sin(spin*2.),sin(spin)*.8);
-                plane.x*=1.45;
-                plane.y*=.26+.20*rnd.z;
-                radius=size*(.14+.16*rnd.z)*(.85+.25*pulse);
+                plane.y*=.30+.14*rnd.z;
+                radius=size*(.055+.095*rnd.z*rnd.z)*(.85+.25*pulse);
                 light.y=Motion.w*2.4+rnd.z*6.28318;
                 uv.z=rnd.z;
                 kind=RIFT_SHARD;

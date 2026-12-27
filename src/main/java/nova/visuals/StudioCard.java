@@ -8,15 +8,17 @@ import java.awt.LinearGradientPaint;
 import java.awt.RadialGradientPaint;
 import java.awt.Shape;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
+import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
 import java.awt.geom.Rectangle2D;
 import java.awt.geom.RoundRectangle2D;
 
 /** The ground of a Studio result in the search: a quiet card, and at its right end a drawing of the thing that it opens. */
 final class StudioCard {
-    /** So far the middle of the drawing stands from the right end. The arrow has its place behind it. */
-    static final int ART=122;
+    /** So far the middle of the drawing stands from the right end. The arrow stands on its outer half, so that the name keeps its room. */
+    static final int ART=68;
     private StudioCard() {}
 
     private static Color ink(int rgb,double alpha) { return new Color((int)Math.round(255*Math.clamp(alpha,0,1))<<24|rgb&0xffffff,true); }
@@ -46,6 +48,11 @@ final class StudioCard {
             case Studio.WINGS+1 -> wings(art,bright,deep,power);
             case Studio.HANDS+1 -> knife(art,bright,deep,power,light);
             case Studio.CAPES+1 -> cape(art,bright,deep,power);
+            case MenuSearch.KILLS -> eclipse(art,bright,deep,power,light);
+            case MenuSearch.KILL -> stars(art,bright,deep,power);
+            case MenuSearch.KILL+1 -> shards(art,bright,deep,power);
+            case MenuSearch.KILL+2 -> bullet(art,bright,deep,power,light);
+            case MenuSearch.EMOTES -> stage(art,bright,deep,power,light);
             default -> figure(art,bright,deep,power,light);
         }
         art.dispose();
@@ -123,6 +130,117 @@ final class StudioCard {
         }
         g.setColor(ink(Wings.mix(bright,0xffffff,.6),power));
         g.fill(new Ellipse2D.Double(-6,floor-2,12,4));
+    }
+    /** The dark sun over the arena, and splinters that fly out of it. */
+    private static void eclipse(Graphics2D g,int bright,int deep,double power,boolean light) {
+        light(g,0,0,40,bright,.60*power);
+        for (int i=0;i<9;i++) {
+            double a=i*.698+.3,from=25+4*(i%3),size=5+2.6*(i*5%4);
+            var bit=new Path2D.Double();
+            bit.moveTo(Math.cos(a)*(from+size*1.7),Math.sin(a)*(from+size*1.7));
+            bit.lineTo(Math.cos(a+.16)*from,Math.sin(a+.16)*from);
+            bit.lineTo(Math.cos(a-.10)*(from+size*.3),Math.sin(a-.10)*(from+size*.3));
+            bit.closePath();
+            g.setColor(ink(Wings.mix(bright,deep,(i%3)*.3),(.92-.16*(i%3))*power));
+            g.fill(bit);
+        }
+        g.setColor(ink(light?0x20283c:0x0c0c10,1));
+        g.fill(new Ellipse2D.Double(-17,-17,34,34));
+        g.setStroke(new BasicStroke(2.4f));
+        g.setColor(ink(bright,power));
+        g.draw(new Ellipse2D.Double(-17,-17,34,34));
+        light(g,-11,-12,11,0xffffff,.9*power);
+        g.setColor(ink(0xffffff,power));
+        g.fill(new Ellipse2D.Double(-14,-15,6,6));
+    }
+    /** A figure of stars, joined by lines. */
+    private static void stars(Graphics2D g,int bright,int deep,double power) {
+        // The longest name of all stands beside it.
+        g.translate(12,0);
+        g.scale(.84,.84);
+        light(g,0,0,40,bright,.36*power);
+        double[][] at={{-52,10},{-30,-14},{-6,-4},{10,-24},{34,-12},{50,12},{16,20},{-6,-4}};
+        g.setStroke(new BasicStroke(1.8f,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
+        for (int i=1;i<at.length;i++) {
+            g.setPaint(new GradientPaint((float)at[i-1][0],(float)at[i-1][1],ink(Wings.mix(bright,deep,.30),.80*power),(float)at[i][0],(float)at[i][1],ink(bright,.55*power)));
+            g.draw(new Line2D.Double(at[i-1][0],at[i-1][1],at[i][0],at[i][1]));
+        }
+        for (int i=0;i<at.length-1;i++) {
+            double size=i==3?12:7+i%3*1.4;
+            light(g,at[i][0],at[i][1],size*1.5,bright,.60*power);
+            g.setColor(ink(Wings.mix(bright,0xffffff,.6),power));
+            star(g,at[i][0],at[i][1],size);
+        }
+    }
+    /** Glass that has just broken. The pieces fit together and fly away from the blow. */
+    private static void shards(Graphics2D g,int bright,int deep,double power) {
+        light(g,0,0,38,0xffffff,.30*power);
+        light(g,0,0,44,bright,.46*power);
+        int pieces=11;
+        for (int row=0;row<2;row++) for (int i=0;i<pieces;i++) {
+            double a=(i+.5*row)*2*Math.PI/pieces+.17*(i%3),b=a+2*Math.PI/pieces*(.74+.1*(i%2)),from=row==0?7:27,to=row==0?22+3*(i%3):37+7*(i%4);
+            var piece=new Path2D.Double();
+            piece.moveTo(from*Math.cos((a+b)/2),from*Math.sin((a+b)/2)*.86);
+            piece.lineTo(to*Math.cos(a),to*Math.sin(a)*.86);
+            piece.lineTo((to+4)*Math.cos(b),(to+4)*Math.sin(b)*.86);
+            piece.closePath();
+            int color=Wings.mix(Wings.mix(bright,deep,(i%4)*.22),0xffffff,.12+.10*(i%3));
+            g.setPaint(new GradientPaint(0,0,ink(Wings.mix(color,0xffffff,.4),.85*power),(float)(to*Math.cos(a)),(float)(to*Math.sin(a)),ink(color,(row==0?.80:.52)*power)));
+            g.fill(piece);
+            g.setStroke(new BasicStroke(.9f));
+            g.setColor(ink(Wings.mix(bright,0xffffff,.7),.85*power));
+            g.draw(piece);
+        }
+    }
+    /** A bullet and the air behind it. */
+    private static void bullet(Graphics2D g,int bright,int deep,double power,boolean day) {
+        light(g,20,0,34,bright,.45*power);
+        for (int i=0;i<3;i++) {
+            double wide=11+i*7,x=4-i*20;
+            g.setStroke(new BasicStroke(2.4f-.5f*i));
+            g.setColor(ink(Wings.mix(bright,deep,.2*i),(.75-.2*i)*power));
+            g.draw(new Ellipse2D.Double(x-wide*.30,-wide,wide*.60,2*wide));
+        }
+        g.setPaint(new GradientPaint(-104,0,ink(bright,0),14,0,ink(bright,.75*power)));
+        g.fill(new RoundRectangle2D.Double(-104,-2.6,124,5.2,5,5));
+        var body=new Path2D.Double();
+        body.moveTo(12,-9);
+        body.lineTo(34,-9);
+        body.curveTo(47,-8,55,-3,58,0);
+        body.curveTo(55,3,47,8,34,9);
+        body.lineTo(12,9);
+        body.closePath();
+        int dark=day?0x4a5064:0x3a3a42;
+        g.setPaint(new LinearGradientPaint(0,-9,0,9,new float[]{0,.35f,1},new Color[]{ink(Wings.mix(bright,deep,.2),1),ink(Wings.mix(bright,0xffffff,.75),1),ink(Wings.mix(dark,deep,.4),1)}));
+        g.fill(body);
+        g.setColor(ink(Wings.mix(dark,deep,.3),1));
+        g.fill(new Rectangle2D.Double(17,-9,3.4,18));
+    }
+    /** A mask of the theatre in the light of two lamps, between the curtains. */
+    private static void stage(Graphics2D g,int bright,int deep,double power,boolean day) {
+        for (int side=-1;side<=1;side+=2) {
+            var beam=new Path2D.Double();
+            beam.moveTo(side*46,-46);
+            beam.lineTo(-side*6,26);
+            beam.lineTo(side*-34,26);
+            beam.closePath();
+            g.setPaint(new GradientPaint(side*46,-46,ink(Wings.mix(bright,0xffffff,.4),.42*power),side*-20,26,ink(bright,.04)));
+            g.fill(beam);
+        }
+        light(g,0,0,30,bright,.40*power);
+        g.setColor(ink(bright,.34*power));
+        g.fill(new Ellipse2D.Double(-34,20,68,13));
+        var mask=new Path2D.Double();
+        mask.moveTo(-20,-21);
+        mask.curveTo(-8,-15,8,-15,20,-21);
+        mask.curveTo(24,2,15,20,0,24);
+        mask.curveTo(-15,20,-24,2,-20,-21);
+        mask.closePath();
+        g.setPaint(new GradientPaint(0,-21,ink(Wings.mix(bright,0xffffff,.62),power),0,24,ink(Wings.mix(bright,deep,.35),power)));
+        g.fill(mask);
+        g.setColor(ink(day?0x20283c:0x141418,1));
+        for (int side=-1;side<=1;side+=2) g.fill(new Arc2D.Double(side*9.5-6,-9,12,12,0,180,Arc2D.CHORD));
+        g.fill(new Arc2D.Double(-11,-5,22,20,180,180,Arc2D.CHORD));
     }
     /** A pair of wings, open towards the player. */
     private static void wings(Graphics2D g,int bright,int deep,double power) {

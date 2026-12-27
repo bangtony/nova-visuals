@@ -11,92 +11,108 @@ layout(location=0) out vec3 bary;
 layout(location=1) out vec3 point;
 layout(location=2) flat out vec4 enamel;
 layout(location=3) flat out vec4 rim;
-layout(location=4) flat out vec2 tear; // opening phase and time, negative phase for ordinary chips
+layout(location=4) out vec2 tear; // number and time of a crescent, or -1 and the place along a crystal
 
 vec3 seed(float i) {
     vec3 p=fract(i*vec3(.1031,.1030,.0973));
     p+=dot(p,p.yzx+33.33);
     return fract((p.xxy+p.yzz)*p.zyx);
 }
+const float TAU=6.28318531;
 mat2 turn(float a) {
     float c=cos(a),s=sin(a);
     return mat2(c,s,-s,c);
 }
 const int faces[24]=int[24](0,1,4, 1,2,4, 2,3,4, 3,0,4,
                             1,0,5, 2,1,5, 3,2,5, 0,3,5);
-// Each tear is a folded strip. Both banks share the same kinks and meet at the tips.
-void fissure(int id,float t,mat3 view,vec4 settings,vec3 lag) {
-    float i=float(id/48)+1.;
+// Crescents: strips that bend around the body like the way of a blade. Both ends close to a point.
+void crescent(int id,float t,mat3 view,vec4 settings,vec3 lag) {
+    float i=float(id/48);
     vec3 a=seed(i+61.),b=seed(i+113.);
     int v=id%6;
-    float k=float(id%48/6)+(v==2 || v>=4?1.:0.);
+    float u=(float(id%48/6)+(v==2 || v>=4?1.:0.))*.125;
     float side=(v==1 || v==3 || v==5)?1.:-1.;
-    float u=k*.125;
-    float phase=t*(1.7+a.x)+6.28*b.y;
-    float open=.5+.5*cos(phase);
-    float angle=i*2.39996+t*(.49+.26*b.z);
-    float y=.29+1.31*fract(i*.618)+.095*sin(phase);
-    vec2 orbit=turn(angle)*vec2((.56+.21*a.z)*settings.x,0.);
-    vec3 center=view*(vec3(orbit.x,y,orbit.y)+lag*(.77+.52*a.y));
-    float face=smoothstep(1.13,1.42,y)*smoothstep(0.,.25,center.z)
-              *(1.-smoothstep(.2,.44,abs(center.x)));
-    float span=(.34+.41*a.y)*(.4+.6*open)*(1.-.98*face);
-    vec3 noise=seed(i*13.+k);
-    float width=(.036+.059*noise.y)*(.25+.75*open)*min(1.,min(k,8.-k)*.68);
-    float bend=(noise.x-.5)*.167+.052*sin(k*1.7+i);
-    vec2 slit=turn((b.x-.5)*1.95+.13*sin(phase))*vec2(bend+side*width,u-.5);
-    point=view*ModelOffset+center+span*vec3(slit,(noise.z-.5)*.095);
+    // Each one grows, stays for a while and closes, then it opens somewhere else.
+    float life=t*(.26+.12*a.x)+b.y,turn=floor(life),k=fract(life);
+    vec3 c=seed(i*17.+mod(turn,53.)+7.);
+    float open=smoothstep(0.,.18,k)*(1.-smoothstep(.40,.62,k));
+    float span=(.85+.55*c.x)*(.35+.65*smoothstep(0.,.3,k));
+    float way=mod(i,2.)<.5?1.:-1.;
+    float angle=i*2.39996+TAU*c.y+way*t*(.55+.30*a.z)+(u-.5)*span*way;
+    float radius=(.60+.24*a.y)*settings.x;
+    float y=.22+1.02*fract(i*.618+c.z)+(u-.5)*(c.x<.5?-1.:1.)*(.45+.55*c.y)+.05*sin(t*1.7+i);
+    vec3 at=vec3(cos(angle)*radius,y,sin(angle)*radius);
+    float taper=sin(3.14159*u);
+    float width=(.125+.060*b.z)*open*taper*sqrt(max(taper,.0001));
+    // The blade leans a little out of the vertical, so that it is seen from above as well.
+    vec3 lean=normalize(vec3(cos(angle)*.55,1.,sin(angle)*.55));
+    point=view*(ModelOffset+at+lean*side*width+lag*(.77+.52*a.y));
     gl_Position=ProjMat*vec4(point,1.);
-    bary=vec3(side,u,open);
+    bary=vec3(side,u,open*taper);
     enamel=vec4(ColorModulator.rgb,settings.y);
     rim=vec4(TextureMat[0].rgb,settings.z);
-    tear=vec2(i,t);
+    tear=vec2(i+1.,t);
+}
+/** An upright crystal, or a small splinter: four sides, a point above and a longer one below. */
+vec3 crystal(int v,float wide,float high) {
+    return v<4?vec3((v==0 || v==3?-1.:1.)*wide,high*.24,(v<2?-1.:1.)*wide)*vec3(.7071,1.,.7071)
+          :v==4?vec3(0.,high,0.):vec3(0.,-high*1.25,0.);
 }
 void main() {
     mat3 view=mat3(ModelViewMat);
     vec3 lag=TextureMat[2].xyz;
+    vec4 settings=TextureMat[1];
     bool rift=TextureMat[0].w==8.;
     if(rift && gl_VertexIndex>=24*132) {
-        fissure(gl_VertexIndex-24*132,ColorModulator.w,view,TextureMat[1],lag);
+        crescent(gl_VertexIndex-24*132,ColorModulator.w,view,settings,lag);
         return;
     }
-    tear=vec2(-1.,0.);
-    float i=float(gl_VertexIndex/24)+1.,t=ColorModulator.w;
-    vec3 a=seed(i),b=seed(i+231.),c=seed(i+467.);
-    vec4 settings=TextureMat[1];
-    // Taper at the ankles and crown. A wave pushes nearby chips out together.
-    float y=(i>172.?1.1+.62*a.x:.11+1.79*a.x)+.082*sin(1.65*t+6.28*c.z);
-    float shoulder=smoothstep(.15,1.3,y)*(1.-smoothstep(1.38,1.87,y));
-    float angle=6.28*a.y+t*(.56+.48*b.z)+.18*sin(t+y*4.);
-    float wave=pow(.5+.5*cos(3.*t-4.*y+angle),5.);
-    float radius=.29+.18*shoulder+.32*a.z*a.z+.20*wave;
-    vec2 orbit=turn(angle)*vec2(radius*settings.x,0.);
-    vec3 center=vec3(orbit.x,y,orbit.y);
+    int number=gl_VertexIndex/24,v=faces[gl_VertexIndex%24];
+    float i=float(number),t=ColorModulator.w;
+    vec3 a=seed(i+1.),b=seed(i+232.),c=seed(i+468.);
+    const int GREAT=22;
+    vec3 center,p;
+    float shine,size=1.;
+    if(!rift && number<GREAT) {
+        // Two crowns of large crystals. They go around in opposite ways and rise and sink like one wave.
+        bool upper=number<GREAT/2;
+        float k=float(number%(GREAT/2))/float(GREAT/2),way=upper?1.:-1.;
+        float angle=TAU*k+way*t*.62;
+        float radius=(upper?.70:.60)*settings.x*(1.+.05*sin(t*1.3+TAU*k*2.));
+        float tilt=upper?.17:-.13;
+        float y=(upper?1.16:.42)+tilt*cos(angle-t*.23*way)+.055*sin(t*1.9+TAU*k*3.);
+        center=vec3(cos(angle)*radius,y,sin(angle)*radius);
+        float pulse=pow(.5+.5*cos(TAU*k-t*1.7*way),6.);
+        p=crystal(v,.040+.012*b.x,.150+.070*b.y);
+        p.xz=turn(t*(.7+.5*c.x)*way+TAU*c.y)*p.xz;
+        // Lean outwards and into the way it flies.
+        p.xy=turn(-.24)*p.xy;
+        p.yz=turn(-.20*way)*p.yz;
+        p.xz=turn(angle)*p.xz;
+        p*=1.+.16*pulse;
+        shine=.55+.75*pulse;
+    } else {
+        // Splinters rise around the body in two ribbons that cross.
+        float k=fract(a.x+t*(.070+.030*b.x)),way=number%2==0?1.:-1.;
+        float angle=way*(k*7.6+t*.35)+(number%4<2?0.:3.14159)+(b.y-.5)*.75;
+        float radius=(.50+.20*a.z+.10*sin(k*6.2832))*settings.x;
+        center=vec3(cos(angle)*radius,.04+1.86*k+(c.x-.5)*.10,sin(angle)*radius);
+        float fade=smoothstep(0.,.10,k)*(1.-smoothstep(.84,1.,k));
+        float large=b.z*b.z*b.z;
+        p=crystal(v,.007+.013*large,.016+.050*large);
+        p.yz=turn(TAU*c.y+t*(1.1+1.6*c.x))*p.yz;
+        p.xy=turn(TAU*c.z+t*(1.8*c.z-.9))*p.xy;
+        size=fade*(rift?.80:1.);
+        shine=.35+.95*pow(.5+.5*sin(t*(2.+3.*c.x)+TAU*a.y),4.);
+    }
     center+=lag*(1.45-.85*b.x);
+    // Nothing flies in front of the eyes of the player.
     vec3 fromBody=view*center;
-    float face=smoothstep(1.34,1.53,y)*smoothstep(0.,.2,fromBody.z)
-              *(1.-smoothstep(.15,.36,abs(fromBody.x)));
-    float size=(.034+.132*b.x*b.x)*(1.+.22*wave)*(1.-.96*face);
-    if(rift) size*=.76;
-    // Independent envelopes for breathing and for the shape of the triangular tip.
-    float pulse=.5+.5*sin(t*(2.5+2.7*c.x)+6.28*b.y);
-    float shape=.5+.5*cos(t*(1.9+1.6*b.z)+6.28*c.z);
-    size*=.61+.81*pulse;
-    // Cut some tips almost flat, leaving a mix of flakes and long splinters.
-    int v=faces[gl_VertexIndex%24];
-    float cut=.012+.48*shape*shape;
-    float tip=mix(-.29,.49,.5+.5*sin(t*(1.6+b.x)+6.28*a.z));
-    vec3 p=v==0?vec3(-.57,-.36,0.):v==1?vec3(.52,-.22,0.):
-           v==2?vec3(tip+.5*cut,.89-.44*cut,0.):v==3?vec3(tip-.5*cut,.89-.15*cut,0.):
-           v==4?vec3(.11,.06,.12+.31*c.y):vec3(-.05,.03,-.21);
-    p.x*=(.42+.72*b.y)*(.74+.56*shape);
-    p.y*=1.24-.48*shape;
-    p.yz=turn(6.28*c.y+t*(.8+c.x))*p.yz;
-    p.xy=turn(6.28*c.x+t*(2.*c.z-1.))*p.xy;
-    p.xz=turn(angle)*p.xz;
+    size*=1.-.97*smoothstep(1.34,1.50,center.y)*smoothstep(0.,.2,fromBody.z)*(1.-smoothstep(.18,.38,abs(fromBody.x)));
     point=view*(ModelOffset+center+p*size);
     gl_Position=ProjMat*vec4(point,1.);
     bary=vec3(gl_VertexIndex%3==0,gl_VertexIndex%3==1,gl_VertexIndex%3==2);
     enamel=vec4(ColorModulator.rgb,settings.y);
-    rim=vec4(TextureMat[0].rgb,settings.z*(.23+.62*c.z+.34*wave+.38*pulse));
+    rim=vec4(TextureMat[0].rgb,settings.z*shine);
+    tear=vec2(-1.,v<4?.24:v==4?1.:-1.);
 }

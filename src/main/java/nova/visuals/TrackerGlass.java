@@ -251,7 +251,7 @@ public final class TrackerGlass {
 
     static TextureSetup menu(Matrix3x2f pose,TextureSetup shell) {
         // Only the wallpaper below the header needs a blurred scene.
-        if (prepare(pose,530,115,2135,1384)<0) return shell;
+        if (prepare(pose,Menu.SIDE,115,2135,1384)<0) return shell;
         return menuSetup(shell);
     }
 

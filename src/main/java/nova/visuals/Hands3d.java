@@ -1,13 +1,26 @@
 package nova.visuals;
 
 import com.mojang.blaze3d.vertex.PoseStack;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer;
+import net.minecraft.client.renderer.SubmitNodeCollector;
+import net.minecraft.client.renderer.item.ItemStackRenderState;
+import net.minecraft.client.renderer.state.level.PlayerRenderState;
+import net.minecraft.tags.ItemTags;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.HumanoidArm;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import org.joml.Matrix4f;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
-/** First-person item motion. Minecraft owns the player's arm and sleeve. */
+/** How held items move with a hit. With Combo the arm of the player holds them, otherwise it stays out of sight as in Minecraft. */
 final class Hands3d extends Panel {
     static final int SWING_VANILLA=0,SWING_COMBO=1;
     final Choice swingStyle=add(new Choice("swing",
@@ -22,7 +35,7 @@ final class Hands3d extends Panel {
     /** All 8 built-in presets verbatim from systemdlc.offline.dll table 0x69e640 (shifted by Combo at index 1). */
     static final SwingPreset[] PRESETS={
             null,
-            null, // SWING_COMBO (handled by applyCombo)
+            null, // SWING_COMBO, see ComboSwing
             // 0 (0x6c4f40) block_hit / default
             new SwingPreset(.5f,0f,.5f,1f,true,
                     new Keyframe(0f,-.05f,-.7f,1.05f,-.7f,-1.1f,-120f,-135f,-60f),
@@ -56,8 +69,6 @@ final class Hands3d extends Panel {
                     new Keyframe(.56f,-.52f,-.72f,0f,0f,0f,0f,0f,0f),
                     new Keyframe(.56f,-.52f,-.72f,-.1f,-.1f,-.1f,-45f,30f,15f),1f)
     };
-    private final Combo[] combos={new Combo(),new Combo()};
-    private HumanoidArm submitted;
 
     Hands3d() {
         super("hands_3d","Swing Animation",MenuIcon.SWORDS,
@@ -68,6 +79,7 @@ final class Hands3d extends Panel {
 
     @Override void loaded(java.util.Properties p) { editor.load(p); }
     @Override void saved(java.util.Properties p) { editor.save(p); }
+    @Override void previewClosed() { SwingArt.release(); }
     @Override void restored() { editor.open(); editor.active=PRESETS[6]; }
     boolean hasSwing() { return enabled && swingStyle.value!=SWING_VANILLA; }
 
@@ -79,111 +91,224 @@ final class Hands3d extends Panel {
         x2=Math.clamp(x2,0f,1f);
         y1=Math.clamp(y1,-.5f,1.5f);
         y2=Math.clamp(y2,-.5f,1.5f);
-        float u=x;
-        for (int i=0;i<6;i++) {
+        // Newton, kept inside of the part that holds the answer: the slope of a steep curve can be zero.
+        float u=x,low=0f,high=1f;
+        for (int i=0;i<24;i++) {
             float o=1f-u;
-            float bx=3f*o*o*u*x1+3f*o*u*u*x2+u*u*u;
-            float dbx=3f*o*o*x1+6f*o*u*(x2-x1)+3f*u*u*(1f-x2);
-            if (Math.abs(dbx)<1e-5f) break;
-            u=Math.clamp(u-(bx-x)/dbx,0f,1f);
+            float miss=3f*o*o*u*x1+3f*o*u*u*x2+u*u*u-x;
+            if (Math.abs(miss)<1e-5f) break;
+            if (miss>0) high=u; else low=u;
+            float slope=3f*o*o*x1+6f*o*u*(x2-x1)+3f*u*u*(1f-x2);
+            float next=slope>1e-4f?u-miss/slope:-1f;
+            u=next>low && next<high?next:(low+high)*.5f;
         }
         float o=1f-u;
         return 3f*o*o*u*y1+3f*o*u*u*y2+u*u*u;
     }
 
-    // Time, wrist displacement in camera space, pitch, yaw, roll. Positive roll cuts left.
-    private static final float[][][] CUTS={
-        {{0,0,0,0,0,0,0},{.12f,.03f,.055f,.025f,9,-12,-12},
-         {.32f,-.35f,.48f,-.095f,-18,57,88},{.53f,-.53f,.012f,-.16f,-48,32,27},
-         {.68f,-.47f,-.012f,-.15f,-44,27,24},{1,0,0,0,0,0,0}},
-        {{0,0,0,0,0,0,0},{.17f,-.09f,.18f,.035f,14,-16,-24},
-         {.37f,-.40f,.20f,.02f,-22,13,56},{.57f,-.72f,-.032f,-.16f,-55,24,18},
-         {.74f,-.67f,-.02f,-.16f,-53,18,14},{1,0,0,0,0,0,0}},
-        {{0,0,0,0,0,0,0},{.22f,-.78f,.035f,-.13f,-47,22,18},
-         {.42f,-.49f,.225f,.018f,-15,-22,-48},{.63f,-.15f,.12f,-.05f,-5,-24,-39},
-         {.76f,-.09f,.04f,-.06f,-12,-10,-15},{1,0,0,0,0,0,0}}
-    };
+    /** Where the handle of a held thing is, from its own pose. Tools are drawn by the picture of the video, others keep their own pose. */
+    private enum Hold {
+        TOOL(.07f,-.075f,-.02f),ITEM(.07f,-.075f,-.02f),BLOCK(-.12f,-.15f,.25f),TRIDENT(.30f,-.03f,.03f),CROSSBOW(.16f,-.06f,0);
+        final float x,y,z;
+        Hold(float x,float y,float z) { this.x=x; this.y=y; this.z=z; }
+    }
+    /** Where Minecraft puts an item before it turns it. */
+    private static final float X=.56f,Y=-.52f,Z=-.72f;
 
-    private static final class Combo {
-        long start;
-        int step,styleId;
-        float last;
-        net.minecraft.world.entity.LivingEntity.SwingDescription swing;
-        final Quaternionf from=new Quaternionf(),to=new Quaternionf();
-        final Vector3f position=new Vector3f(),target=new Vector3f();
+    /** What one hand does. */
+    private static final class Hand {
+        final ComboSwing combo=new ComboSwing();
         final Matrix4f previous=new Matrix4f(),motion=new Matrix4f();
-
-        void trigger(float raw,int side,float speed,int style) {
-            var player=Minecraft.getInstance().player;
-            var current=player==null?null:player.getCurrentSwing();
-            if (current!=null ? current!=swing : raw>0 && (last==0 || raw<last-.1f)) {
-                long now=System.nanoTime();
-                sample(now,side,speed);
-                previous.set(motion);
-                styleId=style;
-                step=start!=0 && now-start<1_400_000_000L?(step+1)%3:0;
-                start=now;
-            }
-            last=raw;
-            swing=current;
-        }
-
-        void sample(long now,int side,float speed) {
-            float phase=(now-start)*1e-9f*speed/.52f;
-            motion.identity();
-            if(start==0 || phase>=1) return;
-            applyCombo(step,phase,motion,side);
-            // Blend from the actual pose if a second hit interrupted recovery.
-            if(phase<.12f) {
-                float u=phase/.12f;
-                float blend=u*u*(3-2*u);
-                previous.getNormalizedRotation(from).slerp(motion.getNormalizedRotation(to),blend);
-                previous.getTranslation(position).lerp(motion.getTranslation(target),blend);
-                motion.translation(position).rotate(from);
-            }
-        }
+        LivingEntity.SwingDescription swing;
+        Item item;
+        long start,seen,hit;
+        float last;
+        int style;
+        /** How far the arm has taken the item: not at all while it is eaten, drawn or thrown. */
+        float grip;
+        boolean chop;
+        /** Minecraft lowers an item after a hit that missed, as if it was a new one. Until it is back up the swing holds it where it belongs. */
+        boolean missed;
+        float raised;
     }
+    private final Hand[] hands={new Hand(),new Hand()};
+    private PlayerRenderState holder;
+    private HumanoidArm submitted;
+    private Hold hold=Hold.ITEM;
+    private boolean main,free;
+    private float lowered;
 
-    private static void applyCombo(int step,float s,Matrix4f pose,int side) {
-        if(s<=0 || s>=1) return;
-        var keys=CUTS[step];
-        int i=1;
-        while(i<keys.length-1 && s>keys[i][0]) i++;
-        var a=keys[i-1];
-        var b=keys[i];
-        float u=(s-a[0])/(b[0]-a[0]);
-        float e=u*u*(3-2*u);
-        float x=a[1]+(b[1]-a[1])*e,y=a[2]+(b[2]-a[2])*e,z=a[3]+(b[3]-a[3])*e;
-        float r=(float)Math.PI/180;
-        float pitch=(a[4]+(b[4]-a[4])*e)*r,yaw=(a[5]+(b[5]-a[5])*e)*r*side,roll=(a[6]+(b[6]-a[6])*e)*r*side;
-        pose.translate((x+.07f)*side,y-.075f,z-.02f).rotateZYX(roll,yaw,pitch)
-                .translate(-.07f*side,.075f,.02f);
-    }
-
+    /** A hit begins with a new description of the swing, or with the progress starting over. */
     void swing(float raw,HumanoidArm arm) {
-        combos[arm==HumanoidArm.RIGHT?0:1].trigger(raw,arm==HumanoidArm.RIGHT?1:-1,editor.comboSpeed(),swingStyle.value);
+        var hand=hands[arm==HumanoidArm.RIGHT?0:1];
+        var player=Minecraft.getInstance().player;
+        var current=player==null?null:player.getCurrentSwing();
+        if (current!=null ? current!=hand.swing : raw>0 && (hand.last==0 || raw<hand.last-.1f)) {
+            int side=arm==HumanoidArm.RIGHT?1:-1;
+            if (swingStyle.value==SWING_COMBO) hand.combo.hit(hand.chop,editor.comboSpeed());
+            else {
+                long now=System.nanoTime();
+                sample(hand,now,side);
+                hand.previous.set(hand.motion);
+                hand.start=now;
+            }
+            hand.style=swingStyle.value;
+            hand.hit=System.nanoTime();
+            hand.missed=true;
+        }
+        hand.last=raw;
+        hand.swing=current;
     }
 
-    void begin(HumanoidArm arm) { submitted=arm; }
+    /** Before Minecraft poses the item of a hand. */
+    void begin(PlayerRenderState player,InteractionHand which,ItemStack stack,float lowered,boolean using) {
+        var state=player.avatarRenderState;
+        main=which==InteractionHand.MAIN_HAND;
+        submitted=main?state.mainArm:state.mainArm.getOpposite();
+        holder=player;
+        free=!using && !state.isAutoSpinAttack;
+        this.lowered=lowered;
+        var hand=hands[submitted==HumanoidArm.RIGHT?0:1];
+        if (stack.getItem()!=hand.item) {
+            // The old item is gone, and its hit with it.
+            hand.item=stack.getItem();
+            hand.start=0;
+            hand.combo.stop();
+            hand.missed=false;
+            hand.raised=0;
+        }
+        var own=Minecraft.getInstance().player;
+        if (hand.missed && (lowered<.01f && System.nanoTime()-hand.hit>300_000_000L || own==null || own.isHandsBusy()
+                || own.getItemInHand(which).getItem()!=hand.item)) hand.missed=false;
+        boolean blade=stack.is(ItemTags.SWORDS),tool=stack.is(ItemTags.AXES) || stack.is(ItemTags.PICKAXES) || stack.is(ItemTags.SHOVELS) || stack.is(ItemTags.HOES);
+        // Only a sword cuts to the sides. At the end of such a cut a block would be out of sight.
+        hand.chop=!blade;
+        hold=blade || tool?Hold.TOOL:stack.is(Items.TRIDENT)?Hold.TRIDENT:stack.is(Items.CROSSBOW)?Hold.CROSSBOW:Hold.ITEM;
+        // A spear has a thrust of its own.
+        if (stack.is(ItemTags.SPEARS)) submitted=null;
+    }
 
-    void apply(PoseStack stack) {
+    private static final Matrix4f POSE=new Matrix4f();
+    private static final Vector3f PLACE=new Vector3f();
+    private static final Quaternionf TURN=new Quaternionf();
+    private final ComboSwing.Pose held=new ComboSwing.Pose();
+
+    /** In the pose of the item, right before it is drawn. */
+    void apply(FirstPersonHandsAndItemsRenderer renderer,ItemStackRenderState item,PoseStack stack,SubmitNodeCollector nodes,int light) {
         var arm=submitted;
+        var player=holder;
         submitted=null;
-        if (arm==null || !hasSwing()) return;
-        int direction=arm==HumanoidArm.RIGHT?1:-1;
-        var hit=combos[direction==1?0:1];
-        if (hit.start==0 || hit.styleId!=swingStyle.value) return;
+        holder=null;
+        if (arm==null || player==null || item.isEmpty() || !hasSwing()) return;
+        int side=arm==HumanoidArm.RIGHT?1:-1;
+        var hand=hands[side==1?0:1];
         long now=System.nanoTime();
-        float s=(now-hit.start)*1e-9f/editor.seconds();
-        if (s>=1) return;
-        if (hit.styleId==SWING_COMBO) hit.sample(now,direction,editor.comboSpeed());
-        else transform(hit.motion.identity(),editor.active,s,direction);
-        stack.mulPose(hit.motion);
+        float passed=Math.min(.05f,(now-hand.seen)*1e-9f);
+        hand.seen=now;
+        hand.raised=Math.clamp(hand.raised+(hand.missed && free?passed:-passed)/.06f,0f,1f);
+        if (hand.raised>0) stack.translate(0,.6f*lowered*hand.raised,0);
+        if (swingStyle.value!=SWING_COMBO) {
+            hand.grip=0;
+            if (!free || hand.start==0 || hand.style!=swingStyle.value) return;
+            sample(hand,now,side);
+            stack.mulPose(hand.motion);
+            return;
+        }
+        var kind=hold==Hold.ITEM && item.usesBlockLight()?Hold.BLOCK:hold;
+        float step=passed/.13f;
+        boolean grips=main && free && kind!=Hold.CROSSBOW && !player.avatarRenderState.isInvisible;
+        hand.grip=Math.clamp(hand.grip+(grips?step:-step),0f,1f);
+        var pose=hand.combo.pose(editor.comboSpeed());
+        if (hand.grip==0) {
+            if (free) stack.mulPose(ComboSwing.motion(pose,side,kind.x,kind.y,kind.z,POSE));
+            else hand.combo.stop();
+            return;
+        }
+        // A block or an apple is bigger than a hilt, it is held a little lower.
+        if (kind!=Hold.TOOL) pose.hand.add(.01f,-.09f,-.05f);
+        float taken=hand.grip*hand.grip*(3-2*hand.grip);
+        // The arm comes from below and leaves there.
+        held.set(pose);
+        held.hand.fma((1-taken)*.7f,pose.arm);
+        stack.pushPose();
+        stack.translate(-X*side,-Y,-Z);
+        stack.mulPose(ComboSwing.arm(held,side,POSE));
+        Game.hand(renderer,stack,nodes,light,arm,player);
+        stack.popPose();
+        ComboSwing.item(pose,side,kind.x,kind.y,kind.z,kind==Hold.TOOL,POSE);
+        POSE.m30(POSE.m30()-X*side).m31(POSE.m31()-Y).m32(POSE.m32()-Z);
+        if (taken<1) {
+            POSE.getTranslation(PLACE).mul(taken);
+            POSE.getUnnormalizedRotation(TURN);
+            if (TURN.w<0) TURN.mul(-1);
+            float w=TURN.w*taken+1-taken,l=1/(float)Math.sqrt((TURN.x*TURN.x+TURN.y*TURN.y+TURN.z*TURN.z)*taken*taken+w*w);
+            POSE.translationRotate(PLACE.x,PLACE.y,PLACE.z,TURN.x*taken*l,TURN.y*taken*l,TURN.z*taken*l,w*l);
+        }
+        stack.mulPose(POSE);
     }
 
-    void swingPreview(Matrix4f pose,float phase) {
-        if (swingStyle.value==SWING_COMBO) applyCombo(editor.step,phase,pose,1);
-        else if (swingStyle.value>1) transform(pose,editor.active,phase,1);
+    /** The motion of a preset at a time. A hit that interrupts another one, or a swing that does not begin at rest, is led in and out. */
+    private void sample(Hand hand,long now,int side) {
+        var out=hand.motion.identity();
+        float s=hand.start==0?1:(now-hand.start)*1e-9f/editor.seconds();
+        if (s>=1 || hand.style<=SWING_COMBO) {
+            hand.previous.identity();
+            return;
+        }
+        eased(out,editor.active,s,side,hand.previous);
+    }
+    private static final Matrix4f STILL=new Matrix4f(),EDGE=new Matrix4f();
+    private static final Vector3f FROM=new Vector3f(),TO=new Vector3f();
+    private static final Quaternionf BEFORE=new Quaternionf(),AFTER=new Quaternionf();
+    private static final float LEAD=.15f;
+    private static void eased(Matrix4f out,SwingPreset p,float s,int side,Matrix4f before) {
+        transform(out,p,s,side);
+        if (s<LEAD) {
+            transform(EDGE.identity(),p,0,side);
+            if (!EDGE.equals(before,.002f)) blend(before,out,s/LEAD);
+        } else if (s>1-LEAD) {
+            transform(EDGE.identity(),p,1,side);
+            if (!EDGE.equals(STILL,.002f)) blend(STILL,out,(1-s)/LEAD);
+        }
+    }
+    /** Goes from one pose to the other, which gets the result. */
+    private static void blend(Matrix4f from,Matrix4f to,float t) {
+        t=t*t*(3-2*t);
+        from.getTranslation(FROM).lerp(to.getTranslation(TO),t);
+        from.getNormalizedRotation(BEFORE).slerp(to.getNormalizedRotation(AFTER),t);
+        to.translationRotate(FROM.x,FROM.y,FROM.z,BEFORE);
+    }
+
+    /** For the previews: the pose of a sword in the right hand, and of the arm with Combo. A paused swing shows its frames as they are. */
+    boolean swingPreview(Matrix4f pose,Matrix4f arm,float phase,boolean editing) {
+        if (swingStyle.value==SWING_COMBO) {
+            ComboSwing.at(editing?editor.step:ComboSwing.RIGHT,phase*ComboSwing.SECONDS,held);
+            ComboSwing.item(held,1,Hold.TOOL.x,Hold.TOOL.y,Hold.TOOL.z,true,pose);
+            ComboSwing.arm(held,1,arm);
+            return true;
+        }
+        pose.identity();
+        if (swingStyle.value>1 && (editing || phase>0)) {
+            if (editing && editor.still()) transform(pose,editor.active,phase,1);
+            else eased(pose,editor.active,phase,1,STILL);
+        }
+        pose.translateLocal(X,Y,Z);
+        return false;
+    }
+
+    // ---- A private method of the game ----
+    private static final class Game {
+        private static final MethodHandle HAND;
+        static {
+            try {
+                HAND=MethodHandles.privateLookupIn(FirstPersonHandsAndItemsRenderer.class,MethodHandles.lookup()).findVirtual(FirstPersonHandsAndItemsRenderer.class,"renderPlayerHand",
+                        MethodType.methodType(void.class,PoseStack.class,SubmitNodeCollector.class,int.class,HumanoidArm.class,PlayerRenderState.class));
+            } catch (ReflectiveOperationException missing) { throw new ExceptionInInitializerError(missing); }
+        }
+        static void hand(FirstPersonHandsAndItemsRenderer renderer,PoseStack stack,SubmitNodeCollector nodes,int light,HumanoidArm arm,PlayerRenderState player) {
+            try { HAND.invokeExact(renderer,stack,nodes,light,arm,player); }
+            catch (Throwable failed) { throw new IllegalStateException(failed); }
+        }
     }
 
     private static void transform(Matrix4f pose,SwingPreset p,float s,int side) {

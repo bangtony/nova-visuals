@@ -6,6 +6,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.textures.FilterMode;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
@@ -98,7 +99,7 @@ final class Emotes {
     }
 
     private static final int SOLID_VERTS=6*(12*8+8*6); // cigar (96 quads) + zippo (48 quads)
-    private static final int FX_VERTS=6*(4+40);         // flame + 3 glows + 40 smoke puffs
+    private static final int FX_VERTS=6*(4+40+14+28);   // flame + 3 glows + 40 smoke puffs + sparks + the breath at the end
     private static final int CAGE_VERTS=6*(8+11)*6;     // sunglasses (8 boxes) + articulated hand (11 boxes)
 
     private static final Matrix4f identity=new Matrix4f();
@@ -130,7 +131,8 @@ final class Emotes {
     private static float time;
     private static float anchorYaw;
     private static int mode;
-    private static CameraType saved;
+    private static CameraType saved,before;
+    private static PoseStack lowered;
     private static boolean captured;
     private static int pendingPoseId=Integer.MIN_VALUE;
     private static float capturedLight=1f;
@@ -147,8 +149,11 @@ final class Emotes {
         mode=CIGAR;
         captured=false;
         pendingPoseId=Integer.MIN_VALUE;
-        if (saved==null) return;
         var options=Minecraft.getInstance().options;
+        // The view that the first person has replaced, unless the player has chosen another one meanwhile.
+        if (before!=null && options.getCameraType().isFirstPerson()) options.setCameraType(before);
+        before=null;
+        if (saved==null) return;
         if (options.getCameraType()==CameraType.THIRD_PERSON_FRONT) options.setCameraType(saved);
         saved=null;
         EmoteAudio.stop();
@@ -171,6 +176,7 @@ final class Emotes {
             case EmoteWheel.CIGAR_1P -> {
                 mode=CIGAR;
                 if (!mc.options.getCameraType().isFirstPerson()) {
+                    before=mc.options.getCameraType();
                     mc.options.setCameraType(CameraType.FIRST_PERSON);
                 }
             }
@@ -203,7 +209,23 @@ final class Emotes {
                 && !mc.player.isSwinging() && !mc.player.isSleeping();
     }
 
+    private static int queued;
+    private static long queuedAt;
+    /** Plays it as soon as the menu has closed. */
+    static void playAfterMenu(int emote) {
+        queued=emote;
+        queuedAt=System.nanoTime();
+    }
+
     static void tick(Minecraft mc) {
+        if (queued!=0) {
+            int next=queued;
+            if (System.nanoTime()-queuedAt>2_000_000_000L) queued=0;
+            else if (mc.gui.screen()==null) {
+                queued=0;
+                play(next);
+            }
+        }
         if (playing() && finished(mc,System.nanoTime()-start)) stop();
     }
 
@@ -217,6 +239,24 @@ final class Emotes {
         float u=Math.clamp((time-a)/(b-a),0f,1f);
         return u*u*(3-2*u);
     }
+
+    /** In the first person the own hands go down before the emote and come back after it. False when there is nothing of them to see. */
+    static boolean lower(PoseStack stack) {
+        lowered=null;
+        if (front()) return false;
+        float down=ease(0f,.34f)*(1f-ease(4.70f,5f));
+        if (down>.995f) return false;
+        stack.translate(0f,-.95f*down,0f);
+        lowered=stack;
+        shift=.95f*down;
+        return true;
+    }
+    static void raise() {
+        if (lowered!=null) lowered.translate(0f,shift,0f);
+        lowered=null;
+    }
+    private static float shift;
+    static boolean hidesHands() { return front() || time>=.34f && time<=4.70f; }
 
     static float pitch() {
         return -1.2f*ease(0,.5f)+4*ease(.5f,1.3f)+3*ease(1.7f,2.4f)
@@ -259,7 +299,7 @@ final class Emotes {
         if (mode==CAGE) {
             float push=ease(.55f,1.80f);
             float out=ease(3.25f,3.95f);
-            focusY=scale*(1.30f+.08f*push-.02f*out);
+            focusY=scale*(1.32f+.15f*push-.06f*out);
             arc=13f-22f*ease(0f,3.85f);
             camPitch=-3.5f-2.0f*ease(1.20f,1.80f)+2.0f*out;
             dist=scale*(2.65f-.42f*push+.32f*out);
@@ -314,12 +354,12 @@ final class Emotes {
         if (!front()) return;
         var player=Minecraft.getInstance().player;
         if (player==null || pendingPoseId!=player.getId()) return;
-        applyPose(model);
+        applyPose(model.head,model.body,model.rightArm,model.leftArm);
     }
 
-    private static void applyPose(HumanoidModel<?> model) {
+    private static void applyPose(ModelPart head,ModelPart body,ModelPart right,ModelPart left) {
         if (mode==CAGE) {
-            float adj=ease(.10f,.42f)-ease(.58f,.90f);
+            float adj=ease(.14f,.46f)-ease(.62f,.94f);
             float raise=ease(.52f,1.12f);
             float dip=ease(1.12f,1.24f)-ease(1.24f,1.38f);
             float unfurl=ease(1.26f,1.66f);
@@ -328,24 +368,24 @@ final class Emotes {
             float breath=(float)Math.sin(time*2.6f);
             float cocky=ease(1.15f,1.75f)*(1f-lower);
 
-            model.head.xRot=.04f*adj-.13f*cocky+.015f*breath;
-            model.head.yRot=-.14f*adj+.08f*cocky;
-            model.head.zRot=.065f*cocky;
-            model.body.xRot=-.03f*hold+.01f*breath;
+            head.xRot=.04f*adj-.13f*cocky+.015f*breath;
+            head.yRot=-.14f*adj+.08f*cocky;
+            head.zRot=.065f*cocky;
+            body.xRot=-.03f*hold+.01f*breath;
 
             // Left arm (viewer's right): briefly adjusts the sunglasses rim, then relaxes at the side.
             tmpA.set(5.6f,11.2f,-.4f);
             tmpB.set(4.5f,-2.4f,-5.8f);
             tmpA.lerp(tmpB,adj);
-            aimArm(model.leftArm,5f,2f,0f,tmpA.x,tmpA.y,tmpA.z);
+            aimArm(left,tmpA.x,tmpA.y,tmpA.z);
 
-            // Right arm (viewer's left): punches forward beside the jawline so sunglasses + face stay clear.
+            // Right arm (viewer's left): goes up beside the head, so the glasses and the face stay clear.
             float sinRaise=(float)Math.sin(Math.PI*raise);
             tmpA.set(-5.6f,11.2f,-.4f);
-            tmpB.set(-2.3f,1.5f+.55f*dip-.30f*unfurl,-9.2f-.35f*unfurl);
+            tmpB.set(-7.4f,-1.9f+1.5f*dip-.7f*unfurl,-9.6f);
             tmpA.lerp(tmpB,hold);
             tmpA.add(-1.4f*sinRaise,0f,-1.0f*sinRaise);
-            aimArm(model.rightArm,-5f,2f,0f,tmpA.x,tmpA.y,tmpA.z);
+            aimArm(right,tmpA.x,tmpA.y,tmpA.z);
             return;
         }
 
@@ -359,14 +399,14 @@ final class Emotes {
         float proud=ease(3.85f,4.50f);
         float breath=(float)Math.sin(time*2.8f);
 
-        model.head.xRot=.11f*lift+.09f*raise-.34f*proud+.018f*breath;
-        model.head.yRot=-.19f*lift+.25f*raise-.08f*proud;
-        model.head.zRot=.03f*lift-.04f*raise+.01f*proud;
-        model.body.xRot=-.04f*proud+.01f*breath;
+        head.xRot=.11f*lift+.09f*raise-.34f*proud+.018f*breath;
+        head.yRot=-.19f*lift+.25f*raise-.08f*proud;
+        head.zRot=.03f*lift-.04f*raise+.01f*proud;
+        body.xRot=-.04f*proud+.01f*breath;
 
         // Compute mouth & cigar outer tip in model pixel space (+X=left/viewer-right, +Y=down, -Z=forward).
-        partRot.rotationZYX(model.head.zRot,model.head.yRot,model.head.xRot);
-        mouthPos.set(0f,-2.0f,-4.0f).rotate(partRot).add(model.head.x,model.head.y,model.head.z);
+        partRot.rotationZYX(head.zRot,head.yRot,head.xRot);
+        mouthPos.set(0f,-2.0f,-4.0f).rotate(partRot).add(head.x,head.y,head.z);
         cigarDir.set(.28f,.08f-.06f*proud,-1.0f).normalize().rotate(partRot);
         tipPos.set(mouthPos).fma(4.65f,cigarDir);
         wickPos.set(tipPos.x,tipPos.y+2.05f,tipPos.z);
@@ -383,7 +423,7 @@ final class Emotes {
         tmpB.set(5.6f,11.2f,-.4f);
         tmpC.lerp(tmpB,release);
         tmpC.add(2.6f*sinRelease,0f,-.8f*sinRelease);
-        aimArm(model.leftArm,5f,2f,0f,tmpC.x,tmpC.y,tmpC.z);
+        aimArm(left,tmpC.x,tmpC.y,tmpC.z);
 
         // Right arm (viewer's left): sweeps up fast with a crisp wrist-flick shake that flings the Zippo lid back, then drops.
         float hold=raise*(1f-drop);
@@ -392,18 +432,25 @@ final class Emotes {
         tmpB.set(wickPos.x-.3f-1.15f*flickKick,wickPos.y+2.0f-1.35f*flickKick,wickPos.z+.55f-.95f*flickKick);
         tmpA.lerp(tmpB,hold);
         tmpA.add(-2.1f*sinRaise,0f,-1.35f*sinRaise);
-        aimArm(model.rightArm,-5f,2f,0f,tmpA.x,tmpA.y,tmpA.z);
+        aimArm(right,tmpA.x,tmpA.y,tmpA.z);
     }
 
     /** Exact analytic arm solver matching ModelPart.translateAndRotate's rotationZYX(0, yRot, xRot). */
-    private static void aimArm(ModelPart arm,float sx,float sy,float sz,float tx,float ty,float tz) {
-        float dx=tx-sx,dy=ty-sy,dz=tz-sz;
+    private static void aimArm(ModelPart arm,float tx,float ty,float tz) {
+        // From where the shoulder really is: it goes down with a sneaking player.
+        float dx=tx-arm.x,dy=ty-arm.y,dz=tz-arm.z;
         float len=(float)Math.sqrt(dx*dx+dy*dy+dz*dz);
         if (len<1e-4f) return;
         float ndy=Math.clamp(dy/len,-1f,1f);
         arm.xRot=-(float)Math.acos(ndy);
         arm.yRot=(float)Math.atan2(-dx,-dz);
         arm.zRot=0f;
+        // An arm that only hangs down is not twisted around itself.
+        float out=(float)Math.sqrt(dx*dx+dz*dz)/len,u=Math.clamp((out-.12f)/.38f,0f,1f);
+        if (ndy<=0f || u>=1f) return;
+        arm.yRot*=u*u*(3f-2f*u);
+        arm.xRot=(float)Math.asin(Math.clamp(dz/len/Math.max(.05f,(float)Math.cos(arm.yRot)),-1f,1f));
+        arm.zRot=(float)(Math.atan2(dy,dx)-Math.atan2(Math.cos(arm.xRot),Math.sin(arm.xRot)*Math.sin(arm.yRot)));
     }
 
     /** Captures real player head & hand transforms in camera-relative world space for cigar, Zippo, flame & smoke. */
@@ -413,16 +460,23 @@ final class Emotes {
         if (own==null || player.id!=own.getId()) return;
 
         // Ensure pose is current even if called before a layer setupAnim.
-        applyPose(pm);
-
-        float lift=ease(.18f,1.08f);
-        float raise=ease(1.48f,2.03f);
-        float proud=ease(3.85f,4.50f);
-        float drop=ease(3.75f,4.10f);
+        applyPose(pm.head,pm.body,pm.rightArm,pm.leftArm);
 
         // Model root -> camera-relative world space.
         poses.pushPose();
         pm.root().translateAndRotate(poses);
+        hold(poses,pm.head,pm.rightArm,pm.leftArm,own.getSkin().model()==PlayerModelType.SLIM?-.5f:-1f);
+        poses.popPose();
+        int block=player.lightCoords&255;
+        int sky=(player.lightCoords>>>16)&255;
+        capturedLight=.26f+.74f*(Math.max(block,sky)/240f);
+        captured=true;
+    }
+
+    /** Puts the props into the hands and onto the face of a posed model. The middle of the right arm stands so far beside its shoulder. */
+    private static void hold(PoseStack poses,ModelPart headPart,ModelPart right,ModelPart left,float middle) {
+        float lift=ease(.18f,1.08f);
+        float proud=ease(3.85f,4.50f);
         Matrix4f root=poses.last().pose();
         bodyFwd.set(0f,0f,-1f);
         root.transformDirection(bodyFwd);
@@ -438,7 +492,7 @@ final class Emotes {
         if (mode==CAGE) {
             // Head frame centered at eyes for 3D sunglasses (+X viewer-right, +Y up, +Z toward camera).
             poses.pushPose();
-            pm.head.translateAndRotate(poses);
+            headPart.translateAndRotate(poses);
             Matrix4f head=poses.last().pose();
             mouthPos.set(0f,-4.0f/16f,0f);
             head.transformPosition(mouthPos);
@@ -450,36 +504,26 @@ final class Emotes {
 
             // Right hand wrist frame for 3D articulated fist / middle finger (+Y up, +Z back-of-hand toward camera).
             poses.pushPose();
-            pm.rightArm.translateAndRotate(poses);
-            rightHandPos.set(0f,9.2f/16f,0f);
-            poses.last().pose().transformPosition(rightHandPos);
+            right.translateAndRotate(poses);
+            Matrix4f arm=poses.last().pose();
+            // The fingers grow out of the end of the arm while it goes up, and the wrist is bent until they stand upright.
+            float grown=ease(.55f,.95f)*(1f-ease(3.42f,3.80f)),bend=.62f*grown;
+            rightHandPos.set(middle/16f,(9.9f-3.4f*(1f-grown))/16f,0f);
+            arm.transformPosition(rightHandPos);
+            basisX.set(1f,0f,0f); arm.transformDirection(basisX).normalize();
+            tmpA.set(0f,1f,0f); arm.transformDirection(tmpA).normalize();
+            tmpB.set(0f,0f,1f); arm.transformDirection(tmpB).normalize();
+            float turn=(float)Math.sin(bend),along=(float)Math.cos(bend);
+            basisY.set(tmpA).mul(along).fma(-turn,tmpB);
+            basisZ.set(tmpB).mul(along).fma(turn,tmpA);
             poses.popPose();
-            poses.popPose();
-
-            float flick=ease(1.26f,1.66f)*(1f-ease(3.18f,3.46f));
-            partRot.rotationZYX(-.09f*flick,-.26f,-.04f*flick);
-            basisZ.set(bodyFwd).normalize();
-            basisX.set(worldUp).cross(basisZ).normalize();
-            basisY.set(worldUp);
-            partMat.set(basisX.x,basisX.y,basisX.z,0f,
-                        basisY.x,basisY.y,basisY.z,0f,
-                        basisZ.x,basisZ.y,basisZ.z,0f,
-                        0f,0f,0f,1f).rotate(partRot);
-            partMat.getColumn(0,basisX).normalize();
-            partMat.getColumn(1,basisY).normalize();
-            partMat.getColumn(2,basisZ).normalize();
             buildFrame(lighterFrame,rightHandPos,basisX,basisY,basisZ,px);
-
-            int block=player.lightCoords&255;
-            int sky=(player.lightCoords>>>16)&255;
-            capturedLight=.26f+.74f*(Math.max(block,sky)/240f);
-            captured=true;
             return;
         }
 
         // Head world position for mouth & cigar orientation.
         poses.pushPose();
-        pm.head.translateAndRotate(poses);
+        headPart.translateAndRotate(poses);
         Matrix4f head=poses.last().pose();
         mouthPos.set(0f,-2.0f/16f,-4.0f/16f);
         head.transformPosition(mouthPos);
@@ -489,16 +533,15 @@ final class Emotes {
 
         // Left & right hand palm positions.
         poses.pushPose();
-        pm.leftArm.translateAndRotate(poses);
+        left.translateAndRotate(poses);
         leftHandPos.set(0f,9.2f/16f,-.5f/16f);
         poses.last().pose().transformPosition(leftHandPos);
         poses.popPose();
 
         poses.pushPose();
-        pm.rightArm.translateAndRotate(poses);
+        right.translateAndRotate(poses);
         rightHandPos.set(0f,9.2f/16f,-.5f/16f);
         poses.last().pose().transformPosition(rightHandPos);
-        poses.popPose();
         poses.popPose();
 
         // Cigar: rides from left hand up into the mouth by t = 1.08s.
@@ -516,7 +559,8 @@ final class Emotes {
 
         // Zippo lighter: welded to right hand during toss-up/flick/drop, locked under cigar tip while lighting.
         float holdLock=ease(1.94f,2.14f)*(1f-ease(3.76f,3.92f));
-        tmpB.set(rightHandPos).fma(2.05f*px,worldUp);
+        // In front of the fingers, never inside of the hand.
+        tmpB.set(rightHandPos).fma(2.05f*px,worldUp).fma(1.9f*px,bodyFwd);
         tmpC.set(tmpA).fma(-2.05f*px,worldUp);
         wickPos.set(tmpB).lerp(tmpC,holdLock);
         // Wrist-flick whip: tilts toward hinge on rise, snaps sharply left so inertia throws the lid backward, then settles.
@@ -539,11 +583,6 @@ final class Emotes {
         partMat.getColumn(1,basisY).normalize();
         partMat.getColumn(2,basisZ).normalize();
         buildFrame(lighterFrame,wickPos,basisX,basisY,basisZ,px);
-
-        int block=player.lightCoords&255;
-        int sky=(player.lightCoords>>>16)&255;
-        capturedLight=.26f+.74f*(Math.max(block,sky)/240f);
-        captured=true;
     }
 
     private static void buildFrame(Matrix4f out,Vector3f origin,Vector3f x,Vector3f y,Vector3f z,float scale) {
@@ -557,19 +596,22 @@ final class Emotes {
     /** Solid world-space props pass inside Core.solid (cigar + Zippo, or sunglasses + 3D middle-finger hand). */
     static void drawWorldSolid(LevelRenderState state,RenderPass pass) {
         if (!front() || !captured) return;
-        Matrix4f view=state.cameraRenderState.viewRotationMatrix;
+        var mc=Minecraft.getInstance();
+        var skin=mc.player.getSkin();
+        solid(pass,state.cameraRenderState.viewRotationMatrix,mc.getTextureManager().getTexture(skin.body().texturePath()).getTextureView(),
+                skin.model()==PlayerModelType.SLIM);
+        if (mode==CAGE) captured=false;
+    }
+    private static void solid(RenderPass pass,Matrix4f view,GpuTextureView skin,boolean slim) {
         if (mode==CAGE) {
-            var mc=Minecraft.getInstance();
-            var skin=mc.player.getSkin();
             cigarView.set(view).mul(lighterFrame);  // ModelViewMat = handFrame
             lighterView.set(view).mul(cigarFrame);  // TextureMat   = headFrame
             float unfurl=ease(1.26f,1.66f)*(1f-ease(3.18f,3.46f))+.10f*(ease(1.56f,1.68f)-ease(1.68f,1.82f));
-            float handVis=(time>=.45f && time<=3.92f)?1f:0f;
-            params.set(time,capturedLight,capturedPx,skin.model()==PlayerModelType.SLIM?1f:0f);
-            viewUp.set(unfurl,1f,handVis);
+            float handVis=time>=.55f && time<=3.80f?1f:0f;
+            params.set(time,capturedLight,capturedPx,slim?1f:0f);
+            viewUp.set(unfurl,ease(.02f,.34f)*(1f-ease(3.70f,3.96f)),handVis);
             pass.setPipeline(RenderSystem.getCompiledPipeline(CAGE_WORLD));
-            pass.setUniform("Skin",mc.getTextureManager().getTexture(skin.body().texturePath()).getTextureView(),
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            pass.setUniform("Skin",skin,RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(cigarView,params,viewUp,lighterView));
             pass.draw(CAGE_VERTS,1,0,0);
             return;
@@ -587,22 +629,24 @@ final class Emotes {
 
     /** Translucent world-space flame, warm glow & rising smoke pass inside Core.effects. */
     static void drawWorldFx(LevelRenderState state,RenderTarget target) {
-        if (!front() || mode!=CIGAR || !captured || time<2.20f || target.getDepthTextureView()==null) return;
-        Matrix4f view=state.cameraRenderState.viewRotationMatrix;
-        cigarView.set(view).mul(cigarFrame);
-        lighterView.set(view).mul(lighterFrame);
-        view.transformDirection(viewUp.set(worldUp)).normalize();
-        float smokeFade=1f-ease(4.75f,5.25f);
-        params.set(time,capturedLight,capturedPx,smokeFade);
+        if (!front() || mode!=CIGAR || !captured) return;
+        captured=false;
+        if (time<2.06f || target.getDepthTextureView()==null) return;
         var encoder=RenderSystem.getDevice().createCommandEncoder();
         try (var pass=encoder.createRenderPass(()->"Nova emote fx",target.getColorTextureView(),Optional.empty(),
                 target.getDepthTextureView(),java.util.OptionalDouble.empty())) {
             RenderSystem.bindDefaultUniforms(pass);
-            pass.setPipeline(RenderSystem.getCompiledPipeline(WORLD_FX));
-            pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(cigarView,params,viewUp,lighterView));
-            pass.draw(FX_VERTS,1,0,0);
+            glow(pass,state.cameraRenderState.viewRotationMatrix);
         }
-        captured=false;
+    }
+    private static void glow(RenderPass pass,Matrix4f view) {
+        cigarView.set(view).mul(cigarFrame);
+        lighterView.set(view).mul(lighterFrame);
+        view.transformDirection(viewUp.set(worldUp)).normalize();
+        params.set(time,capturedLight,capturedPx,1f-ease(4.75f,5.25f));
+        pass.setPipeline(RenderSystem.getCompiledPipeline(WORLD_FX));
+        pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(cigarView,params,viewUp,lighterView));
+        pass.draw(FX_VERTS,1,0,0);
     }
 
     static void draw(RenderPass pass) {
@@ -610,11 +654,123 @@ final class Emotes {
         var mc=Minecraft.getInstance();
         var skin=mc.player.getSkin();
         var window=mc.getWindow();
-        params.set(time,(float)window.getHeight()/Math.max(1,window.getWidth()),skin.model()==PlayerModelType.SLIM?1:0,0);
+        hands(pass,mc.getTextureManager().getTexture(skin.body().texturePath()).getTextureView(),skin.model()==PlayerModelType.SLIM,
+                (float)window.getHeight()/Math.max(1,window.getWidth()));
+    }
+    private static void hands(RenderPass pass,GpuTextureView skin,boolean slim,float tall) {
+        params.set(time,tall,slim?1:0,0);
         pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
-        pass.setUniform("Skin",mc.getTextureManager().getTexture(skin.body().texturePath()).getTextureView(),
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+        pass.setUniform("Skin",skin,RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
         pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(identity,params,zero,identity));
-        pass.draw(6*(6*10+12*7+3+32),1,0,0);
+        pass.draw(6*(6*10+12*7+3+32+12),1,0,0);
+    }
+
+    /** One moment of an emote for the model of the Studio, with the poses and the props of the world. */
+    static final class Stage {
+        private static final float BLEND=.3f;
+        private final ModelPart head=part(),body=part(),right=part(),left=part();
+        private final PoseStack poses=new PoseStack();
+        private final Matrix4f face=new Matrix4f(),hand=new Matrix4f();
+        private final StudioRenderer.Pose out=new StudioRenderer.Pose();
+        /** Which emote of the wheel, and the second of it. Below 0 nothing is played. */
+        int emote=EmoteWheel.CAGE;
+        float at=-1f;
+
+        static float length(int emote) { return emote==EmoteWheel.CAGE?4f:emote==EmoteWheel.CIGAR_1P?5f:5.27f; }
+        private static ModelPart part() { return new ModelPart(java.util.List.of(),java.util.Map.of()); }
+
+        boolean on() { return at>=0f; }
+        /** How much of the own pose of the model has gone. */
+        float share() {
+            if (at<0f) return 0f;
+            float u=Math.clamp(Math.min(at,length(emote)-at)/BLEND,0f,1f);
+            return u*u*(3f-2f*u);
+        }
+
+        private float beforeTime;
+        private int beforeMode;
+        private void enter() {
+            beforeTime=time;
+            beforeMode=mode;
+            time=at;
+            mode=emote==EmoteWheel.CAGE?CAGE:CIGAR;
+        }
+        private void leave() {
+            time=beforeTime;
+            mode=beforeMode;
+        }
+
+        StudioRenderer.Pose pose(StudioRenderer.Pose own,boolean slim) {
+            enter();
+            float w=share();
+            // The arms of this model turn around their middle.
+            right.x=slim?-5.5f:-6f;
+            left.x=-right.x;
+            right.y=left.y=2f;
+            applyPose(head,body,right,left);
+            head.xRot=mix(own.headPitch,head.xRot,w);
+            head.yRot=mix(-own.headYaw,head.yRot,w);
+            head.zRot=0f;
+            poses.setIdentity();
+            poses.translate(0f,1.5f,0f);
+            poses.scale(1f,-1f,-1f);
+            hold(poses,head,right,left,0f);
+            face.set(cigarFrame);
+            hand.set(lighterFrame);
+            if (mode==CIGAR) face.scale(1f-ease(5f,5.24f));
+            leave();
+            out.rightLeg=own.rightLeg;
+            out.leftLeg=own.leftLeg;
+            out.height=own.height;
+            out.lean=own.lean*(1f-w);
+            out.headPitch=head.xRot;
+            out.headYaw=-head.yRot;
+            out.rightArm=mix(own.rightArm,-right.xRot,w);
+            out.leftArm=mix(own.leftArm,-left.xRot,w);
+            out.rightOut=mix(own.rightOut,right.zRot,w);
+            out.leftOut=mix(own.leftOut,-left.zRot,w);
+            out.rightTurn=-right.yRot*w;
+            out.leftTurn=-left.yRot*w;
+            return out;
+        }
+        private static float mix(float a,float b,float w) { return a+(b-a)*w; }
+
+        private void props() {
+            cigarFrame.set(face);
+            lighterFrame.set(hand);
+            capturedPx=1f/16f;
+            capturedLight=.96f;
+        }
+        void solid(RenderPass pass,Matrix4f view,GpuTextureView skin,boolean slim) {
+            enter();
+            props();
+            Emotes.solid(pass,view,skin,slim);
+            leave();
+        }
+        /** The flame and the smoke, after everything that is solid. */
+        void glow(RenderPass pass,Matrix4f view) {
+            if (emote==EmoteWheel.CAGE || at<2.06f) return;
+            enter();
+            props();
+            Emotes.glow(pass,view);
+            leave();
+        }
+        /** The hands in front of the eyes, in a picture with this height for a width of 1. */
+        void hands(RenderPass pass,GpuTextureView skin,boolean slim,float tall) {
+            if (at<=.5f) return;
+            enter();
+            Emotes.hands(pass,skin,slim,tall);
+            leave();
+        }
+        /** In degrees, how the view moves with the hands. */
+        float lookDown() { return moved(true); }
+        float lookAside() { return moved(false); }
+        private float moved(boolean down) {
+            if (at<0f) return 0f;
+            enter();
+            float angle=down?Emotes.pitch():Emotes.yaw();
+            leave();
+            return angle;
+        }
     }
 }

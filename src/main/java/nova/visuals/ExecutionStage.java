@@ -166,7 +166,7 @@ final class ExecutionStage {
     }
 
     // ---- One scene on the graphics card ----
-    private static final int VECTORS=4+12+60+1,BYTES=16*VECTORS;
+    private static final int VECTORS=4+12+60+1,BYTES=16*VECTORS,STEP=(BYTES+255)/256*256;
     /** The squares of one torn piece, nine on each side. */
     private static final int PUFFS=308,PIECE=54;
     /** What changes from picture to picture. */
@@ -180,6 +180,11 @@ final class ExecutionStage {
         int drops;
         int gun;
         boolean blood=true,inside;
+        /** On the arena of the Studio: from the scene to the picture of the shadows, and where the light comes from. Null in the world. */
+        Matrix4f shade;
+        Vector3f sun;
+        /** In the Studio: which of its places it is, from 1. */
+        int place=1;
     }
     private final Dress killer,victim;
     private final Future<Model> making;
@@ -258,38 +263,44 @@ final class ExecutionStage {
         float here=v.actor*ExecutionScene.smooth(0,.10,t)*(1-(v.inside?ExecutionScene.smooth(ExecutionScene.SHEATH-.06,ExecutionScene.BACK+.02,t):ExecutionScene.smooth(ExecutionScene.BACK,ExecutionScene.END,t)));
         float stain=v.blood && since>0?(float)(1-Math.exp(-since*1.5)):0;
         armed=v.actor*ExecutionScene.smooth(ExecutionScene.DRAW-.08,ExecutionScene.DRAW+.02,t)*(1-ExecutionScene.smooth(ExecutionScene.SHEATH-.03,ExecutionScene.SHEATH+.05,t));
-        if (buffer==null) buffer=new MappableRingBuffer(()->"Nova execution",GpuBuffer.USAGE_UNIFORM|GpuBuffer.USAGE_MAP_WRITE|GpuBuffer.USAGE_COPY_DST,BYTES);
+        if (buffer==null) buffer=new MappableRingBuffer(()->"Nova execution",GpuBuffer.USAGE_UNIFORM|GpuBuffer.USAGE_MAP_WRITE|GpuBuffer.USAGE_COPY_DST,STEP+BYTES);
         else buffer.rotate();
         var feet=new Vector3f();
         if (parts[ExecutionScene.BODY]!=null) parts[ExecutionScene.BODY].transformPosition(feet.set(0,-24,0));
         try (var mapped=buffer.currentBuffer().map(false,true)) {
             var out=mapped.data();
-            v.clip.get(out.position(),out);
-            out.position(out.position()+64);
-            put(out,v.eye.x,v.eye.y,v.eye.z,RenderSystem.getDevice().getDeviceInfo().isZZeroToOne()?1:2);
-            put(out,v.right.x,v.right.y,v.right.z,flash);
-            put(out,v.up.x,v.up.y,v.up.z,v.smoke);
-            put(out,v.light.x,v.light.y,v.light.z,ExecutionFlight.GRAVITY);
-            put(out,scene.muzzle.x,scene.muzzle.y,scene.muzzle.z,since);
-            put(out,scene.aim.x,scene.aim.y,scene.aim.z,v.left);
-            put(out,here,v.body,stain,armed);
-            put(out,v.gun,v.blood?1:0,scene.facing,t-ExecutionScene.DASH*.72);
-            float pool=v.blood && flown!=null && since>.7f?flown.pool*(float)(1-Math.exp(-(since-.7)*.62))*Math.min(1,v.left*2):0;
-            put(out,scene.fall.x*scene.neckAt,flown==null?0:flown.poolY+.004,scene.fall.z*scene.neckAt,pool);
-            put(out,feet.x,scene.stand.y+.012,feet.z,here*ExecutionScene.smooth(.10,ExecutionScene.DASH,t));
-            float lies=ExecutionScene.smooth(.02,scene.lands,since);
-            put(out,scene.fall.x*scene.middleAt*lies,.010,scene.fall.z*scene.middleAt*lies,v.body);
-            put(out,scene.roll,number,splash,v.wide);
-            for (var part:parts) {
-                if (part==null) for (int i=0;i<3;i++) put(out,0,0,0,0);
-                else {
-                    put(out,part.m00(),part.m10(),part.m20(),part.m30());
-                    put(out,part.m01(),part.m11(),part.m21(),part.m31());
-                    put(out,part.m02(),part.m12(),part.m22(),part.m32());
-                }
-            }
             long now=System.nanoTime();
-            put(out,measures==0?1:-Math.expm1(-(now-last)*1e-9*6),0,0,0);
+            for (int copy=0;copy<(v.shade==null?1:2);copy++) {
+                out.position(copy*STEP);
+                (copy==0?v.clip:v.shade).get(out.position(),out);
+                out.position(out.position()+64);
+                put(out,v.eye.x,v.eye.y,v.eye.z,RenderSystem.getDevice().getDeviceInfo().isZZeroToOne()?1:2);
+                put(out,v.right.x,v.right.y,v.right.z,flash);
+                put(out,v.up.x,v.up.y,v.up.z,v.smoke);
+                put(out,v.light.x,v.light.y,v.light.z,ExecutionFlight.GRAVITY);
+                put(out,scene.muzzle.x,scene.muzzle.y,scene.muzzle.z,since);
+                put(out,scene.aim.x,scene.aim.y,scene.aim.z,v.left);
+                put(out,here,v.body,stain,armed);
+                put(out,v.gun,v.blood?1:0,scene.facing,t-ExecutionScene.DASH*.72);
+                float pool=v.blood && flown!=null && since>.7f?flown.pool*(float)(1-Math.exp(-(since-.7)*.62))*Math.min(1,v.left*2):0;
+                put(out,scene.fall.x*scene.neckAt,flown==null?0:flown.poolY+.004,scene.fall.z*scene.neckAt,pool);
+                put(out,feet.x,scene.stand.y+.012,feet.z,here*ExecutionScene.smooth(.10,ExecutionScene.DASH,t));
+                float lies=ExecutionScene.smooth(.02,scene.lands,since);
+                put(out,scene.fall.x*scene.middleAt*lies,.010,scene.fall.z*scene.middleAt*lies,v.body);
+                put(out,scene.roll,number,splash,v.wide);
+                for (var part:parts) {
+                    if (part==null) for (int i=0;i<3;i++) put(out,0,0,0,0);
+                    else {
+                        put(out,part.m00(),part.m10(),part.m20(),part.m30());
+                        put(out,part.m01(),part.m11(),part.m21(),part.m31());
+                        put(out,part.m02(),part.m12(),part.m22(),part.m32());
+                    }
+                }
+                // The shader has room for more parts than there are.
+                out.position(copy*STEP+BYTES-16);
+                if (v.sun==null) put(out,measures==0?1:-Math.expm1(-(now-last)*1e-9*6),0,0,0);
+                else put(out,v.place,v.sun.x,v.sun.y,v.sun.z);
+            }
             last=now;
         }
         light.set(v.light);
@@ -425,7 +436,27 @@ final class ExecutionStage {
     private static com.mojang.renderpearl.api.textures.GpuSampler nearest() { return RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST); }
     private void begin(RenderPass pass,RenderPipeline pipeline) {
         pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
-        pass.setUniform("Execution",buffer.currentBuffer().slice(0,BYTES));
+        pass.setUniform("Execution",buffer.currentBuffer().slice(casting?STEP:0,BYTES));
+    }
+    private boolean casting;
+    /** The shadows of both, of the gun and of the pieces, see SceneLight. */
+    void cast(RenderPass pass) {
+        if (!ready || inside) return;
+        casting=true;
+        begin(pass,BODY);
+        pass.setVertexBuffer(0,mesh.slice());
+        players(pass);
+        if (Deagle.ready() && armed>0) {
+            begin(pass,GUN);
+            Deagle.draw(pass);
+        }
+        if (since>=0 && flightView!=null) {
+            begin(pass,BITS);
+            pass.setUniform("Skin",pictures[5],nearest());
+            pass.setUniform("Flight",flightView,nearest());
+            EffectQuads.draw(pass,6*PIECE*ExecutionFlight.VOXELS);
+        }
+        casting=false;
     }
     /** Everything that both wear. */
     private void players(RenderPass pass) {

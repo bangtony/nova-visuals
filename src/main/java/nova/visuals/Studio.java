@@ -18,14 +18,14 @@ final class Studio {
 
     // The stage is the whole page below the line of its header, up to the edges of the pane in Menu.shell.
     // The controls lie on it as one block that follows the player. Both give way to the window of the settings.
-    static final int X=530,Y=115,W=1605,H=1269,RADIUS=26;
+    static final int X=Menu.SIDE,Y=115,W=Menu.PAGE_W,H=1269,RADIUS=26;
     /** How far the frame of the stage goes on behind the header, so that only the lower corners are round. */
     static final int OVER=32;
     static final int TILES=6,TILE_W=128,TILE_H=136,TILE_GAP=10,BUTTON=68,BUTTON_GAP=12;
     static final int DOCK_W=TILES*TILE_W+(TILES-1)*TILE_GAP, BUTTONS=4, SEGMENTS_W=DOCK_W-BUTTONS*(BUTTON+BUTTON_GAP), TILES_Y=BUTTON+14, DOCK_H=TILES_Y+TILE_H;
     // Leave room for the antialiased outlines at the texture edges, outside the hit boxes.
     static final int PAD=4, ART_W=DOCK_W+2*PAD, ART_H=DOCK_H+2*PAD;
-    private static final int BELOW=26,DOCK_Y=Y+H-BELOW-DOCK_H;
+    private static final int DOCK_Y=Y+H-StageRoom.BELOW-DOCK_H;
     /** The right ends of the poses. Longer words get more room. */
     static final int[] POSE_ENDS={94,180,256,344,SEGMENTS_W};
     /** The settings open here. */
@@ -148,69 +148,13 @@ final class Studio {
     double auraPhase() { return auraPhase; }
     double trailPhase() { return trailPhase; }
 
-    /** A value that runs after its target, gets going softly and stops softly. */
-    private static final class Glide {
-        private double value=Double.NaN,speed;
-        void to(double target,double dt) {
-            if(Double.isNaN(value)) { value=target; return; }
-            double e=Math.exp(-RATE*dt),d=value-target,t=(speed+RATE*d)*dt;
-            speed=(speed-RATE*t)*e;
-            value=target+(d+t)*e;
-        }
-        private static final double RATE=10.5;
-    }
-    private final Glide centerX=new Glide(),centerY=new Glide(),block=new Glide(),dockCenter=new Glide(),dockTop=new Glide(),dockSize=new Glide();
+    private final StageRoom room=new StageRoom(DOCK_W,DOCK_H);
     /** The middle of the player on the page. */
-    private double centerX() { return centerX.value; }
+    private double centerX() { return room.centerX(); }
     /** The controls: left, top and size. In a narrow place they get smaller. */
-    double dockX() { return dockCenter.value-DOCK_W*.5*dockSize.value; }
-    double dockY() { return dockTop.value; }
-    double dockSize() { return dockSize.value; }
-
-    /** A free part of the stage beside the window of the settings: the middle of the player, the size of a block and the controls. */
-    private static final class Place {
-        double x,y,unit,dockX,dockY,size,score;
-        /** The window is above or below the free part when it is "wide", otherwise beside it. */
-        void set(double left,double top,double right,double bottom,boolean wide,boolean under) {
-            left=Math.max(left,X);
-            top=Math.max(top,Y);
-            right=Math.min(right,X+W);
-            bottom=Math.min(bottom,Y+H);
-            x=dockX=(left+right)*.5;
-            double across=right-left;
-            size=wide || under?1:Math.clamp((across-24)/DOCK_W,.5,1.);
-            // Where the window ends above them, the controls keep their size and go under it.
-            if(under) dockX=Math.clamp(x,X+12+DOCK_W*.5,X+W-12-DOCK_W*.5);
-            dockY=bottom-BELOW-DOCK_H*size;
-            double high=Math.min(FREE,dockY-top);
-            y=(top+dockY)*.5+38*high/FREE;
-            unit=across<240 || high<170?0:288*Math.pow(Math.min(1,across/960),.8)*Math.pow(high/FREE,.8);
-            // Between equal places the one nearer to the middle wins.
-            score=unit*size*(1.3-.6*Math.abs(x-X-W*.5)/W);
-        }
-        private static final double FREE=DOCK_Y-Y;
-    }
-    private final Place[] places={new Place(),new Place(),new Place(),new Place()};
-    private int place=-1;
-    /** The scene and its controls move to the free place beside a window with these edges. */
-    private void arrange(double left,double top,double right,double bottom,double dt) {
-        boolean under=bottom+12<=DOCK_Y;
-        places[0].set(X,Y,left,Y+H,false,under);
-        places[1].set(right,Y,X+W,Y+H,false,under);
-        places[2].set(X,Y,X+W,top,true,false);
-        places[3].set(X,bottom,X+W,Y+H,true,false);
-        int best=0;
-        for(int i=1;i<places.length;i++) if(places[i].score>places[best].score) best=i;
-        // A slightly better place is no reason to run there.
-        if(place<0 || places[place].score*1.1<places[best].score) place=best;
-        var p=places[place];
-        centerX.to(p.x,dt);
-        centerY.to(p.y,dt);
-        block.to(Math.max(90,p.unit),dt);
-        dockCenter.to(p.dockX,dt);
-        dockTop.to(p.dockY,dt);
-        dockSize.to(p.size,dt);
-    }
+    double dockX() { return room.dockX(); }
+    double dockY() { return room.dockY(); }
+    double dockSize() { return room.dockSize(); }
 
     // There are four mirrors around the room, one of them is always more or less behind the player.
     private static final double MIRROR=Math.toRadians(38),QUARTER=Math.PI/2;
@@ -226,10 +170,10 @@ final class Studio {
         return u*u*(3-2*u);
     }
     double shiftX() { return 2*(centerX()-X-W*.5)/W; }
-    double shiftY() { return -2*(centerY.value-Y-H*.5)/H; }
+    double shiftY() { return -2*(room.centerY()-Y-H*.5)/H; }
     /** Design pixels of one block at the place of the player. */
     private double unit() { return unit(zoom); }
-    private double unit(double zoom) { return block.value*zoom; }
+    private double unit(double zoom) { return room.unit()*zoom; }
     private double distance() { return LENS*H*.5/unit(); }
     /** The room is round. The camera is always inside: farther away than usual, the room grows with the distance. */
     double roomSize() { return Math.max(1,distance()/9.3); }
@@ -294,7 +238,7 @@ final class Studio {
         double y=1.645+hop()-eyeY(),z=-eyeZ(),c=Math.cos(pitch),s=Math.sin(pitch);
         double vy=c*y-s*z,vz=s*y+c*z,scale=LENS*H*.5/-vz;
         out[0]=centerX()-eyeX()*scale;
-        out[1]=centerY.value-vy*scale;
+        out[1]=room.centerY()-vy*scale;
         out[2]=scale;
     }
 
@@ -308,7 +252,7 @@ final class Studio {
         flow+=dt*StudioPanel.Param.MOTION.part();
         space=follow(space,StudioPanel.Param.ROOM.part(),dt,9);
         appeared=Math.min(1,appeared+dt/.9);
-        arrange(left,top,right,bottom,dt);
+        room.arrange(left,top,right,bottom,dt);
         if(led!=(pose==CONTROL)) {
             led=!led;
             frame();
@@ -501,7 +445,7 @@ final class Studio {
         double part=1-before/wantedZoom,reach=Math.max(0,1-1/wantedZoom);
         wantedPan=Math.clamp(wantedPan+(px-centerX())/unit*part,-1.3*reach,1.3*reach);
         wantedAim=wantedZoom<=1?wantedAim+(.98-wantedAim)*Math.min(1,Math.abs(steps)*.25)
-                :Math.clamp(wantedAim+(centerY.value-py)/unit*part,.98-1.0*reach,.98+1.15*reach);
+                :Math.clamp(wantedAim+(room.centerY()-py)/unit*part,.98-1.0*reach,.98+1.15*reach);
     }
     /** Shows the other side. */
     void flip() {

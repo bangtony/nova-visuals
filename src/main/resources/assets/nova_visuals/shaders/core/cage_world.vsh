@@ -6,7 +6,7 @@ layout(std140) uniform DynamicTransforms {
     mat4 ModelViewMat;   // view * handFrame (origin = wrist end of rightArm, +Y up, +Z back-of-hand toward camera, units = skin px)
     mat4 TextureMat;     // view * headFrame (origin = eye center, +X viewer-right, +Y up, +Z toward camera, units = skin px)
     vec4 ColorModulator; // x=time, y=worldLight, z=pxScale, w=slim(1 or 0)
-    vec3 ModelOffset;    // x=unfurl(0..1.1), y=glassesAlpha(0..1), z=handVisible(0..1)
+    vec3 ModelOffset;    // x=unfurl(0..1.1), y=how far the glasses are down (0..1), z=handVisible(0..1)
 };
 layout(location=0) out vec4 paint;
 layout(location=1) out vec2 uv;
@@ -66,7 +66,8 @@ void main() {
     float worldLight=ColorModulator.y;
     float slim=ColorModulator.w;
     float unfurl=ModelOffset.x;
-    float glassesAlpha=ModelOffset.y;
+    float glasses=ModelOffset.y;
+    float glassesAlpha=smoothstep(.0,.45,glasses);
     float handVisible=ModelOffset.z;
 
     vec3 n;
@@ -86,23 +87,23 @@ void main() {
         vec3 size,center;
         if(part==0) {
             // Viewer-left lens glass
-            size=vec3(1.52,.78,.10); center=vec3(-2.12,-.08,5.14);
+            size=vec3(1.52,.94,.10); center=vec3(-2.12,-.26,5.14);
             kind=2; paint=vec4(.035,.045,.075,glassesAlpha);
             shine=1.;
             uv=vec2(st.x,st.y);
         } else if(part==1) {
             // Viewer-right lens glass
-            size=vec3(1.52,.78,.10); center=vec3(2.12,-.08,5.14);
+            size=vec3(1.52,.94,.10); center=vec3(2.12,-.26,5.14);
             kind=2; paint=vec4(.035,.045,.075,glassesAlpha);
             shine=1.;
             uv=vec2(st.x+1.1,st.y);
         } else if(part==2) {
             // Viewer-left lens rim
-            size=vec3(1.74,1.00,.14); center=vec3(-2.12,-.08,5.02);
+            size=vec3(1.74,1.16,.14); center=vec3(-2.12,-.26,5.02);
             paint=vec4(frame,glassesAlpha);
         } else if(part==3) {
             // Viewer-right lens rim
-            size=vec3(1.74,1.00,.14); center=vec3(2.12,-.08,5.02);
+            size=vec3(1.74,1.16,.14); center=vec3(2.12,-.26,5.02);
             paint=vec4(frame,glassesAlpha);
         } else if(part==4) {
             // Top brow bar
@@ -122,6 +123,10 @@ void main() {
             paint=vec4(frame,glassesAlpha);
         }
         p=center+v*size;
+        // They come down from above, turning, and land on the nose.
+        float up=1.-glasses,lean=.55*up;
+        p.y+=6.5*up;
+        p.xy=mat2(cos(lean),sin(lean),-sin(lean),cos(lean))*p.xy;
     } else {
         // Articulated 3D right hand in handFrame (origin = wrist end of rightArm).
         if(handVisible<=.5) { gl_Position=vec4(2.,2.,0.,1.); return; }
@@ -135,7 +140,7 @@ void main() {
         int hp=part-8;
         if(hp==0) {
             // Palm / knuckles extending up cleanly from the wrist end of rightArm.
-            vec3 size=vec3(w*.5,1.45,.88);
+            vec3 size=vec3(w*.47,1.45,1.18);
             vec3 center=vec3(0.,.75,-.02);
             p=center+v*size;
         } else if(hp<=8) {
@@ -148,7 +153,7 @@ void main() {
             float len1=fi==2?1.85:fi==0?1.15:1.45;
             float len2=fi==2?1.60:fi==0?.95:1.25;
             float splay=(fi==2?0.:(float(fi)-1.5)*-.03);
-            fingerSeg(v,n,seg,vec3(fx,2.10,.02),fw,fd,len1,len2,curl,splay,p,n);
+            fingerSeg(v,n,seg,vec3(fx,2.10,.62),fw,fd,len1,len2,curl,splay,p,n);
             if(fi!=2) paint.rgb*=.92; // subtle depth separation on curled fingers
         } else {
             // Thumb (inner +X edge, folded across front palm facing player).
@@ -167,6 +172,9 @@ void main() {
             n=nl;
             paint.rgb*=.94;
         }
+        // The back of a right hand has its thumb on the left.
+        p.x=-p.x;
+        n.x=-n.x;
     }
 
     vec4 vPos=mat*vec4(p,1.);

@@ -2,6 +2,7 @@ param(
     [switch]$CompileOnly,
     [switch]$Light,
     [switch]$ShortView,
+    [string]$Jdk='',
     [string]$Tag='base',
     [string]$Jar='',
     [string]$Scenes='map,churn,fog,pulse,card,outline',
@@ -26,7 +27,7 @@ $game = Join-Path $PSScriptRoot 'arena-fabric'
 $classes = Join-Path $PSScriptRoot 'check-classes'
 $deps = Join-Path $PSScriptRoot 'enemy-compile'
 $mod = if($Jar){(Resolve-Path $Jar).Path}else{Join-Path (Split-Path $PSScriptRoot) "nova-visuals-$((Get-Content (Join-Path $PSScriptRoot '../../src/main/resources/fabric.mod.json') -Raw | ConvertFrom-Json).version).jar"}
-$jdk = (Get-Item "$env:USERPROFILE\.cache\codex-runtimes\language-servers\java-*\extension\jre\25*\bin" | Select-Object -First 1).FullName
+$jdk = if($Jdk){Join-Path $Jdk 'bin'}else{(Get-Item "$env:USERPROFILE\.cache\codex-runtimes\language-servers\java-*\extension\jre\25*\bin" | Select-Object -First 1).FullName}
 $java = (Get-Item "$base\runtimes\java-25\*\bin\java.exe" | Select-Object -First 1).FullName
 $version = Get-Content "$base\versions\26.3\26.3.json" -Raw | ConvertFrom-Json
 $client = "$base\versions\26.3\26.3.jar"
@@ -162,8 +163,103 @@ public final class StandaloneSmoke {
         }
         private boolean moving,swapped,mid;
         private int acted;
+        // What happens in a scene and when, in seconds after its start.
+        private interface Act { void run() throws Exception; }
+        private final java.util.TreeMap<Double,Act> plan=new java.util.TreeMap<>();
+        private double at;
+        private void later(double wait,Act act) { at+=wait; while(plan.containsKey(at)) at+=1e-6; plan.put(at,act); }
+        private static Object member(Object o,String name) throws Exception { var f=find(o.getClass(),name); return f.get(o); }
+        private static java.lang.reflect.Field find(Class<?> c,String name) throws Exception {
+            while(true) try { var f=c.getDeclaredField(name); f.setAccessible(true); return f; } catch(NoSuchFieldException e) { c=c.getSuperclass(); if(c==null) throw e; } }
+        private void attack(Minecraft mc) throws Exception { var m=Minecraft.class.getDeclaredMethod("startAttack"); m.setAccessible(true); m.invoke(mc); }
+        /** The swings in the hands: "swing" goes through the Combo with a sword, an axe, a block and food, both main hands, quick clicks and a preset. */
+        private void swings(Minecraft mc) throws Exception {
+            plan.clear(); at=0; var hands=((java.lang.reflect.Field)field("Panels","HANDS_3D")).get(null);
+            java.util.function.IntConsumer style=v->{ try { var e=member(hands,"editor"); var m=e.getClass().getDeclaredMethod("base",int.class); m.setAccessible(true); find(e.getClass(),"active").set(e,m.invoke(null,v)); find(hands.getClass(),"enabled").set(hands,true); var c=member(hands,"swingStyle"); find(c.getClass(),"value").setInt(c,v); } catch(Exception e) { throw new RuntimeException(e); } };
+            double[] times={.016,.034,.052,.072,.095,.13,.25,.42,.49,.53,.58};
+            command(mc,"time set noon","item replace entity @a hotbar.0 with diamond_axe","item replace entity @a hotbar.4 with crossbow","item replace entity @a weapon.offhand with torch");
+            later(0,()->{ style.accept(1); mc.player.getInventory().setSelectedSlot(2); mc.player.setXRot(10); });
+            later(1.6,()->shot(mc,"sword-rest"));
+            for(var what:new String[]{"sword-a","sword-b","axe","block","left"}) {
+                if(what.equals("axe")) later(.5,()->mc.player.getInventory().setSelectedSlot(0));
+                if(what.equals("block")) later(.5,()->mc.player.getInventory().setSelectedSlot(1));
+                if(what.equals("left")) later(.5,()->{ mc.options.mainHand().set(net.minecraft.world.entity.HumanoidArm.LEFT); mc.options.broadcastOptions(); mc.player.getInventory().setSelectedSlot(2); });
+                if(!what.startsWith("sword")) later(1.5,()->{});
+                later(.35,()->attack(mc)); double from=at;
+                for(int i=0;i<times.length;i++) { int k=10+i; at=from+times[i]; later(0,()->shot(mc,what+"-"+k)); }
+                at=from+.65;
+            }
+            later(.5,()->{ mc.options.mainHand().set(net.minecraft.world.entity.HumanoidArm.RIGHT); mc.options.broadcastOptions(); mc.player.getInventory().setSelectedSlot(2); });
+            later(1.8,()->{}); for(int n=0;n<3;n++) { later(.02,()->attack(mc)); double from=at; for(int i=0;i<4;i++) { int k=n*4+i; at=from+.02+.04*i; later(0,()->shot(mc,"quick-"+(10+k))); } at=from+.25; }
+            later(.8,()->mc.player.getInventory().setSelectedSlot(6)); later(1.2,()->shot(mc,"food-0")); later(.02,()->mc.options.keyUse.setDown(true));
+            for(int i=1;i<6;i++) { int k=i; later(.06,()->shot(mc,"food-"+k)); } later(.4,()->mc.options.keyUse.setDown(false)); for(int i=6;i<9;i++) { int k=i; later(.05,()->shot(mc,"food-"+k)); }
+            later(.3,()->mc.player.getInventory().setSelectedSlot(3)); later(1.2,()->shot(mc,"items-bow")); later(.05,()->mc.player.getInventory().setSelectedSlot(4)); later(1.2,()->shot(mc,"items-crossbow"));
+            later(.05,()->mc.player.getInventory().setSelectedSlot(5)); later(1.2,()->shot(mc,"items-torch")); later(.05,()->mc.player.getInventory().setSelectedSlot(8)); later(1.2,()->shot(mc,"items-shield"));
+            later(.05,()->{ mc.player.getInventory().setSelectedSlot(2); style.accept(2); }); later(1.2,()->shot(mc,"hit-rest")); later(.02,()->attack(mc)); double from=at;
+            for(int i=0;i<10;i++) { int k=10+i; at=from+.02+.06*i; later(0,()->shot(mc,"hit-"+k)); }
+            later(.3,()->System.out.println("NOVA_SMOKE swings done"));
+        }
+        private void set(String cls,String name,Object value) throws Exception { ((java.lang.reflect.Field)field(cls,name)).set(null,value); }
+        /** "quantum": the first moments of two deaths one after another, nearly every frame. */
+        private void quantum(Minecraft mc) throws Exception {
+            plan.clear(); at=0; command(mc,"fill 312 120 280 344 128 308 air","kill @e[type=!player]","tp @a 327.5 120 300.5 180 12","item replace entity @a weapon.mainhand with diamond_sword");
+            later(0,()->{ mc.player.getAbilities().flying=false; mc.player.setXRot(12); set("Shatter","enabled",true); set("Shatter","playersOnly",false); set("Shatter","style",4); });
+            for(int n=0;n<2;n++) { int k=n; later(.2,()->command(mc,"summon villager 327.5 120 296.8 {NoAI:1b,Silent:1b}"));
+                later(1.3,()->{ if(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit) mc.gameMode.attack(mc.player,hit.getEntity()); });
+                later(.8,()->command(mc,"damage @e[type=villager,limit=1] 100 player_attack by @p")); burst(mc,"quant"+k,.04,18); later(3,()->{}); }
+            later(.1,()->System.out.println("NOVA_SMOKE effects done"));
+        }
+        /** "beasts": Rift and Verdict on mobs of other shapes and on the fake player. */
+        private void beasts(Minecraft mc) throws Exception {
+            plan.clear(); at=0; command(mc,"fill 312 120 280 344 128 308 air","kill @e[type=!player]","tp @a 327.5 120 300.5 180 12","item replace entity @a weapon.mainhand with diamond_sword");
+            later(0,()->{ mc.player.getAbilities().flying=false; mc.player.setXRot(12); set("Shatter","enabled",true); set("Shatter","playersOnly",false); });
+            for(int s=5;s<8;s++) for(var kind:new String[]{"villager","zombie","sheep","cow"}) { int w=s;
+                later(.2,()->{ set("Shatter","style",w); command(mc,"summon "+kind+" 327.5 120 296.8 {NoAI:1b,Silent:1b,Rotation:[25f,0f]}"); });
+                later(1.3,()->{ if(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit) mc.gameMode.attack(mc.player,hit.getEntity()); else System.out.println("NOVA_SMOKE nobody to hit"); });
+                later(.8,()->command(mc,"damage @e[type="+kind+",limit=1] 100 player_attack by @p")); burst(mc,kind+w,.12,12); later(1.9,()->{}); }
+            later(.1,()->System.out.println("NOVA_SMOKE effects done"));
+        }
+        /** "tags": own waypoints near and far and the three markers, one of them on a player. */
+        private void tags(Minecraft mc) throws Exception {
+            plan.clear(); at=0; command(mc,"fill 312 120 280 344 128 308 air","kill @e[type=villager]","tp @a 327.5 120 300.5 180 8");
+            var points=((java.lang.reflect.Field)field("Panels","LOCAL")).get(null); var marks=((java.lang.reflect.Field)field("Panels","SHARED")).get(null); var type=points.getClass();
+            later(0,()->{ mc.player.getAbilities().flying=false; mc.player.setXRot(4); set("FakePlayer","enabled",true); find(type,"enabled").set(points,true); find(type,"enabled").set(marks,true); });
+            later(2,()->{ var save=java.util.Arrays.stream(type.getDeclaredMethods()).filter(m->m.getName().equals("savePin")).findFirst().get(); save.setAccessible(true); String room=(String)member(points,"room"),world=(String)member(points,"world");
+                save.invoke(points,room,world,"Base",322,121,285,null); save.invoke(points,room,world,"Spawner room",334,122,270,null); save.invoke(points,room,world,"Portal",500,130,-400,null);
+                var dummy=(net.minecraft.world.entity.player.Player)((java.lang.reflect.Field)field("FakePlayer","dummy")).get(null);
+                var pin=find(type,"own").getType().getDeclaredConstructors()[0]; pin.setAccessible(true); var mark=Class.forName("nova.visuals.BattleMarker").getDeclaredConstructors()[0]; mark.setAccessible(true);
+                @SuppressWarnings("unchecked") var visible=(java.util.List<Object>)member(marks,"visible"); @SuppressWarnings("unchecked") var by=(java.util.Map<Object,Object>)member(marks,"markers"); @SuppressWarnings("unchecked") var ends=(java.util.Map<Object,Object>)member(marks,"expires");
+                Object[][] all={{0,dummy==null?"":dummy.getUUID().toString(),"Fake Player",new net.minecraft.core.BlockPos(327,120,297)},{1,"","",new net.minecraft.core.BlockPos(332,120,291)},{2,"","",new net.minecraft.core.BlockPos(323,120,293)}}; int n=0;
+                for(var a:all) { var b=(net.minecraft.core.BlockPos)a[3]; Object p=pin.newInstance(room,"Friend"+n++,b.getX(),b.getY(),b.getZ(),world,false); visible.add(p); by.put(p,mark.newInstance(a)); ends.put(p,System.nanoTime()+25_000_000_000L); } });
+            later(1.5,()->shot(mc,"tags-0")); later(.2,()->mc.player.setYRot(150)); later(.5,()->shot(mc,"tags-1")); later(.1,()->{ mc.player.setYRot(180); mc.player.setXRot(-20); }); later(.5,()->shot(mc,"tags-2")); later(.1,()->System.out.println("NOVA_SMOKE effects done"));
+        }
+        private void burst(Minecraft mc,String name,double gap,int count) { for(int i=0;i<count;i++) { int k=10+i; later(gap,()->shot(mc,name+"-"+k)); } }
+        /** "effects": the scan of the Target ESP, the three emotes, the zones, the chorus and a real mob that dies in five ways. "emotes" and "kills": only these. */
+        private void effects(Minecraft mc,String what) throws Exception {
+            if(what.equals("tags")) { tags(mc); return; }
+            if(what.equals("beasts")) { beasts(mc); return; }
+            if(what.equals("quantum")) { quantum(mc); return; }
+            boolean all=what.equals("effects"),emotes=all || what.equals("emotes"),kills=all || what.equals("kills");
+            plan.clear(); at=0;
+            command(mc,"time set 13000","fill 312 120 280 344 128 308 air","fill 312 119 280 344 119 308 stone","kill @e[type=villager]","tp @a 327.5 120 300.5 180 8");
+            if(all) { later(0,()->{ mc.player.getAbilities().flying=false; mc.player.setXRot(8); set("FakePlayer","enabled",true); set("TargetEsp","enabled",true); set("TargetEsp","mode",6); });
+            later(2.5,()->{}); burst(mc,"scan",.22,6);
+            later(.1,()->{ var h=((java.lang.reflect.Field)field("TargetEsp","hit")).get(null); var m=h.getClass().getDeclaredMethod("hit",boolean.class); m.setAccessible(true); m.invoke(h,true); }); burst(mc,"scanhit",.07,6);
+            }
+            later(.2,()->{ set("TargetEsp","enabled",false); set("FakePlayer","enabled",false); var e=((java.lang.reflect.Field)field("Panels","EMOTES")).get(null); find(e.getClass(),"enabled").set(e,true); });
+            later(1,()->{ mc.player.getAbilities().flying=false; mc.player.setXRot(8); }); if(!all) later(2,()->{});
+            if(emotes) for(int id=1;id<4;id++) { int n=id; later(.8,()->{ var m=Class.forName("nova.visuals.Emotes").getDeclaredMethod("play",int.class); m.setAccessible(true); m.invoke(null,n); }); burst(mc,"emote"+id,.32,16); later(.6,()->{}); }
+            if(all) { later(.3,()->{ set("SpawnerZone","enabled",true); command(mc,"setblock 327 120 293 spawner","setblock 335 120 290 torch"); mc.player.setXRot(25); }); later(2.5,()->shot(mc,"zone-0")); later(.7,()->shot(mc,"zone-1"));
+            later(.1,()->{ set("SpawnerZone","enabled",false); set("BeaconRange","enabled",true); command(mc,"setblock 327 120 293 air","fill 325 119 291 329 119 295 iron_block","setblock 327 120 293 beacon"); }); later(6,()->shot(mc,"beacon-0"));
+            later(.1,()->{ set("BeaconRange","enabled",false); command(mc,"setblock 327 120 293 air","fill 325 119 291 329 119 295 stone","item replace entity @a weapon.mainhand with chorus_fruit 16"); var e=((java.lang.reflect.Field)field("Panels","CHORUS_PREVIEW")).get(null); find(e.getClass(),"enabled").set(e,true); }); later(2,()->shot(mc,"chorus-0")); later(.8,()->shot(mc,"chorus-1")); }
+            later(.1,()->{ var e=((java.lang.reflect.Field)field("Panels","CHORUS_PREVIEW")).get(null); find(e.getClass(),"enabled").set(e,false); set("Shatter","enabled",true); set("Shatter","playersOnly",false); mc.player.setXRot(12); command(mc,"item replace entity @a weapon.mainhand with diamond_sword"); });
+            if(kills) for(int v=3;v<8;v++) { int w=v; later(.2,()->{ set("Shatter","style",w); command(mc,"summon villager 327.5 120 296.8 {NoAI:1b,Silent:1b}"); }); later(1.4,()->{ if(mc.hitResult instanceof net.minecraft.world.phys.EntityHitResult hit) mc.gameMode.attack(mc.player,hit.getEntity()); else System.out.println("NOVA_SMOKE nobody to hit"); });
+                later(.8,()->command(mc,"damage @e[type=villager,limit=1] 100 player_attack by @p")); burst(mc,"mob"+w,.2,16); later(1.2,()->{}); }
+            later(.1,()->System.out.println("NOVA_SMOKE effects done"));
+        }
         private net.minecraft.client.player.RemotePlayer bot;
         private void acts(Minecraft mc,String scene,double t) throws Exception {
+            while(!plan.isEmpty() && t>=plan.firstKey()) plan.pollFirstEntry().getValue().run();
             if(scene.equals("pulse")||scene.equals("outline")||scene.equals("card")) {
                 int y=mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,327,291);
                 mc.player.getAbilities().flying=true;
@@ -239,7 +335,9 @@ public final class StandaloneSmoke {
             if(scene.equals("churn")) put("Minimap","enabled",true);
             if(scene.equals("card")) { put("HudSettings","tracking",true); put("ArrowPanel","enabled",true); }
             if(scene.equals("pulse")) put("JumpPulse","enabled",true);
-            acted=0;
+            acted=0; plan.clear();
+            if(scene.equals("swing")) swings(mc);
+            if(java.util.Set.of("effects","emotes","kills","tags","beasts","quantum").contains(scene)) effects(mc,scene);
             if(scene.equals("swap")) put("HudSettings","inventory",true);
             if(scene.equals("churn")) command(mc,"fill 318 140 270 330 140 276 gold_block","fill 300 120 300 303 135 303 red_wool");
             mc.gui.setScreen(scene.equals("menu")?(Screen)Class.forName("nova.visuals.NovaScreen").getConstructor(Screen.class).newInstance((Object)null):null);
@@ -443,6 +541,7 @@ try {
     ) | Set-Content "$game\options.txt" -Encoding ascii
     $started = [DateTime]::UtcNow
     $process = Start-Process -FilePath $java -ArgumentList '@launch.args' -WorkingDirectory $game -WindowStyle Hidden -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
+    $null = $process.Handle # Without this the exit code stays empty.
     if (!$process.WaitForExit($TimeoutSeconds * 1000)) {
         $process.Kill()
         $process.WaitForExit()

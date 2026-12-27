@@ -9,6 +9,7 @@ layout(location=2) out float pull;
 layout(location=3) out vec4 skin;
 layout(location=4) out vec2 armorUV;
 layout(location=5) flat out int equipment;
+layout(location=6) out vec4 rest;  // a place on the model in pixels of the skin, how far from the chest
 
 // Equipment textures use the 64 by 32 humanoid atlas. Left limbs mirror the right.
 vec2 atlas(vec3 f,int face,int region,bool mirror) {
@@ -59,13 +60,17 @@ void main() {
     float grow=Grow[part/4][part%4];
     if(grow<0.) grow=-grow;
     if(grow>2.) grow-=2.;
-    if(Core.w>=6. && Burst.y>.5) grow=layer==0?.23:layer==1?1.:.5;
+    // Burst.y: 1 for the skin of a player, 2 for the texture of a mob, 0 when there is nothing but the picture.
+    if(Core.w>=6.) grow=layer==1?1.:layer==2?.5:Burst.y>.5 && Burst.y<1.5?.23:0.;
     vec4 p=vec4(mix(lo.xyz,hi.xyz,f)+(2.*f-1.)*grow/16.,1.);
     vec3 at=vec3(dot(Parts[3*part],p),dot(Parts[3*part+1],p),dot(Parts[3*part+2],p));
-    frozen=Memory*vec4(at,1.);
+    // The picture is read a little inside of the outline, or the world behind the body would frame it.
+    vec4 inner=vec4(mix(lo.xyz,hi.xyz,f)-(2.*f-1.)*min(vec3(.45/16.),.4*(hi.xyz-lo.xyz)),1.);
+    frozen=Memory*vec4(dot(Parts[3*part],inner),dot(Parts[3*part+1],inner),dot(Parts[3*part+2],inner),1.);
     mat3 view=mat3(ModelViewMat);
     vec3 center=view*(Offset.xyz+Middle.xyz);
     vec3 delta=view*(at-Middle.xyz);
+    rest=vec4(16.*p.xyz+32.*float(part),length(at-Middle.xyz));
     // A continuous radial field: the chest falls in first and the extremities trail it.
     float age=Offset.w/Burst.w;
     skin=vec4(0.);
@@ -98,14 +103,13 @@ void main() {
             front=dot(front,front)>.001?normalize(front):n;
             mat3 facing=mat3(cross(up,front),up,front);
             float drop=smoothstep(.04,.275,age*age*3.45);
-            float gaze=smoothstep(.16,.31,age)*(1.-smoothstep(.525,.67,age));
-            float fall=clamp((age-.52)/.26,0.,1.);
-            float tip=fall*fall;
-            float settle=smoothstep(.78,.86,age);
-            float thighAngle=mix(-.83,1.57,smoothstep(.16,1.,tip));
+            float gaze=smoothstep(.16,.31,age)*(1.-smoothstep(.505,.60,age));
+            // The blow only bends the back. The body burns on its knees.
+            float tip=.15*smoothstep(.505,.56,age);
+            const float thighAngle=-.83;
             float lean=mix(.15-.10*gaze,1.47,tip);
-            float kneeHeight=.155+.021*sin(3.14159*settle);
-            // Rotate about the knees, then unfold both legs behind the hips.
+            const float kneeHeight=.155;
+            // Rotate about the knees.
             vec2 knee=rotateBy(thighAngle)*vec2(-.375,0.);
             vec3 hip=vec3(0.,Middle.w-Middle.y+kneeHeight-knee.x,.12-knee.y);
             vec3 rel=transpose(facing)*(at-Middle.xyz);

@@ -13,6 +13,23 @@ Read this only when working on block scenes, Title Screen, Studio, Friends lobby
 - A picture of the player goes on a cape through `CapeArt`. It keeps its proportions unless the player asks for something else.
 - The search shows a feature of the Studio as a card (`Menu.studioResult`), all other results stay plain. The icon stands on a tile and the words are in line with the other results. At the right end is a drawing of the thing itself in its colors (`StudioCard`), and a few stars drift around it. A new cosmetic needs a drawing there. A click lets the card grow into the Studio.
 
+### The page of the kill effects
+
+- The Studio has three pages, and the capsule in the line of the header changes them. The second one holds every kill effect (`KillStudio.NAMES`). A new kill effect gets a card there, a place in `KillDuel` and in `KillStage`, and has no card on another page. The search and the starting page lead into the Studio (`MenuSearch.KILL`).
+- The effect is drawn by the code of the world, on a fight that never stops: hits, a death, and the next enemy. A click on the enemy is a hit.
+- The button with the name of the place goes through them: the arena below an eclipse (`KillArena`), a grey test room (`KillRoom`) and a courtyard at night (`KillDojo`). The next place is built first, then the picture becomes dark and comes back. A new one needs a number in `KillStage`, light values there and in `arena.glsl`, and nothing higher than the knees within 8 blocks around the middle, where the camera goes.
+- A style that keeps the body whole (`ShatterRenderer.infall`) draws the lens, the body (`INFALL`) and then the light around it (`AIR`: seal, sword, sparks). `Burst.y` tells the body which texture there is: 1 the skin of a player, 2 the texture of a mob, 0 only the last picture. The lamps on blocks read a second copy (`Glass.glow`). The styles that break it take their paths from `ShatterFlight.wander`, which has to stay equal to `shatter.vsh`.
+- Every place shows the hits in its floor: rings of light, the lines of the grid, a circle of ink. A death runs through it as a wave. The things of the test room stand still.
+- Light and shadow of a place reach the players, the shards and the body of Execution as well. A body that is brighter than its place looks pasted in.
+
+### The page of the emotes
+
+- A theatre out of whole blocks (`EmoteTheater`, `STAGE` in `arena.glsl`, drawn by `EmoteStage`) in which the player performs. It has to look like something that was built in the game: every block shows its whole picture, corners are dark as in the game, curves are steps. The hall with its villagers is a part of the mesh that is only drawn in first person. The curtain (columns of wool in the color of the menu) opens with the page. A change of the emote happens in the dark. The emote in the eyes of the player turns the camera around, into the hall.
+- `EmoteStudio` holds the clock, the camera and the controls. The emotes are cards on the left, the wheel on the right is the real one and takes them by drag and drop, the time runs below the stage. A part that a window covers fades out, and the scene moves into the free part.
+- The body, the props and the hands are drawn by the code of the world (`Emotes.Stage`), for any second of the emote. A new emote needs a place in `EmoteStudio.EMOTES` and its length in `Emotes.Stage.length`.
+- The ring of redstone lamps on the wall shows the wheel: the lamps of one place burn together, and the brightest ones hold this emote.
+- The arms of an emote also turn around their own height. Only the `TURNED` body reads that from the matrix, the others use this number for something else.
+
 ## Shader Editor
 
 - Only finished shader packs live here, the ones that the player has added. The mod brings none of its own and does not take loose shader files. Packs and all their settings stay after a restart.
@@ -59,6 +76,7 @@ This is mandatory for every scene of blocks: the beach, the new year, the lobby 
 - One main light, the sun or the moon, stands where one sees it in the sky or just outside of the picture. Everything throws a real shadow from it, the player with wings and cape as well. Painted round spots are not enough.
 - Only things that one sees throw a shadow into the picture. A shadow from something outside looks like a mistake.
 - One can tell from a shadow what throws it. It is sharp where it begins and softer further away, leaves and branches leave holes in it. No gray spots without a shape, and no long hard lines across the ground.
+- Shadows and bounced light have no grain, neither in the shade nor on lit surfaces. `sunlight.glsl` and `scene_light.glsl` do this: smooth comparisons of four texels (`textureGather`), a fixed pattern of 4 x 4 pixels that `scene_calm.fsh` removes exactly, and a comparison that follows the slope of the surface, so that nothing shadows itself. Never turn the points by a random angle per pixel. A shader that includes `sunlight.glsl` needs `#extension GL_ARB_gpu_shader5 : require`. Check a face and trousers three times enlarged.
 - A shadow is never black and never gray. It keeps the color of the ground and takes a little of the sky.
 - Corners and gaps are darker (SSAO), and light bounces from bright things to what is next to them.
 - Things that stand in the light have a bright side and a dark side. A scene in which everything is equally bright is flat.

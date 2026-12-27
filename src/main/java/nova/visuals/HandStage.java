@@ -8,13 +8,16 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.vertex.VertexFormat;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.concurrent.Future;
+import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.player.PlayerModelType;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 import org.joml.Vector4f;
-import org.lwjgl.system.MemoryUtil;
 
-/** Held items for previews, independent of the player skin. */
+/** Held items for previews, and the arm of your skin where it holds them. */
 final class HandStage {
     private static final Identifier SHADER=Identifier.fromNamespaceAndPath("nova_visuals","core/mini_hand");
     static final RenderPipeline PIPELINE=RenderPipeline.builder()
@@ -32,34 +35,63 @@ final class HandStage {
             .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
             .withCull(false).build();
     private static final Identifier SWORD=Identifier.withDefaultNamespace("textures/item/diamond_sword.png");
-    private static final int ITEM=0,BOW=1,PARTS=2;
+    private static final int ITEM=0,BOW=1,ARM=2,SLEEVE=3,PARTS=4;
+    private record Look(Identifier skin,boolean slim) {}
+    private HandMesh.Picture skin;
+    private Look look;
+    private final Matrix4f held=new Matrix4f(),arm=new Matrix4f();
     private final HandMesh.Picture sword=new HandMesh.Picture(SWORD),bow=new HandMesh.Picture(Identifier.withDefaultNamespace("textures/item/bow_pulling_2.png"));
     private GpuBuffer buffer;
-    private final int[] first=new int[PARTS+1];
+    private int[] first;
+    /** The bodies of the pictures, ready to be uploaded. */
+    private record Built(Look look,ByteBuffer bytes,int[] first) {}
+    private Future<Built> job;
 
-    /** Main thread, outside of a render pass. False while the pictures are being read. */
+    /** Main thread, outside of a render pass. False while the pictures are being read and get their bodies. */
     boolean prepare() {
-        if (buffer!=null) return true;
+        var own=Lobby.mine(Minecraft.getInstance());
+        var name=own.body().texturePath();
+        if (skin==null || !skin.of(name)) skin=new HandMesh.Picture(name);
+        var pixels=skin.pixels();
         var blade=sword.pixels();
         var drawn=bow.pixels();
         if (blade==null || drawn==null) return false;
-        HandMesh[] parts={HandMesh.item(blade,sword.size()),HandMesh.item(drawn,bow.size())};
+        // The items do not wait for the skin.
+        boolean slim=own.model()==PlayerModelType.SLIM,known=pixels!=null && skin.size()==64;
+        if (buffer!=null && (!known || look!=null && look.slim==slim && look.skin.equals(name))) return true;
+        if (job==null) {
+            var next=known?new Look(name,slim):null;
+            int side=sword.size(),wide=bow.size();
+            job=Workers.POOL.submit(()->build(next,blade,side,drawn,wide,known?pixels:new int[0],slim));
+        }
+        if (!job.isDone()) return buffer!=null;
+        Built built;
+        try { built=job.get(); }
+        catch (Exception failed) { throw new IllegalStateException(failed); }
+        job=null;
+        look=built.look;
+        first=built.first;
+        int quads=first[PARTS];
+        if (buffer!=null) buffer.close();
+        buffer=RenderSystem.getDevice().createBuffer(()->"Nova preview hands",GpuBuffer.USAGE_VERTEX|GpuBuffer.USAGE_COPY_DST,Math.max(1,quads)*4*28);
+        if (quads>0) RenderSystem.getDevice().createCommandEncoder().writeToBuffer(buffer.slice(0,built.bytes.remaining()),built.bytes);
+        EffectQuads.prepare(6*quads);
+        return true;
+    }
+    /** On a background thread. */
+    private static Built build(Look look,int[] blade,int side,int[] drawn,int wide,int[] skin,boolean slim) {
+        HandMesh[] parts={HandMesh.item(blade,side),HandMesh.item(drawn,wide),HandMesh.arm(skin,false,slim,false,0),HandMesh.arm(skin,false,slim,true,0)};
+        var first=new int[PARTS+1];
         int quads=0;
         for (int i=0;i<PARTS;i++) {
             first[i]=quads;
             quads+=parts[i].quads;
         }
         first[PARTS]=quads;
-        ByteBuffer bytes=MemoryUtil.memAlloc(Math.max(1,quads)*4*28);
-        try {
-            for (int i=0;i<PARTS;i++) write(parts[i],i==BOW?drawn:blade,i==BOW?bow.size():sword.size(),bytes);
-            bytes.flip();
-            if (buffer!=null) buffer.close();
-            buffer=RenderSystem.getDevice().createBuffer(()->"Nova preview hands",GpuBuffer.USAGE_VERTEX|GpuBuffer.USAGE_COPY_DST,Math.max(1,quads)*4*28);
-            if (quads>0) RenderSystem.getDevice().createCommandEncoder().writeToBuffer(buffer.slice(0,bytes.remaining()),bytes);
-        } finally { MemoryUtil.memFree(bytes); }
-        EffectQuads.prepare(6*quads);
-        return true;
+        // Freed with the object, also when nobody waits for it any more.
+        var bytes=ByteBuffer.allocateDirect(Math.max(1,quads)*4*28).order(ByteOrder.nativeOrder());
+        for (int i=0;i<PARTS;i++) write(parts[i],i==BOW?drawn:i==ITEM?blade:skin,i==BOW?wide:i==ITEM?side:64,bytes);
+        return new Built(look,bytes.flip(),first);
     }
     private static void write(HandMesh mesh,int[] picture,int size,ByteBuffer out) {
         for (int q=0;q<mesh.quads;q++) {
@@ -76,6 +108,8 @@ final class HandStage {
     void close() {
         if (buffer!=null) buffer.close();
         buffer=null;
+        look=null;
+        job=null;
     }
 
     private static Matrix4f item(float swing,float lowered) {
@@ -94,8 +128,12 @@ final class HandStage {
         pass.setVertexBuffer(0,buffer.slice());
         var panel=Panels.HANDS_3D;
         boolean custom=editing?panel.swingStyle.value!=0:panel.hasSwing();
-        var pose=custom?new Matrix4f().translate(.56f,-.52f,-.72f):item(swing,0);
-        if(custom) panel.swingPreview(pose,swing);
+        var pose=custom?held:item(swing,0);
+        if(custom && panel.swingPreview(pose,arm,swing,editing)) {
+            var whole=new Matrix4f(camera).mul(arm).translate(-5f/16,2f/16,0).rotateZ(.1f);
+            part(pass,whole,ARM,lit);
+            part(pass,whole,SLEEVE,lit);
+        }
         part(pass,new Matrix4f(camera).mul(pose).translate(1.13f/16,3.2f/16,1.13f/16).rotateY(rad(-90)).rotateZ(rad(25)).scale(.68f).translate(-.5f,-.5f,-.5f),ITEM,lit);
     }
     /** A drawn bow somewhere in the scene, with the arrow in the direction. */

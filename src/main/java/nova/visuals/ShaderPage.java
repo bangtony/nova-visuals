@@ -58,12 +58,12 @@ final class ShaderPage {
     // ---- The layout, in units of the menu from the corner of the page. lab.fsh knows the sizes of the pictures. ----
     static final int X=Studio.X,Y=Studio.Y,W=Studio.W,H=Studio.H;
     /** The picture is always at the same place. Only what lies below it changes. */
-    static final int STAGE_W=1541,STAGE_H=720,TILE_W=386,TILE_H=217;
+    static final int STAGE_W=W-64,STAGE_H=720,TILE_W=386,TILE_H=217;
     private static final int LEFT=32,TOP=24,RIGHT=LEFT+STAGE_W,FLOOR=TOP+STAGE_H,DECK=FLOOR+20,DECK_H=H-DECK-32,END=DECK+DECK_H;
     // The library: the place for a file, and the shaders beside it in two rows.
     private static final int BLOCK_W=430,STRIP=LEFT+BLOCK_W+20,STRIP_W=RIGHT-STRIP,GAP=16;
     // The studio: what there is on the left, and its settings in three columns.
-    private static final int RAIL_W=226,MAIN=LEFT+RAIL_W+16,MAIN_W=RIGHT-MAIN,COLUMNS=3,ROW_W=407,ROW_H=56,LIST=DECK+70,LIST_H=END-14-LIST;
+    private static final int RAIL_W=226,MAIN=LEFT+RAIL_W+16,MAIN_W=RIGHT-MAIN,COLUMNS=3,ROW_W=(MAIN_W-78)/3,ROW_H=56,LIST=DECK+70,LIST_H=END-14-LIST;
     private static double column(int i) { return MAIN+18+i*(ROW_W+12); }
     private static final int GAME_W=330,SCENES_W=650,TOOL_H=54;
 

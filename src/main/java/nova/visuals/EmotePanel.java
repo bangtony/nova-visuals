@@ -4,17 +4,16 @@ import java.util.Properties;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import static org.lwjgl.sdl.SDLScancode.*;
 
-/** Radial wheel and hotkey settings for player emotes (Visuals -> Players). */
+/** Radial wheel and hotkey settings for player emotes (Studio -> Emotes). */
 final class EmotePanel extends Panel {
     static final int MODE_HOLD=0,MODE_TOGGLE=1;
     static final int OPT_AUDIO=0,OPT_HIDE_HUD=1,OPT_CANCEL_MOVE=2;
 
     final Choice wheelMode=add(new Choice("wheelMode",names("Hold","Toggle"),
             icons(MenuIcon.HANDS,MenuIcon.SWITCH),MODE_HOLD));
-    final Choice slotCount=add(new Choice("slotsCount",names("3","4","6","8"),
-            icons(MenuIcon.EMOTE,MenuIcon.EMOTE,MenuIcon.EMOTE,MenuIcon.EMOTE),1));
+    final Choice slotCount=add(new Choice("slotsCount",names("3 slots","4 slots","6 slots","8 slots"),null,1));
     final Options playback=add(new Options("playback",names("Audio","Hide HUD","Cancel on move"),
-            icons(MenuIcon.SPEAKER,MenuIcon.EYE,MenuIcon.WALK),true,true,false));
+            icons(MenuIcon.SPEAKER,MenuIcon.EYE_OFF,MenuIcon.WALK),true,true,false));
     final Slider volume=add(new Slider("volume","Volume","%",0,100,75,5));
     final Slider size=add(new Slider("size","Wheel size","%",70,130,100,5));
     final Key wheelKeyPart=add(new Key("wheelKey","Emote wheel",SDL_SCANCODE_G));
@@ -48,11 +47,19 @@ final class EmotePanel extends Panel {
         HudSettings.save();
     }
 
+    /** What lies on this place of the wheel from now on. */
+    void assign(int index,int emote) {
+        if (index<0 || index>=assigned.length || assigned[index]==emote) return;
+        assigned[index]=emote;
+        EmoteWheel.markDirty();
+        HudSettings.save();
+    }
+
     private void openFromMenu() {
         EmoteWheel.open(false);
     }
 
-    private void restoreSlots() {
+    void restoreSlots() {
         System.arraycopy(EmoteWheel.DEFAULT_SLOTS,0,assigned,0,assigned.length);
         EmoteWheel.markDirty();
         HudSettings.save();

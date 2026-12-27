@@ -57,4 +57,36 @@ enum ServerPolicy {
     }
 
     boolean blocks(Widget widget) { return access(widget)==Access.BLOCKED; }
+
+    /** For a click on something that is off here. Says why nothing happens. */
+    static boolean refuses(Widget widget) {
+        var policy=current();
+        if (!policy.blocks(widget)) return false;
+        var panel=Panels.of(widget);
+        Helper.tell(panel==null?"Nova Visuals":panel.title,Lang.with("Nova turns this off on {0}",policy==FUNTIME?"FunTime":"HolyWorld"));
+        return true;
+    }
+
+    // ---- Who can be seen ----
+    /** A look through the blocks costs time, and nobody moves far in this many ticks. */
+    private static final int KEEP=2;
+    private record Sight(long until,boolean clear) {}
+    private static final it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<Sight> sights=new it.unimi.dsi.fastutil.ints.Int2ObjectOpenHashMap<>();
+    private static java.lang.ref.WeakReference<Object> place=new java.lang.ref.WeakReference<>(null);
+    /** Whether the player really sees this entity. Remembered for a moment, because the HUD asks for everybody in every frame. */
+    static boolean sees(net.minecraft.client.player.LocalPlayer player,net.minecraft.world.entity.Entity entity) {
+        var level=player.level();
+        if (place.get()!=level) {
+            place=new java.lang.ref.WeakReference<>(level);
+            sights.clear();
+        }
+        long now=level.getGameTime();
+        var last=sights.get(entity.getId());
+        if (last!=null && now<last.until && last.until-now<=2*KEEP) return last.clear;
+        if (sights.size()>512) sights.clear();
+        boolean clear=!entity.isInvisibleTo(player) && player.hasLineOfSight(entity);
+        // Not all of them in the same tick.
+        sights.put(entity.getId(),new Sight(now+KEEP+(entity.getId()&1),clear));
+        return clear;
+    }
 }

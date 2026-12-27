@@ -10,6 +10,13 @@ layout(std140) uniform SUN_BLOCK {
     vec4 ColorModulator; // the lens: how wide and how high one block away is, and where its middle is
     vec3 ModelOffset;    // from the camera
 } light_;
+/** Sixteen different pairs of numbers from 0 to 1, for 4 x 4 points. scene_calm.fsh takes every one of them equally often, so nothing of
+ *  this pattern is left: with random numbers one saw grain on everything that has one color. */
+vec2 spread(vec2 pixel) {
+    ivec2 k=ivec2(pixel)&3,a=k&1,b=k>>1;
+    int p=2*a.x+3*a.y&3,q=2*b.x+3*b.y&3;
+    return (vec2(4*p+q,4*q+p)+.5)/16.;
+}
 /** The middle of the point of the large picture that belongs to this place. The small pictures are half as large, so their points lie
  *  exactly between two of the large one: without this, rounding chooses now the one and now the other, and whole rows become dark. */
 vec2 middle(vec2 at,vec2 size) { return (clamp(floor(at*size+.25),vec2(0.),size-1.)+.5)/size; }

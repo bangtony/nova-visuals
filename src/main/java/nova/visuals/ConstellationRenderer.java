@@ -466,6 +466,95 @@ public final class ConstellationRenderer {
         ConstellationLight.close();
     }
 
+    /** One endless fight on the arena of the Studio, with the current settings, see KillDuel. The feet of the victim are the zero of its world. */
+    static final class Arena implements AutoCloseable {
+        private static final float MIDDLE=.9f;
+        private ConstellationFigure shape;
+        private ConstellationSwarm swarm;
+        private GpuBuffer buffer;
+        private MappableRingBuffer flight;
+        private float now,waveStart,finale;
+        private int wave;
+        private boolean dirty,written;
+        private double yaw;
+        private long seed=System.nanoTime();
+
+        /** Somebody new stands there, and no star yet. */
+        void begin(double yaw) {
+            shape=new ConstellationFigure(++seed*0x9E3779B97F4A7C15L);
+            swarm=new ConstellationSwarm(~seed);
+            now=waveStart=wave=0;
+            finale=Float.NaN;
+            this.yaw=yaw;
+            dirty=true;
+        }
+        /** A blow at this place, and how much of the life is gone with it. */
+        void hit(Vector3f at,float wound) {
+            float c=(float)Math.cos(yaw),s=(float)Math.sin(yaw),x=at.x*c-at.z*s,y=at.y-MIDDLE,z=at.x*s+at.z*c;
+            boolean full=shape.alive>=Math.min(STARS.value,ConstellationFigure.MAX_STARS);
+            wave=full?shape.nearest(x,y):shape.stars>shape.alive?shape.revive(now):shape.add(x,y,z,now);
+            waveStart=full?now:now+ConstellationFigure.FLIGHT*.8f;
+            int count=(int)Math.ceil(STARS.value*wound-.00001);
+            if(count>shape.alive) shape.fill(count,now);
+            dirty=true;
+        }
+        void kill() {
+            shape.complete(STARS.value,now);
+            finale=now;
+            waveStart=-10;
+            dirty=true;
+        }
+        private boolean ended() { return !Float.isNaN(finale); }
+        boolean over() { return ended() && now-finale>FINALE; }
+
+        /** Outside of a pass. The eye is a place in the world. */
+        void prepare(float dt,Vector3f eye) {
+            now+=dt*SPEED.value*.01f;
+            dirty|=shape.settle(now);
+            double to=Math.atan2(eye.x,eye.z);
+            if(!ended()) yaw+=Math.IEEEremainder(to-yaw,2*Math.PI)*(1-Math.exp(-dt*7));
+            float scale=SIZE.value*.01f;
+            swarm.step(shape,scale,to,0,0,0,0,0,dt);
+            if(flight==null) flight=new MappableRingBuffer(()->"Nova arena stars",GpuBuffer.USAGE_UNIFORM|GpuBuffer.USAGE_MAP_WRITE,PART);
+            else if(written) flight.rotate();
+            written=true;
+            try(var mapped=flight.currentBuffer().map(false,true)) {
+                mapped.data().position(0);
+                swarm.write(mapped.data(),shape,scale,yaw,0,0,0);
+            }
+            if(dirty || buffer==null) buffer=write(buffer,shape);
+            dirty=false;
+            EffectQuads.prepare(INDICES);
+        }
+        private boolean shown() { return OPACITY.value>0 && shape.stars>0 && !over(); }
+        boolean lights() { return shown() && LIGHT.value>0; }
+        /** On the stones around it, all of the light or only a share. The scene is a copy of the picture. */
+        void light(RenderPass pass,GpuBufferSlice projection,com.mojang.renderpearl.api.textures.GpuTextureView scene,
+                   com.mojang.renderpearl.api.textures.GpuTextureView depth,Matrix4f turned,Vector3f eye,float share) {
+            float scale=SIZE.value*.01f,ambient=.22f,range=RenderSystem.getDevice().getDeviceInfo().isZZeroToOne()?1:2;
+            var view=new Matrix4f(turned).m03(.12f+.88f*ambient).m13(range).m23(1).m30(-eye.x).m31(MIDDLE-eye.y).m32(-eye.z);
+            float reach=6.4f*(float)Math.sqrt(scale)+(ended()?4*Math.min(1,(now-finale)*8):0);
+            pass.setUniform("Projection",projection);
+            ConstellationLight.bind(pass,scene,depth);
+            pass.setUniform("DynamicTransforms",transform(Constellations.style,shape,view,new Vector3f(-eye.x,MIDDLE-eye.y,-eye.z),now,ended()?now-finale:-1,1,
+                    (float)yaw,scale,wave,now-waveStart,share*.95f*LIGHT.value*.01f*OPACITY.value*.01f*(1-.84f*ambient),reach));
+            pass.setUniform("Figure",buffer);
+            pass.setUniform("Swarm",flight.currentBuffer().slice(0,ConstellationSwarm.BYTES));
+            pass.draw(3,1,0,0);
+        }
+        void draw(RenderPass pass,Matrix4f turned,Vector3f eye) {
+            if(!shown()) return;
+            ConstellationRenderer.draw(pass,Constellations.style,buffer,flight.currentBuffer().slice(0,ConstellationSwarm.BYTES),shape,turned,
+                    new Vector3f(-eye.x,MIDDLE-eye.y,-eye.z),now,ended()?now-finale:-1,1,(float)yaw,SIZE.value*.01f,wave,now-waveStart);
+        }
+        @Override public void close() {
+            if(buffer!=null) buffer.close();
+            if(flight!=null) flight.close();
+            buffer=null;
+            flight=null;
+        }
+    }
+
     /** A looping fight for the settings panel: hits, a finished figure and the finale. */
     static final class Preview implements AutoCloseable {
         private static final int STARS=9;

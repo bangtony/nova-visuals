@@ -27,7 +27,7 @@ public final class EnemyTracker {
 
     private static boolean eligible(Minecraft mc,Player other) {
         return other!=mc.player && other.level()==mc.level && other.isAlive() && !other.isSpectator() && !other.isInvisibleTo(mc.player)
-                && (!ServerPolicy.limited(TrackerDialog.Widget.ENEMY) || mc.player.hasLineOfSight(other));
+                && (!ServerPolicy.limited(TrackerDialog.Widget.ENEMY) || ServerPolicy.sees(mc.player,other));
     }
 
     static Player pinned(Minecraft mc) {
@@ -38,7 +38,7 @@ public final class EnemyTracker {
         if (shown==null) return null;
         var player=shown.get();
         if (owner.get()==mc.player && player!=null && player.level()==mc.level && !player.isRemoved() && !player.isInvisibleTo(mc.player)
-                && (!ServerPolicy.limited(TrackerDialog.Widget.ENEMY) || mc.player.hasLineOfSight(player)))
+                && (!ServerPolicy.limited(TrackerDialog.Widget.ENEMY) || ServerPolicy.sees(mc.player,player)))
             return player;
         reset();
         return null;

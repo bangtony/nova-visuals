@@ -71,7 +71,7 @@ final class MiniWorld {
             .withCull(false).build();
 
     enum Scene {
-        LIGHT, BLUR, ZOOM, FREELOOK, PLAYER, SPAWNER, BEACON, FALL, RUN, HIT, TNT, CART, RADIUS, REGION, CHUNKS, ANGLE, GLOW, ARMS, SHOT, BOXES, CHORUS, NAME, RIVAL, CLUTTER, FOG, WEATHER, EXECUTION;
+        LIGHT, BLUR, ZOOM, FREELOOK, PLAYER, SPAWNER, BEACON, FALL, RUN, HIT, TNT, CART, RADIUS, REGION, CHUNKS, ANGLE, GLOW, ARMS, SHOT, BOXES, CHORUS, NAME, RIVAL, CLUTTER, FOG, WEATHER, EXECUTION, ASPECT;
         private int land() {
             return switch(this) {
                 case SPAWNER -> DUNGEON;
@@ -109,6 +109,8 @@ final class MiniWorld {
     private boolean fronted;
     /** Where the opponent stands on the stage. */
     private float stand;
+    /** How much wider everything is on the stage of Aspect Ratio. Zero before its first picture. */
+    private float across;
     private final HandHighlight.Passes glow=new HandHighlight.Passes();
     private long lastUse,previous;
     private double time;
@@ -148,6 +150,7 @@ final class MiniWorld {
             m.follow[1]=0;
             m.fronted=false;
             m.stand=0;
+            m.across=0;
             drop=0;
             fallen=0;
         }
@@ -269,7 +272,7 @@ final class MiniWorld {
         if (scene==Scene.ARMS) {
             previous=System.nanoTime();
             if (!hands.prepare()) return;
-            var lens=new Matrix4f().zero().m00(1.37f*target.height/target.width).m11(-1.37f).m23(-1).m32(.05f);
+            var lens=new Matrix4f().zero().m00(1.428f*target.height/target.width).m11(-1.428f).m23(-1).m32(.05f);
             var projection=RenderSystem.getDynamicUniforms().writeTransform(lens).slice(0,64);
             try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova swing preview",
                     target.getColorTextureView(),EMPTY,target.getDepthTextureView(),OptionalDouble.of(0.))) {
@@ -310,6 +313,11 @@ final class MiniWorld {
                 fov*=lens.follow(round>.9 && round<3.3?Zoom.values[0]:1,now);
             }
             case FREELOOK -> around(20.5f,GROUND+1.45f,20.5f,1.9*Math.sin(time*.62),.20+.10*Math.sin(time*.9),Freelook.options[1]?3.7:.35);
+            case ASPECT -> {
+                around(20.5f,GROUND+1.05f,20.5f,.55*Math.sin(time*.4),.16,4.4);
+                float goal=Panels.ASPECT_RATIO.stretch();
+                across=across==0?goal:across+(goal-across)*(float)(1-Math.exp(-9*dt));
+            }
             case PLAYER -> look(20.5f+.10f*(float)Math.sin(time*.8),GROUND+EYES,17.6f+FakePlayer.distance,.06*Math.sin(time*.55),.10);
             case SPAWNER -> {
                 sky=CAVE;
@@ -429,7 +437,7 @@ final class MiniWorld {
         }
         float aspect=(float)W/H,f=(float)(1/Math.tan(Math.toRadians(fov)*.5));
         // Upside down, as a picture of the menu.
-        projection=new Matrix4f().zero().m00(f/aspect).m11(-f).m23(-1).m32(.05f);
+        projection=new Matrix4f().zero().m00(f/aspect*(scene==Scene.ASPECT?across:1)).m11(-f).m23(-1).m32(.05f);
         view=new Matrix4f().rotationX(pitch).rotateY(yaw);
         var offset=new Vector3f(-eye.x,-eye.y,-eye.z);
         if (scene.marked()) mark(scene);
@@ -451,7 +459,7 @@ final class MiniWorld {
         var middle=new Vector4f(cx,cz,wide,day);
         // A texture may only be loaded while nothing is being drawn.
         if (scene==Scene.PLAYER) dress(FakePlayer.options[2],FakePlayer.armorMode);
-        else if (scene==Scene.FALL || scene==Scene.FREELOOK || scene==Scene.RUN || scene==Scene.RADIUS || scene==Scene.CHORUS || scene==Scene.NAME || scene==Scene.WEATHER) dress(true,0);
+        else if (scene==Scene.ASPECT || scene==Scene.FALL || scene==Scene.FREELOOK || scene==Scene.RUN || scene==Scene.RADIUS || scene==Scene.CHORUS || scene==Scene.NAME || scene==Scene.WEATHER) dress(true,0);
         else if (scene==Scene.CLUTTER) dress(false,0);
         else if (scene==Scene.HIT) dress(false,0);
         else if (scene==Scene.RIVAL) dress(false,1);
@@ -474,6 +482,7 @@ final class MiniWorld {
             float lit=light?1:.80f;
             if (scene==Scene.FREELOOK && Freelook.options[1])
                 player(pass,20.5f,GROUND,20.5f,(float)Math.PI,0,0,.42f*(float)Math.sin(time*5.2),lit);
+            if (scene==Scene.ASPECT) player(pass,20.5f,GROUND,20.5f,(float)Math.PI,0,.05f*(float)Math.sin(time*1.7),.03f*(float)Math.sin(time*1.7),lit);
             if (scene==Scene.PLAYER) {
                 // Without the option it looks where it was placed.
                 float turn=FakePlayer.options[0]?-yaw:.75f,breath=(float)Math.sin(time*1.7);

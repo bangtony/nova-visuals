@@ -81,6 +81,21 @@ final class ShortcutArt {
         a.bindingLabel(keys,left+94,340);
     }
 
+    /** The button with the name of the player. */
+    static void account(Graphics2D g,Appearance style,String name,boolean hot,int cy) {
+        var a=new ShortcutArt(g,style);
+        int left=Menu.ACCOUNT_X,w=Menu.ACCOUNT_W;
+        a.button(left,cy-50,w,100,26,hot);
+        IconLayer.zone(g,left,cy-50,w,100);
+        MenuIcon.PERSON.draw(g,left+52,cy,38,a.visibleAccent.getRGB());
+        var font=HudPaint.font(Menu.SEMIBOLD,28,name);
+        float wide=HudPaint.width(g,font,name),room=w-94-72;
+        if (wide>room) font=font.deriveFont(28*room/wide);
+        HudPaint.text(g,font,name,a.ink.getRGB(),left+94,cy);
+        a.stroke(a.muted,4);
+        g.drawPolyline(new int[]{left+w-47,left+w-36,left+w-47},new int[]{cy-13,cy,cy+13},3);
+    }
+
     private void button(int x,int y,int w,int h,int r,boolean hot) {
         box(x,y,w,h,r,hot?color(0x292929,0xe5e9f4):color(0x202020,0xf1f3f9),
                 hot?color(0x484848,0x9ca8c0):color(0x323232,0xc3cadb));

@@ -57,7 +57,7 @@ void main() {
         kind=3;
         float h=(1.18+1.15*drop)*flare*fire*px;
         float sway=(.12*sin(t*35.)+.35*drop)*st.y*px;
-        vPos=wickView+rightView*(.56*xy.x*fire*px+sway)+upView*(.05*px+h*(1.+xy.y));
+        vPos=wickView+rightView*(.86*xy.x*fire*px+sway)+upView*(.05*px+1.12*h*(1.+xy.y));
         vPos.z+=.08*px;
     } else if(q<=3) {
         kind=4;
@@ -82,12 +82,37 @@ void main() {
         kind=5;
         float id=float(q-4);
         float age=fract((t-2.58)*.68+id/40.);
-        if(t<2.58 || age>(t-2.58)*.68 || smokeFade<=.002) { gl_Position=vec4(2.,2.,0.,1.); return; }
+        if(q<44 && (t<2.58 || age>(t-2.58)*.68 || smokeFade<=.002)) { gl_Position=vec4(2.,2.,0.,1.); return; }
         float drift=(-.65*sin(age*9.-t*2.)-age*2.8+.55*(hash(id)-.5))*smoothstep(0.,.3,age);
-        vec2 puff=turn(id+t)*xy*(.34+age*.96)*px;
+        vec2 puff=turn(id+t)*xy*(.42+age*1.55)*px;
         vPos=tipView+upView*((.22+age*8.2)*px)+rightView*(drift*px)+vec3(puff,0.);
         vPos.z+=(.25+id*.004)*px;
-        paint=vec4(.94,.95,1.,.29*(1.-age)*smoothstep(0.,.09,age)*smokeFade);
+        paint=vec4(.94,.95,1.,.42*(1.-age)*smoothstep(0.,.09,age)*smokeFade);
+        heat=hash(id+3.);
+        if(q>=44) {
+            // Sparks from the flint, and in the end a long breath out of the mouth.
+            float r=hash(id*1.7),s=hash(id*2.9+5.),k=hash(id*4.3+9.);
+            if(q<58) {
+                age=(t-2.07-.10*r)/(.18+.20*s);
+                if(age<=0. || age>=1.) { gl_Position=vec4(2.,2.,0.,1.); return; }
+                kind=9;
+                float a=mix(.25,2.35,k),far=(2.2+2.6*s)*age*(1.-.35*age);
+                vec2 go=vec2(cos(a),sin(a)),now=normalize(go*(1.-.7*age)-vec2(0.,1.5*age));
+                vec3 across=cross(vec3(0.,0.,1.),rightView*now.x+upView*now.y);
+                vPos=wickView+rightView*((.47+go.x*far)*px)+upView*((.05+go.y*far-2.1*age*age)*px);
+                vPos+=(rightView*now.x+upView*now.y)*(xy.x*.40*px)+across*(xy.y*.10*px);
+                vPos.z+=.45*px;
+                paint=vec4(1.,1.,1.,1.-age*age);
+            } else {
+                age=(t-4.24-.50*float(q-58)/28.)/.80;
+                if(age<=0. || age>=1.) { gl_Position=vec4(2.,2.,0.,1.); return; }
+                vec3 ahead=-ModelViewMat[2].xyz,mouth=tipView-ahead*4.3;
+                float far=1.-(1.-age)*(1.-age);
+                vPos=mouth+ahead*(11.*far)+upView*(px*2.6*age*age);
+                vPos+=(rightView*(r-.5)+upView*(s-.5))*(px*4.2*far)+vec3(turn(id+t*.7)*xy*(.45+3.1*far)*px,0.);
+                paint=vec4(.93,.94,.99,.30*(1.-age)*smoothstep(0.,.10,age)*smokeFade);
+            }
+        }
     }
     gl_Position=ProjMat*vec4(vPos,1.);
 #else
@@ -116,7 +141,9 @@ void main() {
             p=rad*(.395*st.y);
             n=vec3(0.,0.,-1.);
             paint.rgb=vec3(.28,.10,.04);
-            heat=cue(2.46,2.78)*(.68+.36*hash(float(q))+.5*drawIn)*flare;
+            heat=cue(2.46,2.78)*(.66+.45*drawIn)*flare;
+            kind=6;
+            uv=rad.xy*st.y;
         }
     } else {
         // Zippo lighter in lighterFrame (origin = wick base, +Y up).
@@ -127,10 +154,11 @@ void main() {
         vec3 v=boxVert(f,st,n);
         vec3 metal=vec3(.72,.77,.85);
         vec3 size,center;
-        if(part==0) { size=vec3(.90,1.18,.55); center=vec3(0.,-1.98,0.); }
+        if(part==0) { size=vec3(.90,1.18,.55); center=vec3(0.,-1.98,0.); kind=f==0?8:7; }
         else if(part==1) { size=vec3(.60,.44,.40); center=vec3(0.,-.39,0.); kind=2; }
         else if(part==2) {
             size=vec3(.90,.52,.55);
+            kind=7;
             // Crisp inertia snap-open with slight overshoot bounce off the hinge stop, flung wide back (~155 deg), closes on drop.
             float openSnap=cue(1.80,1.94);
             float overshoot=cue(1.88,1.99)-cue(1.99,2.11);
@@ -149,7 +177,7 @@ void main() {
         else if(part==6) { size=vec3(.085,.20,.085); center=vec3(-.06,.05,0.); metal=vec3(.20,.18,.16); }
         else { size=vec3(.91,.065,.56); center=vec3(0.,-.82,0.); metal*=.40; }
         p=center+v*size;
-        paint.rgb=metal*(.62+.28*sin(p.x*4.2+t*1.4)+.22*smoothstep(.55,.85,p.x));
+        paint.rgb=metal*(kind>=7?1.:.62+.28*sin(p.x*4.2+t*1.4)+.22*smoothstep(.55,.85,p.x));
     }
 
     vec4 vPos=mat*vec4(p,1.);

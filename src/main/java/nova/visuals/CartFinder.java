@@ -83,7 +83,7 @@ final class CartFinder extends Panel {
             var icon=kind(entity);
             if (icon==null || entity.isRemoved() || entity==game.player.getVehicle()) continue;
             double far=entity.distanceToSqr(game.player);
-            if (far>most || ServerPolicy.limited(TrackerDialog.Widget.CART_FINDER) && (entity.isInvisibleTo(game.player) || !game.player.hasLineOfSight(entity))) continue;
+            if (far>most || ServerPolicy.limited(TrackerDialog.Widget.CART_FINDER) && !ServerPolicy.sees(game.player,entity)) continue;
             Mark mark=null;
             for (var old:marks) if (old.entity==entity) mark=old;
             if (mark==null) marks.add(mark=new Mark(entity,icon));
@@ -108,7 +108,7 @@ final class CartFinder extends Panel {
         var camera=game.gameRenderer.mainCamera();
         for (int i=marks.size()-1;i>=0;i--) {
             var mark=marks.get(i);
-            if (ServerPolicy.limited(TrackerDialog.Widget.CART_FINDER) && (mark.entity.isInvisibleTo(game.player) || !game.player.hasLineOfSight(mark.entity))) {
+            if (ServerPolicy.limited(TrackerDialog.Widget.CART_FINDER) && !ServerPolicy.sees(game.player,mark.entity)) {
                 marks.remove(i);
                 continue;
             }

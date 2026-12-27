@@ -19,52 +19,76 @@ vec3 glow(float r,float a,vec2 d) {
 #define DISC_LOADING
 #define DISC_TEXTURE Smoke
 #include <nova_visuals:accretion.glsl>
-float jag(float y) {
-    float i=floor(y);
-    return mix(hash(vec2(i,3.)),hash(vec2(i+1.,3.)),fract(y))-.5;
+float soft(vec2 p) {
+    vec2 i=floor(p),f=fract(p);
+    f=f*f*(3.-2.*f);
+    return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
+}
+/** Stars that stay as far away as the sky while the opening moves over them. */
+float stars(vec2 p,float much) {
+    vec2 cell=floor(p),f=fract(p)-.5;
+    float h=hash(cell),k=hash(cell+17.);
+    f+=(vec2(h,k)-.5)*.6;
+    float d=length(f),aa=length(fwidth(p));
+    return step(1.-much,k)*(1.-smoothstep(.03+.05*h*h,.03+.05*h*h+max(aa,.02),d))*(.45+.55*sin(Offset.w*(2.+5.*h)+h*40.));
 }
 vec4 riftColor() {
     float t=Offset.w/Burst.w;
     vec2 p=local*vec2(1.52,1.63);
-    float gate=smoothstep(0.,.115,t)*(1.-smoothstep(.82,.96,t));
-    float open=smoothstep(.055,.245,t)*(1.-smoothstep(.67,.85,t));
-    float y=p.y/max(.01,gate);
-    float aa=max(.002,fwidth(p.y));
-    float taper=max(0.,1.-abs(y)/1.30);
-    float x=p.x-gate*mix(.18,1.,open)*(.115*jag(y*4.)+.043*jag(y*13.));
-    float border=(.015+.74*open)*pow(taper,.63);
-    float rough=.16*jag(y*6.+sign(x)*21.+.7*t)+.06*jag(y*18.+sign(x)*12.)+.021*jag(y*48.);
-    float sd=max(abs(x)-border-rough*open*sqrt(taper),abs(p.y)-1.30*gate);
-    float rim=abs(sd);
+    p.y-=.10;
+    // First a line of light cuts the air, then it opens, and in the end it heals to the same line.
+    float gate=smoothstep(0.,.10,t)*(1.-smoothstep(.88,.97,t));
+    float open=smoothstep(.07,.27,t)*(1.-smoothstep(.70,.88,t));
+    open*=1.+.05*sin(t*34.)*open;
+    float tall=1.06*gate,y=p.y/max(.01,tall),taper=max(0.,1.-y*y);
+    // Both lips breathe on their own, but they always meet in the points.
+    float lip=sign(p.x)*7.3,flow=t*3.2;
+    float wave=(soft(vec2(p.y*2.1+lip,flow))-.5)*.055+(soft(vec2(p.y*7.3-lip,flow*2.3))-.5)*.028+(soft(vec2(p.y*21.+lip,flow*5.))-.5)*.016;
+    float bend=.075*sin(p.y*2.4+.6)*taper;
+    float x=p.x-bend,border=open*taper*(.44+wave)+.010*sqrt(taper);
+    float aside=abs(x)-border,above=(abs(y)-1.)*tall;
+    // The lips are steep near the points, the slope keeps the lines equally thin there.
+    float slope=inversesqrt(1.+pow(open*.95*y/max(tall,.2),2.));
+    float sd=above>0.?length(vec2(max(aside,0.),above)):aside*slope;
+    float aa=max(.0015,length(vec2(dFdx(p.x),dFdy(p.y))));
+    float hole=clamp(.5-sd/aa,0.,1.)*step(.001,open);
+    float surge=smoothstep(.27,.53,t)*(1.-smoothstep(.55,.74,t));
+
+    // The world bends towards the opening.
     vec2 uv=gl_FragCoord.xy*Screen.xy;
-    vec2 sampleAt=mix(uv,pivot,.21*open*exp(-rim*7.));
+    vec2 sampleAt=mix(uv,pivot,.17*open*exp(-max(sd,0.)*6.5));
     if(View.w>.5) sampleAt=clamp(sampleAt,vec2(Core.w*Burst.x+.001,.002),vec2((Core.w+1.)*Burst.x-.001,.498));
     vec4 sky=texture(Scene,sampleAt);
-    float inside=(1.-smoothstep(-aa,aa,sd))*gate;
-    vec2 space=p*vec2(1.5,1.);
-    float r=length(space),phi=atan(space.y,space.x+.00001);
-    float surge=smoothstep(.27,.53,t)*(1.-smoothstep(.55,.71,t));
-    float flow=t*18.+smoothstep(.26,.66,t)*10.;
-    vec2 grid=vec2(phi*6.3662,log(.04+r)*13.+flow);
-    vec2 star=fract(grid)-.5;
-    float dust=pow(hash(floor(grid)),8.)*exp(-dot(star*vec2(13.,4.),star*vec2(13.,4.)));
-    float veil=.5+.5*sin(phi*4.+log(.06+r)*7.+t*12.);
-    vec3 voidColor=vec3(.006,.004,.024)+Edge.rgb*(.035+.16*veil)*smoothstep(.08,.72,r)+Core.rgb*dust;
-    // A pressure wave races inward as the torso passes through the opening.
-    float wave=exp(-abs(r-(1.-smoothstep(.33,.63,t))*1.13)*16.);
-    float rays=pow(.5+.5*cos(phi*57.+4.*sin(13.*phi)),13.);
-    voidColor+=surge*(Edge.rgb*(.18+.31*wave+.24*rays)+Core.rgb*.18*wave)*smoothstep(.01,.21,r);
-    float stream=.5+.5*sin(y*13.+t*22.+sign(x)*4.);
-    float edge=exp(-rim*10.)*(.46+.33*stream)+.27*exp(-rim*36.);
-    float line=1.-smoothstep(.002,.012+aa,rim);
-    vec3 light=(Edge.rgb*edge+Core.rgb*line*1.35)*gate*(1.+.52*surge);
-    // A final seam of light contracts along the same diagonal as the tear.
-    float seal=smoothstep(.72,.855,t)*(1.-smoothstep(.88,.96,t));
-    light+=Core.rgb*seal*exp(-abs(x)*62.)*smoothstep(0.,.16,taper);
-    float flash=exp(-pow(abs(t-.94)*49.,2.));
-    light+=Core.rgb*flash*(exp(-length(p)*16.)+exp(-abs(p.x)*115.-abs(p.y)*4.));
-    light*=Edge.w;
-    return vec4(mix(sky.rgb,voidColor,inside)+light,max(sky.a,min(1.,inside+length(light))));
+    vec3 color=sky.rgb;
+    if(hole>0.) {
+        float r=length(p*vec2(1.25,.8)),turn=1.5/(r+.35)+t*4.2;
+        vec2 q=mat2(cos(turn),sin(turn),-sin(turn),cos(turn))*p;
+        float fog=soft(q*2.6+3.)*.55+soft(q*5.7-t*3.)*.30+soft(q*12.)*.15;
+        float arm=smoothstep(.40,.80,fog),deep=smoothstep(.55,.95,soft(q*1.7+9.));
+        vec3 far=vec3(.006,.004,.016)+Edge.rgb*(.020+.26*arm*arm)+Core.rgb*.10*arm*arm*arm;
+        far+=Edge.gbr*.09*deep*(1.-arm);
+        vec2 screen=(gl_FragCoord.xy-pivot/Screen.xy)*Screen.y;
+        float s=stars(screen*46.,.30)+.7*stars(screen*88.+31.,.24);
+        far+=mix(Core.rgb,vec3(1.),.6)*s*(1.-.5*arm);
+        // A bright well in the depth, where the body goes.
+        float well=exp(-r*(8.-2.*surge));
+        far+=(Core.rgb*.50*well+Edge.rgb*.22*exp(-r*3.6))*(.25+1.0*surge);
+        far+=Edge.rgb*.45*exp(sd*20.);
+        color=mix(color,far,hole);
+    }
+    float rim=abs(sd);
+    vec3 light=Core.rgb*(1.10*exp(-rim*150.)+.22*exp(-rim*50.))+Edge.rgb*(.46*exp(-rim*20.)+.11*exp(-rim*5.));
+    // A second, thinner lip floats around the first one and is torn here and there.
+    float thread=abs(sd-.045-.075*soft(vec2(p.y*3.4+lip,flow*1.6)));
+    light+=mix(Edge.rgb,Core.rgb,.4)*exp(-thread*120.)*.75*smoothstep(.38,.62,soft(vec2(p.y*5.+lip,flow*2.)))*open*step(0.,sd);
+    light*=gate*(1.+.45*surge);
+    float seal=smoothstep(.80,.90,t)*(1.-smoothstep(.93,.985,t));
+    light+=Core.rgb*seal*exp(-abs(x)*80.)*smoothstep(0.,.3,taper);
+    vec2 fade=smoothstep(vec2(1.52,1.63),vec2(1.05,1.25),abs(p));
+    light*=Edge.w*fade.x*fade.y;
+    // Bright places keep the color of the lips.
+    color*=1.-min(.85,.75*max(light.r,max(light.g,light.b)))*(1.-hole);
+    return vec4(color+light,max(sky.a,min(1.,hole+length(light))));
 }
 void main() {
     if(Core.w==6.) {

@@ -76,6 +76,8 @@ public final class StudioRenderer {
     /** The limbs, in radians. Forwards and outwards are positive. */
     static final class Pose {
         float rightArm,rightOut,leftArm,leftOut,rightLeg,leftLeg,headYaw,headPitch,lean,height;
+        /** How far the arms are turned around their own height after they were lifted. Only the emotes do that, see EmoteStage. */
+        float rightTurn,leftTurn;
     }
 
     private static final int BODY=6*6*6*2,STAR_COUNT=180;
@@ -148,6 +150,14 @@ public final class StudioRenderer {
         if(scene!=null && (scene.width!=tw || scene.height!=th)) release();
         if(scene==null) scene=new StudioRenderer(tw,th);
         scene.studio=studio;
+        show(g,scene.texture,alpha,shell,x,y,width,height,radius,over);
+    }
+    /** A finished scene in the frame of the stage. Both pages of the Studio use it. */
+    static void show(GuiGraphicsExtractor g,TextureSetup texture,int alpha,PageMotion.Shell shell,
+                     double x,double y,double width,double height,double radius,double over) {
+        var pose=new Matrix3x2f(g.pose());
+        var window=Minecraft.getInstance().getWindow();
+        double unit=window.getGuiScale();
         // The first pixel below the line of the header, see menu_glass.fsh.
         double zoom=shell.zoom(),place=pose.m21()*unit,scale=pose.m11()*unit;
         double line=Math.max(1,window.getHeight()/1080);
@@ -160,7 +170,7 @@ public final class StudioRenderer {
         if(bottom<=top) return;
         // A flat frame shows the middle of the player, and a narrow one as well.
         double part=Math.min(1,height*Studio.W/(width*Studio.H)),from=(1-part)*.42,across=Math.min(1,width*Studio.H/(height*Studio.W));
-        Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState.addGuiElement(new View(scene.texture,
+        Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState.addGuiElement(new View(texture,
                 new ScreenRectangle((int)Math.floor(x),(int)Math.floor(top),(int)Math.ceil(width)+1,(int)Math.ceil(bottom-top)+1).transformMaxBounds(pose),
                 pose,alpha,(float)x,(float)(x+width),(float)top,(float)bottom,
                 (float)(from+(top-y)/height*part),(float)(from+part),(float)across,

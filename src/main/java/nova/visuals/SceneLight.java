@@ -131,6 +131,8 @@ final class SceneLight {
             for (int i=0;i<GLOWS;i++) glows[i]=new TextureTarget("Nova glow",Math.max(2,w>>i+1),Math.max(2,h>>i+1),GpuFormat.RGBA16_FLOAT,null);
         }
     }
+    /** From a place, seen from the camera, into the picture of the shadows. For things that carry their own lens. */
+    Matrix4f lens(Matrix4f to) { return to.set(sun); }
     /** The three rows of the shadows, for a scene that has room for them among its own numbers. */
     void rows(Matrix4f to) {
         to.m10(more.m10()).m11(more.m11()).m12(more.m12()).m13(more.m13()).m20(more.m20()).m21(more.m21()).m22(more.m22()).m23(more.m23())

@@ -59,7 +59,43 @@ void main() {
     float t=max(0.,Offset.w-FREEZE-Burst.z-tumble.w);
     vec3 arm=at-middle;
     float left,age;
-    if(kind<2.5) {
+    if(Core.w>2.5) {
+        // Two styles that do not fall. ShatterFlight.wander gives their numbers and repeats their way.
+        vec4 goal=Path[path],hub=Path[path+1];
+        vec3 r=random3(shard*3.+cut.y*917.),q=random3(shard*7.+cut.y*331.);
+        bool splinter=kind>2.5;
+        float angle=length(tumble.xyz);
+        vec3 axis=angle>0.?tumble.xyz/angle:vec3(0.,1.,0.);
+        if(Core.w>3.5) {
+            // Quantum: apart, around on a shell, and back into one point.
+            age=t/Burst.w;
+            // Nothing moves before the way is known (t is 0 until then), and it starts from rest.
+            float burst=1.-(1.+10.*t)*exp(-10.*t),home=smoothstep(.60,.97,age);
+            home*=home;
+            vec3 from=-hub.xyz,shell=goal.xyz;
+            if(splinter) shell=shell*(.75+.65*r.x)+(q-.5)*.45;
+            float a=goal.w*t+4.*home*sign(goal.w),c=cos(a),s=sin(a);
+            shell.xz=mat2(c,s,-s,c)*shell.xz;
+            middle=middle+hub.xyz+mix(from,shell,burst)*(1.-home);
+            angle*=.10*burst+.55*min(age,1.);
+            left=(1.-.10*burst)*(1.-.62*home)*(1.-smoothstep(.95,1.,age));
+            if(splinter) left*=t>0.?1.:0.;
+        } else {
+            // Dispersion: the wind takes one piece after another.
+            float e=t-hub.w*.52*Burst.w;
+            age=max(0.,e)/(.48*Burst.w);
+            float k=min(age,1.),way=k*(.30+.70*k);
+            middle+=goal.xyz*way*(splinter?1.+.5*r.x:1.);
+            float swirl=goal.w+5.*k;
+            middle+=k*vec3(.16*cos(swirl),.10*sin(swirl*1.3),.16*sin(swirl));
+            if(splinter) middle+=(q-.5)*vec3(.30,.36,.30)*sqrt(k);
+            angle*=way;
+            left=(1.-smoothstep(.30,1.,k))*(splinter?step(.0001,k):1.);
+        }
+        if(splinter) angle+=age*(9.+14.*r.z);
+        arm=spin(arm,axis,angle);
+        normal=spin(normal,axis,angle);
+    } else if(kind<2.5) {
         vec3 r=random3(shard);
         float past=0.;
         for(int i=0;i<4;i++) {
@@ -91,22 +127,10 @@ void main() {
         age=t/(.45+.75*r.y*min(1.,Burst.w));
         left=t>0.?1.-smoothstep(.45,1.,age):0.;
     }
-    if(Core.w>3.5) {
-        // Keep every vertex of a fragment in phase, including the thin cut faces.
-        vec3 seed=random3(shard+18.);
-        float lock=smoothstep(.02,.145,Offset.w);
-        float release=1.-smoothstep(0.,.11,t);
-        vec3 vibration=sin(Offset.w*vec3(83.,103.,97.)+seed*6.283);
-        middle+=lock*release*((seed-.5)*vec3(.19,.13,.19)+vec3(0.,.10,0.)+.009*vibration);
-        left*=1.-.19*lock;
-    } else if(Core.w>2.5) {
-        // Leave dark gaps between the facets, then let the splinters taper to points.
-        left*=1.-(kind>2.5?.15:.34)*smoothstep(.0,.20,t);
-        left*=1.-smoothstep(.28,.78,age);
-    }
     at=middle+arm*left;
     float flash=t>0.?exp(-t*7.):smoothstep(0.,FREEZE,Offset.w);
-    if(Core.w>3.5) flash*=.09+.91*smoothstep(FREEZE+Burst.z-.08,FREEZE+Burst.z,Offset.w);
+    if(Core.w>3.5) flash*=.09+.51*smoothstep(FREEZE+Burst.z-.08,FREEZE+Burst.z,Offset.w);
+    else if(Core.w>2.5) flash=.30*exp(-9.*max(0.,Offset.w-.5*FREEZE))*smoothstep(0.,.5*FREEZE,Offset.w);
     phase=vec3(min(age,1.),kind,flash);
 #endif
     ray=at+Offset.xyz;

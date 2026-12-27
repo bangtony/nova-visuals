@@ -192,6 +192,34 @@ public final class StandaloneSmoke {
         private double[] toggle(int i) { return new double[]{menuInt("switchX",i),menuInt("cellY",i)+num(value("Menu","SWITCH_Y"))}; }
         private void tile(double wait,int i) { then(wait,()->{ var s=get(menu,"studio"); double tile=num(value("Studio","TILE_W"));
             at(num(call("Studio",s,"dockX"))+i*(tile+num(value("Studio","TILE_GAP")))+tile/2,num(value("Studio","DOCK_Y"))+num(value("Studio","TILES_Y"))+30); }); then(.012,this::down); then(.05,this::up); }
+        private static double value0(String name) { try { return num(value("Menu",name)); } catch(Exception e) { throw new RuntimeException(e); } }
+        /** What of the dock: a card (0), its gear (20) or its switch (10), or one of the buttons (40). */
+        private void kill(double wait,int i,int what) { then(wait,()->{ var s=get(menu,"kills"); double k=num(call("KillStudio",s,"dockSize"));
+            double u=what==44?num(value("KillStudio","CHOICE_W"))+100:what==40?num(call("KillStudio",null,"buttonX",i))+34:i*362+(what==20?num(value("KillStudio","GEAR_X")):what==10?num(value("KillStudio","SWITCH_X")):150);
+            double v=what>=40?34:82+(what==20?num(value("KillStudio","GEAR_Y")):what==10?num(value("KillStudio","SWITCH_Y")):30);
+            at(num(call("KillStudio",s,"dockX"))+u*k,num(call("KillStudio",s,"dockY"))+v*k); }); then(.012,this::down); then(.05,this::up); }
+        /** A place on a part of the page of the emotes: the list (0), the wheel (1) or the time (2), in the coordinates of that part. */
+        private void emote(int part,double u,double v) throws Exception { var s=get(menu,"emotes"); at(num(call("EmoteStudio",s,"left",part))+u,num(call("EmoteStudio",s,"top",part))+v); }
+        private void emoteClick(double wait,int part,double u,double v) { then(wait,()->emote(part,u,v)); then(.03,this::down); then(.05,this::up); }
+        /** The middle of a place of the wheel when it has four of them. */
+        private double[] slot4(int i) throws Exception { double c=num(value("EmoteStudio","DISC"))*.5,a=num(call("EmoteWheel",null,"angleOffset",4))+i*Math.PI/2; return new double[]{c+Math.cos(a)*165,c+Math.sin(a)*165}; }
+        private void carry(double wait,int part,double u,double v,int slot,String shot) {
+            then(wait,()->emote(part,u,v)); then(.05,this::down);
+            for(int i=1;i<=20;i++) { double f=i/20.; then(.012,()->{ emote(part,u,v); double fx=cx,fy=cy; var q=slot4(slot); emote(1,q[0],q[1]); cx=fx+(cx-fx)*f; cy=fy+(cy-fy)*f; drag(); }); }
+            snap(.35,shot); then(.05,this::up); }
+        /** A window of a card, by the name of its widget, over the page that is shown. */
+        private void window(double wait,String widget) { then(wait,()->call("TrackerDialog",get(menu,"tracker"),"show",call("TrackerDialog$Widget",null,"valueOf",widget))); }
+        private void lists(String widget,String mode) { window(.1,widget); then(.1,()->inDialog(.4,.3)); snap(1.3,mode+"-"+widget.toLowerCase()); then(.05,this::esc); then(.5,()->{}); }
+
+        /** As if this world was on a server with this address. Null is the own world again. */
+        private static void server(String address) throws Exception { var mc=Minecraft.getInstance();
+            var local=Minecraft.class.getDeclaredField("isLocalServer"); local.setAccessible(true); local.setBoolean(mc,address==null);
+            var data=net.minecraft.client.multiplayer.ClientCommonPacketListenerImpl.class.getDeclaredField("serverData"); data.setAccessible(true);
+            data.set(mc.getConnection(),address==null?null:new net.minecraft.client.multiplayer.ServerData("Test",address,net.minecraft.client.multiplayer.ServerData.Type.OTHER)); }
+        /** A place in the window of the swings, in its own coordinates. */
+        private void swing(double x,double y) throws Exception { inDialog(x/num(value("SwingEditor","W")),y/num(value("SwingEditor","H"))); }
+        private void swingClick(double wait,double x,double y) { then(wait,()->swing(x,y)); then(.03,this::down); then(.05,this::up); }
+        private void editor(String name,Object value) throws Exception { ((java.lang.reflect.Field)field("SwingEditor",name)).set(get(value("Panels","HANDS_3D"),"editor"),value); }
         private void click(double wait,double[] q) { then(wait,()->at(q[0],q[1])); then(.012,this::down); then(.05,this::up); }
         private void gridSweep(int page) {
             int n=menuInt("rowCount",page); var pts=new java.util.ArrayList<double[]>();
@@ -272,14 +300,137 @@ public final class StandaloneSmoke {
                     }
                     then(1,()->{});
                 }
+                // The window of the swings: every style, the moments of the Combo, the curve, the own swings. Then the light theme.
+                case "swing" -> {
+                    page(0,FIRST); double[] theme={num(value0("THEME_X")),num(value0("THEME_Y"))};
+                    window(.8,"HANDS_3D"); swingClick(1,180,166); snap(.8,"dark-vanilla");
+                    swingClick(.1,180,214); snap(.8,"dark-combo");
+                    for(int cut=0;cut<2;cut++) for(int i=0;i<12;i++) { float t=new float[]{0,.030f,.050f,.068f,.090f,.115f,.21f,.40f,.43f,.49f,.53f,.58f}[i]/.62f; int c=cut;
+                        then(.02,()->{ editor("paused",true); editor("step",c); editor("phase",t); }); snap(.12,"cut"+cut+"-"+(10+i)); }
+                    for(int k=2;k<10;k++) { int s=k; swingClick(.1,180,166+48*k); for(int i=0;i<4;i++) { float t=new float[]{.0f,.2f,.5f,.8f}[i]; then(.05,()->{ editor("paused",true); editor("phase",t); }); snap(.12,"style"+s+"-"+i); } }
+                    swingClick(.1,180,406); swingClick(.2,630,624); snap(.6,"dark-slash");
+                    then(.1,()->{ var e=get(value("Panels","HANDS_3D"),"editor"); var p=get(e,"active"); swing(1140+num(call("SwingEditor",null,"cx",get(p,"x1"))),122+num(call("SwingEditor",null,"cy",get(p,"y1")))); });
+                    snap(.3,"curve-hover"); then(.05,this::down); for(int i=1;i<=30;i++) { int k=i; then(.012,()->{ swing(1283-k*2,266-k*3); drag(); }); } snap(.2,"curve-drag"); then(.05,this::up);
+                    then(.05,()->editor("paused",false)); snap(.45,"curve-play");
+                    then(.1,()->swing(960,761)); then(.05,this::down); for(int i=1;i<=20;i++) { int k=i; then(.012,()->{ swing(960+k*3,761); drag(); }); } snap(.2,"slider-drag"); then(.05,this::up);
+                    for(String own:new String[]{"First","Fast","Heavy","Test","Wide one"}) { then(.1,()->editor("name",own)); swingClick(.1,304,864); }
+                    snap(.6,"dark-saved"); swingClick(.1,180,738); snap(.6,"dark-loaded");
+                    swingClick(.1,num(value("SwingEditor","RESET_X")),46); snap(.4,"dark-reset");
+                    then(.05,this::esc); click(.7,theme); window(1.2,"HANDS_3D"); snap(1.2,"light-slash"); swingClick(.1,180,214); snap(.5,"light-combo");
+                    then(.05,this::esc); then(.6,()->{}); window(.1,"ACCOUNT_SWITCHER"); snap(1.2,"light-accounts"); then(.05,this::esc); then(.6,()->{});
+                    window(.1,"FT_EVENTS"); snap(1.2,"light-events"); then(.05,this::esc); click(.7,theme);
+                    then(1,()->{ put("KillStudio","page",1); put("KillStudio","chosen",1); call("NovaScreen",menu,"select",value("Menu","STUDIO")); }); snap(3.4,"kill-page"); kill(.1,1,20); snap(1.4,"kill-window");
+                    for(int i=0;i<6;i++) snap(.4,"kill-"+i); then(.05,this::esc); then(.5,()->{}); snap(.2,"swing");
+                }
+                // The pages and windows of the lists, then the same on a server where parts of the mod are off.
+                case "lists" -> {
+                    int POINTS=((Number)value("Menu","POINTS")).intValue(); double[] theme={num(value0("THEME_X")),num(value0("THEME_Y"))};
+                    then(0,()->call("NovaScreen",menu,"select",POINTS)); snap(1.2,"page-points");
+                    then(.1,()->{ var pins=value("Panels","LOCAL"); String[] own={"Home","Nether portal","Village by the river","Stronghold","Mine","Farm","Ship"};
+                        for(int i=0;i<own.length;i++) { ((java.lang.reflect.Field)field("Panel$Text","value")).set(get(pins,"name"),own[i]); ((java.lang.reflect.Field)field("Panel$Text","value")).set(get(pins,"coords"),(300+i*37)+" "+(70+i)+" "+(250-i*61)); call("Waypoints",pins,"apply"); } var marks=value("Panels","SHARED"); ((java.lang.reflect.Field)field("Panel","enabled")).set(marks,true); Minecraft.getInstance().player.setXRot(75); }); then(.4,()->call("Waypoints",value("Panels","SHARED"),"send"));
+                    then(.1,()->call("NovaScreen",menu,"select",value("Menu","SETTINGS"))); then(.1,()->at(900,900)); snap(1.2,"settings"); double[] who={num(value0("ACCOUNT_X"))+200,num(value0("ACCOUNT_Y"))};
+                    then(.1,()->at(who[0],who[1])); snap(.6,"settings-hover"); click(.1,who); snap(1.3,"settings-account"); then(.05,this::esc); then(.6,()->{}); click(.1,theme); snap(1.4,"settings-light"); click(.1,theme); then(1,()->{});
+                    for(int p:new int[]{FIRST,PLAYERS,VISUAL,4}) { page(.1,p); snap(1.1,"page-"+p); }
+                    for(String w:new String[]{"WAYPOINTS","SHARED_MARKS","FT_EVENTS","ACCOUNT_SWITCHER","AUTO_TOOL","AUTO_REFILL","LOCK_SLOTS","TARGET_ESP","EMOTES","ASPECT_RATIO"}) lists(w,"dark");
+                    then(.1,()->server("play.funtime.su")); for(int p:new int[]{FIRST,PLAYERS,VISUAL,HUD}) { page(.1,p); snap(1.1,"locked-page"+p); }
+                    page(.1,0); snap(1.1,"locked-home"); lists("NO_RENDER","locked"); lists("FULLBRIGHT","locked"); then(.1,()->server(null));
+                    click(.7,theme); then(1,()->{}); for(String w:new String[]{"WAYPOINTS","SHARED_MARKS","FT_EVENTS","ACCOUNT_SWITCHER"}) lists(w,"light"); click(.7,theme); then(1,()->{});
+                }
+                // Only how fast the window of the swings is: open, playing, then a point of the curve and a slider are dragged.
+                case "swingfps" -> {
+                    page(0,FIRST); window(1,"HANDS_3D"); swingClick(.6,180,214); then(3,()->{}); swingClick(.1,180,406); then(1.5,()->{});
+                    then(.1,()->swing(1283,266)); then(.05,this::down); for(int i=1;i<=250;i++) { int k=i; then(.008,()->{ swing(1283+60*Math.sin(k*.05),240+50*Math.cos(k*.07)); drag(); }); } then(.05,this::up);
+                    then(.1,()->swing(960,761)); then(.05,this::down); for(int i=1;i<=250;i++) { int k=i; then(.008,()->{ swing(960+120*Math.sin(k*.05),761); drag(); }); } then(.05,this::up); then(.5,this::esc); then(.6,()->{});
+                }
+                case "title" -> then(.2,()->{});
+                // The effects of the glass one after another in the Studio, then two auras, a trail and the scan of the Target ESP.
+                case "glassall" -> { then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",1); put("KillStudio","scene",0); }); then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(.1,()->at(1330,1390)); then(1.5,()->{});
+                    for(int v=3;v<8;v++) { int w=v; then(.1,()->{ call("KillStudio",null,"choose",w); call("KillStudio",get(menu,"kills"),"again"); }); then(4.0,()->{}); for(int i=0;i<30;i++) snap(.12,"glass"+v+"-"+(10+i)); } }
+                case "auraall" -> { then(0,()->{ put("KillStudio","page",0); for(var c:new String[]{"Trails","Auras","JumpPulse","Wings","Hands"}) put(c,"enabled",false); put("Auras","enabled",true); put("Auras","style",7); });
+                    then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(.1,()->at(1330,1390)); then(1.5,()->{}); for(int i=0;i<4;i++) snap(.5,"aura7-"+i);
+                    then(.1,()->put("Auras","style",8)); then(.8,()->{}); for(int i=0;i<4;i++) snap(.5,"aura8-"+i);
+                    then(.1,()->{ put("Auras","enabled",false); put("Trails","enabled",true); put("Trails","style",14); }); then(2.5,()->{}); for(int i=0;i<4;i++) snap(.4,"trail-"+i);
+                    then(.1,()->call("NovaScreen",menu,"select",COMBAT)); then(.6,()->put("TargetEsp","mode",((String[])value("TargetEsp","MODES")).length-1)); window(.1,"TARGET_ESP"); then(1,()->{}); for(int i=0;i<4;i++) snap(.35,"scan-"+i); then(.05,this::esc); then(.5,()->{}); }
+                // Every page with its icons in both themes, and the windows of the effects.
+                case "looks" -> { double[] theme={num(value0("THEME_X")),num(value0("THEME_Y"))}; then(0,()->call("HudSettings",null,"menuOpacity",100));
+                    for(int p:new int[]{0,2,8,7,6,5,10,12,14,4}) { then(.1,()->call("NovaScreen",menu,"select",p)); then(.1,()->at(1200,1390)); snap(1.2,"look-"+p); }
+                    for(String w:new String[]{"AURAS","TRAILS","SHATTER","CHORUS_PREVIEW","SPAWNER_ZONE","HANDS_3D"}) lists(w,"look");
+                    click(.2,theme); then(1.2,()->{}); for(int p:new int[]{2,8,6,5,10,12}) { then(.1,()->call("NovaScreen",menu,"select",p)); then(.1,()->at(1200,1390)); snap(1.2,"lookl-"+p); }
+                    click(.2,theme); then(1.2,()->{}); }
                 case "idle" -> { page(0,VISUAL); then(3,()->{}); }
                 // The empty studio, with demonic wings, and with every cosmetic at once.
+                // The second page of the Studio: "killshots" takes pictures, "kills0".."kills2" measure one effect.
+                case "kshots" -> { then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",2); }); then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(.1,()->at(1330,1390)); then(2,()->{});
+                    for(int v=2;v<5;v++) { int w=2; then(.1,()->{ call("KillStudio",null,"choose",w); call("KillStudio",get(menu,"kills"),"again"); }); then(.85,()->{}); for(int i=0;i<40;i++) snap(.08,"v"+v+"-"+(100+i)); } }
+                // The places of the kill effects: the button goes through all of them, "place1" and "place2" look around in one.
+                case "places" -> { then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",0); put("KillStudio","scene",0); }); then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(.1,()->at(1330,1390)); snap(2.6,"p0");
+                    for(int i=1;i<4;i++) { kill(.1,0,44); snap(.25,"p"+i+"-a"); snap(.25,"p"+i+"-b"); snap(2.6,"p"+i); } }
+                case "place0","place1","place2" -> { int p=name.charAt(5)-'0'; then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",0); put("KillStudio","scene",p); });
+                    then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(.1,()->at(1330,1390)); snap(2.2,"stand"); for(int i=0;i<7;i++) snap(.6,"stars-"+i);
+                    kill(.1,1,0); then(.1,()->at(1330,1390)); snap(2.6,"glass-hits"); for(int i=0;i<4;i++) snap(.5,"glass-"+i);
+                    kill(.1,2,0); then(.1,()->at(1330,1390)); for(int i=0;i<10;i++) snap(.38,"shot-"+i);
+                    kill(.1,0,0); then(.4,this::esc); for(int r=0;r<5;r++) { then(.6,()->at(1330,400)); then(.05,this::down); for(int i=0;i<=40;i++) { int k=i; then(.008,()->{ at(1330+k*3.9,400-k*.2); drag(); }); } then(.12,this::up); snap(.5,"turned-"+r); }
+                    kill(.1,3,40); then(.1,()->at(1330,560)); for(int i=0;i<6;i++) then(.03,()->menu.mouseScrolled(cx,cy,0,1)); snap(1.2,"near"); for(int i=0;i<12;i++) then(.03,()->menu.mouseScrolled(cx,cy,0,-1)); snap(1.2,"far"); }
+                // The third page of the Studio: "emotepage" takes pictures, "stage0".."stage2" measure one emote.
+                case "emotelook" -> { then(0,()->{ put("KillStudio","page",2); }); then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(.05,()->at(1330,300)); snap(.5,"a"); snap(.4,"b"); snap(.4,"c"); snap(1.5,"d"); snap(1.5,"e"); then(.1,()->put("EmoteStudio","chosen",java.lang.reflect.Array.getInt(value("EmoteStudio","EMOTES"),2))); snap(1,"f"); snap(1.8,"g"); then(.1,()->put("EmoteStudio","chosen",java.lang.reflect.Array.getInt(value("EmoteStudio","EMOTES"),1))); then(.3,()->{}); for(int i=0;i<9;i++) then(.03,()->{ at(1330,300); menu.mouseScrolled(cx,cy,0,-1); }); snap(2.5,"h"); then(.05,this::down); for(int i=0;i<=40;i++) { int k=i; then(.008,()->{ at(1330+k*6,300+k*3); drag(); }); } then(.1,this::up); snap(1,"i"); }
+                case "emotepage" -> { int cage=((Number)value("EmoteWheel","CAGE")).intValue(); double[] theme={num(value0("THEME_X")),num(value0("THEME_Y"))};
+                    then(0,()->{ put("KillStudio","page",2); put("EmoteStudio","chosen",cage); }); then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(.05,()->at(1330,300));
+                    snap(.25,"open-a"); snap(.35,"open-b"); snap(.5,"open-c"); for(int i=0;i<9;i++) snap(.5,"cage-"+i);
+                    emoteClick(.1,0,150,250); then(.1,()->at(1330,300)); snap(.2,"change"); for(int i=0;i<10;i++) snap(.55,"cigar-"+i);
+                    emoteClick(.1,0,150,370); then(.1,()->at(1330,300)); for(int i=0;i<10;i++) snap(.55,"eyes-"+i);
+                    emoteClick(.1,0,150,130); emoteClick(.3,2,450,38); then(.05,()->emote(2,220,38)); snap(.3,"bar"); then(.05,this::down); then(.1,()->{ emote(2,260,38); drag(); }); snap(.3,"scrub"); then(.05,this::up); emoteClick(.2,2,38,38); snap(.4,"pause");
+                    emoteClick(.1,1,140,540); snap(.5,"four"); carry(.1,0,150,250,3,"carry"); snap(.4,"dropped"); carry(.1,0,150,130,1,"carry2"); snap(.4,"dropped2");
+                    emoteClick(.1,1,438,540); then(.1,()->at(1100,300)); snap(1.4,"window"); then(.05,this::esc); snap(.7,"closed");
+                    for(int i=0;i<5;i++) then(.03,()->{ emote(2,320,-300); menu.mouseScrolled(cx,cy,0,1); }); snap(1,"near"); for(int i=0;i<9;i++) then(.03,()->menu.mouseScrolled(cx,cy,0,-1)); snap(1,"far");
+                    emoteClick(.1,2,535,38); then(.7,()->at(1330,300)); then(.05,this::down); for(int i=0;i<=40;i++) { int k=i; then(.008,()->{ at(1330+k*6,300+k*3); drag(); }); } then(.1,this::up); snap(.9,"turned"); emoteClick(.1,2,535,38);
+                    click(.1,theme); then(.1,()->at(1330,300)); snap(1.4,"light"); then(.1,()->{ var q=slot4(2); emote(1,q[0],q[1]); }); snap(.4,"light-hot"); click(.1,theme); then(1,()->{}); }
+                // What the search and the other pages show of the effects that live in the Studio.
+                case "moved" -> { for(int p:new int[]{0,COMBAT,PLAYERS}) { then(.1,()->call("NovaScreen",menu,"select",p)); then(.1,()->at(1200,1390)); snap(1.2,"moved-"+p); }
+                    for(String word:new String[]{"constellation","shatter","execution","emote","kill"}) { then(.1,()->call("NovaScreen",menu,"select",COMBAT)); then(.5,()->call("NovaScreen",menu,"focusSearch",System.nanoTime())); then(.4,()->{ for(char c:word.toCharArray()) menu.charTyped(new net.minecraft.client.input.CharacterEvent(c)); });
+                        snap(1.2,"find-"+word); then(.05,()->call("NovaScreen",menu,"openResult",0)); snap(1.8,"found-"+word); then(.05,this::esc); then(.5,()->{}); } }
+                case "emoteplay" -> { then(0,()->put("KillStudio","page",2)); then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(2,()->{});
+                    emoteClick(.1,2,650,38); for(int i=0;i<7;i++) snap(.7,"play-"+i); then(.1,()->Minecraft.getInstance().gui.setScreen(menu=create())); then(.8,()->{}); }
+                case "stage0","stage1","stage2" -> { int k=name.charAt(5)-'0'; then(0,()->{ put("KillStudio","page",2); put("EmoteStudio","chosen",java.lang.reflect.Array.getInt(value("EmoteStudio","EMOTES"),k)); });
+                    then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(12,()->{}); }
+                case "lobbypage" -> { then(.05,()->call("NovaScreen",menu,"select",value("Menu","FRIENDS"))); then(10,()->{}); }
+                case "killshots","killwide" -> {
+                    then(0,()->{ put("Studio","pose",0); put("KillStudio","page",0); put("KillStudio","chosen",0); });
+                    then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(1.2,()->at(1330,700)); snap(1.2,"page0");
+                    then(.1,()->at(1460,64)); then(.012,this::down); then(.05,this::up); snap(.10,"turn-a"); snap(.12,"turn-b"); snap(.25,"turn-c");
+                    then(.1,()->at(1330,500)); snap(2.4,"stars-stand");
+                    if(name.equals("killwide")) { snap(1.7,"stars-dead"); break; }
+                    snap(.9,"stars-late"); for(int i=0;i<8;i++) snap(.4,"stars-"+i);
+                    then(.1,()->at(560,400)); snap(1.5,"cursor-left"); then(.1,()->at(2100,900)); snap(1.5,"cursor-right");
+                    kill(.1,1,0); then(.1,()->at(1330,1390)); snap(2.8,"glass-hits"); for(int i=0;i<8;i++) snap(.4,"glass-"+i);
+                    kill(.1,2,0); then(.1,()->at(1330,1390)); snap(.9,"shot-stand"); for(int i=0;i<12;i++) snap(.32,"shot-"+i);
+                    kill(.1,2,20); snap(1.2,"window-shot"); kill(.1,0,0); then(.1,()->at(700,500)); snap(3.2,"window-stars");
+                    then(.05,this::esc); then(.6,()->at(1330,400)); then(.05,this::down);
+                    for(int i=0;i<=60;i++) { int k=i; then(.008,()->{ at(1330+k*5.5,400-k*.5); drag(); }); } then(.1,this::up); snap(.8,"turned-1");
+                    then(.1,()->at(1330,400)); then(.05,this::down); for(int i=0;i<=60;i++) { int k=i; then(.008,()->{ at(1330+k*5.5,400+k*2); drag(); }); } then(.1,this::up); snap(.8,"turned-2");
+                    kill(.1,3,40); snap(1.2,"front");
+                    then(.1,()->at(1330,560)); for(int i=0;i<6;i++) then(.03,()->menu.mouseScrolled(cx,cy,0,1)); snap(1.2,"near"); for(int i=0;i<12;i++) then(.03,()->menu.mouseScrolled(cx,cy,0,-1)); snap(1.2,"far");
+                    kill(.1,3,40); then(1.2,()->{});
+                    click(.1,new double[]{value0("THEME_X"),value0("THEME_Y")}); snap(.2,"theme-a"); snap(1.4,"theme-b");
+                    kill(.1,1,20); snap(1.3,"theme-window"); then(.05,this::esc); then(.4,()->{});
+                    click(.1,new double[]{1200,64}); snap(.8,"back"); 
+                }
+                case "kills0","kills1","kills2" -> {
+                    int k=name.charAt(5)-'0'; then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",k); });
+                    then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(12,()->{});
+                }
                 case "studio","studiowings","studiofull" -> {
                     then(0,()->{ for(var c:new String[]{"Trails","Auras","JumpPulse","Wings","Hands"}) put(c,"enabled",name.equals("studiofull") || c.equals("Wings") && name.equals("studiowings"));
                         put("Wings","style",1); put("Studio","pose",0); put("Studio","spin",false); });
-                    page(0,((Number)value("Menu","STUDIO")).intValue()); then(5,()->{});
+                    then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(5,()->{});
                 }
                 case "cursor" -> { for(int p:new int[]{VISUAL,HUD,PLAYERS,FIRST,COMBAT}) { page(0,p); then(.7,()->{}); gridSweep(p); sideSweep(); } }
+                case "wide" -> { double[] q={num(value("Menu","THEME_X")),num(value("Menu","THEME_Y"))};
+                    for(int s=0;s<2;s++) { String m=s==0?"d":"l";
+                        for(int p=0;p<15;p++) { int k=p; then(.05,()->call("NovaScreen",menu,"select",k)); then(.05,()->at(1300,1392)); if (k==9) { for(int j=0;j<3;j++) { int o=j; then(.05,()->{ call("NovaScreen",menu,"select",0); put("KillStudio","page",o); }); then(.3,()->call("NovaScreen",menu,"select",9)); then(.05,()->at(1300,1392)); snap(2.6,m+"-9"+o); } } else snap(k==0||k==11||k==13?2.2:1.0,m+"-"+k); }
+                        then(.1,()->call("NovaScreen",menu,"focusSearch",System.nanoTime())); then(.4,()->{ for(char c:"sh".toCharArray()) menu.charTyped(new net.minecraft.client.input.CharacterEvent(c)); }); snap(1.2,m+"-find"); then(.05,this::esc); then(.4,()->{});
+                        then(.1,()->call("NovaScreen",menu,"select",VISUAL)); then(.6,()->{}); click(.1,q); then(1.2,()->{}); } }
+                case "find" -> { for(String word:new String[]{"sh","kill","constellation","налаштування меню"}) { then(.1,()->call("NovaScreen",menu,"focusSearch",System.nanoTime())); then(.4,()->{ for(char c:word.toCharArray()) menu.charTyped(new net.minecraft.client.input.CharacterEvent(c)); }); snap(1.2,"word"+word.length()); then(.05,this::esc); then(.4,()->{}); } }
+                case "backs" -> { for(int i=0;i<4;i++) { int k=i; then(.1,()->{ call("NovaScreen",menu,"select",0); call("HudSettings",null,"lobby",k); }); then(.4,()->call("NovaScreen",menu,"select",value("Menu","FRIENDS"))); then(.05,()->at(1300,20)); snap(4.5,"lobby-"+k); } }
                 case "tabs" -> { for(int k=0;k<4;k++) for(int p:new int[]{VISUAL,PLAYERS,FIRST,COMBAT,HUD,SETTINGS}) page(.28,p); }
                 case "dialogs" -> {
                     page(0,VISUAL); then(.7,()->{}); for(int i=0;i<3;i++) dialog(VISUAL,i);
@@ -303,18 +454,18 @@ public final class StandaloneSmoke {
                     for(int p:new int[]{HUD,PLAYERS,FIRST}) { page(.1,p); then(.7,()->{});
                         for(int k=0;k<2;k++) for(int i=0;i<menuInt("rowCount",p);i++) click(.12,toggle(i)); then(.6,()->{}); }
                 }
-                case "stars" -> { page(0,COMBAT); then(.9,()->System.out.println("NOVA_SMOKE stars before "+((java.lang.reflect.Field)field("Constellations","enabled")).get(null)));
-                    snap(.1,"card"); click(.1,toggle(1)); then(.6,()->System.out.println("NOVA_SMOKE stars after "+((java.lang.reflect.Field)field("Constellations","enabled")).get(null)));
-                    click(.1,gear(1)); for(int i=0;i<4;i++) { int k=i; then(.05,()->inDialog(.19+.31*Math.min(k,2),.25)); snap(1.6,"panel-"+i); }
+                case "stars" -> { then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",0); }); page(0,STUDIO); then(1.5,()->System.out.println("NOVA_SMOKE stars before "+((java.lang.reflect.Field)field("Constellations","enabled")).get(null)));
+                    snap(.1,"card"); kill(.1,0,10); then(.6,()->System.out.println("NOVA_SMOKE stars after "+((java.lang.reflect.Field)field("Constellations","enabled")).get(null)));
+                    kill(.1,0,20); for(int i=0;i<4;i++) { int k=i; then(.05,()->inDialog(.19+.31*Math.min(k,2),.25)); snap(1.6,"panel-"+i); }
                     then(.05,this::esc); then(.4,()->{}); }
-                case "shatter" -> { page(0,COMBAT); then(.9,()->System.out.println("NOVA_SMOKE shatter before "+((java.lang.reflect.Field)field("Shatter","enabled")).get(null)));
-                    snap(.1,"card"); click(.1,toggle(2)); then(.6,()->System.out.println("NOVA_SMOKE shatter after "+((java.lang.reflect.Field)field("Shatter","enabled")).get(null)));
-                    click(.1,gear(2)); for(int i=0;i<3;i++) { int k=i; then(.05,()->inDialog(.19+.31*k,.25)); snap(1.6,"panel-"+i); snap(1.2,"panel-"+i+"b"); snap(.5,"panel-"+i+"c"); }
+                case "shatter" -> { then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",1); }); page(0,STUDIO); then(1.5,()->System.out.println("NOVA_SMOKE shatter before "+((java.lang.reflect.Field)field("Shatter","enabled")).get(null)));
+                    snap(.1,"card"); kill(.1,1,10); then(.6,()->System.out.println("NOVA_SMOKE shatter after "+((java.lang.reflect.Field)field("Shatter","enabled")).get(null)));
+                    kill(.1,1,20); for(int i=0;i<3;i++) { int k=i; then(.05,()->inDialog(.19+.31*k,.25)); snap(1.6,"panel-"+i); snap(1.2,"panel-"+i+"b"); snap(.5,"panel-"+i+"c"); }
                     then(.05,this::esc); then(.4,()->{}); }
                 case "aura" -> { page(0,STUDIO); then(.9,()->{}); tile(.1,1); snap(1.8,"aura"); }
                 case "pearl" -> { page(0,COMBAT); then(.9,()->System.out.println("NOVA_SMOKE pearl before "+((java.lang.reflect.Field)field("PearlHelper","enabled")).get(null)));
-                    snap(.1,"card"); click(.1,toggle(3)); then(.6,()->System.out.println("NOVA_SMOKE pearl after "+((java.lang.reflect.Field)field("PearlHelper","enabled")).get(null)));
-                    click(.1,gear(3)); for(int i=0;i<3;i++) { int k=i; then(.05,()->inDialog(.19+.31*k,.25)); snap(1.6,"panel-"+i); snap(1.1,"panel-"+i+"b"); }
+                    snap(.1,"card"); click(.1,toggle(1)); then(.6,()->System.out.println("NOVA_SMOKE pearl after "+((java.lang.reflect.Field)field("PearlHelper","enabled")).get(null)));
+                    click(.1,gear(1)); for(int i=0;i<3;i++) { int k=i; then(.05,()->inDialog(.19+.31*k,.25)); snap(1.6,"panel-"+i); snap(1.1,"panel-"+i+"b"); }
                     then(.05,()->{ var d=get(menu,"tracker"); var c=Class.forName("nova.visuals.PearlHelper"); var y=c.getDeclaredField("COLORS"); y.setAccessible(true);
                         inDialog(617./760,y.getInt(null)/num(call("TrackerDialog",d,"height"))); }); then(.012,this::down); then(.05,this::up);
                     then(.3,()->System.out.println("NOVA_SMOKE pearl color "+((java.lang.reflect.Field)field("PearlHelper","custom")).get(null))); snap(1.6,"rgb"); snap(1.1,"rgbb");
@@ -455,12 +606,36 @@ public final class StandaloneSmoke {
             mc.player.setYRot(180); mc.player.setXRot(scene.endsWith("down")?60:15);
         }
         private final String[] scenes=System.getProperty("nova.scenes").split(",");
-        private int scene=-1;
+        private int scene=-1,titles;
         private long gpuTotal; private int gpuCount;
         private com.mojang.blaze3d.systems.TimerQuery timer;
         private void check(Minecraft mc) throws Exception {
             if(mc.gui.overlay()!=null || System.nanoTime()<next)return;
             Screen screen=mc.gui.screen();
+            // "title": the title screen with the account, its window, and the screen of the game when the one of Nova is off.
+            if(step==0 && java.util.Arrays.asList(scenes).contains("title") && titles<8) {
+                if(titles==0 && !(screen instanceof TitleScreen)) return;
+                var on=(java.lang.reflect.Field)field("Panel","enabled"); Object nova=value("Panels","TITLE_SCREEN");
+                switch(titles++) {
+                    case 0 -> { mc.getWindow().setWindowed(Integer.getInteger("nova.w"),Integer.getInteger("nova.h")); next=System.nanoTime()+3_000_000_000L; }
+                    case 1 -> { shot(mc,"title"); call("TitleMenu",null,"accounts"); next=System.nanoTime()+2_000_000_000L; }
+                    case 2 -> { shot(mc,"title-window"); mc.gui.setScreen(new TitleScreen()); next=System.nanoTime()+500_000_000L; }
+                    case 3 -> { call("AccountSwitcher",value("Panels","ACCOUNT_SWITCHER"),"use","Dragon_Rider_77"); next=System.nanoTime()+1_500_000_000L; }
+                    case 4 -> { shot(mc,"title-other"); on.set(nova,false); mc.gui.setScreen(new TitleScreen()); next=System.nanoTime()+2_500_000_000L; }
+                    case 5 -> { shot(mc,"title-vanilla"); call("AccountSwitcher",value("Panels","ACCOUNT_SWITCHER"),"restore"); on.set(nova,true); mc.gui.setScreen(new TitleScreen()); next=System.nanoTime()+1_000_000_000L; }
+                    default -> titles=8;
+                }
+                return;
+            }
+            // "backs": all backgrounds of the title screen and of the lobby.
+            if(step==0 && scenes[0].equals("backs") && titles<9) {
+                if(titles==0 && !(screen instanceof TitleScreen)) return;
+                if(titles==0) mc.getWindow().setWindowed(Integer.getInteger("nova.w"),Integer.getInteger("nova.h"));
+                else if(titles%2==0) shot(mc,"back-"+(titles/2-1));
+                if(titles%2==0 && titles<8) { Object choice=get(value("Panels","TITLE_SCREEN"),"scene"); var f=choice.getClass().getDeclaredField("value"); f.setAccessible(true); f.setInt(choice,titles/2); }
+                next=System.nanoTime()+(titles%2==0?4_500_000_000L:100_000_000L); titles++;
+                return;
+            }
             if(step==0 && !(screen instanceof TitleScreen))return;
             if(step==0){
                 mc.getWindow().setWindowed(Integer.getInteger("nova.w"),Integer.getInteger("nova.h"));
@@ -617,6 +792,7 @@ try {
         } else { 'simulationDistance:5'; 'menuBackgroundBlurriness:0' }
     ) | Set-Content "$game\options.txt" -Encoding ascii
     $started = [DateTime]::UtcNow
+    if (Test-Path "$game\config\nova-visuals-update") { Remove-Item "$game\config\nova-visuals-update" -Recurse }
     $process = Start-Process -FilePath $java -ArgumentList '@launch.args' -WorkingDirectory $game -WindowStyle Hidden -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
     $null = $process.Handle # Without this the exit code stays empty.
     if (!$process.WaitForExit($TimeoutSeconds * 1000)) {

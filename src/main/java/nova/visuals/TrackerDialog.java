@@ -253,7 +253,8 @@ final class TrackerDialog {
     double left() { return x+width()*.5*(1-zoom()); }
     double top() { return y+height()*.5*(1-zoom())+24*(1-amount()); }
     void show(Widget widget) {
-        if (ServerPolicy.current().blocks(widget)) return;
+        if (ServerPolicy.refuses(widget)) return;
+        if (Panels.of(widget) instanceof Panel next && next.list!=null) next.list.rest();
         double centerX=x+width()*.5,center=y+height()*.5;
         pad.close();
         this.widget=widget;
@@ -293,6 +294,11 @@ final class TrackerDialog {
         if (typed!=Panel.revision) {
             typed=Panel.revision;
             if (panel()!=null || zoomWidget() || freelook()) worldRevision++;
+        }
+        if (visible() && panel()!=null && panel().list!=null && panel().list.due(now,worldRevision) && panel().list.show(panel().view())) {
+            panel().layout();
+            y=bounds.y(y,height());
+            worldRevision++;
         }
         if (capes() && drawn!=Friends.capeNews().ordinal()+100*CapeArt.revision.get()) {
             drawn=Friends.capeNews().ordinal()+100*CapeArt.revision.get();
@@ -366,6 +372,14 @@ final class TrackerDialog {
             if (beside>=0) return beside;
         }
         return hitLocal((mx-left())/zoom(),(my-top())/zoom());
+    }
+    /** True when the list of the window has taken the wheel. */
+    boolean wheel(double mx,double my,double turn) {
+        if (panel()==null || panel().list==null) return false;
+        double px=(mx-left())/zoom(),py=(my-top())/zoom();
+        if (px<0 || px>width() || !RowList.over(py,panel().list.height())) return false;
+        if (panel().list.wheel(turn)) worldRevision++;
+        return true;
     }
     int hitLocal(double px,double py) {
         if(swings()) return Panels.HANDS_3D.editor.hit(px,py);

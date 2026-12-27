@@ -511,29 +511,27 @@ final class Patches {
     @Patch(in="net.minecraft.client.Camera",method="createProjectionMatrixForCulling",at=Patch.At.REPLACE,
            call="org.joml.Matrix4f.perspective(FFFFZ)Lorg/joml/Matrix4f;")
     static Matrix4f aspectCulling(Camera self,Matrix4f matrix,float fovy,float aspect,float zNear,float zFar,boolean zZeroToOne) {
-        if (Panels.ASPECT_RATIO.enabled && !self.isPanoramicMode()) {
-            float target=Panels.ASPECT_RATIO.ratio();
-            aspect=Panels.ASPECT_RATIO.wideCulling()?Math.max(aspect,target):target;
-        }
+        if (Panels.ASPECT_RATIO.enabled && !self.isPanoramicMode()) aspect=Panels.ASPECT_RATIO.ratio();
         return matrix.perspective(fovy,aspect,zNear,zFar,zZeroToOne);
     }
 
     @Patch(in="net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer",method="submitArmWithItem")
     static boolean holding(FirstPersonHandsAndItemsRenderer renderer,PlayerRenderState player,FirstPersonHandsAndItemsRenderState state,float delta,float pitch,
             InteractionHand hand,float swing,ItemStack item,float lowered,PoseStack stack,SubmitNodeCollector nodes,int light) {
-        if (Emotes.playing()) return true;
+        if (Emotes.playing() && !Emotes.lower(stack)) return true;
         var own=Panels.HANDS_3D;
         if (own.hasSwing() && player.avatarRenderState!=null) {
-            var arm=player.avatarRenderState.mainArm;
-            own.begin(state.useItemRemainingTicks>0?null:hand==InteractionHand.MAIN_HAND?arm:arm.getOpposite());
+            own.begin(player,hand,item,lowered,state.useItemRemainingTicks>0);
         }
         return false;
     }
+    @Patch(in="net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer",method="submitArmWithItem",at=Patch.At.RETURN)
+    static void heldBack(FirstPersonHandsAndItemsRenderer renderer) { Emotes.raise(); }
     @Patch(in="net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer",method="submitArmWithItem",at=Patch.At.REPLACE,
             call="net.minecraft.client.renderer.item.ItemStackRenderState.submit")
     static void held(FirstPersonHandsAndItemsRenderer renderer,ItemStackRenderState item,PoseStack stack,SubmitNodeCollector nodes,int light,int overlay,int outline) {
         var own=Panels.HANDS_3D;
-        if (own.hasSwing()) own.apply(stack);
+        if (own.hasSwing()) own.apply(renderer,item,stack,nodes,light);
         item.submit(stack,nodes,light,overlay,outline);
     }
 

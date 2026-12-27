@@ -88,6 +88,8 @@ case "myfeature" -> {
 
 ## World Bench Scenes (`Run-NovaBench.ps1`)
 
+Pictures of effects in the world: `Run-NovaCheck.ps1 -Scenes effects` (75 s), or only `emotes`, `kills`, `beasts` (Singularity, Rift and Verdict on four mobs) and `tags`. In the Studio: `Run-NovaMenuBench.ps1 -Scenes glassall` and `auraall`. All pages in both themes: `wide`. The search: `find`. All backgrounds of the title screen and the lobby: `backs`. The places of the kill effects: `places`. The theatre: `emotepage`, `emotelook`.
+
 Add a branch inside `configure(Minecraft mc, String scene)`:
 - Toggle features via `put("Class", "enabled", true)` or `effect("SKY"|"PARTICLES", true, mode)`.
 - Use `panels("panel_id")` (or `panels("*")`) to isolate a `Panel` feature, or mirror the `ATMOSPHERE`/`EXECUTION` reflection blocks for `Panels.*` fields.

@@ -126,7 +126,7 @@ vec4 me() {
 }
 
 // ---- The lobby, which is the background of the whole page ----
-const vec2 PAGE=vec2(1605.,1269.);
+const vec2 PAGE=vec2(1701.,1269.);
 const float FEET=838.;
 float luma(vec3 c) { return dot(c,vec3(.299,.587,.114)); }
 vec3 scene(vec2 at) { return textureLod(Sampler2,at,0.).rgb; }

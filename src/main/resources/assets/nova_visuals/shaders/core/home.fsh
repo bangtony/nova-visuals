@@ -19,12 +19,12 @@ layout(location=0) out vec4 fragColor;
 // The kinds, the places and the sizes are the ones of HomePage.
 const int WORDS=0,HERO=1,PLAYER=2,SKY=3,SPEED=4,QUICK=5,PARTS=6,GRAPH=7,TILE=8,PIP=9,DISC=10,ROW=11;
 // The size of the picture of a page comes from Menu.
-const vec2 SHEET=vec2(float(SHEET_W),float(SHEET_H)),TILE_SIZE=vec2(221.,156.);
+const vec2 SHEET=vec2(float(SHEET_W),float(SHEET_H)),TILE_SIZE=vec2(237.,156.);
 #include <nova_visuals:cards.glsl>
 // ---- Gargantua ----
-const vec2 HERO_SIZE=vec2(982.,430.);
+const vec2 HERO_SIZE=vec2(1046.,430.);
 // The middle of the black hole, and one Schwarzschild radius in units of the menu. Its shadow is 2.6 of them wide to each side.
-const vec2 HOLE=vec2(900.,150.);
+const vec2 HOLE=vec2(964.,150.);
 const float RS=53.,SHADOW=2.598,NEAR=2.,FAR=10.2;
 // How far the eye is. It hangs just above the disc, so the near side of it is wide and low.
 const float EYE=20.;
@@ -100,7 +100,7 @@ vec3 hero() {
     // Large soft grains.
     for (int i=0;i<7;i++) {
         float n=float(i),h=hash(n+3.),k=hash(n+31.);
-        vec2 at=vec2(mod(h*1080.+seconds*(1.+floor(k*3.))*1080./64.,1080.)-50.,40.+350.*hash(n+71.)+16.*wave(3.+n,h))+look*(1.6+k);
+        vec2 at=vec2(mod(h*1144.+seconds*(1.+floor(k*3.))*1144./64.,1144.)-50.,40.+350.*hash(n+71.)+16.*wave(3.+n,h))+look*(1.6+k);
         float size=3.+7.*k,l=length(p-at);
         sky=mix(sky,bright(A,.45),smoothstep(size,size*.35,l)*(.06+.10*h)*(.6+.4*wave(5.+n,k)));
     }
@@ -131,12 +131,13 @@ vec3 hero() {
 }
 
 // ---- The player ----
-const vec2 PLAYER_SIZE=vec2(480.,732.);
+const vec2 PLAYER_SIZE=vec2(512.,732.),BODY_SIZE=vec2(480.,732.);
 const float FLOOR=592.;
 vec4 body(vec2 p) {
-    // The picture of HomeStage goes from edge to edge of the card. What flies up there fades below the title.
-    if (p.y>=PLAYER_SIZE.y) return vec4(0.);
-    return textureLod(Sampler1,vec2(p.x/PLAYER_SIZE.x,1.-p.y/PLAYER_SIZE.y),0.)*smoothstep(8.,108.,p.y);
+    // The picture of HomeStage stands in the middle of the card. What flies up there fades below the title.
+    p.x-=(PLAYER_SIZE.x-BODY_SIZE.x)*.5;
+    if (p.y>=BODY_SIZE.y || p.x<0. || p.x>BODY_SIZE.x) return vec4(0.);
+    return textureLod(Sampler1,vec2(p.x/BODY_SIZE.x,1.-p.y/BODY_SIZE.y),0.)*smoothstep(8.,108.,p.y);
 }
 vec3 player() {
     vec3 A=ink.rgb;
@@ -148,7 +149,7 @@ vec3 player() {
     vec2 r=place-pair;
     c=mix(c,A,exp(-dot(r,r)/52000.)*hover*.05);
 
-    vec2 f=vec2(p.x-240.,(p.y-FLOOR)/.24);
+    vec2 f=vec2(p.x-PLAYER_SIZE.x*.5,(p.y-FLOOR)/.24);
     float far=length(f),soft=max(fwidth(far),1e-4),angle=atan(f.y,f.x)/TURN;
     // The stage: a soft light, a whole ring, and one of dashes that turns.
     float pad=smoothstep(178.,20.,far);
@@ -179,7 +180,7 @@ vec3 player() {
         float y=fract(seconds*(2.+floor(k*4.))/64.*2.+hash(n+13.));
         vec2 at=vec2((column+.25+.5*hash(n+29.))*cell+5.*wave(5.+floor(k*6.),k),FLOOR+10.-y*430.);
         vec2 q=p-at;
-        float size=1.1+1.5*hash(n+51.),inside=smoothstep(175.,120.,abs(at.x-240.));
+        float size=1.1+1.5*hash(n+51.),inside=smoothstep(175.,120.,abs(at.x-PLAYER_SIZE.x*.5));
         dust+=inside*sin(y*3.14159)*exp(-dot(q,q)/(size*size))*(.4+.6*k);
     }
     vec3 grain=mix(bright(A,.55),A*.85,light);
@@ -192,7 +193,7 @@ vec3 player() {
 }
 
 // ---- The sky of the world ----
-const vec2 SKY_SIZE=vec2(480.,280.);
+const vec2 SKY_SIZE=vec2(512.,280.);
 float cloud(vec2 p,vec2 at,float s) {
     p-=at;
     float d=min(min(max(abs(p.x-46.*s)-46.*s,abs(p.y-34.*s)-14.*s),max(abs(p.x-46.*s)-26.*s,abs(p.y-16.*s)-16.*s)),max(abs(p.x-84.*s)-24.*s,abs(p.y-24.*s)-14.*s));
@@ -256,7 +257,7 @@ vec3 landscape(vec2 p,vec2 look,float ticks,float wet,float storm) {
         float phase=mod(ticks+(sun?0.:12000.),24000.);
         if (sun && phase>18000.) phase-=24000.;
         float t=clamp(phase/12000.,-.05,1.05),size=sun?46.:38.;
-        vec2 at=vec2(480.*(.12+.76*t),214.-150.*sin(3.14159265*clamp(t,0.,1.)))+look*.3,d=p-at;
+        vec2 at=vec2(SKY_SIZE.x*(.12+.76*t),214.-150.*sin(3.14159265*clamp(t,0.,1.)))+look*.3,d=p-at;
         vec3 color=sun?mix(hex(0xfff6c8),hex(0xffd27a),dusk):hex(0xe6ebff);
         float far=length(d),clear=1.-wet;
         if (sun) {
@@ -287,14 +288,14 @@ vec3 landscape(vec2 p,vec2 look,float ticks,float wet,float storm) {
     white+=flash*vec3(.8,.85,1.);
     for (int i=0;i<4;i++) {
         // A cloud leaves on the right and comes back on the left.
-        float n=float(i),s=.62+.42*hash(n+4.),room=480.+110.*s;
+        float n=float(i),s=.62+.42*hash(n+4.),room=SKY_SIZE.x+110.*s;
         vec2 at=vec2(mod(room*(n+.4*hash(n+40.))/4.+seconds*(i<2?1.:2.)*room/64.,room)-108.*s,34.+62.*hash(n+23.)+2.*wave(6.+n,n*.3))+look*(.4+.2*n);
         float shade=1.-.13*smoothstep(12.*s,44.*s,p.y-at.y);
         c=mix(c,white*shade,cloud(p,at,s)*mix(mix(.20,.80,day),.97,wet));
     }
     if (wet>0.) {
         for (int i=0;i<8;i++) {
-            float n=float(i),s=1.25+.3*hash(n+11.),room=480.+110.*1.6;
+            float n=float(i),s=1.25+.3*hash(n+11.),room=SKY_SIZE.x+110.*1.6;
             vec2 at=vec2(mod(room*n/8.+seconds*room/64.,room)-110.*1.6,-34.+13.*hash(n+3.))+look*.5;
             c=mix(c,white*(.96-.14*smoothstep(12.*s,46.*s,p.y-at.y)),wet*cloud(p,at,s));
         }
@@ -321,12 +322,12 @@ vec3 sky() {
     vec2 look=clamp((pair-SKY_SIZE*.5)*.028,-8.,8.)*hover;
     // The picture comes closer from the ground.
     float zoom=1.+.035*hover;
-    vec2 base=vec2(240.,280.);
+    vec2 base=vec2(SKY_SIZE.x*.5,280.);
     px/=zoom;
     vec3 c=landscape((place-base)/zoom+base,look,ticks,wet,storm);
     px*=zoom;
     // White words have to be readable on every sky.
-    vec2 corner=place/vec2(330.,190.),other=(place-vec2(480.,0.))/vec2(220.,110.);
+    vec2 corner=place/vec2(330.,190.),other=(place-vec2(SKY_SIZE.x,0.))/vec2(220.,110.);
     c*=1.-.40*exp(-dot(corner,corner)*1.6)-.26*exp(-dot(other,other)*1.6);
     return clamp(c,0.,1.);
 }
@@ -367,7 +368,7 @@ vec4 pip() {
     return vec4(c,cut(d)*ink.a);
 }
 vec4 row() {
-    float d=rounded(place,vec2(448.,52.),16.);
+    float d=rounded(place,vec2(480.,52.),16.);
     return vec4(mix(vec3(1.),vec3(.12,.16,.30),light),cut(d)*hover*mix(.055,.06,light)*ink.a);
 }
 /** The second under the cursor on the graph: a thin line and a dot. */
@@ -401,8 +402,8 @@ void main() {
     else if (kind==PLAYER) c=card(player()+(hash(gl_FragCoord.xy)-.5)/255.,PLAYER_SIZE,1.);
     else if (kind==SKY) c=card(sky(),SKY_SIZE,mix(.35,.55,light));
     else if (kind==SPEED) c=card(plain(),SKY_SIZE,1.);
-    else if (kind==QUICK) c=card(plain(),vec2(982.,436.),1.);
-    else if (kind==PARTS) c=card(plain(),vec2(480.,436.),1.);
+    else if (kind==QUICK) c=card(plain(),vec2(1046.,436.),1.);
+    else if (kind==PARTS) c=card(plain(),vec2(512.,436.),1.);
     else if (kind==GRAPH) {
         // Across, its place counts in seconds.
         px=max(fwidth(place.y),1e-4);

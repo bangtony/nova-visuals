@@ -46,11 +46,13 @@ final class ConstellationLight {
         }
         device.createCommandEncoder().copyTextureToTexture(source,scene,0,0,0,0,0,Math.min(w,right),Math.min(h,top));
     }
-    static void bind(RenderPass pass,RenderTarget target) {
+    static void bind(RenderPass pass,RenderTarget target) { bind(pass,view,target.getDepthTextureView()); }
+    /** With a copy of the scene that belongs to somebody else. */
+    static void bind(RenderPass pass,GpuTextureView view,GpuTextureView depth) {
         var sampler=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
         pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
         pass.setUniform("Scene",view,sampler);
-        pass.setUniform("WorldDepth",target.getDepthTextureView(),sampler);
+        pass.setUniform("WorldDepth",depth,sampler);
     }
     /** The last copy of the scene. Broken glass bends it. */
     static GpuTextureView scene() { return view; }

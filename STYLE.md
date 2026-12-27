@@ -118,6 +118,7 @@ A window is 760 wide with a header of 92. The content is 696 wide, from x=32 to 
 - 12 between tiles, about 20 between groups, corners of 19 to 22 for tiles and 30 for the window.
 - Everything clickable changes its tile under the cursor. The clickable area is exactly the drawn one: take both from the same constants (`Menu.optionX`, `Menu.optionAt`).
 - A window that needs a lot of room for one thing, such as drawing a crosshair, opens a second one on its right (`CrosshairPad`). The first one glides aside when there is no room, and returns afterwards. Escape closes the second one first.
+- A window that needs a list, a large preview and many numbers at once is wide, with three columns: `SwingEditor` has its places, `SwingArt` its drawing. Use the same rows, sliders and tiles there.
 - Do not build rows of plain text buttons, and do not invent a new kind of slider, switch or button.
 
 ### Windows made of parts
@@ -129,6 +130,8 @@ A new feature is a `Panel`: a list of ready parts (`Options`, `Choice`, `Slider`
 - A preview in the world is a scene of `MiniWorld`: `HandStage` has the hands of the first person, `ZoneOverlay` faces and volumes. A preview of a helper that sends something is a `HelperStage`.
 - A zone in the world changes its color smoothly from its middle to its edge (`ChorusZone`), without a hard step between two colors.
 - A preview never shows the real name of the player.
+- A list inside of a window is a `RowList(least, limit)`: `Panel.list`, `view()` gives the rows with their tools, `picked(row, tool)` answers. It scrolls on its own and has a drawing for the case that there is nothing in it.
+- A `Choice` whose values are numbers has no icons (`null`), one whose values are things has them all.
 - What stands at a place of the world is a `HudTag`, found with `HudSpace`. What belongs to the crosshair is a `HudTag` below it.
 - A key is named with `ShortcutDialog.key`, as it is printed on the keyboard. The game would say a letter of the current layout.
 
@@ -180,6 +183,7 @@ For **Studio**, **Shader Editor**, **Friends**, **Title screen**, **Atmosphere**
 - What a player wears takes the light of the world, and glows only when the player asks for it. A glow never washes out the shape: the lines of a white feather stay visible.
 - The crosshair inverts what is behind it, like the one of the game (`GUI_INVERT`). Its pixels lie exactly on the pixels of the screen.
 - They use the accent or the chosen color and a soft light. They do not hide the opponent, the crosshair or the blocks one is building on.
+- Added light only makes a bright place white. A glowing thing also covers what is behind it a little (premultiplied colors, `shatter_air.fsh`). Look at every effect on snow at noon and in the dark.
 - A pack of shaders puts its own picture over the whole world at the end of a frame. Draw through `solid`, `translucent`, `surfaces` and `effects` of `Core`: under a pack they come after that picture. Look at a new effect with a pack as well, and do not read poses while `WorldShader.shadows()` is true.
 
 ## Before you finish

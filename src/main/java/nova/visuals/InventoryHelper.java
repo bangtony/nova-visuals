@@ -37,7 +37,11 @@ abstract class InventoryHelper extends Panel {
     }
 
     static final class Tool extends InventoryHelper {
-        final Options sources=add(new Options("sources",names("Hotbar","Inventory"),icons(MenuIcon.HOTBAR,MenuIcon.INVENTORY),true,true));
+        final Options sources=add(new Options("sources",names("Hotbar","Inventory","Spare worn tools"),
+                icons(MenuIcon.HOTBAR,MenuIcon.INVENTORY,MenuIcon.DURABILITY),true,true,true));
+        /** Ticks without breaking anything, until the own item comes back. */
+        private static final int REST=8;
+        private int idle;
         private LocalPlayer owner;
         private int original,source;
         private ItemStack held,tool;
@@ -49,7 +53,7 @@ abstract class InventoryHelper extends Panel {
             } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
         }
         Tool() {
-            super("auto_tool","Auto Tool",MenuIcon.HAMMER,"Use the fastest tool and switch back after mining.","pickaxe shovel axe кирка топор инструмент");
+            super("auto_tool","Auto Tool",MenuIcon.PICKAXE,"Use the fastest tool and switch back after mining.","pickaxe shovel axe кирка топор инструмент");
         }
         private static void select(MultiPlayerGameMode mode,LocalPlayer p,int slot) {
             p.getInventory().setSelectedSlot(slot);
@@ -67,25 +71,39 @@ abstract class InventoryHelper extends Panel {
             }
             return state.requiresCorrectToolForDrops() && !stack.isCorrectToolForDrops(state)?speed*.3f:speed;
         }
+        /** Only a few uses are left. */
+        private static boolean worn(ItemStack stack) {
+            return stack.isDamageableItem() && stack.getMaxDamage()-stack.getDamageValue()<=Math.max(5,stack.getMaxDamage()/50);
+        }
         void start(MultiPlayerGameMode mode,BlockPos pos) {
             var game=Minecraft.getInstance();
             var p=game.player;
-            if (owner!=null) restore(game);
-            if (!ready(p) || p.isUsingItem() || game.gui.screen()!=null) return;
+            if (!ready(p) || p.isUsingItem() || game.gui.screen()!=null) {
+                if (owner!=null) restore(game);
+                return;
+            }
             var state=game.level.getBlockState(pos);
             if (state.getDestroySpeed(game.level,pos)<=0) return;
             var bag=p.getInventory();
-            original=bag.getSelectedSlot();
-            int best=original;
-            float fastest=speed(bag.getSelectedItem(),state);
+            int selected=bag.getSelectedSlot();
+            // The own item may lie where the tool came from.
+            if (owner!=p || (source<9?source:original)!=selected) owner=null;
+            int home=owner==null?selected:source<9?original:source,best=home;
+            float fastest=speed(bag.getItem(home),state);
             for (int i=0;i<36;i++) {
-                if (i==original || !sources.on(i<9?0:1)) continue;
+                boolean using=owner!=null && i==selected;
+                if (i==home || !using && !sources.on(i<9?0:1)) continue;
                 var stack=bag.getItem(i);
-                if (stack.isEmpty()) continue;
+                if (stack.isEmpty() || sources.on(2) && worn(stack)) continue;
                 float rate=speed(stack,state);
                 if (rate>fastest) { best=i; fastest=rate; }
             }
-            if (best==original) return;
+            idle=0;
+            // The next block of the same kind goes on with the tool that is in the hand.
+            if (owner!=null && best==selected) return;
+            if (owner!=null) restore(game);
+            if (best==home) return;
+            original=bag.getSelectedSlot();
             owner=p;
             source=best;
             if (best<9) select(mode,p,best);
@@ -110,19 +128,21 @@ abstract class InventoryHelper extends Panel {
             held=tool=null;
         }
         @Override void tick(Minecraft game) {
-            if (owner!=null && (owner!=game.player || game.gameMode==null || !game.gameMode.isDestroying()
-                    || game.gui.screen()!=null || !game.options.keyAttack.isDown())) restore(game);
+            if (owner==null) return;
+            idle=game.gameMode!=null && game.gameMode.isDestroying()?0:idle+1;
+            if (owner!=game.player || game.gameMode==null || idle>REST || game.gui.screen()!=null || !game.options.keyAttack.isDown()
+                    || game.hitResult!=null && game.hitResult.getType()==net.minecraft.world.phys.HitResult.Type.ENTITY) restore(game);
         }
         @Override void switched() { if (!enabled) closed(); }
         @Override void closed() { if (owner!=null) restore(Minecraft.getInstance()); }
     }
 
     static final class Refill extends InventoryHelper {
-        final Options hands=add(new Options("hands",names("Main hand","Off hand"),icons(MenuIcon.HANDS,MenuIcon.HOTBAR),true,true));
+        final Options hands=add(new Options("hands",names("Main hand","Off hand"),icons(MenuIcon.HANDS,MenuIcon.SHIELD),true,true));
         private ItemStack last;
         private int slot;
         Refill() {
-            super("auto_refill","Auto Refill",MenuIcon.BLOCK,"Refill a stack after placing its last block.","restock blocks пополнение блоки");
+            super("auto_refill","Auto Refill",MenuIcon.REFILL,"Refill a stack after placing its last block.","restock blocks пополнение блоки");
         }
         void before(LocalPlayer p,InteractionHand hand) {
             last=null;
@@ -162,7 +182,7 @@ abstract class InventoryHelper extends Panel {
             } catch (ReflectiveOperationException e) { throw new IllegalStateException(e); }
         }
         Locks() {
-            super("lock_slots","Lock Slots",MenuIcon.LOCK,"Alt + click a slot to protect it from Q and Ctrl + Q.","drop lock защита выброс блокировка слотов");
+            super("lock_slots","Lock Slots",MenuIcon.SLOT_LOCK,"Alt + click a slot to protect it from Q and Ctrl + Q.","drop lock защита выброс блокировка слотов");
         }
         @Override void loaded(Properties p) {
             try { mask=Long.parseLong(p.getProperty(id+".mask","0")); }
@@ -189,22 +209,35 @@ abstract class InventoryHelper extends Panel {
             HudSettings.save();
             return true;
         }
+        private final Quads chips=new Quads();
+        private final java.util.ArrayList<IconLayer.Icon> signs=new java.util.ArrayList<>();
         void front(AbstractContainerScreen<?> screen,GuiGraphicsExtractor g) {
-            if (mask==0) return;
-            int accent=HudTag.accent(HudSettings.style());
+            if (mask==0 || !HudText.ready()) return;
             var slots=screen.getMenu().slots;
+            chips.clear();
+            signs.clear();
             for (int i=0;i<slots.size();i++) {
                 var s=slots.get(i);
-                if (locked(index(screen,s))) mark(g,s.x,s.y,accent,1);
+                if (locked(index(screen,s))) mark(s.x,s.y);
             }
+            show(g,1);
         }
-        private static void mark(GuiGraphicsExtractor g,int x,int y,int accent,double alpha) {
-            g.fill(x-1,y-1,x+7,y+8,Quads.fade(0x141416,alpha*.94));
-            int color=Quads.fade(accent,alpha);
-            g.fill(x,y+3,x+6,y+7,color);
-            g.fill(x+1,y+1,x+2,y+3,color);
-            g.fill(x+4,y+1,x+5,y+3,color);
-            g.fill(x+2,y,x+4,y+1,color);
+        /** A small round sign in the corner, so that the item and its number stay easy to see. */
+        private void mark(float x,float y) {
+            var style=HudSettings.style();
+            HudText.bar(chips,x-2,x+6.4f,y+2.2f,8.4f,Quads.fade(style.light()?0xf4f5fa:0x17171a,.96));
+            signs.add(HudText.icon(MenuIcon.LOCK,x+2.2f,y+2.1f,6,HudTag.accent(style)));
+        }
+        private void show(GuiGraphicsExtractor g,double opacity) {
+            if (signs.isEmpty()) return;
+            HudText.draw(g,chips.shape(),-32,-32,512,512,opacity);
+            HudText.icons(g,signs.toArray(new IconLayer.Icon[0]),-32,-32,512,512,opacity);
+        }
+        void example(GuiGraphicsExtractor g,float x,float y,double opacity) {
+            chips.clear();
+            signs.clear();
+            mark(x,y);
+            show(g,opacity);
         }
     }
 
@@ -246,11 +279,11 @@ abstract class InventoryHelper extends Panel {
         }
         Panels.HOTBAR.stage(g,models,Samples.ROW,selected,x,y,3,opacity);
         int accent=HudTag.accent(style);
-        if (this instanceof Locks && active) {
+        if (this instanceof Locks locks && active && HudText.ready()) {
             var pose=g.pose();
             pose.pushMatrix();
             pose.translate(x,y).scale(3,3);
-            Locks.mark(g,3,3,accent,opacity);
+            locks.example(g,3,3,opacity);
             pose.popMatrix();
         }
         if (!HudText.ready()) return;

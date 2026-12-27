@@ -15,12 +15,11 @@ vec3 spot(vec2 at) {
     return vec3((at*2.-1.+light_.ColorModulator.zw)*d*light_.ColorModulator.xy,-d);
 }
 vec2 screen(vec3 p) { return (p.xy/(-p.z)/light_.ColorModulator.xy-light_.ColorModulator.zw)*.5+.5; }
-float grain(vec2 pixel) { return fract(52.9829189*fract(dot(floor(pixel),vec2(.06711056,.00583715)))); }
 void main() {
     vec2 at=gl_FragCoord.xy/light_.TextureMat[0].xy,one=1./light_.TextureMat[0].xy;
     large=vec2(textureSize(Scene,0));
     vec3 p=spot(at);
-    float d=-p.z,a=grain(gl_FragCoord.xy),b=grain(gl_FragCoord.yx+31.),ao=1.;
+    float d=-p.z,a=spread(gl_FragCoord.xy).x,b=spread(gl_FragCoord.xy).y,ao=1.;
     if (d>75. || d>light_.TextureMat[0].w) {
         fragColor=vec4(0.,0.,0.,1.);
         return;

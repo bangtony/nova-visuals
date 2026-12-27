@@ -16,12 +16,14 @@ Players|Гравці|Игроки|Jugadores|Jogadores|Gracze
 Studio|Студія|Студия|Estudio|Estúdio|Studio
 Helper|Помічник|Помощник|Asistente|Assistente|Pomocnik
 Auction|Аукціон|Аукцион|Subasta|Leilão|Aukcja
+Markers|Мітки|Метки|Marcadores|Marcadores|Znaczniki
 Friends|Друзі|Друзья|Amigos|Amigos|Znajomi
 General|Загальне|Основное|General|Geral|Ogólne
 Search|Пошук|Поиск|Buscar|Buscar|Szukaj
 Back|Назад|Назад|Atrás|Voltar|Wstecz
 Appearance|Вигляд|Внешний вид|Apariencia|Aparência|Wygląd
 Shortcuts|Гарячі клавіші|Горячие клавиши|Atajos|Atalhos|Skróty
+Menu & account|Меню й акаунт|Меню и аккаунт|Menú y cuenta|Menu e conta|Menu i konto
 No results|Нічого не знайдено|Ничего не найдено|Sin resultados|Nenhum resultado|Brak wyników
 {0} results|{0} результат~{0} результати~{0} результатів|{0} результат~{0} результата~{0} результатов|{0} resultado~{0} resultados|{0} resultado~{0} resultados|{0} wynik~{0} wyniki~{0} wyników
 Try another name|Спробуйте іншу назву|Попробуйте другое название|Prueba con otro nombre|Tente outro nome|Spróbuj innej nazwy
@@ -286,6 +288,9 @@ Wind speed|Швидкість вітру|Скорость ветра|Velocidad d
 After a kill you run up to the player, put a Deagle to their temple and fire: with blood, smoke, sparks and a flying helmet. Only you see it.|Після вбивства ви підбігаєте до гравця, приставляєте Deagle до скроні й стріляєте: кров, дим, іскри та шолом, що відлітає. Бачите це лише ви.|После убийства вы подбегаете к игроку, приставляете Deagle к виску и стреляете: кровь, дым, искры и отлетающий шлем. Видите это только вы.|Tras matar a un jugador corres hacia él, le pones una Deagle en la sien y disparas: con sangre, humo, chispas y un casco que sale volando. Solo lo ves tú.|Depois de matar um jogador, corres até ele, encostas uma Deagle à têmpora e disparas: com sangue, fumo, faíscas e um capacete a voar. Só tu vês isto.|Po zabójstwie podbiegasz do gracza, przykładasz Deagle do jego skroni i strzelasz: krew, dym, iskry i odlatujący hełm. Widzisz to tylko ty.
 Cinematic|Кіно|Кино|Cinemática|Cinemática|Filmowa
 First person|Від першої особи|От первого лица|Primera persona|Primeira pessoa|Z pierwszej osoby
+Third person|Від третьої особи|От третьего лица|Tercera persona|Terceira pessoa|Z trzeciej osoby
+Play in game|Показати у грі|Показать в игре|Usar en el juego|Usar no jogo|Pokaż w grze
+Drag an emote onto the wheel|Перетягніть емоцію на колесо|Перетащите эмоцию на колесо|Arrastra una emoción a la rueda|Arraste uma emoção para a roda|Przeciągnij emotkę na koło
 Face to face|Обличчям до обличчя|Лицом к лицу|Cara a cara|Cara a cara|Twarzą w twarz
 From the side|Збоку|Сбоку|Desde un lado|De lado|Z boku
 My camera|Моя камера|Моя камера|Mi cámara|A minha câmara|Moja kamera
@@ -500,7 +505,6 @@ Pearl thrown|Перлину кинуто|Жемчуг брошен|Perla lanzada
 Totem used|Тотем спрацював|Тотем сработал|Tótem usado|Totem usado|Zużyto totem
 Eating apple|Їсть яблуко|Ест яблоко|Come una manzana|Comendo maçã|Je jabłko
 Drinking|П'є зілля|Пьёт зелье|Bebiendo|Bebendo|Pije miksturę
-Combo|Комбо|Комбо|Combo|Combo|Kombo
 =Constellations|Сузір'я|Созвездия|Constelaciones|Constelações|Konstelacje
 Each hit lights a star around your enemy and lines join them into a figure. A kill sets it off in a burst of light.|Кожен удар запалює зірку навколо ворога, а лінії з'єднують їх у фігуру. Вбивство спалахує яскравим світлом.|Каждый удар зажигает звезду вокруг врага, а линии соединяют их в фигуру. Убийство вспыхивает ярким светом.|Cada golpe enciende una estrella alrededor del enemigo y las líneas las unen en una figura. Al matarlo estalla en luz.|Cada golpe acende uma estrela ao redor do inimigo e linhas as unem em uma figura. Ao matar, ela explode em luz.|Każdy cios zapala gwiazdę wokół wroga, a linie łączą je w figurę. Zabójstwo kończy się wybuchem światła.
 Astral|Астрал|Астрал|Astral|Astral|Astral
@@ -839,6 +843,13 @@ Check blocked slots|Перевірте зайняті комірки|Прове�
 Open inventory to arrange|Відкрийте інвентар, щоб розкласти|Откройте инвентарь, чтобы разложить|Abre el inventario para ordenar|Abra o inventário para organizar|Otwórz ekwipunek, aby ułożyć
 
 # Studio and cosmetics
+=Kill Effects|Ефекти вбивства|Эффекты убийства|Efectos de muerte|Efeitos de morte|Efekty zabójstwa
+Stars light up with every hit|Зорі від ударів|Звёзды от ударов|Estrellas al golpear|Estrelas ao golpear|Gwiazdy od ciosów
+Cracks, then a rain of glass|Дощ зі скла|Дождь из стекла|Lluvia de cristal|Chuva de vidro|Deszcz szkła
+A Deagle to the temple|Deagle до скроні|Deagle к виску|Una Deagle en la sien|Uma Deagle na têmpora|Deagle przy skroni
+Arena|Арена|Арена|Arena|Arena|Arena
+Test Room|Тестова|Тестовая|Pruebas|Testes|Testowa
+Dojo|Доджьо|Додзё|Dojo|Dojo|Dojo
 =Trails|Сліди|Следы|Estelas|Rastros|Smugi
 =Auras|Аури|Ауры|Auras|Auras|Aury
 =Jump Pulse|Хвиля стрибка|Волна прыжка|Pulso de salto|Pulso do salto|Fala skoku
@@ -947,11 +958,8 @@ Stiletto|Стилет|Стилет|Estilete|Estilete|Sztylet
 Damascus|Дамаск|Дамаск|Damasco|Damasco|Damast
 Spectrum|Спектр|Спектр|Espectro|Espectro|Widmo
 Spin|Оберт|Вращение|Giro|Giro|Obrót
-Stab|Випад|Выпад|Estocada|Estocada|Pchnięcie
-Combo|Комбо|Комбо|Combo|Combo|Kombo
 Swing|Помах|Взмах|Golpe|Golpe|Zamach
 Swing power|Сила помаху|Сила взмаха|Fuerza del golpe|Força do golpe|Siła zamachu
-Swing speed|Швидкість помаху|Скорость взмаха|Velocidad del golpe|Velocidade do golpe|Szybkość zamachu
 Swing X|Помах X|Взмах X|Golpe X|Golpe X|Zamach X
 Swing Y|Помах Y|Взмах Y|Golpe Y|Golpe Y|Zamach Y
 Swing Z|Помах Z|Взмах Z|Golpe Z|Golpe Z|Zamach Z
@@ -1200,7 +1208,7 @@ The connection was lost|З'єднання втрачено|Соединение 
 The new version could not start|Нова версія не запустилася|Новая версия не запустилась|La versión nueva no pudo iniciarse|A nova versão não pôde iniciar|Nowa wersja nie mogła się uruchomić
 
 # Shader Editor
-Shader Editor|Редактор шейдерів|Редактор шейдеров|Editor de shaders|Editor de shaders|Edytor shaderów
+=Shader Editor|Редактор шейдерів|Редактор шейдеров|Editor de shaders|Editor de shaders|Edytor shaderów
 Drop a shader pack here|Перетягни сюди шейдерпак|Перетащи сюда шейдерпак|Suelta aquí un pack de shaders|Solte um pacote de shaders aqui|Upuść tu paczkę shaderów
 The archive as you have downloaded it, or its folder|Завантажений архів або папка|Скачанный архив или папка|El ZIP descargado o su carpeta|O ZIP baixado ou a pasta dele|Pobrany plik ZIP albo jego folder
 For example {0}|Наприклад, {0}|Например, {0}|Por ejemplo, {0}|Por exemplo, {0}|Na przykład {0}
@@ -1287,51 +1295,41 @@ Singularity|Сингулярність|Сингулярность|Singularidad|S
 Quantum|Квант|Квант|Cuántico|Quântico|Kwant
 Dispersion|Дисперсія|Дисперсия|Dispersión|Dispersão|Dyspersja
 
-Emotes|Емоції|Эмоции|Emociones|Emoções|Emocje
 Radial wheel for 3D player emotes with camera dolly, audio and customizable slots.|Радіальне колесо 3D-емоцій з камерою, звуком і налаштуванням слотів.|Радиальное колесо 3D-эмоций с камерой, звуком и настройкой слотов.|Rueda radial de emociones 3D con cámara, audio y ranuras configurables.|Roda radial de emoções 3D com câmera, áudio e espaços configuráveis.|Koło emotek 3D z kamerą, dźwiękiem i konfigurowalnymi slotami.
 Hold|Утримання|Удержание|Mantener|Segurar|Przytrzymaj
 Toggle|Перемикання|Переключение|Alternar|Alternar|Przełącz
 Audio|Звук|Звук|Audio|Áudio|Dźwięk
 Hide HUD|Ховати HUD|Скрывать HUD|Ocultar HUD|Ocultar HUD|Ukryj HUD
 Cancel on move|Зупиняти при русі|Отмена при движении|Cancelar al moverse|Cancelar ao mover|Anuluj w ruchu
-Volume|Гучність|Громкость|Volumen|Volume|Głośność
 Wheel size|Розмір колеса|Размер колеса|Tamaño de rueda|Tamanho da roda|Rozmiar koła
 Emote wheel|Колесо емоцій|Колесо эмоций|Rueda de emociones|Roda de emoções|Koło emotek
 Cigar emote|Емоція сигари|Эмоция сигары|Emoción cigarro|Emoção charuto|Emotka cygara
 Cage emote|Емоція Кейджа|Эмоция Кейджа|Emoción Cage|Emoção Cage|Emotka Cage'a
 Open wheel|Відкрити колесо|Открыть колесо|Abrir rueda|Abrir roda|Otwórz koło
 Reset slots|Скинути слоти|Сбросить слоты|Restablecer ranuras|Redefinir espaços|Resetuj sloty
-Open|Відкрити|Открыть|Abrir|Abrir|Otwórz
 Empty slot|Порожній слот|Пустой слот|Ranura vacía|Espaço vazio|Pusty slot
 Click to assign|Натисни для вибору|Нажми для выбора|Clic para asignar|Clique para atribuir|Kliknij, aby przypisać
 LMB play · RMB change|ЛКМ грати · ПКМ змінити|ЛКМ запуск · ПКМ сменить|LMB usar · RMB cambiar|LMB tocar · RMB mudar|LPM graj · PPM zmień
 Cancel active emote|Зупинити поточну емоцію|Остановить текущую эмоцию|Cancelar emoción activa|Cancelar emoção ativa|Anuluj aktywną emotkę
-Stop|Стоп|Стоп|Detener|Parar|Stop
 Terminator|Термінатор|Терминатор|Terminator|Terminator|Terminator
 Cigar (1P)|Сигара (1-е об.)|Сигара (1 лицо)|Cigarro (1ª p.)|Charuto (1ª p.)|Cygaro (1 os.)
 Cigar 1P|Сигара 1П|Сигара 1Л|Cigarro 1P|Charuto 1P|Cygaro 1P
 Johnny Cage|Джонні Кейдж|Джонни Кейдж|Johnny Cage|Johnny Cage|Johnny Cage
 Cage|Кейдж|Кейдж|Cage|Cage|Cage
-Aspect Ratio|Співвідношення сторін|Соотношение сторон|Relación de aspecto|Proporção de tela|Proporcje obrazu
 Stretch or widen the 3D world aspect ratio (4:3, 5:4, 16:10 or custom) while keeping the HUD sharp.|Розтягує або розширює 3D-світ (4:3, 5:4, 16:10 або своє), залишаючи HUD чітким.|Растягивает или расширяет 3D-мир (4:3, 5:4, 16:10 или своё), сохраняя чёткий HUD.|Estira o ensancha el mundo 3D (4:3, 5:4, 16:10 o personalizado) manteniendo el HUD nítido.|Estica ou alarga o mundo 3D (4:3, 5:4, 16:10 ou personalizado) mantendo o HUD nítido.|Rozciąga lub poszerza świat 3D (4:3, 5:4, 16:10 lub własne), zachowując ostry HUD.
 Ratio|Пропорція|Пропорция|Proporción|Proporção|Proporcja
-Wide culling|Широке відсікання|Широкое отсечение|Recorte amplio|Corte amplo|Szerokie przycinanie
-16:9 reference|Еталон 16:9|Эталон 16:9|Referencia 16:9|Referência 16:9|Odniesienie 16:9
 
 # FT Events
-FT Events|FT Події|FT Ивенты|Eventos FT|Eventos FT|Wydarzenia FT
-Track FunTime events from /events delay with filters, notifications and waypoints.|Відстежуйте події FunTime з /events delay з фільтрами, сповіщеннями та мітками.|Отслеживайте ивенты FunTime из /events delay с фильтрами, уведомлениями и метками.|Sigue los eventos de FunTime desde /events delay con filtros, avisos y puntos.|Acompanhe eventos do FunTime via /events delay com filtros, avisos e pontos.|Śledź wydarzenia FunTime z /events delay z filtrami, powiadomieniami i punktami.
+Track FunTime events from /events delay with filters, notifications and waypoints.|Стежить за подіями FunTime з /events delay: фільтри, сповіщення та мітки у світі.|Следит за ивентами FunTime из /events delay: фильтры, уведомления и метки в мире.|Sigue los eventos de FunTime desde /events delay con filtros, avisos y puntos.|Acompanhe eventos do FunTime via /events delay com filtros, avisos e pontos.|Śledź wydarzenia FunTime z /events delay z filtrami, powiadomieniami i punktami.
 Event or anarchy|Подія або анархія|Ивент или анархия|Evento o anarquía|Evento ou anarquia|Wydarzenie lub anarchia
-Notify start|Сповіщ. старту|Увед. старта|Avisar inicio|Avisar início|Powiad. startu
-Notify loot|Сповіщ. луту|Увед. лута|Avisar botín|Avisar saque|Powiad. łupu
-Waypoints|Мітки|Вейпоинты|Marcadores|Marcadores|Punkty
+Notify start|Про початок|О начале|Avisar inicio|Avisar início|Start
+Notify loot|Про лут|О луте|Avisar botín|Avisar saque|Łup
 Group same|Групувати|Группировать|Agrupar|Agrupar|Grupuj
 Nearest timer|Найближчий таймер|Ближайший таймер|Más cercano|Mais próximo|Najbliższy czas
 Anarchy number|Номер анархії|Номер анархии|Número de anarquía|Número da anarquia|Numer anarchii
 Soon|Скоро|Скоро|Pronto|Em breve|Wkrótce
 Active|Активний|Активен|Activo|Ativo|Aktywny
 Loot open|Лут відкрито|Лут открыт|Botín abierto|Saque aberto|Łup otwarty
-Open|Відкр.|Откр.|Abierto|Aberto|Otw.
 Rich+|Багатий+|Богатый+|Rico+|Rico+|Bogaty+
 Epic+|Елітний+|Элитный+|Épico+|Épico+|Elitarny+
 Legendary|Легендарний|Легендарный|Legendario|Lendário|Legendarny
@@ -1344,7 +1342,7 @@ Notify before|Сповістити за|Уведомить за|Avisar antes|Avi
 Waypoint size|Розмір мітки|Размер метки|Tamaño del punto|Tamanho do ponto|Rozmiar punktu
 Scan server|Сканувати|Сканировать|Escanear|Escanear|Skanuj
 Run /events delay|Виконати /events delay|Выполнить /events delay|Ejecutar /events delay|Executar /events delay|Uruchom /events delay
-Join a server to scan /events delay|Зайдіть на сервер для /events delay|Зайдите на сервер для /events delay|Entra a un servidor para /events delay|Entre em um servidor para /events delay|Wejdź na serwer dla /events delay
+Join a server to scan /events delay|Зайди на сервер, щоб виконати /events delay|Зайди на сервер, чтобы выполнить /events delay|Entra a un servidor para /events delay|Entre em um servidor para /events delay|Wejdź na serwer dla /events delay
 Death Chest|Скриня смерті|Сундук смерти|Cofre de la muerte|Baú da morte|Skrzynia śmierci
 Volcano|Вулкан|Вулкан|Volcán|Vulcão|Wulkan
 Meteor Shower|Метеоритний дощ|Метеоритный дождь|Lluvia de meteoros|Chuva de meteoros|Deszcz meteorów
@@ -1359,33 +1357,21 @@ Hell Massacre|Пекельна різанина|Адская резня|Masacre 
 All types|Усі типи|Все типы|Todos los tipos|Todos os tipos|Wszystkie typy
 No matching events|Немає підходящих подій|Нет подходящих ивентов|Sin eventos coincidentes|Sem eventos correspondentes|Brak pasujących wydarzeń
 Preview|Перегляд|Превью|Vista previa|Prévia|Podgląd
-Live|Наживо|Онлайн|En vivo|Ao vivo|Na żywo
-{0} events|{0} подія~{0} події~{0} подій|{0} ивент~{0} ивента~{0} ивентов|{0} evento~{0} eventos|{0} evento~{0} eventos|{0} wydarzenie~{0} wydarzenia~{0} wydarzeń
 Anarchy {0}|Анархія {0}|Анархия {0}|Anarquía {0}|Anarquia {0}|Anarchia {0}
 Current server|Поточний сервер|Текущий сервер|Servidor actual|Servidor atual|Obecny serwer
 Preview: /an{0}|Прев'ю: /an{0}|Превью: /an{0}|Vista previa: /an{0}|Prévia: /an{0}|Podgląd: /an{0}
 
 # Account Switcher
-Account Switcher|Перемикач акаунтів|Смена аккаунта|Cambiar cuenta|Trocar conta|Zmiana konta
-Switch between local offline nicknames in-game without restarting.|Перемикайте локальні офлайн-ніки прямо в грі без перезапуску.|Переключайте локальные оффлайн-ники прямо в игре без перезапуска.|Cambia entre apodos offline locales en el juego sin reiniciar.|Alterne entre apelidos offline locais no jogo sem reiniciar.|Przełączaj lokalne nicki offline w grze bez restartu.
-Nickname|Нікнейм|Никнейм|Apodo|Apelido|Nick
+Switch between local offline nicknames in-game without restarting.|Перемикає локальні офлайн-ніки прямо в грі, без перезапуску.|Переключает локальные офлайн-ники прямо в игре, без перезапуска.|Cambia entre apodos offline locales en el juego sin reiniciar.|Alterne entre apelidos offline locais no jogo sem reiniciar.|Przełącza lokalne nicki offline w grze bez restartu.
 3-16 chars (A-Z, 0-9, _)|3-16 символів (A-Z, 0-9, _)|3-16 символов (A-Z, 0-9, _)|3-16 caracteres (A-Z, 0-9, _)|3-16 caracteres (A-Z, 0-9, _)|3-16 znaków (A-Z, 0-9, _)
 Add account|Додати акаунт|Добавить аккаунт|Añadir cuenta|Adicionar conta|Dodaj konto
-Add & switch|Додати і увійти|Добавить и войти|Añadir y cambiar|Adicionar e trocar|Dodaj i przełącz
-Random account|Випадковий акаунт|Случайный аккаунт|Cuenta aleatoria|Conta aleatória|Losowe konto
+Add & switch|Додати й увійти|Добавить и войти|Añadir y usar|Adicionar e usar|Dodaj i użyj
 Random nick|Випадковий нік|Случайный ник|Apodo aleatorio|Apelido aleatório|Losowy nick
-Remove active|Видалити активний|Удалить активный|Eliminar activo|Remover ativo|Usuń aktywne
-Remove|Видалити|Удалить|Eliminar|Remover|Usuń
 Original session|Оригінальна сесія|Исходная сессия|Sesión original|Sessão original|Oryginalna sesja
-Restore|Повернути|Вернуть|Restaurar|Restaurar|Przywróć
-Use 3-16 characters: A-Z, 0-9, _|Використовуйте 3-16 символів: A-Z, 0-9, _|Используйте 3-16 символов: A-Z, 0-9, _|Usa 3-16 caracteres: A-Z, 0-9, _|Use 3-16 caracteres: A-Z, 0-9, _|Użyj 3-16 znaków: A-Z, 0-9, _
-Original session cannot be removed|Оригінальну сесію не можна видалити|Исходную сессию нельзя удалить|La sesión original no se puede eliminar|A sessão original não pode ser removida|Oryginalnej sesji nie można usunąć
-Active account|Активний акаунт|Активный аккаунт|Cuenta activa|Conta ativa|Aktywne konto
-No saved accounts|Немає збережених акаунтів|Нет сохранённых аккаунтов|Sin cuentas guardadas|Sem contas salvas|Brak zapisanych kont
+Use 3-16 characters: A-Z, 0-9, _|Потрібно 3-16 символів: A-Z, 0-9, _|Нужно 3-16 символов: A-Z, 0-9, _|Usa 3-16 caracteres: A-Z, 0-9, _|Use 3-16 caracteres: A-Z, 0-9, _|Użyj 3-16 znaków: A-Z, 0-9, _
 Offline profile|Офлайн-профіль|Оффлайн-профиль|Perfil offline|Perfil offline|Profil offline
 Active: {0}|Активний: {0}|Активен: {0}|Activo: {0}|Ativo: {0}|Aktywne: {0}
 Account: {0}|Акаунт: {0}|Аккаунт: {0}|Cuenta: {0}|Conta: {0}|Konto: {0}
-Use|Обрати|Выбрать|Usar|Usar|Użyj
 =Swing Animation|Анімація замаху|Анимация взмаха|Animación de ataque|Animação de ataque|Animacja zamachu
 Customize the movement of held items and save your own swings.|Налаштуйте рух предмета та зберігайте власні замахи.|Настраивайте движение предмета и сохраняйте свои взмахи.|Ajusta el movimiento del objeto y guarda tus ataques.|Ajuste o movimento do item e salve seus ataques.|Dostosuj ruch przedmiotu i zapisz własne zamachy.
 Styles|Стилі|Стили|Estilos|Estilos|Style
@@ -1399,53 +1385,64 @@ Choose a two-frame swing|Виберіть замах із двома кадра�
 Vanilla and Combo use fixed poses|У цих двох режимах пози фіксовані|В режимах «Как в игре» и «Комбо» позы заданы|Vanilla y Combo usan poses fijas|Vanilla e Combo usam poses fixas|Vanilla i Combo mają stałe pozy
 Minecraft controls the timing|Тривалість задає Minecraft|Длительность задаёт Minecraft|Minecraft controla la duración|Minecraft controla a duração|Minecraft ustala czas
 Save your first swing|Збережіть свій перший замах|Сохраните свой первый взмах|Guarda tu primer ataque|Salve seu primeiro ataque|Zapisz swój pierwszy zamach
-Shared markers|Маркери|Маркеры|Shared markers|Shared markers|Shared markers
-Share your position for 2 minutes|Поділіться позицією на 2 хвилини|Поделись позицией на 2 минуты|Share your position for 2 minutes|Share your position for 2 minutes|Share your position for 2 minutes
-Save up to five places per dimension|До п’яти точок на вимір|До пяти точек в каждом измерении|Save up to five places per dimension|Save up to five places per dimension|Save up to five places per dimension
-All Nova users|Усі в Nova|Все в Nova|All Nova users|All Nova users|All Nova users
-Send marker|Поставити|Поставить|Send marker|Send marker|Send marker
-Save here|Зберегти|Сохранить|Save here|Save here|Save here
-Current position|Поточна позиція|Текущая позиция|Current position|Current position|Current position
-Enable this module first|Увімкніть модуль|Сначала включи модуль|Enable this module first|Enable this module first|Enable this module first
-Join a multiplayer server|Зайдіть на сервер|Зайди на сервер|Join a multiplayer server|Join a multiplayer server|Join a multiplayer server
-Join a world|Зайдіть у світ|Зайди в мир|Join a world|Join a world|Join a world
-Sign in and go online|Увійдіть у Nova та станьте видимим|Войди в Nova и отключи невидимость|Sign in and go online|Sign in and go online|Sign in and go online
-Sending marker|Надсилання мітки|Отправка метки|Sending marker|Sending marker|Sending marker
-Remove a waypoint first|Спочатку видаліть точку|Сначала удали одну точку|Remove a waypoint first|Remove a waypoint first|Remove a waypoint first
-Marker service unavailable|Сервіс міток недоступний|Сервис меток недоступен|Marker service unavailable|Marker service unavailable|Marker service unavailable
-Marker sent|Мітку надіслано|Метка отправлена|Marker sent|Marker sent|Marker sent
-Marker unavailable|Мітка недоступна|Метка недоступна|Marker unavailable|Marker unavailable|Marker unavailable
-No active markers|Немає активних міток|Нет активных меток|No active markers|No active markers|No active markers
-Save your first waypoint|Збережіть першу точку|Сохрани первую точку|Save your first waypoint|Save your first waypoint|Save your first waypoint
-Delete|Видалити|Удалить|Delete|Delete|Delete
-Save, edit and find your places|Зберігайте й редагуйте точки|Сохраняй, редактируй и находи точки|Save, edit and find your places|Save, edit and find your places|Save, edit and find your places
-Waypoint|Точка|Точка|Waypoint|Waypoint|Waypoint
-Coordinates|Координати|Координаты|Coordinates|Coordinates|Coordinates
-Blank = here|Порожньо — тут|Пусто — текущая позиция|Blank = here|Blank = here|Blank = here
-Enter X Y Z|Введіть X Y Z|Введи X Y Z|Enter X Y Z|Enter X Y Z|Enter X Y Z
-Position already saved|Цю точку вже збережено|Эта позиция уже сохранена|Position already saved|Position already saved|Position already saved
-Waypoint saved|Точку збережено|Точка сохранена|Waypoint saved|Waypoint saved|Waypoint saved
-Other world|Інший світ|Другой мир|Other world|Other world|Other world
-Coordinates copied|Координати скопійовано|Координаты скопированы|Coordinates copied|Coordinates copied|Coordinates copied
-All worlds|Усі світи|Все миры|All worlds|All worlds|All worlds
-Here|Цей світ|Этот мир|Here|Here|Here
-No points here|Тут немає точок. Натисніть «Цей світ», щоб побачити всі|Здесь нет точек. Нажми «Этот мир», чтобы увидеть все|No points here|No points here|No points here
-Show|Показати|Показать|Show|Show|Show
+All Nova users|Усі з Nova|Все с Nova|Todos con Nova|Todos com Nova|Wszyscy z Nova
+Send marker|Поставити|Поставить|Marcar|Marcar|Oznacz
+Save here|Зберегти|Сохранить|Guardar|Salvar|Zapisz
+Enable this module first|Спочатку увімкни цю функцію|Сначала включи эту функцию|Activa primero esta función|Ative esta função primeiro|Najpierw włącz tę funkcję
+Join a multiplayer server|Зайди на сервер|Зайди на сервер|Entra en un servidor|Entre em um servidor|Wejdź na serwer
+Join a world|Зайди у світ|Зайди в мир|Entra en un mundo|Entre em um mundo|Wejdź do świata
+Marker service unavailable|Сервіс міток недоступний|Сервис меток недоступен|Servicio de marcadores no disponible|Serviço de marcadores indisponível|Usługa znaczników niedostępna
+Marker sent|Мітку надіслано|Метка отправлена|Marcador enviado|Marcador enviado|Znacznik wysłany
+Marker unavailable|Мітку не надіслано|Метка не отправлена|El marcador no se envió|O marcador não foi enviado|Nie wysłano znacznika
+No active markers|Немає активних міток|Нет активных меток|No hay marcadores activos|Nenhum marcador ativo|Brak aktywnych znaczników
+Save your first waypoint|Збережи першу мітку|Сохрани первую метку|Guarda tu primer punto|Salve seu primeiro ponto|Zapisz swój pierwszy punkt
+Save, edit and find your places|Зберігай, змінюй і знаходь свої місця|Сохраняй, меняй и находи свои места|Guarda, edita y encuentra tus lugares|Salve, edite e encontre seus lugares|Zapisuj, edytuj i znajduj swoje miejsca
+Waypoint|Мітка|Метка|Punto|Ponto|Punkt
+Coordinates|Координати|Координаты|Coordenadas|Coordenadas|Współrzędne
+Enter X Y Z|Введи X Y Z|Введи X Y Z|Escribe X Y Z|Digite X Y Z|Wpisz X Y Z
+Position already saved|Це місце вже збережено|Это место уже сохранено|Esta posición ya está guardada|Esta posição já está salva|To miejsce jest już zapisane
+Waypoint saved|Мітку збережено|Метка сохранена|Punto guardado|Ponto salvo|Punkt zapisany
+Other world|Інший світ|Другой мир|Otro mundo|Outro mundo|Inny świat
+Coordinates copied|Координати скопійовано|Координаты скопированы|Coordenadas copiadas|Coordenadas copiadas|Skopiowano współrzędne
+All worlds|Усі світи|Все миры|Todos los mundos|Todos os mundos|Wszystkie światy
 Hide|Сховати|Скрыть|Hide|Hide|Hide
-Edit|Змінити|Изменить|Edit|Edit|Edit
-Withdraw|Відкликати|Отозвать|Withdraw|Withdraw|Withdraw
-Confirm|Підтвердити|Подтвердить|Confirm|Confirm|Confirm
-Enemy|Ворог|Враг|Enemy|Enemy|Enemy
-Danger|Небезпека|Опасность|Danger|Danger|Danger
-Need help|Допомога|Нужна помощь|Need help|Need help|Need help
-Mark a player or block for 30 seconds|Позначте гравця або блок на 30 секунд|Отметь игрока или блок на 30 секунд|Mark a player or block for 30 seconds|Mark a player or block for 30 seconds|Mark a player or block for 30 seconds
-At crosshair|Під прицілом|По прицелу|At crosshair|At crosshair|At crosshair
-Mark target|Позначити ціль|Отметить цель|Mark target|Mark target|Mark target
-Aim at a player or block|Наведіть приціл на гравця або блок|Наведи прицел на игрока или блок|Aim at a player or block|Aim at a player or block|Aim at a player or block
-Local marker|Локальний маркер|Маркер виден только тебе|Local marker|Local marker|Local marker
-Aim and press your marker key|Наведіть приціл та натисніть клавішу маркера|Наведись на цель и нажми клавишу маркера|Aim and press your marker key|Aim and press your marker key|Aim and press your marker key
-Enter a name and save below|Введіть назву та збережіть точку|Введи имя и нажми «Сохранить» внизу|Enter a name and save below|Enter a name and save below|Enter a name and save below
-Last seen|Остання позиція|Был здесь|Last seen|Last seen|Last seen
+Enemy|Ворог|Враг|Enemigo|Inimigo|Wróg
+Danger|Небезпека|Опасность|Peligro|Perigo|Zagrożenie
+Need help|Потрібна допомога|Нужна помощь|Necesito ayuda|Preciso de ajuda|Potrzebna pomoc
+Mark a player or block for 30 seconds|Позначає гравця або блок на 30 секунд|Отмечает игрока или блок на 30 секунд|Marca un jugador o bloque durante 30 segundos|Marca um jogador ou bloco por 30 segundos|Oznacza gracza lub blok na 30 sekund
+At crosshair|Під прицілом|Под прицелом|En la mira|Na mira|Na celowniku
+Mark target|Позначити ціль|Отметить цель|Marcar objetivo|Marcar alvo|Oznacz cel
+Aim at a player or block|Наведи приціл на гравця або блок|Наведи прицел на игрока или блок|Apunta a un jugador o bloque|Mire em um jogador ou bloco|Wyceluj w gracza lub blok
+Local marker|Мітку бачиш лише ти|Метку видишь только ты|Solo tú ves el marcador|Só você vê o marcador|Znacznik widzisz tylko ty
+Aim and press your marker key|Наведи приціл і натисни клавішу мітки|Наведи прицел и нажми клавишу метки|Apunta y pulsa la tecla del marcador|Mire e pressione a tecla do marcador|Wyceluj i naciśnij klawisz znacznika
+Enter a name and save below|Впиши назву й збережи нижче|Впиши название и сохрани ниже|Escribe un nombre y guarda abajo|Digite um nome e salve abaixo|Wpisz nazwę i zapisz poniżej
+Last seen|Був тут|Был здесь|Visto aquí|Visto aqui|Ostatnio tutaj
 
 Server lock|Заблоковано|Заблокировано|Bloqueado|Bloqueado|Zablokowano
 Limited settings|З обмеженнями|С ограничениями|Con límites|Com restrições|Z ograniczeniami
+Shift: both frames|Shift: обидва кадри|Shift: оба кадра|Shift: ambos cuadros|Shift: ambos os quadros|Shift: obie klatki
+
+# Waypoints, markers and events
+3 slots|3 слоти|3 слота|3 ranuras|3 espaços|3 sloty
+4 slots|4 слоти|4 слота|4 ranuras|4 espaços|4 sloty
+6 slots|6 слотів|6 слотов|6 ranuras|6 espaços|6 slotów
+8 slots|8 слотів|8 слотов|8 ranuras|8 espaços|8 slotów
+=Account Switcher|Перемикач акаунтів|Смена аккаунта|Cambiar cuenta|Trocar conta|Zmiana konta
+=Aspect Ratio|Співвідношення сторін|Соотношение сторон|Relación de aspecto|Proporção da tela|Proporcje obrazu
+=Emotes|Емоції|Эмоции|Emociones|Emoções|Emotki
+=FT Events|Події FunTime|Ивенты FunTime|Eventos de FunTime|Eventos do FunTime|Wydarzenia FunTime
+=Shared Markers|Спільні мітки|Общие метки|Marcadores compartidos|Marcadores compartilhados|Wspólne znaczniki
+=Waypoints|Мітки|Метки|Puntos|Pontos|Punkty
+Change the filters below|Зміни фільтри нижче|Измени фильтры ниже|Cambia los filtros de abajo|Mude os filtros abaixo|Zmień filtry poniżej
+Empty: where you stand|Порожньо: де стоїш|Пусто: где стоишь|Vacío: donde estás|Vazio: onde você está|Puste: tu, gdzie stoisz
+No events yet|Подій поки немає|Ивентов пока нет|Aún no hay eventos|Ainda não há eventos|Brak wydarzeń
+Nothing saved in this world|У цьому світі міток немає|В этом мире меток нет|Nada guardado en este mundo|Nada salvo neste mundo|Brak zapisów w tym świecie
+Nova turns this off on {0}|Nova вимикає це на {0}|Nova отключает это на {0}|Nova lo desactiva en {0}|A Nova desativa isto no {0}|Nova wyłącza to na {0}
+Quick save|Швидке збереження|Быстрое сохранение|Guardado rápido|Salvamento rápido|Szybki zapis
+Remove an account first|Спочатку видали один акаунт|Сначала удали один аккаунт|Elimina antes una cuenta|Remova uma conta antes|Najpierw usuń konto
+Scan the server to see them|Проскануй сервер, щоб побачити їх|Просканируй сервер, чтобы увидеть их|Escanea el servidor para verlos|Escaneie o servidor para vê-los|Przeskanuj serwer, aby je zobaczyć
+Slot {0} of {1}|Слот {0} з {1}|Слот {0} из {1}|Ranura {0} de {1}|Espaço {0} de {1}|Slot {0} z {1}
+Spare worn tools|Берегти зношене|Беречь изношенное|Cuidar las gastadas|Poupar as gastas|Oszczędzaj zużyte
+{0} accounts|{0} акаунт~{0} акаунти~{0} акаунтів|{0} аккаунт~{0} аккаунта~{0} аккаунтов|{0} cuenta~{0} cuentas|{0} conta~{0} contas|{0} konto~{0} konta~{0} kont
+{0} after you join again|{0} – після перезаходу|{0} – после перезахода|{0} al volver a entrar|{0} ao entrar de novo|{0} po ponownym wejściu
+{0} events|{0} подія~{0} події~{0} подій|{0} ивент~{0} ивента~{0} ивентов|{0} evento~{0} eventos|{0} evento~{0} eventos|{0} wydarzenie~{0} wydarzenia~{0} wydarzeń

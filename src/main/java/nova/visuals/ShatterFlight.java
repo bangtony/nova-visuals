@@ -55,30 +55,56 @@ final class ShatterFlight {
             double x=b.places[3*i],y=b.places[3*i+1],z=b.places[3*i+2];
             double hx=x-b.x,hy=y-b.y,hz=z-b.z,far=Math.sqrt(hx*hx+hy*hy+hz*hz)+1e-4;
             double ox=x-cx,oy=(y-cy)*.45,oz=z-cz,out1=Math.sqrt(ox*ox+oy*oy+oz*oz)+1e-4;
+            if(b.style==Shatter.QUANTUM || b.style==Shatter.DISPERSION) {
+                wander(out,i,x,y,z,cx,cy,cz,random);
+                continue;
+            }
             double push=1.6+2.2*random.nextDouble(),open=1.5+2.1*random.nextDouble(),blast=2.6*Math.exp(-far*1.7);
             double vx=b.push.x*push+ox/out1*open+hx/far*blast+random.nextGaussian()*.45;
             double vy=b.push.y*push+oy/out1*open+hy/far*blast+1.2+2.5*random.nextDouble();
             double vz=b.push.z*push+oz/out1*open+hz/far*blast+random.nextGaussian()*.45;
-            if(b.style==Shatter.QUANTUM) {
-                // Fan out around the full circle even for pieces along the centre of a limb.
-                // Keep low shards clear of the floor until the burst has spread out.
-                double angle=i*2.399963229728653+random.nextDouble()*.85;
-                double up=(y-b.floor<.45?.18:-.14)+random.nextDouble()*.80;
-                double kick=8.5+random.nextDouble()*5.0;
-                double horizontal=kick*Math.sqrt(1-up*up);
-                vx=Math.cos(angle)*horizontal;
-                vy=up*kick;
-                vz=Math.sin(angle)*horizontal;
-            } else if(b.style==Shatter.DISPERSION) {
-                // A short upward spiral before gravity takes over. Keep the impact direction.
-                double turn=1.6*random.nextDouble();
-                vx=vx*.40-oz/out1*turn;
-                vz=vz*.40+ox/out1*turn;
-                vy=2.1+random.nextDouble()*2.9+vy*.16;
-            }
             fly(out,i,x,y,z,vx*b.force+b.speed.x*.6,vy*b.force+b.speed.y*.3,vz*b.force+b.speed.z*.6,far,random);
         }
         return out;
+    }
+
+    /**
+     * The pieces of two styles float. The first leg holds a goal and a turn, the second the way to the middle of the body and
+     * the order of the piece. See shatter.vsh.
+     */
+    private void wander(ByteBuffer out,int i,double x,double y,double z,double cx,double cy,double cz,Random random) {
+        int at=i*(LEGS+1)*16;
+        double gx,gy,gz,turn,order=0;
+        if(b.style==Shatter.QUANTUM) {
+            // Even places on a sphere, the larger the force the wider. Low ones stay above the ground.
+            int n=b.places.length/3;
+            double up=1-2*(i+.5)/n,around=i*2.399963229728653,flat=Math.sqrt(1-up*up),wide=(.80+.45*random.nextDouble())*(.55+.45*b.force);
+            gx=Math.cos(around)*flat*wide;
+            gy=Math.max(up*wide*.92+.10,b.floor+.12-cy);
+            gz=Math.sin(around)*flat*wide;
+            // A wall is no place for a piece, so it takes a nearer one.
+            for(int k=0;k<4 && b.level!=null && solid(cx+gx,cy+gy,cz+gz);k++) {
+                gx*=.7;
+                gy*=.7;
+                gz*=.7;
+            }
+            turn=(random.nextInt(4)==0?-1:1)*(.45+.75*random.nextDouble());
+        } else {
+            double wind=(1.0+1.3*random.nextDouble())*(.35+.65*b.force),l=Math.hypot(b.push.x,b.push.z);
+            gx=(l<1e-4?0:b.push.x/l)*wind+random.nextGaussian()*.16;
+            gy=(.35+.85*random.nextDouble())*(.35+.65*b.force);
+            gz=(l<1e-4?0:b.push.z/l)*wind+random.nextGaussian()*.16;
+            turn=random.nextDouble()*Math.PI*2;
+            // From the head down, and a little unevenly.
+            order=Math.clamp(.82*(1-(y-b.floor)/1.9)+.18*random.nextDouble(),0.,1.);
+        }
+        put(out,at,gx,gy,gz,turn);
+        put(out,at+16,cx-x,cy-y,cz-z,order);
+        put(out,at+32,0,0,0,0);
+        put(out,at+48,0,0,0,0);
+        double tx=random.nextGaussian(),ty=random.nextGaussian(),tz=random.nextGaussian(),l=Math.sqrt(tx*tx+ty*ty+tz*tz)+1e-4,
+                angle=Math.PI*(1.2+2.6*random.nextDouble());
+        put(out,at+16*LEGS,tx/l*angle,ty/l*angle,tz/l*angle,.012*random.nextDouble());
     }
 
     private void fly(ByteBuffer out,int i,double x,double y,double z,double vx,double vy,double vz,double far,Random random) {
@@ -134,20 +160,33 @@ final class ShatterFlight {
         } else { ax/=l; az/=l; }
         double halves=Math.max(1,Math.round((3.5+8*random.nextDouble())*Math.min(rest,3)/Math.PI));
         double angle=(tilt+Math.PI*(random.nextBoolean()?halves:-halves))*(rest==LONGEST?LONGEST/3:1);
-        double delay=switch(b.style) {
-            case Shatter.QUANTUM -> .012*random.nextDouble();
-            case Shatter.DISPERSION -> Math.min(.31,far*.13)+.12*random.nextDouble();
-            default -> far*.075+.03*random.nextDouble();
-        };
-        put(out,at+16*LEGS,ax*angle,0,az*angle,delay);
+        put(out,at+16*LEGS,ax*angle,0,az*angle,far*.075+.03*random.nextDouble());
     }
     /** The same way that shatter.vsh takes. Returns the seconds since this shard came loose. */
-    static float at(ByteBuffer path,float[] places,int id,float since,org.joml.Vector3f out) {
+    static float at(ByteBuffer path,float[] places,int id,float since,int style,float life,org.joml.Vector3f out) {
         int at=id*(LEGS+1)*16;
         out.set(places[3*id],places[3*id+1],places[3*id+2]);
         // The enemy is still frozen, and its flight is being worked out.
         if(path==null) return 0;
         float t=since-path.getFloat(at+16*LEGS+12),past=0;
+        if(style==Shatter.QUANTUM || style==Shatter.DISPERSION) {
+            float gx=path.getFloat(at),gy=path.getFloat(at+4),gz=path.getFloat(at+8),turn=path.getFloat(at+12),order=path.getFloat(at+28);
+            if(t<=0) return t;
+            if(style==Shatter.DISPERSION) {
+                t-=order*.52f*life;
+                float k=Math.clamp(t/(.48f*life),0f,1f),way=k*(.30f+.70f*k);
+                out.add(gx*way,gy*way,gz*way);
+                return Math.max(0,t);
+            }
+            float home=Math.clamp((t/life-.60f)/.37f,0f,1f);
+            home*=home*(3-2*home);
+            home*=home;
+            float burst=1-(1+10*t)*(float)Math.exp(-10*t),a=turn*t+4*home*Math.signum(turn),c=(float)Math.cos(a),s=(float)Math.sin(a);
+            float hx=path.getFloat(at+16),hy=path.getFloat(at+20),hz=path.getFloat(at+24);
+            float rx=c*gx-s*gz,rz=s*gx+c*gz,left=1-home;
+            out.add(hx+(-hx+(rx+hx)*burst)*left,hy+(-hy+(gy+hy)*burst)*left,hz+(-hz+(rz+hz)*burst)*left);
+            return t;
+        }
         for(int i=0;i<LEGS && t>0;i++) {
             float end=path.getFloat(at+16*i+12),e=Math.min(t,end)-past;
             if(e>0) out.add(path.getFloat(at+16*i)*e,path.getFloat(at+16*i+4)*e-.5f*GRAVITY*e*e,path.getFloat(at+16*i+8)*e);

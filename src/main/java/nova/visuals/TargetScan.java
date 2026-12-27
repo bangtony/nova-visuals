@@ -143,7 +143,7 @@ final class TargetScan {
         int rgb=TargetEsp.color();
         put((rgb>>16&255)/255f,(rgb>>8&255)/255f,(rgb&255)/255f,TargetEsp.values[2]*.01f*appear);
         put(size,TargetEsp.values[3]*.01f,hit.flash,TargetEsp.custom==-2?1:0);
-        put((float)(.5+.47*Math.sin(phase)),(float)(.42*Math.cos(phase)),(float)(time*.036%1),0);
+        put((float)(.5+.47*Math.sin(phase)),(float)(.42*Math.cos(phase)),(float)(time*.036%1),(float)(time%4096));
         put(hit.waves[0],hit.waves[1],0,0);
     }
     private static void put(float a,float b,float c,float d) { data.putFloat(a).putFloat(b).putFloat(c).putFloat(d); }

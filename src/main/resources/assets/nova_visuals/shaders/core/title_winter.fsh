@@ -1,5 +1,6 @@
 #version 330
 #extension GL_ARB_separate_shader_objects : require
+#extension GL_ARB_gpu_shader5 : require
 
 #include <nova_visuals:winter.glsl>
 uniform sampler2D Blocks;

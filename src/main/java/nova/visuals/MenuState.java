@@ -64,7 +64,7 @@ final class MenuState {
                 keyboard.show(shortcutDraft==null?MenuKey.current():shortcutDraft);
                 keyboard.position(number("keyboardX",keyboard.savedX()),number("keyboardY",keyboard.savedY()));
             }
-            else if(dialog.equals("UI_SOUNDS") || dialog.equals("WIDGETS")) {
+            else if(dialog.equals("UI_SOUNDS") || dialog.equals("WIDGETS") || dialog.equals("ACCOUNT_SWITCHER")) {
                 panel.restore(TrackerDialog.Widget.valueOf(dialog),number("left",695),number("top",192),0);
             }
             else if(stop==-1) picker.show(style.accent());
@@ -76,15 +76,15 @@ final class MenuState {
         catch(IllegalArgumentException invalid) { return; }
         int owner=switch(widget) {
             case SKY,PARTICLES,FOG,TIME_WEATHER,FULLBRIGHT,MOTION_BLUR,SPAWNER_ZONE,BEACON_RANGE -> Menu.VISUALS;
-            case ENEMY,CONSTELLATIONS,SHATTER,PEARL,TARGET_ESP,FAKE_PLAYER,MACE_HELPER -> Menu.COMBAT;
+            case ENEMY,PEARL,TARGET_ESP,FAKE_PLAYER,MACE_HELPER -> Menu.COMBAT;
             case INVENTORY,ARMOR,POTIONS,MINIMAP,WATERMARK,SMOOTH_UI,NOTIFICATIONS,MEDIA,ENCHANT_HELPER -> Menu.HUD;
             case NAMETAG -> Menu.PLAYERS;
             case OUTLINE,ARROWS,CROSSHAIR,ZOOM,FREELOOK -> Menu.FIRST_PERSON;
             case UI_SOUNDS,WIDGETS -> Menu.SETTINGS;
-            case STUDIO,TRAILS,AURAS,JUMP_PULSE,WINGS,HANDS,CAPES -> Menu.STUDIO;
+            case STUDIO,TRAILS,AURAS,JUMP_PULSE,WINGS,HANDS,CAPES,CONSTELLATIONS,SHATTER -> Menu.STUDIO;
             default -> Panels.page(widget);
         };
-        if(page()!=owner) return;
+        if(page()!=owner || owner==Menu.STUDIO && KillStudio.Pages.of(widget)!=KillStudio.page) return;
         panel.restore(widget,number("left",695),number("top",192),number("auroraTab",0));
         if(owner==Menu.STUDIO && number("page",owner)!=owner) panel.dock(Studio.RIGHT,Studio.Y+Studio.H*.5);
         panel.fogTab=Math.clamp(number("fogTab",0),0,1);

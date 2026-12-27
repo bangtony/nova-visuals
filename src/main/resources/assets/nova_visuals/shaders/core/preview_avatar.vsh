@@ -10,6 +10,7 @@ layout(std140) uniform DynamicTransforms {
 layout(location=0) out vec2 uv;
 layout(location=1) out float light;
 layout(location=2) out float localY;
+layout(location=3) out vec3 spot;  // on the turned body, for the scan of the Target ESP
 
 // Six cuboids for the base skin, then the hat, jacket, sleeves and trousers.
 void main() {
@@ -59,5 +60,6 @@ void main() {
         p.y+=5.;
     }
     localY=(p.y+center.y)/32.;
+    spot=mat3(ModelViewMat)*((p+center)/16.);
     gl_Position=ProjMat*vec4(mat3(ModelViewMat)*(ModelOffset+(p+center)/16.),1.);
 }

@@ -14,8 +14,8 @@ layout(location=0) out vec4 fragColor;
 // The kinds and the sizes are the ones of LanguageCard. Everything repeats after 64 seconds, so each motion has a whole number of
 // rounds in that time.
 const int GLYPH=0,TROUGH=1,DROP=2;
-const float TURN=6.28318530718,STEP=910./6.;
-const vec2 CARD=vec2(960.,196.),ROW=vec2(910.,90.);
+const float TURN=6.28318530718,STEP=974./6.;
+const vec2 CARD=vec2(1024.,196.),ROW=vec2(974.,90.);
 float px;
 
 float wave(float rounds,float shift) { return sin(TURN*(seconds*rounds/64.+shift)); }

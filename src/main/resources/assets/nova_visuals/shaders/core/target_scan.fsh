@@ -12,6 +12,7 @@ layout(std140) uniform TargetScanData {
 uniform sampler2D Surface;
 layout(location=0) in vec2 uv;
 layout(location=2) in float localY;
+layout(location=3) in vec3 spot;
 
 layout(location=0) out vec4 fragColor;
 
@@ -32,41 +33,46 @@ void main() {
         float depth=texelFetch(Surface,ivec2(gl_FragCoord.xy),0).r;
         if (abs(depth-gl_FragCoord.z)>max(0.0000003,depth*0.00004)) discard;
     }
-    float y=localY;
-    float scan=Motion.x, tail=Motion.y;
-    float size=Params.x, glow=Params.y, flash=Params.z;
-    vec3 baseColor=tint(y*0.35);
+    float y=localY,scan=Motion.x,tail=Motion.y,glow=Params.y,flash=Params.z;
+    float band=0.0115*clamp(Params.x,0.45,1.8),dy=y-scan;
+    vec3 base=tint(y*0.35);
 
-    // Bright glowing horizontal scanline bar sweeping directly across the player's body.
-    float dy=y-scan;
-    float band=0.014*clamp(size,0.45,1.8);
+    // Which way this face looks. Faces seen from the side shine more, like a hologram.
+    vec3 n=normalize(cross(dFdx(spot),dFdy(spot)));
+    vec3 eye=Feet.w<0.0?vec3(0.0,0.0,1.0):normalize(-(spot+Feet.xyz));
+    float side=1.0-abs(dot(n,eye)),rim=side*side;
+
+    // The blade of light itself: a white core and a soft glow.
     float core=exp(-(dy*dy)/(band*band));
-    float halo=exp(-(dy*dy)/(band*band*10.0))*(0.23+0.36*glow);
+    float halo=exp(-abs(dy)/(band*3.4))*(0.20+0.34*glow);
 
-    // Luminous light trail dragging directly behind the moving bar along the body.
-    float trail=0.0;
+    // Behind it the body stays read for a moment: fine contour lines, and pixels that go out one by one.
+    float read=0.0;
     if (abs(tail)>0.005) {
         float v=(scan-y)/tail;
-        if (v>=0.0 && v<=1.0) {
-            trail=pow(1.0-v,1.85)*smoothstep(0.0,0.10,abs(tail))*(0.22+0.33*glow);
-        }
+        if (v>=0.0 && v<=1.0) read=pow(1.0-v,1.6)*smoothstep(0.0,0.10,abs(tail));
     }
+    float rows=y*46.0,px=max(fwidth(rows),0.001);
+    float near=abs(fract(rows)-0.5);
+    float lines=clamp((0.13-near)/px+0.5,0.0,1.0)*min(1.0,0.5/px);
+    vec3 cell=floor(spot*16.0+0.37);
+    float pick=fract(sin(dot(cell,vec3(12.9898,78.233,37.719)))*43758.5453);
+    float lit=step(pick,read*read*0.42)*(0.45+0.55*sin(Motion.w*9.0+pick*TAU));
+    float trail=read*(0.10+0.16*glow+0.30*lines+0.34*rim+0.36*max(lit,0.0));
 
-    // Hit pulse expanding vertically along the body.
+    // A hit runs over the body up and down from the middle.
     float wave=0.0;
     for (int i=0;i<2;i++) {
         float age=Waves[i];
         if (age<1.0) {
-            float left=1.0-age;
-            float dist=abs(abs(y-0.5)-0.52*age);
-            wave+=exp(-(dist*dist)/0.0020)*left*left*smoothstep(0.0,0.10,age)*1.15;
+            float left=1.0-age,dist=abs(abs(y-0.5)-0.56*(1.0-left*left));
+            wave+=(exp(-(dist*dist)/0.0007)+0.35*exp(-dist*16.0))*left*left*smoothstep(0.0,0.06,age);
         }
     }
-
-    float bright=core*(0.96+0.40*flash)+halo*0.85+trail*0.82+wave*1.20;
-    vec3 col=mix(baseColor,vec3(1.0),clamp(core*0.48+wave*0.50+flash*0.18,0.0,0.92));
-    vec3 rgb=col*bright*Color.a;
-    float alpha=clamp((core*0.92+halo*0.48+trail*0.56+wave*0.80)*Color.a,0.0,1.0);
-    if (alpha<0.005) discard;
-    fragColor=vec4(rgb,alpha);
+    float quiet=rim*(0.05+0.09*glow);  // the edges never go out completely
+    float bright=core*(1.0+0.4*flash)+halo*0.85+trail+wave*1.1+quiet+flash*0.22*(0.4+rim);
+    vec3 col=mix(base,vec3(1.0),clamp(core*0.72+wave*0.45+lines*read*0.18+flash*0.15,0.0,0.94));
+    float alpha=clamp((core*0.92+halo*0.42+trail*0.62+wave*0.7+quiet*0.5)*Color.a,0.0,1.0);
+    if (alpha<0.004) discard;
+    fragColor=vec4(col*bright*Color.a,alpha);
 }
