@@ -9,6 +9,7 @@ layout(std140) uniform DynamicTransforms {
 };
 layout(location=0) out vec2 uv;
 layout(location=1) out float light;
+layout(location=2) out float localY;
 
 // Six cuboids for the base skin, then the hat, jacket, sleeves and trousers.
 void main() {
@@ -57,5 +58,6 @@ void main() {
         p.xy=mat2(cos(angle),sin(angle),-sin(angle),cos(angle))*p.xy;
         p.y+=5.;
     }
+    localY=(p.y+center.y)/32.;
     gl_Position=ProjMat*vec4(mat3(ModelViewMat)*(ModelOffset+(p+center)/16.),1.);
 }

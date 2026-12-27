@@ -77,6 +77,10 @@ While sprinting, the hand holds the knife close to the chest. Three movements al
 
 The window has three more tabs. Each of them shows the knife with the current values. **Position** moves, turns and scales each hand, for knives, items or both. **Swing** offers **Vanilla**, **Smooth**, **Spin**, **Side** and **Stab** movements for items with their own power and speed. **Motion** sets the camera sway, the walk bob, the sprint tilt, the knife scale and the inspection speed. **Reset** restores all of them.
 
+## Emotes
+
+Press **B** for the cigar emote in your current view. In either third-person view the camera faces your character for a short performance with music. **Shift + B** starts that scene directly from first person. The soundtrack follows the Master and Players volume sliders. Press **J** for the Cage emote in third person. Press **B** again to stop and return to your original view. Swinging, using an item, opening a screen or changing perspective also ends the animation. Only you see it. Your held items stay in their slots.
+
 ## Visuals → First Person → Block Outline
 
 Turn on **Block Outline** and aim at a block in first person. A thin outline and a translucent fill follow the shape of the block. In third person, the standard Minecraft highlight remains.
@@ -286,7 +290,7 @@ The boxes of players, mobs, items and everything else in your color, as a **Box*
 
 ## Combat → Target ESP
 
-Marks your target with moving light: **Ghosts**, **Circle**, **Square**, **Orbit**, **Rings** or **Ribbons**. The light falls on the blocks around, and **Light on blocks** sets how strongly. **Hit animation** answers every hit with a movement of its own in each style. Without it the effect only swells a little. **Pinned** marks the target of Enemy tracker, **Players** and **All** whoever you aim at.
+Marks your target with moving light: **Ghosts**, **Circle**, **Square**, **Orbit**, **Rings**, **Ribbons** or **Outline**. The light falls on the blocks around, and **Light on blocks** sets how strongly. **Hit animation** answers every hit with a movement of its own in each style. Without it the effect only swells a little. **Pinned** marks the target of Enemy tracker, **Players** and **All** whoever you aim at.
 
 ## Combat → Fake Player and Mace Helper
 

@@ -15,7 +15,7 @@ import org.joml.Matrix3x2f;
 
 /** What several features put on the slots of an open window, and the buttons beside it. Main thread. */
 final class Slots {
-    private static final VarHandle LEFT,TOP,WIDTH;
+    private static final VarHandle LEFT,TOP,WIDTH,HOVERED;
     private static final MethodHandle CLICK;
     static {
         try {
@@ -24,6 +24,7 @@ final class Slots {
             LEFT=lookup.findVarHandle(type,"leftPos",int.class);
             TOP=lookup.findVarHandle(type,"topPos",int.class);
             WIDTH=lookup.findVarHandle(type,"imageWidth",int.class);
+            HOVERED=lookup.findVarHandle(type,"hoveredSlot",Slot.class);
             CLICK=lookup.findVirtual(type,"slotClicked",MethodType.methodType(void.class,Slot.class,int.class,int.class,ContainerInput.class));
         } catch (ReflectiveOperationException e) {
             throw new IllegalStateException("Cannot reach the slots of a window",e);
@@ -34,6 +35,7 @@ final class Slots {
     static int left(AbstractContainerScreen<?> screen) { return (int)LEFT.get(screen); }
     static int top(AbstractContainerScreen<?> screen) { return (int)TOP.get(screen); }
     static int width(AbstractContainerScreen<?> screen) { return (int)WIDTH.get(screen); }
+    static Slot hovered(AbstractContainerScreen<?> screen) { return (Slot)HOVERED.get(screen); }
     /** The same as a click of the player on this slot. */
     static void click(AbstractContainerScreen<?> screen,Slot slot,int button,ContainerInput input) {
         try { CLICK.invoke(screen,slot,slot.index,button,input); }
@@ -60,11 +62,15 @@ final class Slots {
         if (Panels.KIT_COLLECTOR.enabled) Panels.KIT_COLLECTOR.front(screen,g);
         if (Panels.AUCTION_HELPER.enabled) Panels.AUCTION_HELPER.front(screen,g);
         if (Panels.SLOT_TIMER.enabled) Panels.SLOT_TIMER.front(screen,g);
+        if (Panels.LOCK_SLOTS.enabled) Panels.LOCK_SLOTS.front(screen,g);
     }
     /** The last button of the mouse went down on one of our cards. */
     private static boolean held;
     /** Every click beside the slots. The other buttons of the mouse do nothing on a card. */
-    static boolean clicked(AbstractContainerScreen<?> screen,double x,double y,boolean left) {
+    static boolean clicked(AbstractContainerScreen<?> screen,net.minecraft.client.input.MouseButtonEvent event) {
+        if (Panels.LOCK_SLOTS.enabled && Panels.LOCK_SLOTS.click(screen,event)) return held=true;
+        double x=event.x(),y=event.y();
+        boolean left=event.button()==com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT;
         return held=Panels.KIT_COLLECTOR.enabled && (left?Panels.KIT_COLLECTOR.clicked(screen,x,y):Panels.KIT_COLLECTOR.over(screen,x,y))
                 || Panels.AUCTION_HELPER.enabled && (left?Panels.AUCTION_HELPER.clicked(screen,x,y):Panels.AUCTION_HELPER.over(screen,x,y));
     }

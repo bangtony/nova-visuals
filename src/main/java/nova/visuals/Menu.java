@@ -135,7 +135,7 @@ final class Menu {
         new Row(Widget.PEARL,MenuIcon.PEARL,"Pearl Helper",
                 "Hold an ender pearl to see exactly where it will land. A beam and the minimap then mark the spot."),
         new Row(Widget.TARGET_ESP,MenuIcon.TARGET_ESP,"Target ESP",
-                "Mark your target with moving light: ghosts, a circle, a square, an orbit, rings or ribbons."),
+                "Mark your target with moving light: ghosts, a circle, a square, an orbit, rings, ribbons or an outline."),
         new Row(Widget.FAKE_PLAYER,MenuIcon.FAKE_PLAYER,"Fake Player",
                 "Put a player in front of you that only you can see. Hit it to try the effects of a fight alone."),
         new Row(Widget.MACE_HELPER,MenuIcon.MACE,"Mace Helper",
@@ -1985,12 +1985,17 @@ final class Menu {
     }
 
     private void targetEspControls(TrackerDialog dialog) {
-        int hover=dialog.hover,accent=style.visibleAccent();
+        int hover=dialog.hover,accent=style.visibleAccent(),page=dialog.targetEspPage;
+        int first=TargetEsp.first(page),count=TargetEsp.count(page);
         effectReset(hover,hotTile(),tile());
+        segments(32,TargetEsp.PAGE_Y,696,TargetEsp.PAGES,TargetEsp.PAGE_ICONS,24,page,hover-TargetEsp.PAGE);
         int[] glow=TargetEsp.custom==-2?RAINBOW:new int[]{(TargetEsp.custom>=0?TargetEsp.custom:accent)&0xffffff};
-        for (int i=0;i<TargetEsp.MODES.length;i++) {
+        if (count==1) {
+            int y=TargetEsp.HERO_Y,h=TargetEsp.HERO_H;
+            galleryTile(380,y+h/2,696,h,y+h-30,25,TargetEsp.MODES[first],first==TargetEsp.mode,hover==TargetEsp.MODE+first,glow);
+        } else for (int i=0;i<count;i++) {
             int x=TargetEsp.modeX(i),y=TargetEsp.modeY(i);
-            galleryTile(x,y,224,248,y+94,25,TargetEsp.MODES[i],i==TargetEsp.mode,hover==TargetEsp.MODE+i,glow);
+            galleryTile(x,y,224,248,y+94,25,TargetEsp.MODES[first+i],first+i==TargetEsp.mode,hover==TargetEsp.MODE+first+i,glow);
         }
         segments(32,TargetEsp.TARGET_Y,696,TargetEsp.TARGETS,TargetEsp.TARGET_ICONS,24,TargetEsp.targetMode,hover-TargetEsp.TARGET);
         int activeColor=TargetEsp.custom==-1?0:TargetEsp.custom==-2?2:1;
@@ -1998,7 +2003,7 @@ final class Menu {
         int customSample=TargetEsp.custom>=0?TargetEsp.custom:accent;
         colorChoices(TargetEsp.COLOR_Y,new String[]{"Accent","Custom","Rainbow"},activeColor,overColor,
                 new int[]{accent&0xffffff},new int[]{customSample&0xffffff},new int[]{WHEEL});
-        separator(820);
+        separator(820+TargetEsp.SHIFT);
         for (int i=0;i<TargetEsp.LABELS.length;i++) {
             int v=TargetEsp.values[i];
             parameterSlider(TargetEsp.LABELS[i],v+TargetEsp.UNITS[i],v,TargetEsp.MIN[i],TargetEsp.MAX[i],

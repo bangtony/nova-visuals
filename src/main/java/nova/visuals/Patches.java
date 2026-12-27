@@ -1,5 +1,7 @@
 package nova.visuals;
 
+import net.minecraft.client.model.HumanoidModel;
+import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.resources.Identifier;
@@ -18,13 +20,19 @@ import net.minecraft.client.gui.ActiveTextCollector;
 import net.minecraft.client.gui.TextAlignment;
 import net.minecraft.client.gui.components.BossHealthOverlay;
 import net.minecraft.client.gui.components.ChatComponent;
+import net.minecraft.client.gui.components.ImageButton;
 import net.minecraft.client.gui.components.LerpingBossEvent;
 import net.minecraft.client.gui.components.PlayerTabOverlay;
 import net.minecraft.client.multiplayer.PlayerInfo;
+import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.gui.screens.DeathScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.gui.screens.inventory.InventoryScreen;
+import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
+import net.minecraft.client.gui.screens.inventory.EffectsInInventory;
+import net.minecraft.client.gui.screens.recipebook.RecipeBookComponent;
 import net.minecraft.util.FormattedCharSequence;
 import java.util.List;
 import net.minecraft.client.input.MouseButtonEvent;
@@ -100,7 +108,9 @@ final class Patches {
 
     /** The pictures of the Shader Editor are taken after the world and the hands. */
     @Patch(in="net.minecraft.client.renderer.GameRenderer",method="render",at=Patch.At.AFTER,call="net.minecraft.client.renderer.GameRenderer.applyPostEffects")
-    static void shader(net.minecraft.client.renderer.GameRenderer renderer) { ShaderLab.world(renderer); }
+    static void shader(net.minecraft.client.renderer.GameRenderer renderer) {
+        ShaderLab.world(renderer);
+    }
     /** The game learns of a file only when it falls. The Shader Editor shows before that where it can fall. */
     @Patch(in="com.mojang.blaze3d.platform.SDLEventHandler",method="pollEvents",at=Patch.At.REPLACE,call="org.lwjgl.sdl.SDLEvents.SDL_PollEvent")
     static boolean event(com.mojang.blaze3d.platform.SDLEventHandler handler,org.lwjgl.sdl.SDL_Event event) {
@@ -150,22 +160,146 @@ final class Patches {
     }
 
     // ---- The slots of open windows ----
+    private static final String CREATIVE="net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen";
+    private static boolean playerInventory(Screen screen) {
+        return screen instanceof InventoryScreen || screen instanceof CreativeModeInventoryScreen;
+    }
+
+    // Keep vanilla's item icons, tab hit boxes, search input, scroll offset and player model.
+    @Patch(in=CREATIVE,method="extractBackground",at=Patch.At.REPLACE,call="net.minecraft.client.gui.GuiGraphicsExtractor.blit")
+    static void creativeGlass(CreativeModeInventoryScreen screen,GuiGraphicsExtractor g,RenderPipeline pipeline,Identifier image,
+                              int x,int y,float u,float v,int w,int h,int tw,int th) {
+        if (Panels.GLASS_INVENTORY.enabled) Panels.GLASS_INVENTORY.creative(g,x,y,screen.isInventoryOpen());
+        else g.blit(pipeline,image,x,y,u,v,w,h,tw,th);
+    }
+    @Patch(in=CREATIVE,method="extractTabButton",at=Patch.At.REPLACE,call="net.minecraft.client.gui.GuiGraphicsExtractor.blitSprite")
+    static void creativeTab(CreativeModeInventoryScreen screen,GuiGraphicsExtractor g,RenderPipeline pipeline,Identifier sprite,int x,int y,int w,int h) {
+        if (Panels.GLASS_INVENTORY.enabled) Panels.GLASS_INVENTORY.tab(g,x,y,y<Slots.top(screen),sprite.getPath().contains("_selected_"));
+        else g.blitSprite(pipeline,sprite,x,y,w,h);
+    }
+    @Patch(in=CREATIVE,method="extractBackground",at=Patch.At.REPLACE,call="net.minecraft.client.gui.GuiGraphicsExtractor.blitSprite")
+    static void creativeScroll(CreativeModeInventoryScreen screen,GuiGraphicsExtractor g,RenderPipeline pipeline,Identifier sprite,int x,int y,int w,int h) {
+        if (Panels.GLASS_INVENTORY.enabled) Panels.GLASS_INVENTORY.scroll(g,x+w/2,y,h,Slots.top(screen),sprite.getPath().endsWith("_disabled"));
+        else g.blitSprite(pipeline,sprite,x,y,w,h);
+    }
+    @Patch(in=CREATIVE,method="extractBackground",at=Patch.At.REPLACE,call="net.minecraft.client.gui.components.EditBox.extractRenderState")
+    static void creativeSearch(CreativeModeInventoryScreen screen,net.minecraft.client.gui.components.EditBox box,GuiGraphicsExtractor g,int mx,int my,float delta) {
+        if (Panels.GLASS_INVENTORY.enabled && box.isVisible())
+            TrackerGlass.tile(g.pose(),box.getX()-4,box.getY()-1,box.getWidth()+11,box.getHeight()+2,false,0xaa101016);
+        box.extractRenderState(g,mx,my,delta);
+    }
+    @Patch(in=CREATIVE,method="extractLabels",at=Patch.At.REPLACE,call="net.minecraft.client.gui.GuiGraphicsExtractor.text")
+    static void creativeTitle(CreativeModeInventoryScreen screen,GuiGraphicsExtractor g,Font font,Component name,int x,int y,int color,boolean shadow) {
+        if (Panels.GLASS_INVENTORY.enabled) color=0xff000000|HudPaint.ink(HudSettings.style().light());
+        g.text(font,name,x,y,color,shadow);
+    }
+
+    // Replace just the texture. Minecraft still draws the player and handles recipes and all input.
+    @Patch(in="net.minecraft.client.gui.screens.inventory.InventoryScreen",method="extractBackground",at=Patch.At.REPLACE,
+            call="net.minecraft.client.gui.GuiGraphicsExtractor.blit")
+    static void inventoryGlass(InventoryScreen screen,GuiGraphicsExtractor g,RenderPipeline pipeline,Identifier image,
+                               int x,int y,float u,float v,int w,int h,int tw,int th) {
+        if (!Panels.GLASS_INVENTORY.enabled) g.blit(pipeline,image,x,y,u,v,w,h,tw,th);
+        else Panels.GLASS_INVENTORY.background(g,x,y);
+    }
+    @Patch(in="net.minecraft.client.gui.screens.inventory.InventoryScreen",method="extractLabels")
+    static boolean inventoryTitle(InventoryScreen screen,GuiGraphicsExtractor g) {
+        if (!Panels.GLASS_INVENTORY.enabled) return false;
+        g.text(Minecraft.getInstance().font,screen.getTitle(),97,6,0xff000000|HudPaint.ink(HudSettings.style().light()),false);
+        return true;
+    }
+    @Patch(in="net.minecraft.client.gui.components.ImageButton",method="extractContents",at=Patch.At.REPLACE,
+            call="net.minecraft.client.gui.GuiGraphicsExtractor.blitSprite")
+    static void inventoryBook(ImageButton button,GuiGraphicsExtractor g,RenderPipeline pipeline,Identifier sprite,int x,int y,int w,int h) {
+        if (Panels.GLASS_INVENTORY.enabled && Minecraft.getInstance().gui.screen() instanceof InventoryScreen
+                && sprite.equals(RecipeBookComponent.RECIPE_BUTTON_SPRITES.get(button.isActive(),button.isHoveredOrFocused()))) {
+            Panels.GLASS_INVENTORY.book(g,x,y,w,h,button.isHoveredOrFocused());
+        } else g.blitSprite(pipeline,sprite,x,y,w,h);
+    }
+    private static final String EFFECTS="net.minecraft.client.gui.screens.inventory.EffectsInInventory";
+    @Patch(in="net.minecraft.client.gui.screens.inventory.InventoryScreen",method="extractRenderState",at=Patch.At.REPLACE,
+            call=EFFECTS+".extractRenderState")
+    static void inventoryEffects(InventoryScreen screen,EffectsInInventory effects,GuiGraphicsExtractor g,int mx,int my) {
+        if (Panels.GLASS_INVENTORY.enabled) Panels.GLASS_INVENTORY.effects(effects,g,mx,my);
+        else effects.extractRenderState(g,mx,my);
+    }
+    @Patch(in=CREATIVE,method="extractRenderState",at=Patch.At.REPLACE,call=EFFECTS+".extractRenderState")
+    static void creativeEffects(CreativeModeInventoryScreen screen,EffectsInInventory effects,GuiGraphicsExtractor g,int mx,int my) {
+        if (Panels.GLASS_INVENTORY.enabled) Panels.GLASS_INVENTORY.effects(effects,g,mx,my);
+        else effects.extractRenderState(g,mx,my);
+    }
+    @Patch(in=EFFECTS,method="extractBackground",at=Patch.At.REPLACE,
+            call="net.minecraft.client.gui.GuiGraphicsExtractor.blitSprite")
+    static void inventoryEffect(Object effects,GuiGraphicsExtractor g,RenderPipeline pipeline,Identifier sprite,int x,int y,int w,int h) {
+        if (Panels.GLASS_INVENTORY.enabled && playerInventory(Minecraft.getInstance().gui.screen())) {
+            Panels.GLASS_INVENTORY.effect(g,x,y,w,h,sprite.getPath().endsWith("_ambient"));
+        } else g.blitSprite(pipeline,sprite,x,y,w,h);
+    }
+    @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="extractSlot",at=Patch.At.REPLACE,
+            call="net.minecraft.client.gui.GuiGraphicsExtractor.itemDecorations")
+    static void inventoryCount(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,GuiGraphicsExtractor g,
+                               Font font,ItemStack stack,int x,int y,String label) {
+        if (!Panels.GLASS_INVENTORY.enabled || !playerInventory(screen) || label!=null
+                || stack.getCount()<2 || stack.getCount()>99 || !InventoryHud.numbers()) {
+            g.itemDecorations(font,stack,x,y,label);
+            return;
+        }
+        g.itemDecorations(font,stack,x,y,"");
+        Slots.count(g,x,y,stack.getCount(),1);
+    }
     @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="mouseScrolled")
     static Object scrollBesideSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,double x,double y,double horizontal,double vertical) {
         if (Panels.KIT_COLLECTOR.enabled && Panels.KIT_COLLECTOR.scroll(screen,x,y,vertical)) return Boolean.TRUE;
         return Panels.AUCTION_HELPER.enabled && Panels.AUCTION_HELPER.scroll(screen,x,y,vertical)?Boolean.TRUE:null;
     }
     @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="extractSlotHighlightBack")
-    static void behindSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,GuiGraphicsExtractor graphics) { Slots.behind(screen,graphics); }
+    static boolean behindSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,GuiGraphicsExtractor graphics) {
+        Slots.behind(screen,graphics);
+        if (!Panels.GLASS_INVENTORY.enabled || !playerInventory(screen)) return false;
+        Panels.GLASS_INVENTORY.highlight(graphics,Slots.hovered(screen),screen instanceof CreativeModeInventoryScreen);
+        return true;
+    }
     @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="extractSlotHighlightFront")
-    static void beforeSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,GuiGraphicsExtractor graphics) { Slots.front(screen,graphics); }
+    static boolean beforeSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,GuiGraphicsExtractor graphics) {
+        Slots.front(screen,graphics);
+        return Panels.GLASS_INVENTORY.enabled && playerInventory(screen);
+    }
     @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="mouseClicked")
     static Object clickBesideSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,MouseButtonEvent event) {
-        return Slots.clicked(screen,event.x(),event.y(),event.button()==com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT)?Boolean.TRUE:null;
+        return Slots.clicked(screen,event)?Boolean.TRUE:null;
     }
     @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="mouseReleased")
     static Object releaseBesideSlots(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,MouseButtonEvent event) {
         return Slots.released()?Boolean.TRUE:null;
+    }
+    @Patch(in="net.minecraft.client.multiplayer.MultiPlayerGameMode",method="startDestroyBlock")
+    static void mining(MultiPlayerGameMode mode,net.minecraft.core.BlockPos pos,net.minecraft.core.Direction face) {
+        if (Panels.AUTO_TOOL.enabled) Panels.AUTO_TOOL.start(mode,pos);
+    }
+    @Patch(in="net.minecraft.client.multiplayer.MultiPlayerGameMode",method="dropItem")
+    static boolean protectHand(MultiPlayerGameMode mode,LocalPlayer player,boolean all) {
+        return Panels.LOCK_SLOTS.enabled && Panels.LOCK_SLOTS.locked(player.getInventory().getSelectedSlot());
+    }
+    @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="keyPressed")
+    static Object protectSlot(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,net.minecraft.client.input.KeyEvent key) {
+        return Panels.LOCK_SLOTS.enabled && Minecraft.getInstance().options.keyDrop.matches(key)
+                && Panels.LOCK_SLOTS.protects(screen)?Boolean.TRUE:null;
+    }
+    @Patch(in="net.minecraft.client.multiplayer.MultiPlayerGameMode",method="useItemOn")
+    static void placing(MultiPlayerGameMode mode,LocalPlayer player,InteractionHand hand,net.minecraft.world.phys.BlockHitResult hit) {
+        if (Panels.AUTO_REFILL.enabled) Panels.AUTO_REFILL.before(player,hand);
+    }
+    @Patch(in="net.minecraft.client.multiplayer.MultiPlayerGameMode",method="useItemOn",at=Patch.At.RETURN)
+    static void placed(MultiPlayerGameMode mode,net.minecraft.world.InteractionResult result) {
+        if (Panels.AUTO_REFILL.enabled) Panels.AUTO_REFILL.after(mode,result.consumesAction());
+    }
+    @Patch(in="net.minecraft.client.renderer.feature.ModelFeatureRenderer",method="prepareModel")
+    static void scanModel(Object renderer,net.minecraft.client.renderer.feature.ModelFeatureRenderer.Submit<?> submit) {
+        if (TargetScan.active()) TargetScan.begin(submit);
+    }
+    @Patch(in="net.minecraft.client.renderer.feature.ModelFeatureRenderer",method="prepareModel",at=Patch.At.RETURN)
+    static void scanPose(Object renderer) {
+        if (TargetScan.active()) TargetScan.capture();
     }
     /** Slot Timer remembers what a message about waiting can mean. */
     @Patch(in="net.minecraft.client.multiplayer.MultiPlayerGameMode",method="useItem")
@@ -176,6 +310,7 @@ final class Patches {
     /** The sounds of the menu live in the sound system of the game, so they have to leave together with it. */
     @Patch(in="net.minecraft.client.sounds.SoundEngine",method="destroy")
     static void soundsEnd() {
+        EmoteAudio.release();
         UiSounds.release();
         ExecutionSounds.release();
     }
@@ -336,7 +471,9 @@ final class Patches {
     @Patch(in="net.minecraft.client.Camera",method="calculateFov",at=Patch.At.RETURN)
     static float fov(Camera camera,float value) {
         var own=Panels.CUSTOM_FOV;
-        value=Zoom.fov(own.enabled?own.camera(camera,value):value);
+        value=own.enabled?own.camera(camera,value):value;
+        if (Emotes.front()) value=Emotes.fov(value);
+        value=Zoom.fov(value);
         return Panels.EXECUTION.enabled?Panels.EXECUTION.fov(value):value;
     }
     /** The scene after a kill has a camera of its own. */
@@ -367,10 +504,12 @@ final class Patches {
     }
     /** The arms hold the items. */
     @Patch(in="net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer",method="submitArmWithItem")
-    static void holding(FirstPersonHandsAndItemsRenderer renderer,PlayerRenderState player,FirstPersonHandsAndItemsRenderState state,float delta,float pitch,
+    static boolean holding(FirstPersonHandsAndItemsRenderer renderer,PlayerRenderState player,FirstPersonHandsAndItemsRenderState state,float delta,float pitch,
             InteractionHand hand,float swing,ItemStack item,float lowered,PoseStack stack,SubmitNodeCollector nodes,int light) {
+        if (Emotes.playing()) return true;
         var own=Panels.HANDS_3D;
         if (own.enabled && own.what.on(Hands3d.HOLD)) own.holding(player,hand,item);
+        return false;
     }
     @Patch(in="net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer",method="submitArmWithItem",at=Patch.At.REPLACE,
             call="net.minecraft.client.renderer.item.ItemStackRenderState.submit")
@@ -399,9 +538,22 @@ final class Patches {
            method="submitNameDisplay(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V")
     static boolean hidePlayerNameTag(AvatarRenderer<?> renderer,AvatarRenderState state,PoseStack poses,
                                      SubmitNodeCollector collector,CameraRenderState camera) {
+        var self=Minecraft.getInstance().player;
+        if (Emotes.front() && self!=null && state.id==self.getId()) return true;
         if (NameTagHud.enabled && NameTagHud.hidesVanilla(state)) return true;
         if (Panels.NAME_PROTECT.enabled) Panels.NAME_PROTECT.entity(state);
         return false;
+    }
+    @Patch(in="net.minecraft.client.model.HumanoidModel",
+           method="setupAnim(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V")
+    static void emotePoseHead(HumanoidModel<?> model,HumanoidRenderState state) {
+        Emotes.poseState(state);
+    }
+    @Patch(in="net.minecraft.client.model.HumanoidModel",
+           method="setupAnim(Lnet/minecraft/client/renderer/entity/state/HumanoidRenderState;)V",
+           at=Patch.At.RETURN)
+    static void emotePose(HumanoidModel<?> model) {
+        Emotes.poseModel(model);
     }
 
     @Patch(in="net.minecraft.client.renderer.entity.EntityRenderer",
@@ -490,10 +642,19 @@ final class Patches {
             pitch=Freelook.pitch(pitch);
         }
         try {
+            if (Emotes.playing() && !Emotes.front()) {
+                Emotes.frame();
+                yaw+=Emotes.yaw();
+                pitch=Math.clamp(pitch+Emotes.pitch(),-90f,90f);
+            }
             SET_ROTATION.invokeExact(target,yaw,pitch);
         } catch (Throwable e) {
             throw new IllegalStateException("Camera.setRotation failed",e);
         }
+    }
+    @Patch(in="net.minecraft.client.Camera",method="alignWithEntity",at=Patch.At.RETURN)
+    static void emoteCamera(Camera camera) {
+        Emotes.applyCamera(camera);
     }
 
     /** Auto Sprint holds the key after the game has read all of them. */

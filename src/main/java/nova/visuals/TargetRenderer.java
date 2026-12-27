@@ -38,7 +38,9 @@ final class TargetRenderer {
     /** The cloth of the ribbons, see target_esp.vsh. */
     private static final int CLOTH=2*96;
     static final int SQUARE=2;
+    static final int OUTLINE=6;
     private static final int GHOST=0, CIRCLE=1, ORBIT=3, FLOATING=4, RIBBONS=5;
+    private static final int PREVIEW_MAX=6;
     private static final float LIGHT_REACH=5.2f;
     private static final double TAU=Math.PI*2;
 
@@ -46,12 +48,13 @@ final class TargetRenderer {
     private static final double[] place=new double[3];
     private static final Matrix4f clip=new Matrix4f(), inverse=new Matrix4f();
     private static final Vector3f feet=new Vector3f();
+    private static net.minecraft.world.phys.Vec3 lastEye=net.minecraft.world.phys.Vec3.ZERO;
     private static final ByteBuffer bytes=ByteBuffer.allocateDirect(BYTES).order(ByteOrder.nativeOrder());
     private static GpuBuffer data;
     private static boolean ready, copied;
     private static int sparks;
 
-    private static final HitMotion previewHit=new HitMotion();
+    static final HitMotion previewHit=new HitMotion();
     private static long previewLast, previewBlow;
     private static final int[] previewSparks=new int[6];
     private static ByteBuffer previewBytes;
@@ -70,6 +73,7 @@ final class TargetRenderer {
         at(t*3.10+g*TAU/3+.35*Math.sin(t*1.3+g*2),r*(1.32+.14*Math.sin(t*2.1+g*1.7)),h*(.52+.40*Math.sin(t*1.70+g*2.4)));
     }
     private static double rise(double t,double h) { return h*(.51+.48*Math.sin(t*1.85)); }
+    private static double outlineY(double t,double h) { return h*(.50+.46*Math.sin(t*2.35)); }
     private static double comet(int i,double t) { return t*(3.0-.45*i)+i*2.1; }
 
     /** A tilted circle: its middle, its radius and two axes. */
@@ -144,6 +148,7 @@ final class TargetRenderer {
         double far=burst(age);
         switch (mode) {
             case CIRCLE -> ring(i,rise(t,h),r*(1.12+1.55*far),0,0,0);
+            case OUTLINE -> ring(i,outlineY(t,h),0,0,0,0);
             case ORBIT -> ring(i,h*.53,r*(1.15+1.45*far),(seed&1)==0?.62:-.62,seed*1.9,0);
             case RIBBONS -> ring(i,h*(.03+.98*far),r*(1.22+.25*Math.sin(Math.PI*far)),0,0,0);
             case FLOATING -> ring(i,h*.53,r*(1.00+1.75*far),.14*((seed&1)*2-1),seed*1.3,0);
@@ -154,8 +159,8 @@ final class TargetRenderer {
     private static void shape(int mode,double t,float r,float h,float size,HitMotion hit) {
         // Sparks leave the light, rise and go out. They come first: the circles below are needed as they are now.
         int first=first(mode);
-        // The square stays plain. Sparks fly only when it is hit.
-        sparks=mode==SQUARE?0:DRIFTING;
+        // The square and the outline stay plain. Sparks fly only when they are hit.
+        sparks=mode==SQUARE || mode==OUTLINE?0:DRIFTING;
         for (int i=0;i<sparks;i++) {
             double span=1.15+.13*(i%5),u=t/span+i*.618034;
             long cycle=(long)Math.floor(u);
@@ -166,8 +171,8 @@ final class TargetRenderer {
             double bright=Math.min(1,life*7)*Math.pow(1-life,1.4)*(.80+.20*Math.sin(t*23+i*2.4));
             point(first+i,place[0]*out+sway,place[1]+up,place[2]*out-sway,(.65+.75*c)*bright);
         }
-        // A blow throws sparks to all sides.
-        for (int w=0;w<WAVES;w++) {
+        // A blow throws sparks to all sides (Outline stays cleanly on the player model).
+        if (mode!=OUTLINE) for (int w=0;w<WAVES;w++) {
             double age=hit.waves[w],left=1-age;
             if (left<=0) continue;
             int seed=hit.seeds[w];
@@ -201,6 +206,15 @@ final class TargetRenderer {
                     double a=t*.9+i*TAU/LAMPS;
                     on(0,a);
                     lamp(i,.40,a/TAU);
+                }
+            }
+            case OUTLINE -> {
+                double y=outlineY(t,h),speed=Math.cos(t*2.35);
+                ring(0,y,r*.92*push,0,0,h*.42*speed);
+                for (int i=0;i<LAMPS;i++) {
+                    double a=i*TAU/LAMPS;
+                    on(0,a);
+                    lamp(i,.42,a/TAU);
                 }
             }
             case SQUARE -> {
@@ -327,7 +341,8 @@ final class TargetRenderer {
         if (!TargetEsp.shown() || target.getDepthTextureView()==null) return;
         clip.set(projection).mul(state.cameraRenderState.viewRotationMatrix);
         TargetEsp.axes(state.cameraRenderState.viewRotationMatrix);
-        TargetEsp.place(state.cameraRenderState.pos,feet);
+        lastEye=state.cameraRenderState.pos;
+        TargetEsp.place(lastEye,feet);
         float ambient=TargetEsp.ambient,power=TargetEsp.values[4]*.01f*TargetEsp.values[2]*.01f*TargetEsp.fade();
         float light=power<=0?0:3.4f*power*(1-.72f*ambient)*(1+.8f*TargetEsp.hit.flash);
         bytes.clear();
@@ -356,14 +371,17 @@ final class TargetRenderer {
     }
 
     static void draw(RenderTarget target) {
-        if (!ready) return;
-        ready=false;
-        try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova Target ESP",target.getColorTextureView(),Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
-            pass.setUniform("TargetData",data.slice(0,BYTES));
-            pass.setUniform("WorldDepth",target.getDepthTextureView(),RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            pass.draw(vertices(TargetEsp.mode,sparks),1,0,0);
+        boolean scan=TargetScan.active() && TargetEsp.shown();
+        if (ready) {
+            ready=false;
+            try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova Target ESP",target.getColorTextureView(),Optional.empty())) {
+                pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
+                pass.setUniform("TargetData",data.slice(0,BYTES));
+                pass.setUniform("WorldDepth",target.getDepthTextureView(),RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+                pass.draw(vertices(TargetEsp.mode,sparks),1,0,0);
+            }
         }
+        if (scan) TargetScan.draw(target,clip,lastEye,feet,TargetEsp.height,TargetEsp.time,TargetEsp.values[1]*.01f,TargetEsp.fade(),TargetEsp.hit);
     }
     private static int vertices(int mode,int sparks) { return 6*((mode==RIBBONS?1+CLOTH:1)+sparks); }
 
@@ -376,11 +394,10 @@ final class TargetRenderer {
 
     // ---- The tiles of the window ----
 
-    static void preparePreviews(Matrix4f[] projections,Matrix4f[] views,Vector3f[] offsets,double time) {
-        int count=TargetEsp.MODES.length;
+    static void preparePreviews(int first,int count,Matrix4f[] projections,Matrix4f[] views,Vector3f[] offsets,double time) {
         if (previewData==null) {
-            previewData=buffer("Nova Target ESP previews",count*STRIDE);
-            previewBytes=ByteBuffer.allocateDirect(count*STRIDE).order(ByteOrder.nativeOrder());
+            previewData=buffer("Nova Target ESP previews",PREVIEW_MAX*STRIDE);
+            previewBytes=ByteBuffer.allocateDirect(PREVIEW_MAX*STRIDE).order(ByteOrder.nativeOrder());
         }
         // From time to time the target is hit. The largest size would not fit into a tile.
         long now=System.nanoTime();
@@ -395,25 +412,26 @@ final class TargetRenderer {
         for (int i=0;i<count;i++) {
             clip.set(projections[i]).mul(views[i]);
             TargetEsp.axes(views[i]);
-            pack(previewBytes.position(i*STRIDE),offsets[i],1.8f,.57f,time,i,size,1,previewHit,0,1);
+            pack(previewBytes.position(i*STRIDE),offsets[i],first+i==OUTLINE?2.0f:1.8f,.57f,time,first+i,size,1,previewHit,0,1);
             previewSparks[i]=sparks;
         }
         RenderSystem.getDevice().createCommandEncoder().writeToBuffer(previewData.slice(),previewBytes.clear());
     }
     /** The light needs the depth of the bodies, so it has a pass of its own after them. */
-    static void drawPreviews(RenderTarget target,int cell,int height) {
+    static void drawPreviews(RenderTarget target,int first,int count,int cell,int height) {
         if (previewData==null) return;
         try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova Target ESP previews",target.getColorTextureView(),Optional.empty())) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
             pass.setUniform("WorldDepth",target.getDepthTextureView(),RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            for (int i=0;i<TargetEsp.MODES.length;i++) {
+            for (int i=0;i<count;i++) {
                 pass.enableScissor(i%3*cell,i/3*height,cell,height);
                 pass.setUniform("TargetData",previewData.slice((long)i*STRIDE,BYTES));
-                pass.draw(vertices(i,previewSparks[i]),1,0,0);
+                pass.draw(vertices(first+i,previewSparks[i]),1,0,0);
             }
         }
     }
     static void releasePreviews() {
+        TargetScan.releasePreview();
         if (previewData!=null) previewData.close();
         previewData=null;
         previewBytes=null;

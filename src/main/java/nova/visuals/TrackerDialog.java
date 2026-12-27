@@ -67,14 +67,14 @@ final class TrackerDialog {
         COOLDOWNS, CHUNK_ANIMATOR, CUSTOM_FOV, HAND_HIGHLIGHT, HANDS_3D, PREDICTION, CUSTOM_HITBOX, TNT_TIMER,
         AUTO_COMMAND, AUTO_FIX, AUTO_HEAL, AUTO_SELL, AUTO_SETHOME, AUTO_SPRINT, CART_FINDER, COORD_DROPPER, HIT_COUNTER,
         ITEM_RADIUS, KEY_COMMAND, PVP_SAVE, QUICK_REPORT, REGION_HELPER, SCOREBOARD, NAME_PROTECT, CHORUS_PREVIEW, CLICK_PEARL, HOTBAR, PLAYER_LIST, TITLE_SCREEN,
-        NO_RENDER, ATMOSPHERE, EXECUTION, SLOT_TIMER, AUCTION_SELL, AUCTION_HELPER, AUCTION_FILTER, KIT_COLLECTOR }
+        NO_RENDER, ATMOSPHERE, EXECUTION, SLOT_TIMER, AUCTION_SELL, AUCTION_HELPER, AUCTION_FILTER, KIT_COLLECTOR, GLASS_INVENTORY, AUTO_TOOL, LOCK_SLOTS, AUTO_REFILL }
     static final int COLOR=40, STARS=41, MODE=42, COLOR_Y=246, MODE_Y=348;
     static final int MAX_H=Math.max(AuroraPanel.HEIGHT,TrailPanel.HEIGHT), AURORA_Y=447, AURORA_SPEED=30, SLOWER=31, FASTER=32, STOP=50;
     static final int PREVIEW=33, EYE_X=626;
     int worldRevision, colorStop=-1, auroraTab;
-    int fogTab, handsTab, auraPage;
+    int fogTab, handsTab, auraPage, targetEspPage;
     /** What the drawing of the window depends on besides the settings. */
-    int tab() { return auras()?auraPage:handsTab; }
+    int tab() { return auras()?auraPage:targetEsp()?targetEspPage:handsTab; }
     static final int ACCENT=43;
     boolean arrows() { return widget==Widget.ARROWS; }
     boolean watermark() { return widget==Widget.WATERMARK; }
@@ -261,6 +261,7 @@ final class TrackerDialog {
         auroraTab=0;
         handsTab=0;
         auraPage=AuraPanel.page(Auras.style);
+        targetEspPage=TargetEsp.page(TargetEsp.mode);
         if (widget==Widget.SKY || playerEffect() || fog() || hands() || watermark() || media() || timeWeather() || crosshair() || smoothUi() || notifications() || nametag() || uiSounds() || widgets() || outline() || arrows() || fullbright() || motionBlur() || targetEsp() || zoomWidget() || freelook() || fakePlayer() || spawnerZone() || beaconRange() || maceHelper() || enchantHelper() || panel()!=null) worldRevision++;
         if (potions()) preview.open();
         position(centerX-width()*.5,center-height()*.5);
@@ -397,7 +398,7 @@ final class TrackerDialog {
         if (widgets()) return WidgetsPanel.hit(px,py);
         if (fullbright()) return Fullbright.hit(px,py);
         if (motionBlur()) return MotionBlur.hit(px,py);
-        if (targetEsp()) return TargetEsp.hit(px,py);
+        if (targetEsp()) return TargetEsp.hit(targetEspPage,px,py);
         if (zoomWidget()) return Zoom.hit(px,py);
         if (freelook()) return Freelook.hit(px,py);
         if (fakePlayer()) return FakePlayer.hitUi(px,py);
@@ -726,8 +727,9 @@ final class TrackerDialog {
         if (targetEsp() && (pressed>=TrailPanel.RESET || pressed==ACCENT || pressed==COLOR || pressed==STOP)) {
             if (TargetEsp.isTrack(pressed)) drag(mx,my);
             else if (hit(mx,my)==pressed) {
-                if (pressed==TrailPanel.RESET) { TargetEsp.reset(); HudSettings.save(); }
+                if (pressed==TrailPanel.RESET) { TargetEsp.reset(); targetEspPage=TargetEsp.page(TargetEsp.mode); HudSettings.save(); }
                 else if (pressed>=TargetEsp.MODE && pressed<TargetEsp.MODE+TargetEsp.MODES.length) { TargetEsp.mode=pressed-TargetEsp.MODE; HudSettings.save(); }
+                else if (pressed>=TargetEsp.PAGE && pressed<TargetEsp.PAGE+TargetEsp.PAGES.length) { targetEspPage=pressed-TargetEsp.PAGE; }
                 else if (pressed>=TargetEsp.TARGET && pressed<TargetEsp.TARGET+TargetEsp.TARGETS.length) { TargetEsp.targetMode=pressed-TargetEsp.TARGET; HudSettings.save(); }
                 else if (pressed==TargetEsp.HIT) { TargetEsp.hitAnimation=!TargetEsp.hitAnimation; HudSettings.save(); }
                 else if (pressed==ACCENT) { TargetEsp.custom=-1; HudSettings.save(); }

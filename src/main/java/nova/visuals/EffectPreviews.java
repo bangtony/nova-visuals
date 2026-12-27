@@ -80,6 +80,7 @@ public final class EffectPreviews {
             atlas.auraPage=panel.auras()?page:0;
             atlas.turned=now-TURN;
         }
+        boolean wasAuras=atlas.showAuras,wasTarget=atlas.showTargetEsp;
         atlas.showAuras=panel.auras();
         atlas.showPulses=panel.jumpPulse();
         atlas.showStars=panel.constellations();
@@ -93,8 +94,12 @@ public final class EffectPreviews {
         var gui=Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState;
         var pose=new Matrix3x2f(g.pose());
         float slide=0;
-        if(atlas.showAuras) {
-            if(atlas.auraPage!=page) {
+        boolean paged=atlas.showAuras || atlas.showTargetEsp;
+        if(paged) {
+            if(atlas.showAuras!=wasAuras || atlas.showTargetEsp!=wasTarget) {
+                atlas.auraPage=page;
+                atlas.turned=now-TURN;
+            } else if(atlas.auraPage!=page) {
                 // A window that has just opened already appears by itself.
                 atlas.turned=now-(now-atlas.lastUse>200_000_000L?TURN:0);
                 atlas.auraPage=page;
@@ -110,7 +115,7 @@ public final class EffectPreviews {
                     light,380,AuraPanel.HERO_Y+AuraPanel.HERO_H/2,696,AuraPanel.HERO_H,AuraPanel.HERO_Y+AuraPanel.HERO_H-30);
             return;
         }
-        pose.translate(slide,atlas.showAuras?AuraPanel.SHIFT:0);
+        pose.translate(slide,paged?AuraPanel.SHIFT:0);
         int rows=tall?2:5;
         int count=atlas.count();
         int height=tall?AURA_H:TRAIL_H;
@@ -232,10 +237,10 @@ public final class EffectPreviews {
     }
 
     private int count() {
-        return showPerson?1:showTargetEsp?TargetEsp.MODES.length:showPearls?PearlHelper.STYLES.length:showGlass?Shatter.STYLES.length:showStars?Constellations.STYLES.length:showPulses?JumpPulse.STYLES.length:showAuras?AuraPanel.count(auraPage):Trails.STYLES.length;
+        return showPerson?1:showTargetEsp?TargetEsp.count(auraPage):showPearls?PearlHelper.STYLES.length:showGlass?Shatter.STYLES.length:showStars?Constellations.STYLES.length:showPulses?JumpPulse.STYLES.length:showAuras?AuraPanel.count(auraPage):Trails.STYLES.length;
     }
-    /** One aura on the whole atlas. */
-    private boolean hero() { return showAuras && AuraPanel.count(auraPage)==1; }
+    /** One style on the whole atlas. */
+    private boolean hero() { return (showAuras && AuraPanel.count(auraPage)==1) || (showTargetEsp && TargetEsp.count(auraPage)==1); }
 
     private void render() {
         long now=System.nanoTime();
@@ -270,7 +275,7 @@ public final class EffectPreviews {
         if(tall) EffectQuads.prepare(showPearls?PearlRenderer.INDICES:showStars?ConstellationRenderer.INDICES:showAuras?6*2048:6);
         boolean hero=hero();
         int cell=hero?W:CELL,height=hero?H:tall?H/2:H/5;
-        int count=count(),first=showAuras?AuraPanel.first(auraPage):0;
+        int count=count(),first=showAuras?AuraPanel.first(auraPage):showTargetEsp?TargetEsp.first(auraPage):0;
         var uniforms=RenderSystem.getDynamicUniforms();
         for(int i=0;i<count;i++) focus[i]+=((hover==first+i?1f:0f)-focus[i])*(float)(1.-Math.exp(-dt*10.));
         if(showTargetEsp) {
@@ -278,12 +283,20 @@ public final class EffectPreviews {
                 int tx=(i%3)*cell,ty=(i/3)*height;
                 float tZoom=(1+.04f*focus[i])/2.95f;
                 float sx=cell*tZoom,sy=height*CARD_W*tZoom/AURA_H;
+                if(hero) {
+                    sy=H*(1+.03f*focus[i])/2.8f;
+                    sx=sy*W*AuraPanel.HERO_VIEW/(H*HERO_W);
+                }
                 targetProjs[i].identity().m00(2*sx/W).m11(2*sy/H).m22(.08f)
                         .m30((2f*tx+cell)/W-1).m31((2f*ty+height)/H-1).m32(.88f);
                 targetViews[i].rotationX(.20f).rotateY(-.36f+.52f*focus[i]);
                 targetOffsets[i].set(0,0,-5).mulTransposeDirection(targetViews[i]).add(0,-.96f,0);
             }
-            TargetRenderer.preparePreviews(targetProjs,targetViews,targetOffsets,phase);
+            TargetRenderer.preparePreviews(first,count,targetProjs,targetViews,targetOffsets,phase);
+            if(hero && first==TargetRenderer.OUTLINE) {
+                float previewSize=Math.clamp(TargetEsp.values[1]*.01f,.5f,1.35f);
+                TargetScan.preparePreview(phase,previewSize,TargetRenderer.previewHit);
+            }
         }
         try(var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                 ()->"Nova effect previews",target.getColorTextureView(),TRANSPARENT,
@@ -311,7 +324,8 @@ public final class EffectPreviews {
                 float distance=hero?HERO_DISTANCE*Math.max(1f,auraScale):5;
                 if(hero) projection.m00(projection.m00()*distance).m11(projection.m11()*distance)
                         .m22(0).m23(-1).m32(.05f).m33(0);
-                if(!tall) projection.m31(projection.m31()-trails.centerY(i)*projection.m11());
+                if(showTargetEsp) projection.set(targetProjs[i]);
+                else if(!tall) projection.m31(projection.m31()-trails.centerY(i)*projection.m11());
                 var written=uniforms.writeTransform(projection).slice(0,64);
                 pass.setUniform("Projection",written);
                 if(showPerson) {
@@ -338,6 +352,7 @@ public final class EffectPreviews {
                     view.set(targetViews[i]);
                     offset.set(targetOffsets[i]);
                     avatar(pass,skin,(float)phase);
+                    if(first+i==TargetRenderer.OUTLINE) TargetScan.drawPreview(pass,skin.body().texturePath());
                 } else if(showAuras) {
                     view.rotationX(first+i==2?.40f:hero?.12f:.23f).rotateY(-.44f+.63f*focus[i]);
                     float center=hero?1.22f*Math.max(1f,auraScale):Math.max(1f,auraScale+PlayerAuras.lift(first+i,auraScale));
@@ -350,7 +365,7 @@ public final class EffectPreviews {
                 }
             }
         }
-        if(showTargetEsp) TargetRenderer.drawPreviews(target,cell,height);
+        if(showTargetEsp) TargetRenderer.drawPreviews(target,first,count,cell,height);
         if(showGlass) glass.draw(target,view,offset,clips,projections,phase,CELL,height);
         if(!tall) trails.finish();
         if(showPearls) pearls.finish();
