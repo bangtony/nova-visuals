@@ -329,10 +329,14 @@ abstract class Panel {
         if (part instanceof Tint color) tint=color;
         return part;
     }
-    /** Again, after a part has got another height. */
+    /** Every choice has parts of its own here, and those of the others take no room instead of being pale. */
+    boolean folds() { return false; }
+    final boolean shown(Part part) { return !folds() || part.active(); }
+    /** Again, after a part has got another height or others are shown. */
     final void layout() {
         Part last=null;
         for (var part:parts) {
+            if (!shown(part)) continue;
             place(part,last);
             last=part;
         }
@@ -400,6 +404,7 @@ abstract class Panel {
             }
             case null,default -> {}
         }
+        if (folds()) layout();
         return false;
     }
 
@@ -496,6 +501,7 @@ abstract class Panel {
         blur();
         for (var part:parts) part.reset();
         restored();
+        if (folds()) layout();
         changed();
     }
     /** All parts have their first values again. */
@@ -504,6 +510,7 @@ abstract class Panel {
         enabled=Boolean.parseBoolean(p.getProperty(id,"false"));
         for (var part:parts) part.load(p,id+"."+part.key);
         loaded(p);
+        if (folds()) layout();
     }
     final void save(Properties p) {
         p.setProperty(id,Boolean.toString(enabled));

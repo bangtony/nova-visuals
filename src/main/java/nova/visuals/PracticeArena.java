@@ -122,6 +122,7 @@ public final class PracticeArena {
         EnemyTracker.practiceHit(bot);
         ConstellationRenderer.hit(bot);
         ShatterRenderer.hit(bot);
+        Panels.EXECUTION.struck(bot);
         bot.setHealth(Math.max(0,bot.getHealth()-4));
         attacker.resetAttackStrengthTicker();
         checked.playLocalSound(bot,SoundEvents.PLAYER_ATTACK_STRONG,SoundSource.PLAYERS,.65f,1f);

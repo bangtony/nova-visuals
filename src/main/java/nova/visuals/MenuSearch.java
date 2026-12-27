@@ -260,13 +260,13 @@ final class MenuSearch {
         }
         showing=true;
     }
-    /** The names in the language of the player. The English ones are found as well. */
+    /** What the names mean in the language of the player. The names themselves are English and are found as well. */
     private static String[] local=names;
     private static int localWords;
     private void matchNames(ArrayList<Hit> matches,String key,String alternate) {
         if (localWords!=Lang.revision()) {
             localWords=Lang.revision();
-            local=Lang.now()==Lang.ENGLISH?names:index.stream().map(hit->normalize(Lang.of(hit.name))).toArray(String[]::new);
+            local=Lang.now()==Lang.ENGLISH?names:index.stream().map(hit->normalize(Lang.thing(hit.name))).toArray(String[]::new);
         }
         matchNames(local,matches,key,alternate);
         if (local!=names) matchNames(names,matches,key,alternate);

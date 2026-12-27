@@ -85,13 +85,15 @@ import net.minecraft.world.scores.Team;
  * The places and the arguments are described in Patch, and sound() is a short example.
  */
 final class Patches {
-    private static final MethodHandle SET_ROTATION;
+    private static final MethodHandle SET_ROTATION,SET_POSITION;
     static {
         try {
             SET_ROTATION=MethodHandles.privateLookupIn(Camera.class,MethodHandles.lookup())
                     .findVirtual(Camera.class,"setRotation",MethodType.methodType(void.class,float.class,float.class));
+            SET_POSITION=MethodHandles.privateLookupIn(Camera.class,MethodHandles.lookup())
+                    .findVirtual(Camera.class,"setPosition",MethodType.methodType(void.class,double.class,double.class,double.class));
         } catch (ReflectiveOperationException e) {
-            throw new IllegalStateException("Cannot bind Camera.setRotation",e);
+            throw new IllegalStateException("Cannot bind the camera",e);
         }
     }
 
@@ -309,7 +311,11 @@ final class Patches {
 
     /** The sounds of the menu live in the sound system of the game, so they have to leave together with it. */
     @Patch(in="net.minecraft.client.sounds.SoundEngine",method="destroy")
-    static void soundsEnd() { EmoteAudio.release(); UiSounds.release(); }
+    static void soundsEnd() {
+        EmoteAudio.release();
+        UiSounds.release();
+        ExecutionSounds.release();
+    }
 
     // ---- No Render ----
     @Patch(in="net.minecraft.client.gui.Hud",method="extractAirBubbles")
@@ -368,7 +374,12 @@ final class Patches {
         if (nova.boot.Boot.mod instanceof Core core) core.lines(camera);
     }
     @Patch(in="net.minecraft.client.renderer.GameRenderer",method="renderItemInHand")
-    static void hands(net.minecraft.client.renderer.GameRenderer renderer) { HandLayer.hands(true); }
+    static boolean hands(net.minecraft.client.renderer.GameRenderer renderer) {
+        // The camera is somewhere else, see Execution.
+        if (Panels.EXECUTION.films()) return true;
+        HandLayer.hands(true);
+        return false;
+    }
     @Patch(in="net.minecraft.client.renderer.GameRenderer",method="bobView")
     static boolean noBobbing() { return hides(NoRender.BOBBING); }
     @Patch(in="net.minecraft.client.renderer.GameRenderer",method="bobHurt")
@@ -384,7 +395,7 @@ final class Patches {
     @Patch(in="net.minecraft.client.renderer.WeatherEffectRenderer",method="extractRenderState")
     static boolean noWeather(net.minecraft.client.renderer.WeatherEffectRenderer renderer,net.minecraft.client.multiplayer.ClientLevel level,float partial,
             net.minecraft.world.phys.Vec3 eye,net.minecraft.client.renderer.state.level.WeatherRenderState state) {
-        if (!hides(NoRender.WEATHER)) return false;
+        if (!hides(NoRender.WEATHER) && !(Panels.ATMOSPHERE.enabled && Panels.ATMOSPHERE.hidesWeather(level))) return false;
         state.reset();
         return true;
     }
@@ -397,7 +408,8 @@ final class Patches {
     }
     @Patch(in="net.minecraft.client.multiplayer.ClientLevel",method="addParticle")
     static boolean noParticle(net.minecraft.client.multiplayer.ClientLevel level,net.minecraft.core.particles.ParticleOptions particle) {
-        return Panels.NO_RENDER.enabled && Panels.NO_RENDER.hides(particle);
+        return Panels.NO_RENDER.enabled && Panels.NO_RENDER.hides(particle)
+                || Panels.ATMOSPHERE.enabled && Panels.ATMOSPHERE.hides(particle) && Panels.ATMOSPHERE.hidesWeather(level);
     }
     @Patch(in="net.minecraft.client.multiplayer.ClientExplosionTracker",method="track")
     static boolean noExplosion() { return hides(NoRender.EXPLOSIONS); }
@@ -438,10 +450,19 @@ final class Patches {
         return Panels.PLAYER_LIST.enabled && Panels.PLAYER_LIST.show(list,graphics,scoreboard,objective);
     }
 
+    /** The snow of Atmosphere lies on the ground, so it needs the depth of the ground before anybody stands on it. */
+    @Patch(in="net.minecraft.client.renderer.LevelRenderer",method="lambda$addMainPass$0",at=Patch.At.REPLACE,index=0,
+            call="com.mojang.renderpearl.api.commands.CommandEncoder.createRenderPass")
+    static com.mojang.renderpearl.api.commands.RenderPass worldPass(net.minecraft.client.renderer.LevelRenderer renderer,com.mojang.renderpearl.api.commands.CommandEncoder encoder,
+            java.util.function.Supplier<String> name,com.mojang.renderpearl.api.textures.GpuTextureView color,java.util.Optional<org.joml.Vector4fc> clear,
+            com.mojang.renderpearl.api.textures.GpuTextureView depth,java.util.OptionalDouble far) {
+        return Panels.ATMOSPHERE.alive()?Panels.ATMOSPHERE.pass(encoder,name,color,clear,depth,far):encoder.createRenderPass(name,color,clear,depth,far);
+    }
+
     /** Rain and thunder that one does not see. */
     @Patch(in="net.minecraft.client.sounds.SoundEngine",method="play")
     static Object sound(SoundEngine engine,SoundInstance sound) {
-        return TimeWeather.overrideWeather() && TimeWeather.hides(sound)?SoundEngine.PlayResult.NOT_STARTED:null;
+        return TimeWeather.overrideWeather() && TimeWeather.hides(sound) || Panels.ATMOSPHERE.enabled && Panels.ATMOSPHERE.hides(sound)?SoundEngine.PlayResult.NOT_STARTED:null;
     }
 
     /** Fullbright, before the light map is drawn. */
@@ -455,9 +476,19 @@ final class Patches {
     @Patch(in="net.minecraft.client.Camera",method="calculateFov",at=Patch.At.RETURN)
     static float fov(Camera camera,float value) {
         var own=Panels.CUSTOM_FOV;
-        float base=own.enabled?own.camera(camera,value):value;
-        if (Emotes.front()) base=Emotes.fov(base);
-        return Zoom.fov(base);
+        value=own.enabled?own.camera(camera,value):value;
+        if (Emotes.front()) value=Emotes.fov(value);
+        value=Zoom.fov(value);
+        return Panels.EXECUTION.enabled?Panels.EXECUTION.fov(value):value;
+    }
+    /** The scene after a kill has a camera of its own. */
+    @Patch(in="net.minecraft.client.Camera",method="alignWithEntity",at=Patch.At.RETURN)
+    static void aligned(Camera camera) { if (Panels.EXECUTION.enabled) Panels.EXECUTION.view(camera); }
+    static void place(Camera camera,double x,double y,double z,float yaw,float pitch) {
+        try {
+            SET_ROTATION.invokeExact(camera,yaw,pitch);
+            SET_POSITION.invokeExact(camera,x,y,z);
+        } catch (Throwable e) { throw new IllegalStateException(e); }
     }
     @Patch(in="net.minecraft.client.Camera",method="calculateHudFov",at=Patch.At.RETURN)
     static float handFov(Camera camera,float value) {
@@ -685,6 +716,12 @@ final class Patches {
     @Patch(in="net.minecraft.client.Minecraft",method="disconnectFromWorld")
     static boolean leave(Minecraft game,Component reason) {
         return Panels.PVP_SAVE.enabled && Panels.PVP_SAVE.leaving();
+    }
+
+    /** Under a shader pack the players of an Execution are drawn by the pack, see IrisPatches.shadows for the other half. */
+    @Patch(in="net.minecraft.client.renderer.LevelRenderer",method="submitEntities")
+    static void scenes(LevelRenderer renderer,com.mojang.blaze3d.vertex.PoseStack at,net.minecraft.client.renderer.state.level.LevelRenderState state,net.minecraft.client.renderer.SubmitNodeCollector nodes) {
+        if (Panels.EXECUTION.alive() && WorldShader.paints()) Panels.EXECUTION.give(at,state.cameraRenderState.pos,nodes,false);
     }
 
     /** New sections of the world come in with a motion, see ChunkAnimator. */

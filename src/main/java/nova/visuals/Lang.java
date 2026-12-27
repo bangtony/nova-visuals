@@ -69,8 +69,21 @@ final class Lang {
         if (book.language==ENGLISH || english==null || english.isEmpty()) return english;
         String word=book.words.get(english);
         if (word!=null) return word;
-        if (missing!=null) missing.add(english);
+        if (missing!=null && !book.words.containsKey("="+english)) missing.add(english);
         return english;
+    }
+    /** The names of the features stay English everywhere. This is the same word where it means the thing: the fog, not the feature Fog. */
+    static String thing(String english) {
+        var book=Lang.book;
+        if (book.language==ENGLISH) return english;
+        String word=book.words.get("="+english);
+        return word!=null?word:of(book,english);
+    }
+    static String[] things(String[] english) {
+        if (book.language==ENGLISH) return english;
+        var all=new String[english.length];
+        for (int i=0;i<all.length;i++) all[i]=thing(english[i]);
+        return all;
     }
     static String[] of(String[] english) {
         if (book.language==ENGLISH) return english;

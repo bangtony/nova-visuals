@@ -129,6 +129,8 @@ public final class Core implements Hooks {
                 TrackerPipelines.face,TrackerPipelines.health,TrackerPipelines.gear));
         for (var p:List.of(BeachScene.TITLE,BeachScene.BAY)) all.addAll(List.of(p.solid,p.glow,p.air,p.cast));
         for (var p:List.of(SpaceScene.TITLE,SpaceScene.CAMP,SpaceScene.MIRAGE)) all.addAll(List.of(p.solid,p.glow,p.air,p.galaxy,p.deep,p.cast));
+        all.addAll(WeatherStage.ALL);
+        all.addAll(ExecutionStage.ALL);
         all.addAll(ChunkAnimator.Pipelines.OURS.values());
         return all;
     }
@@ -156,6 +158,11 @@ public final class Core implements Hooks {
         if (!after) return;
         after=false;
         var target=Minecraft.getInstance().gameRenderer.mainRenderTarget();
+        if (Panels.EXECUTION.alive()) Panels.EXECUTION.measure(target);
+        if (Panels.ATMOSPHERE.alive()) {
+            Panels.ATMOSPHERE.measure(target);
+            Panels.ATMOSPHERE.cover(target);
+        }
         try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova world over a pack",target.getColorTextureView(),Optional.empty(),
                 target.getDepthTextureView(),OptionalDouble.empty())) {
             RenderSystem.bindDefaultUniforms(pass);
@@ -193,6 +200,7 @@ public final class Core implements Hooks {
         world.pulses.prepare(state);
         world.auras.prepare(state);
         CombatTarget.frame();
+        if (Panels.EXECUTION.alive()) Panels.EXECUTION.frame(state);
         ConstellationRenderer.prepare(state);
         ShatterRenderer.prepare(state);
         PearlRenderer.prepare(state);
@@ -200,13 +208,19 @@ public final class Core implements Hooks {
         CapeRenderer.prepare(state);
         FriendLooks.frame(state);
         TargetEsp.prepare(state);
+        if (Panels.ATMOSPHERE.alive()) Panels.ATMOSPHERE.frame(state);
+        Seasons.frame(after?Panels.ATMOSPHERE.running():null,Panels.ATMOSPHERE.dresses());
     }
     @Override public boolean sky(RenderTarget target,GpuBufferSlice fog,SkyRenderState state) {
         // The pack needs its own sky, for the light as well.
         return NebulaSky.render(target,fog,state) && !after;
     }
     @Override public void skyClosed() { NebulaSky.release(); }
-    @Override public void behindTerrain(RenderPass pass) { if (!after) NebulaSky.drawBehind(pass); }
+    @Override public void behindTerrain(RenderPass pass) {
+        if (after) return;
+        if (Panels.ATMOSPHERE.alive()) Panels.ATMOSPHERE.ground(pass);
+        NebulaSky.drawBehind(pass);
+    }
     @Override public void solid(LevelRenderState state,RenderPass pass) {
         if (after) return;
         var world=world();
@@ -240,6 +254,7 @@ public final class Core implements Hooks {
         TargetEsp.lightBlocks(state,target);
         var fog=world().fog;
         if (fog.active(state,target)) fog.draw(state,target);
+        if (Panels.ATMOSPHERE.alive()) Panels.ATMOSPHERE.air(state,target);
     }
     @Override public void effects(LevelRenderState state,RenderTarget target) {
         if (after) return;
@@ -248,6 +263,7 @@ public final class Core implements Hooks {
         PearlRenderer.drawDeferred(state,target);
         SpawnerZone.draw(state,target);
         BeaconRange.draw(state,target);
+        if (Panels.ATMOSPHERE.alive()) Panels.ATMOSPHERE.falling(state,target);
         Panels.draw(state,target);
         Emotes.drawWorldFx(state,target);
         if (!Minecraft.getInstance().gameRenderer.useImprovedTransparency()) TargetRenderer.draw(target);
@@ -318,7 +334,7 @@ public final class Core implements Hooks {
         Emotes.extracted(entity,state);
         FriendLooks.extracted(entity,state);
     }
-    @Override public boolean hides(Entity entity) { return ShatterRenderer.hides(entity); }
+    @Override public boolean hides(Entity entity) { return ShatterRenderer.hides(entity) || Panels.EXECUTION.enabled && Panels.EXECUTION.hides(entity); }
     @Override public void model(LivingEntityRenderState state,EntityModel<?> model,PoseStack poses) {
         // A pack draws everything a second time for the shadows, seen from the sun.
         if (after && WorldShader.shadows()) return;
@@ -391,6 +407,7 @@ public final class Core implements Hooks {
         if (!(Minecraft.getInstance().gui.screen() instanceof NovaScreen)) NotificationsHud.render(graphics);
     }
     @Override public boolean crosshair(GuiGraphicsExtractor graphics) {
+        if (Panels.EXECUTION.films()) return true;
         if (Emotes.front()) return true;
         if (!CrosshairHud.enabled) return false;
         CrosshairHud.render(graphics);
@@ -429,6 +446,7 @@ public final class Core implements Hooks {
         HudText.release();
     }
     @Override public void guiStart() {
+        FirstPicture.frame();
         WorldShot.frame();
         CapeArt.frame();
         MotionBlur.draw(Minecraft.getInstance().gameRenderer.mainRenderTarget());
@@ -476,6 +494,9 @@ public final class Core implements Hooks {
         UpdateCard.release();
         KnockHud.release();
         UiSounds.release();
+        ExecutionSounds.close();
+        Deagle.close();
+        Seasons.close();
         EmoteAudio.release();
         EmoteWheel.release();
         IconLayer.release();

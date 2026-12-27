@@ -1796,22 +1796,23 @@ final class Menu {
         effectReset(hover,hotTile(),tile());
         stage(STAGE_Y,Panel.STAGE_H);
         for (var part:panel.parts) {
+            if (!panel.shown(part)) continue;
             boolean active=part.active();
             int over=active?hover-part.first:-1,cy=part.cy;
             if (part.separator>=0) separator(part.separator);
             var solid=g.getComposite();
             if (!active) g.setComposite(AlphaComposite.SrcOver.derive(.32f));
             switch(part) {
-                case Panel.Options o -> options(cy,o.icons,o.names,o.on,over);
+                case Panel.Options o -> options(cy,o.icons,Lang.things(o.names),o.on,over);
                 case Panel.Marks m -> marks(m,over);
                 case Panel.Choice c -> {
                     if (c.names.length>5) {
                         int s=c.split();
-                        segments(32,cy-40,696,java.util.Arrays.copyOfRange(c.names,0,s),java.util.Arrays.copyOfRange(c.icons,0,s),c.size(),c.value<s?c.value:-1,over<s?over:-1);
-                        segments(32,cy+40,696,java.util.Arrays.copyOfRange(c.names,s,c.names.length),java.util.Arrays.copyOfRange(c.icons,s,c.icons.length),c.size(),c.value>=s?c.value-s:-1,over>=s?over-s:-1);
-                    } else segments(32,cy,696,c.names,c.icons,c.size(),c.value,over);
+                        segments(32,cy-40,696,Lang.things(java.util.Arrays.copyOfRange(c.names,0,s)),java.util.Arrays.copyOfRange(c.icons,0,s),c.size(),c.value<s?c.value:-1,over<s?over:-1);
+                        segments(32,cy+40,696,Lang.things(java.util.Arrays.copyOfRange(c.names,s,c.names.length)),java.util.Arrays.copyOfRange(c.icons,s,c.icons.length),c.size(),c.value>=s?c.value-s:-1,over>=s?over-s:-1);
+                    } else segments(32,cy,696,Lang.things(c.names),c.icons,c.size(),c.value,over);
                 }
-                case Panel.Slider s -> parameterSlider(s.label,s.display(),s.value,s.min,s.max,cy,
+                case Panel.Slider s -> parameterSlider(Lang.thing(s.label),s.display(),s.value,s.min,s.max,cy,
                         over==Panel.Slider.LESS?AuroraPanel.LESS-AuroraPanel.TRACK:over==Panel.Slider.MORE?AuroraPanel.MORE-AuroraPanel.TRACK:over==Panel.Slider.TRACK?0:-1,
                         hotTile(),style.visibleAccent());
                 case Panel.Tint t -> accentOrCustom(cy,t.custom,hover);
@@ -2234,7 +2235,7 @@ final class Menu {
             box(x+8,y+8,w-16,SmoothUi.ART_H-4,15,floor());
             zone(x,y,w,h);
             (i==0?MenuIcon.HOTBAR:MenuIcon.CHAT).draw(g,x+34,cy+2,31,SmoothUi.on(i)?gearColor(false):secondary);
-            label(i==0?"Hotbar":"Chat",x+62,cy+2,26,SEMIBOLD,text,w-160);
+            label(Lang.thing(i==0?"Hotbar":"Chat"),x+62,cy+2,26,SEMIBOLD,text,w-160);
             dialog.smooth[i].draw(g,x+w-54,cy+2,.9,style);
         }
         for (int i=0;i<SmoothUi.LABELS.length;i++) {

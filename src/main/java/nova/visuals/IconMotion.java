@@ -153,6 +153,9 @@ final class IconMotion {
                 else p.turn(Math.PI/2*glide(t),12,2.9).grow(1+.35*arch(t),12,2.9);
             }
             case FIRE -> { if (part==0) p.turn(.05*sway(t),12,22).grow(1-.04*arch(t),1+.05*arch(t),12,22); else p.grow(1+.10*arch(2*t%1),1+.24*arch(2*t%1),12,22); }
+            // The slide goes back and the gun jumps.
+            case PISTOL -> { p.turn(-.20*arch(t,.10,.60),5,19); if (part==0) p.move(-1.9*arch(t,.08,.34),0); }
+            case BLOOD -> { if (part==0) p.grow(1-.07*arch(t),1+.08*arch(t),12,21.4); else p.move(0,.5*arch(t)); }
             case VIGNETTE -> { if (part==1) p.grow(1-.24*arch(t),12,12); }
             case BLIND -> p.move(0,(part==0?.8:1.5)*arch(t));
             case BOSS_BAR -> { if (part==0) p.move(0,-.8*arch(2*t%1)); else if (part==2) p.grow(1-.7*arch(t),1,5,19); }

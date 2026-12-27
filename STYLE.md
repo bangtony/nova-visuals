@@ -125,6 +125,7 @@ A window is 760 wide with a header of 92. The content is 696 wide, from x=32 to 
 A new feature is a `Panel`: a list of ready parts (`Options`, `Choice`, `Slider`, `Tint`, `Key`, `Text`, `Action`) in the order from above. The window, its height, the search, saving and **Reset** follow from the list. Add the panel to its page in `Panels` and its name to `TrackerDialog.Widget`, and draw nothing by hand.
 
 - A part that has no effect now, such as the depth of sleeves that are switched off, is made with `only(...)`. It is drawn dim and does not answer.
+- When a whole group of parts belongs to one choice, such as a season, the window folds (`folds()`): only the parts of the chosen one are there, and the window changes its height. Rows of dim buttons take room for nothing.
 - A preview in the world is a scene of `MiniWorld`: `HandStage` has the hands of the first person, `ZoneOverlay` faces and volumes. A preview of a helper that sends something is a `HelperStage`.
 - A zone in the world changes its color smoothly from its middle to its edge (`ChorusZone`), without a hard step between two colors.
 - A preview never shows the real name of the player.
@@ -169,6 +170,7 @@ A new feature is a `Panel`: a list of ready parts (`Options`, `Choice`, `Slider`
 ## Languages
 
 - Every text goes through `Lang.of` or `Lang.with`, and gets its line in `languages.txt` in all six languages together with the feature.
+- The name of a feature stays English in every language: on its card, in its window, in the search and in notifications. Its line begins with `=`. Its description and settings are translated, and a sentence that mentions the feature uses the English name. `Lang.thing` gives the translation where the same word means the thing itself, like the fog in No Render.
 - Leave room: Spanish and Polish are up to a third longer than English. A name that is a little too long gets a little smaller first, and only then ends in dots.
 
 ## The sidebar
@@ -285,3 +287,34 @@ This is mandatory for every scene of blocks: the beach, the new year, the lobby 
 - Galaxy: the sky is a deep violet night from the horizon to the top, without a bright line where it meets the mirror, with the Milky Way on the left. No pink or orange sunset. It is smooth, in the full resolution of the screen, and everything in it moves slowly: the stars, the gas, the thin clouds and the light. No mountains, islands or blocks.
 - The player stands on a dark mirror. The reflection is always darker than what it shows.
 - Trails and jump waves are not shown there.
+
+## Weather in the world
+
+- `Atmosphere` draws its own snow, blizzard, light rain and autumn. The blocks stay as they are, so nothing of it may look like a block that one can take.
+- Snow comes slowly, in patches that grow together, and only where the sky is open. On blocks it is made of the pixels of the game, 16 on a block, without lines between two blocks and without a frame along an edge. On leaves it covers pixel after pixel, each at its own time, in caps and patches that hang over the edge.
+- Autumn colors every tree in its own tone, from yellow to red, one after another. Leaves of different shapes turn while they fall, lie on the blocks for a while and fade away. The clouds become a light orange.
+- No two footprints are alike: turn, length, depth, rim and the way the foot drags are random, and new snow fills them slowly.
+- The wind wanders all the time, has gusts and calm moments, and turns to another side now and then. A change is always a glide, never a jump.
+- Fog clumps have two layers with different speeds, so they change their shape while they drift. A sharp edge between fog and a block is a mistake.
+
+## Scenes with people
+
+These rules come from the kill effect `Execution`.
+
+- A body falls the moment it is hit, by numbers of a real fall: it turns over its feet, bends in the waist, the knees give way, the arms come later, and it bounces once. A body that stands still and then lies down is a mistake.
+- Pieces have the shape of something torn: rounded, chipped, each one different. No plain cubes.
+- Blood has many sizes: a few large drops, many tiny ones, threads between them, and long stains in the direction of the flight. An even pattern looks like paint. It dries and fades slowly.
+- Drops on the screen stay near its sides, run down and fade. They never cover the middle.
+- Slow motion can always be switched off, and then every part of the scene has its normal speed.
+- The camera returns at once when somebody hits the player, and nothing of the scene stays in front of the eyes.
+- Sounds are recordings under CC0, read by the mod itself. Their sources are in `sounds/execution/SOURCES.txt`. What the game already has a sound for, such as armor, keeps the sound of the game. A sound comes from the place where it happens, and in slow motion it gets slower and deeper with the picture.
+- A thing that one sees up close is a real model with its own metal and scratches. Its license has to allow it, and its author stands in a `CREDITS.txt` beside it and in the README.
+
+## Under a shader pack
+
+A pack has its own sun, shadows and fog. An effect that ignores them looks glued on.
+
+- What lies on blocks or changes their color goes into a second copy of the pack's own program, see `Seasons`. It takes the place from before the pack moves the leaves, so it moves with them. Switched off, the pack runs its first program and nothing costs anything.
+- Bodies go to the pack as ordinary geometry, once for the picture and once for the shadows, see `ExecutionStage.give`. Only what the pack cannot know, such as blood, is laid over it, and it multiplies the picture, so light and shadow stay.
+- Everything that is drawn over the finished picture (snowflakes, leaves, smoke, haze) takes its light from that picture (`WeatherStage.measure`, `ExecutionStage.measure`), and never from the light map of the game. The numbers stay on the graphics card.
+- Look at noon, evening and night with a pack, and at the same leaves in several moments.

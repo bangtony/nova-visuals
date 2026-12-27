@@ -1,0 +1,5 @@
+Desert Eagle
+ELIZION (https://sketchfab.com/ELIZION)
+https://sketchfab.com/3d-models/desert-eagle-cabde59f5cf24effaf80536e35d04e95
+CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/)
+Adapted for Nova Visuals with a new coordinate basis, smaller pictures, a material shader and animation.

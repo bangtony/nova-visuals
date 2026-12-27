@@ -71,7 +71,7 @@ final class MiniWorld {
             .withCull(false).build();
 
     enum Scene {
-        LIGHT, BLUR, ZOOM, FREELOOK, PLAYER, SPAWNER, BEACON, FALL, RUN, HIT, TNT, CART, RADIUS, REGION, CHUNKS, ANGLE, GLOW, ARMS, SHOT, BOXES, CHORUS, NAME, RIVAL, CLUTTER, FOG;
+        LIGHT, BLUR, ZOOM, FREELOOK, PLAYER, SPAWNER, BEACON, FALL, RUN, HIT, TNT, CART, RADIUS, REGION, CHUNKS, ANGLE, GLOW, ARMS, SHOT, BOXES, CHORUS, NAME, RIVAL, CLUTTER, FOG, WEATHER, EXECUTION;
         private int land() {
             return switch(this) {
                 case SPAWNER -> DUNGEON;
@@ -118,6 +118,7 @@ final class MiniWorld {
     private Matrix4f projection,view;
     private final Vector3f eye=new Vector3f();
     private float yaw,pitch;
+    private final Vector3f stageEye=new Vector3f(),stageGoal=new Vector3f();
     private final Zoom.Lens lens=new Zoom.Lens();
     private final MotionBlur.Motion motion=new MotionBlur.Motion();
     private final MotionBlur.Passes passes=new MotionBlur.Passes();
@@ -230,6 +231,7 @@ final class MiniWorld {
         for (var land:world.lands) if (land!=null) land.close();
         world=null;
         Panels.PREDICTION.previewClosed();
+        Panels.EXECUTION.previewClosed();
         Panels.CUSTOM_HITBOX.previewClosed();
     }
 
@@ -394,6 +396,19 @@ final class MiniWorld {
                 day=air.code();
                 before=after=.35f;
             }
+            case WEATHER -> {
+                around(20.9f,GROUND+1.55f,19.6f,-.18+.16*Math.sin(time*.23),.27,12.2);
+                fov=36;
+                haze=60;
+                walked+=3.4*dt;
+                double turn=walked/RING;
+                Panels.ATMOSPHERE.sampleStep(walked,20.3+RING*Math.cos(turn),20.3+RING*Math.sin(turn),(float)(turn+Math.PI/2));
+            }
+            case EXECUTION -> {
+                Panels.EXECUTION.stage(dt,stageEye,stageGoal);
+                fov=Panels.EXECUTION.stageFov();
+                look(20.5f+stageEye.x,GROUND+stageEye.y,17.6f+stageEye.z,20.5f+stageGoal.x,GROUND+stageGoal.y,17.6f+stageGoal.z);
+            }
             case GLOW, ARMS -> look(17.2f,GROUND+EYES+.2f,27.5f,.40+.05*Math.sin(time*.5),.34);
             case REGION -> {
                 around(22.5f,GROUND+2.3f,11.5f,.48+.24*Math.sin(time*.30),.34,24);
@@ -413,6 +428,9 @@ final class MiniWorld {
         zone.prepare();
         EffectQuads.prepare(6*Math.max(land.quads,72));
         var game=Minecraft.getInstance();
+        boolean weather=scene==Scene.WEATHER && land.open!=null && Panels.ATMOSPHERE.stage(land,land.open,SIDE,dt,new Matrix4f(projection).mul(view),eye.x,eye.y,eye.z,
+                target.width,target.height,light?.9f:-.09f,sky[2]);
+        if (scene==Scene.EXECUTION) Panels.EXECUTION.stagePrepare(new Matrix4f(projection).mul(view),view,stageEye,light?1:.80f,aspect);
         var uniforms=RenderSystem.getDynamicUniforms();
         var written=uniforms.writeTransform(projection).slice(0,64);
         var numbers=new Matrix4f().m00(sky[0][0]).m01(sky[0][1]).m02(sky[0][2]).m03(before)
@@ -422,7 +440,7 @@ final class MiniWorld {
         var middle=new Vector4f(cx,cz,wide,day);
         // A texture may only be loaded while nothing is being drawn.
         if (scene==Scene.PLAYER) dress(FakePlayer.options[2],FakePlayer.armorMode);
-        else if (scene==Scene.FALL || scene==Scene.FREELOOK || scene==Scene.RUN || scene==Scene.RADIUS || scene==Scene.CHORUS || scene==Scene.NAME) dress(true,0);
+        else if (scene==Scene.FALL || scene==Scene.FREELOOK || scene==Scene.RUN || scene==Scene.RADIUS || scene==Scene.CHORUS || scene==Scene.NAME || scene==Scene.WEATHER) dress(true,0);
         else if (scene==Scene.CLUTTER) dress(false,0);
         else if (scene==Scene.HIT) dress(false,0);
         else if (scene==Scene.RIVAL) dress(false,1);
@@ -465,6 +483,7 @@ final class MiniWorld {
                 red=0;
             }
             if (scene==Scene.RIVAL) rival(pass,lit);
+            if (scene==Scene.EXECUTION) Panels.EXECUTION.stageDraw(pass);
             if (scene==Scene.RADIUS) {
                 player(pass,20.5f,GROUND,20.5f,.9f+.2f*(float)Math.sin(time*.5),0,.05f,.04f*(float)Math.sin(time*1.7),lit);
                 offset=new Vector3f(20.5f-eye.x,GROUND+.03f-eye.y,20.5f-eye.z);
@@ -493,6 +512,18 @@ final class MiniWorld {
                 ChorusZone.draw(pass,written,view,new Vector3f(-eye.x,SPOTS_Y-eye.y,-eye.z),zone,Panels.CHORUS_PREVIEW,chorus,at[0],at[1]-SPOTS_Y,at[2],time);
             } else if (scene.marked()) zone.draw(pass,written,view,offset);
             if (held && scene!=Scene.GLOW && scene!=Scene.SHOT) hands(pass,scene,aspect,lit);
+        }
+        if (scene==Scene.WEATHER) {
+            // The snow lies on the ground, and only then somebody walks there.
+            if (weather) Panels.ATMOSPHERE.sampleGround(target);
+            try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova preview walker",target.getColorTextureView(),Optional.empty(),
+                    target.getDepthTextureView(),OptionalDouble.empty())) {
+                pass.setPipeline(RenderSystem.getCompiledPipeline(PLAYER));
+                pass.setUniform("Projection",written);
+                double turn=walked/RING;
+                player(pass,20.3f+RING*(float)Math.cos(turn),GROUND,20.3f+RING*(float)Math.sin(turn),(float)-turn,0,.04f,.62f*(float)Math.cos(walked/.215*.6662*.5),light?1:.80f);
+            }
+            if (weather) Panels.ATMOSPHERE.sampleAir(target);
         }
         if (held && scene==Scene.GLOW) {
             // The hands come from their own layer, as in the game.
@@ -776,6 +807,8 @@ final class MiniWorld {
         /** Where the quads of the rain begin. The end for a land without any. */
         private int rain;
         private short[] surface;
+        /** What lies under the open sky, see WeatherGround. */
+        private ByteBuffer open;
         private boolean closed;
         private Builder coming;
         private int sent;
@@ -820,6 +853,7 @@ final class MiniWorld {
             pieces=done.pieces;
             rain=done.rain<0?quads:done.rain;
             surface=done.surface;
+            open=done.top;
             return true;
         }
         void close() {
@@ -875,6 +909,7 @@ final class MiniWorld {
         private int[] data=new int[6000*4*VERTEX];
         int at,rain=-1;
         short[] surface;
+        private ByteBuffer top;
         private byte[] cells;
         private ZoneOverlay.Mesh spots;
         private int[] pieces;
@@ -924,10 +959,33 @@ final class MiniWorld {
                     if (block!=Block.AIR && (block==Block.WATER)==(pass==1)) block(x,y,z,block);
                 }
             if (kind==ISLAND_BEACON) beam();
-            if (kind==ISLAND) spots();
+            if (kind==ISLAND) {
+                spots();
+                top();
+            }
             return this;
         }
 
+        /** What the weather needs to know about every column. */
+        private void top() {
+            top=ByteBuffer.allocateDirect(SIDE*SIDE*8).order(java.nio.ByteOrder.nativeOrder());
+            for (int z=0;z<SIDE;z++) for (int x=0;x<SIDE;x++) {
+                int y=TALL-1;
+                while (y>=0 && free(x,y,z)) y--;
+                if (y<0) {
+                    top.putLong(0);
+                    continue;
+                }
+                int run=0,ground=y;
+                while (y-run>=0 && get(x,y-run,z)==Block.LEAVES) run++;
+                for (ground-=run;ground>0 && (free(x,ground,z) || get(x,ground,z)==Block.LEAVES);) ground--;
+                var block=get(x,y,z);
+                int high=ground*16+(get(x,ground,z)==Block.PATH?15:16);
+                WeatherGround.put(top,run>0?(y+1)*16:high,high,run>0?WeatherGround.LEAVES:block==Block.WATER?WeatherGround.WATER:block==Block.LANTERN?WeatherGround.WARM:WeatherGround.SOLID,run,
+                        get(x,ground+1,z).cross(),get(x,ground,z)==Block.GRASS,Math.min(11,lamps[index(x,Math.min(TALL-1,y+1),z)]));
+            }
+            top.flip();
+        }
         /** Every place where one can stand, for the chorus fruit. */
         private void spots() {
             var out=new ZoneOverlay.Builder();

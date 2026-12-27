@@ -197,7 +197,7 @@ final class Emotes {
 
     private static boolean allowed(Minecraft mc) {
         return mc.player!=null && mc.player.isAlive() && !mc.player.isSpectator()
-                && !Freelook.active()
+                && !Freelook.active() && !Panels.EXECUTION.films()
                 && (mc.gui.screen()==null || mc.gui.screen() instanceof EmoteWheel)
                 && mc.gui.overlay()==null && !mc.player.isUsingItem()
                 && !mc.player.isSwinging() && !mc.player.isSleeping();

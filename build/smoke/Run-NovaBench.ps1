@@ -150,12 +150,14 @@ public final class StandaloneSmoke {
             System.out.printf("NOVA_SMOKE %s FPS %.1f p50 %.3f p95 %.3f p99 %.3f ms samples %d%n",name,frames/count,times.get(times.size()/2)*1e-6,times.get(times.size()*95/100)*1e-6,times.get(times.size()*99/100)*1e-6,times.size());
             frames=0;count=0;times.clear();
         }
+        // The classes that really run: the mod has a loader of its own, so that it can be updated in the game.
+        private static Class<?> ours(String name) throws ClassNotFoundException { try { return Class.forName(name,true,Class.forName("nova.boot.Boot").getField("mod").get(null).getClass().getClassLoader()); } catch(ClassNotFoundException e) { throw e; } catch(ReflectiveOperationException e) { return Class.forName(name); } }
         private static Object field(String cls,String name) throws Exception {
-            var f=Class.forName("nova.visuals."+cls).getDeclaredField(name); f.setAccessible(true); return f; }
+            var f=ours("nova.visuals."+cls).getDeclaredField(name); f.setAccessible(true); return f; }
         private static void put(String cls,String name,Object value) throws Exception {
             ((java.lang.reflect.Field)field(cls,name)).set(null,value); }
         private static void effect(String name,Object enabled,int mode) throws Exception {
-            var type=Class.forName("nova.visuals.WorldEffect");
+            var type=ours("nova.visuals.WorldEffect");
             for(var e:type.getEnumConstants()) if(((Enum<?>)e).name().equals(name)) {
                 var f=type.getDeclaredField("enabled"); f.setAccessible(true); f.set(e,enabled);
                 if(mode>=0) { f=type.getDeclaredField("mode"); f.setAccessible(true); f.set(e,mode); }
@@ -172,7 +174,7 @@ public final class StandaloneSmoke {
         private static void panels(String name) throws Exception {
             Object pages;
             try { pages=((java.lang.reflect.Field)field("Panels","PAGES")).get(null); } catch(ClassNotFoundException old) { return; }
-            var base=Class.forName("nova.visuals.Panel"); var on=base.getDeclaredField("enabled"); var id=base.getDeclaredField("id"); var switched=base.getDeclaredMethod("switched");
+            var base=ours("nova.visuals.Panel"); var on=base.getDeclaredField("enabled"); var id=base.getDeclaredField("id"); var switched=base.getDeclaredMethod("switched");
             on.setAccessible(true); id.setAccessible(true); switched.setAccessible(true);
             var list=(Object[])pages;
             for(int i=0;i<list.length;i++) for(var panel:(Object[])list[i]) {
@@ -188,7 +190,7 @@ public final class StandaloneSmoke {
         private void modules(Minecraft mc,String scene) throws Exception {
             if(!java.util.Arrays.stream(scenes).anyMatch(s->s.equals("slots0") || s.equals("chest0") || s.equals("names") || s.equals("norender") || s.equals("folk0") || s.equals("kit0"))) return;
             crowd(mc,scene.startsWith("folk") || scene.startsWith("tab")); mc.options.keyPlayerList.setDown(scene.startsWith("tab"));
-            var type=Class.forName("nova.visuals.Panels"); var panels=new java.util.HashMap<String,Object>();
+            var type=ours("nova.visuals.Panels"); var panels=new java.util.HashMap<String,Object>();
             for(var n:MODULES) try { var f=type.getDeclaredField(n); f.setAccessible(true); panels.put(n,f.get(null)); member(f.get(null),"enabled",false); } catch(NoSuchFieldException old) {}
             mc.gui.setScreen(null);
             var bag=mc.player.getInventory(); if(full==null) { full=new net.minecraft.world.item.ItemStack[41]; for(int i=0;i<41;i++) full[i]=bag.getItem(i); }
@@ -202,9 +204,9 @@ public final class StandaloneSmoke {
             var c=new net.minecraft.world.SimpleContainer(54); var items=new net.minecraft.world.item.Item[]{net.minecraft.world.item.Items.ENDER_PEARL,net.minecraft.world.item.Items.GOLDEN_APPLE,net.minecraft.world.item.Items.DIAMOND,net.minecraft.world.item.Items.TORCH};
             for(int i=0;i<45;i++) { var s=new net.minecraft.world.item.ItemStack(items[i%4],1+i%16); s.set(net.minecraft.core.component.DataComponents.LORE,new net.minecraft.world.item.component.ItemLore(java.util.List.of(net.minecraft.network.chat.Component.literal("Price: $"+(1200+i*317%2900))))); c.setItem(i,s); }
             if(scene.equals("chestah")) member(panels.get("AUCTION_HELPER"),"enabled",true);
-            if(scene.equals("chestkit")) { var p=panels.get("KIT_COLLECTOR"); var piece=Class.forName("nova.visuals.KitCollector$Piece").getDeclaredConstructors()[0]; piece.setAccessible(true); var kit=((Object[][])member(p,"kits"))[0];
+            if(scene.equals("chestkit")) { var p=panels.get("KIT_COLLECTOR"); var piece=ours("nova.visuals.KitCollector$Piece").getDeclaredConstructors()[0]; piece.setAccessible(true); var kit=((Object[][])member(p,"kits"))[0];
                 for(int i=0;i<36;i++) kit[i]=piece.newInstance(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(items[i%4]),16,""); member(p,"made",-1); member(p,"enabled",true); }
-            if(scene.equals("kit")) { var p=panels.get("KIT_COLLECTOR"); var piece=Class.forName("nova.visuals.KitCollector$Piece").getDeclaredConstructors()[0]; piece.setAccessible(true); var kit=((Object[][])member(p,"kits"))[0];
+            if(scene.equals("kit")) { var p=panels.get("KIT_COLLECTOR"); var piece=ours("nova.visuals.KitCollector$Piece").getDeclaredConstructors()[0]; piece.setAccessible(true); var kit=((Object[][])member(p,"kits"))[0];
                 var all=net.minecraft.core.registries.BuiltInRegistries.ITEM.stream().filter(i->i!=net.minecraft.world.item.Items.AIR).toList();
                 for(int i=0;i<41;i++) { var item=all.get(i*29%all.size()); kit[i]=piece.newInstance(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(item),2+i,""); } member(p,"made",-1); member(p,"enabled",true); }
             mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.ContainerScreen(net.minecraft.world.inventory.ChestMenu.sixRows(99,bag,c),bag,net.minecraft.network.chat.Component.literal("Auction")));
@@ -231,11 +233,11 @@ public final class StandaloneSmoke {
             boolean all=scene.equals("all");
             if(Boolean.getBoolean("nova.freeze")) {
                 put("Aurora","speed",0); put("Aurora","elapsed",37.25);
-                for(var e:Class.forName("nova.visuals.WorldEffect").getEnumConstants()) {
+                for(var e:ours("nova.visuals.WorldEffect").getEnumConstants()) {
                     var f=e.getClass().getDeclaredField("speed"); f.setAccessible(true); f.set(e,0);
                     f=e.getClass().getDeclaredField("elapsed"); f.setAccessible(true); f.set(e,37.25);
                 }
-                for(var p:(Object[])Class.forName("nova.visuals.Auras$Param").getEnumConstants())
+                for(var p:(Object[])ours("nova.visuals.Auras$Param").getEnumConstants())
                     if(p.toString().equals("SPEED")) { var f=p.getClass().getDeclaredField("value"); f.setAccessible(true); f.set(p,0); }
                 for(var p:(Object[])((java.lang.reflect.Field)field("FogPanel","PARAMS")).get(null))
                     if(p.toString().equals("SPEED")) { var f=p.getClass().getDeclaredField("value"); f.setAccessible(true); f.set(p,0); }
@@ -248,13 +250,13 @@ public final class StandaloneSmoke {
             moving=false;
             if(scene.equals("notch")) {
                 // Exercise the real HUD and animation with a fixed track, without querying the desktop.
-                var example=Class.forName("nova.visuals.MediaHud").getDeclaredMethod("example");
+                var example=ours("nova.visuals.MediaHud").getDeclaredMethod("example");
                 example.setAccessible(true);
                 put("MediaFeed","track",example.invoke(null));
                 put("MediaFeed","next",System.nanoTime()+300_000_000_000L);
                 put("MediaHud","enabled",true);
                 put("WatermarkHud","enabled",false);
-                var type=Class.forName("nova.visuals.HudPiece");
+                var type=ours("nova.visuals.HudPiece");
                 var move=type.getDeclaredMethod("move",double.class,double.class,int.class,int.class);
                 move.setAccessible(true);
                 move.invoke(((java.lang.reflect.Field)field("HudPiece","MEDIA")).get(null),960.,0.,1920,1080);
@@ -267,7 +269,7 @@ public final class StandaloneSmoke {
             // Builds before 0.1.2 do not have these.
             for(var c:new String[]{"WatermarkHud","CrosshairHud","SmoothUi","NotificationsHud","TimeWeather"}) try { put(c,"enabled",scene.equals("pack") || scene.equals(c)); } catch(ClassNotFoundException old) {}
             if(scene.equals("pack") || scene.equals("WatermarkHud")) { var f=field("WatermarkHud","chips"); java.util.Arrays.fill((boolean[])((java.lang.reflect.Field)f).get(null),true); }
-            if(scene.equals("pack") || scene.equals("NotificationsHud")) { ((int[])((java.lang.reflect.Field)field("NotificationsHud","values")).get(null))[0]=60; var m=Class.forName("nova.visuals.NotificationsHud").getDeclaredMethod("module",String.class,boolean.class); m.setAccessible(true); for(int i=0;i<4;i++) m.invoke(null,"Trails",i%2==0); }
+            if(scene.equals("pack") || scene.equals("NotificationsHud")) { ((int[])((java.lang.reflect.Field)field("NotificationsHud","values")).get(null))[0]=60; var m=ours("nova.visuals.NotificationsHud").getDeclaredMethod("module",String.class,boolean.class); m.setAccessible(true); for(int i=0;i<4;i++) m.invoke(null,"Trails",i%2==0); }
             if(scene.equals("map")) put("Minimap","enabled",true);
             if(scene.equals("hud")) { put("PotionHud","enabled",true); put("HudSettings","armor",true); put("HudSettings","inventory",true); }
             if(scene.equals("inventory")) put("HudSettings","inventory",true);
@@ -296,12 +298,12 @@ public final class StandaloneSmoke {
             if(scene.equals("churn")) put("Minimap","enabled",true);
             if(scene.equals("swap")) put("HudSettings","inventory",true);
             if(scene.equals("churn")) command(mc,"fill 318 140 270 330 140 276 gold_block","fill 300 120 300 303 135 303 red_wool");
-            mc.gui.setScreen(scene.equals("menu")?(Screen)Class.forName("nova.visuals.NovaScreen").getConstructor(Screen.class).newInstance((Object)null):null);
+            mc.gui.setScreen(scene.equals("menu")?(Screen)ours("nova.visuals.NovaScreen").getConstructor(Screen.class).newInstance((Object)null):null);
             if(scene.equals("third")) mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK);
             mc.player.setYRot(180); mc.player.setXRot(scene.endsWith("down")?60:15);
             // Builds before 0.3.0 do not have these. "target" is the same view without the light.
             for(var c:new String[]{"TargetEsp","FakePlayer","MotionBlur","SpawnerZone","BeaconRange"}) try { put(c,"enabled",false); } catch(ClassNotFoundException old) {}
-            if(scene.startsWith("target") || scene.startsWith("esp") || scene.startsWith("zone") || scene.startsWith("enemy")) {
+            if(scene.startsWith("target") || scene.startsWith("esp") || scene.startsWith("zone") || scene.startsWith("enemy") || scene.startsWith("exec")) {
                 mc.player.setPos(327.5,120,300.5); mc.player.setXRot(8);
                 command(mc,"tp @a 327.5 120 300.5 180 8",scene.startsWith("zone")?"setblock 327 120 292 spawner":"setblock 327 120 292 air");
                 if(!scene.startsWith("zone")) put("FakePlayer","enabled",true);
@@ -319,6 +321,30 @@ public final class StandaloneSmoke {
                 command(mc,"tp @a 327.5 120 300.5 180 8","kill @e[type=villager]","item replace entity @a weapon.mainhand with "+(scene.equals("thrown") || scene.equals("aim")?"snowball":"diamond_sword"));
                 if(scene.equals("crowd") || scene.equals("boxes")) for(int i=0;i<24;i++) command(mc,"summon villager "+(322+2*(i%6))+" 120 "+(294-2*(i/6))+" {NoAI:1b}");
             } else command(mc,"kill @e[type=villager]","item replace entity @a weapon.mainhand with air");
+            // snow, storm, drizzle, autumn: Atmosphere alone, with everything already settled. "land..." is over a forest, "land" is the same view without it.
+            try {
+                var atmosphere=((java.lang.reflect.Field)field("Panels","ATMOSPHERE")).get(null); int kind=java.util.List.of("snow","storm","drizzle","autumn").indexOf(scene.replace("land","").replaceAll("[0-9]",""));
+                Class<?> c=atmosphere.getClass(); while(true) try { var f=c.getDeclaredField("enabled"); f.setAccessible(true); f.set(atmosphere,kind>=0); break; } catch(NoSuchFieldException e) { c=c.getSuperclass(); }
+                if(kind>=0) {
+                    var f=atmosphere.getClass().getDeclaredField("mode"); f.setAccessible(true); var mode=f.get(atmosphere); f=mode.getClass().getDeclaredField("value"); f.setAccessible(true); f.setInt(mode,kind);
+                    f=atmosphere.getClass().getDeclaredField("air"); f.setAccessible(true); var air=f.get(atmosphere);
+                    var some=new java.util.HashMap<String,Double>(); some.put("shown",1.); if(kind<2) { some.put("snow",1.); some.put("leaves",1.); } if(kind==1) some.put("storm",1.); if(kind==2) { some.put("rain",1.); some.put("wet",1.); } if(kind==3) for(var n:new String[]{"leaf","trees","grass","litter"}) some.put(n,1.); some.put("season",9999.);
+                    for(var n:new String[]{"shown","snow","leaves","wet","rain","storm","leaf","trees","grass","litter","season"}) { f=air.getClass().getDeclaredField(n); f.setAccessible(true); f.setDouble(air,some.getOrDefault(n,0.)); }
+                    // Without a part of it: 1 no fog, 2 nothing falls, 3 nothing on the blocks.
+                    member(member(atmosphere,"fog"),"value",scene.contains("1")?0:50); member(member(atmosphere,"density"),"value",scene.contains("2")?0:60);
+                    if(scene.contains("3")) for(var n:new String[]{"lies","wet","autumn"}) java.util.Arrays.fill((boolean[])member(member(atmosphere,n),"on"),false);
+                    else for(var n:new String[]{"lies","wet","autumn"}) java.util.Arrays.fill((boolean[])member(member(atmosphere,n),"on"),true);
+                    if(scene.contains("3")) for(var n:new String[]{"snow","leaves","wet","trees","grass"}) member(air,n,0.);
+                }
+            } catch(ReflectiveOperationException old) { System.out.println("NOVA_SMOKE no weather: "+old); }
+            // The kill effect: "execidle" only waits, "execplay" stands at the shot, "execrest" is what lies there afterwards, all seen like "target".
+            // "execclose" is the shot from the own eyes, "execlive" plays the scene again and again.
+            try {
+                var e=((java.lang.reflect.Field)field("Panels","EXECUTION")).get(null); boolean on=scene.startsWith("exec"); var shows=(java.util.List<?>)member(e,"shows");
+                var off=ours("nova.visuals.Execution").getDeclaredMethod("closed"); off.setAccessible(true); off.invoke(e); member(e,"enabled",on);
+                member(member(e,"view"),"value",scene.equals("execclose") || scene.equals("execlive")?1:2); member(member(e,"pose"),"value",0); member(member(e,"sound"),"value",0); member(member(e,"speed"),"value",scene.equals("execlive")?100:1);
+            } catch(ReflectiveOperationException old) { System.out.println("NOVA_SMOKE no kill effect: "+old); }
+            if(scene.startsWith("land")) { mc.player.setPos(400.5,88,300.5); mc.player.setYRot(215); mc.player.setXRot(20); command(mc,"tp @a 400.5 88 300.5 215 20"); }
         }
         // Share of render thread time spent under each method of the mod.
         private static volatile boolean sampling; private static volatile Thread renderer;
@@ -406,14 +432,21 @@ public final class StandaloneSmoke {
                 if(moving && t<Integer.getInteger("nova.seconds")-1.2) mc.player.setPos(327.5+6*Math.cos(t*1.1),110,291.5+6*Math.sin(t*1.1));
                 String now0=scenes[scene];
                 if(now0.startsWith("turn")) mc.player.setYRot((float)(180+90*t));
-                if(now0.startsWith("enemy") && t>.5 && t-blow>.5) { blow=t; var dummy=((java.lang.reflect.Field)field("FakePlayer","dummy")).get(null); var m=Class.forName("nova.visuals.EnemyTracker").getDeclaredMethod("practiceHit",net.minecraft.world.entity.player.Player.class); m.setAccessible(true); if(dummy!=null) m.invoke(null,dummy); }
+                if(now0.startsWith("enemy") && t>.5 && t-blow>.5) { blow=t; var dummy=((java.lang.reflect.Field)field("FakePlayer","dummy")).get(null); var m=ours("nova.visuals.EnemyTracker").getDeclaredMethod("practiceHit",net.minecraft.world.entity.player.Player.class); m.setAccessible(true); if(dummy!=null) m.invoke(null,dummy); }
+                if(now0.startsWith("exec") && !now0.equals("execidle") && t>.4) {
+                    var e=((java.lang.reflect.Field)field("Panels","EXECUTION")).get(null); var shows=(java.util.List<?>)member(e,"shows"); var dummy=((java.lang.reflect.Field)field("FakePlayer","dummy")).get(null);
+                    double at=shows.isEmpty()?-1:((Number)member(shows.getLast(),"t")).doubleValue();
+                    if(dummy!=null && (at<0 || now0.equals("execlive") && at>4)) { var m=ours("nova.visuals.Execution").getDeclaredMethod("struck",net.minecraft.world.entity.player.Player.class); m.setAccessible(true); m.invoke(e,dummy);
+                        var foe=((java.util.List<?>)member(e,"foes")).getLast(); m=ours("nova.visuals.Execution").getDeclaredMethod("begin",foe.getClass()); m.setAccessible(true); m.invoke(e,foe); }
+                    else if(at>=0 && !now0.equals("execlive") && member(shows.getLast(),"flight")!=null) member(shows.getLast(),"t",now0.equals("execrest")?6.:1.15);
+                }
                 if(now0.endsWith("hit") && t-blow>.6) { blow=t; var h=(java.lang.reflect.Field)field("TargetEsp","hit"); var m=h.getType().getDeclaredMethod("hit",boolean.class); m.setAccessible(true); m.invoke(h.get(null),true); }
                 if(Boolean.getBoolean("nova.mid") && !mid && t>Integer.getInteger("nova.seconds")-1.) { mid=true; shot(mc,now0+"-mid"); }
                 if(now0.equals("churn")) {
                     double end=Integer.getInteger("nova.seconds")-4;
                     boolean run=t<end;
                     mc.player.setPos(327.5+(run?90*Math.sin(t*2):0),110,291.5+(run?70*Math.sin(t*3.1):0));
-                    var z=Class.forName("nova.visuals.Minimap").getDeclaredMethod("zoom",int.class); z.setAccessible(true);
+                    var z=ours("nova.visuals.Minimap").getDeclaredMethod("zoom",int.class); z.setAccessible(true);
                     z.invoke(null,run?(int)(125+75*Math.sin(t*4)):50);
                 }
                 if(now0.equals("swap") && !swapped && t>Integer.getInteger("nova.seconds")/2.) {
@@ -437,13 +470,14 @@ public final class StandaloneSmoke {
                     times.get(times.size()/2)*1e-6,times.get(times.size()*99/100)*1e-6,gpuTotal*1e-6/Math.max(1,gpuCount));
                 frames=0;count=0;times.clear();
                 if(now0.equals("notch")) {
-                    var width=Class.forName("nova.visuals.MediaHud").getDeclaredMethod("panelWidth");
+                    var width=ours("nova.visuals.MediaHud").getDeclaredMethod("panelWidth");
                     width.setAccessible(true);
-                    var height=Class.forName("nova.visuals.MediaHud").getDeclaredMethod("panelHeight");
+                    var height=ours("nova.visuals.MediaHud").getDeclaredMethod("panelHeight");
                     height.setAccessible(true);
                     if((int)height.invoke(null)!=132 || (int)width.invoke(null)>500)
                         throw new AssertionError("The timed lyrics did not appear or overflowed");
                 }
+                try { var w=((java.lang.reflect.Field)field("Panels","ATMOSPHERE")).get(null); var b=new StringBuilder("NOVA_SMOKE weather"); for(var n:new String[]{"stage","ready","splits","covered","last"}) { var f=w.getClass().getDeclaredField(n); f.setAccessible(true); b.append(" "+n+" "+f.get(w)); } System.out.println(b); } catch(Exception old) { System.out.println("NOVA_SMOKE weather "+old); }
                 report(scenes[scene]);
                 shot(mc,scenes[scene]);
                 start=0; blow=0; mc.player.setPos(327.5,110,291.5); next=now+150_000_000L; return;

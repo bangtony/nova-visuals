@@ -22,7 +22,7 @@ enum MenuIcon {
     WIND, MASK, DICE, CHORUS, QUICK_PEARL, JITTER, LOSS, SESSION,
     UPLOAD, FILL, FIT, STRETCH, TURN, TRASH, POWER, COMET, NIGHT, FIR, SNOWFLAKE, GARLAND, PALM, SUNSET, PLANET,
     ALERT, SIDE_LEFT, SIDE_RIGHT, BEHIND, FRONT, DURABILITY,
-    FIRE, VIGNETTE, BLIND, BOSS_BAR, SHADOW, BUBBLES, TOTEM, SLOT_TIMER, AUCTION, PRICE_TAG, FILTER, KIT, XP_ORB, AIR_METER, LANGUAGE, SHADER, EMOTE;
+    FIRE, VIGNETTE, BLIND, BOSS_BAR, SHADOW, BUBBLES, TOTEM, SLOT_TIMER, AUCTION, PRICE_TAG, FILTER, KIT, XP_ORB, AIR_METER, LANGUAGE, SHADER, PISTOL, BLOOD, EMOTE;
 
     private volatile Sketch sketch;
     /** The parts of the symbol. IconMotion moves them in this order. */
@@ -1014,6 +1014,37 @@ enum MenuIcon {
                 g.drawLine(17.2,11.2,22.6,10.6);
                 g.part();
                 g.drawLine(19,14.4,22.6,15.6);
+            }
+            case PISTOL -> {
+                // The slide, then the frame with the grip, then the trigger.
+                g.moveTo(2.6,5.4);
+                g.lineTo(21.4,5.4);
+                g.lineTo(21.4,10.2);
+                g.lineTo(2.6,10.2);
+                g.closePath();
+                g.part();
+                g.moveTo(3.6,10.2);
+                g.quadTo(5.2,12.6,3.4,18.2);
+                g.quadTo(3,19.6,4.4,19.6);
+                g.lineTo(7.8,19.6);
+                g.quadTo(8.8,19.6,9.1,18.6);
+                g.lineTo(10.4,14.6);
+                g.lineTo(13.4,14.6);
+                g.quadTo(15,14.6,15,13);
+                g.lineTo(15,10.2);
+                g.part();
+                g.drawLine(12,10.4,11.4,12.6);
+            }
+            case BLOOD -> {
+                g.moveTo(12,2.6);
+                g.curveTo(15.2,7.2,18.6,10.6,18.6,14.8);
+                g.curveTo(18.6,18.6,15.6,21.4,12,21.4);
+                g.curveTo(8.4,21.4,5.4,18.6,5.4,14.8);
+                g.curveTo(5.4,10.6,8.8,7.2,12,2.6);
+                g.closePath();
+                g.part();
+                g.moveTo(8.8,15);
+                g.quadTo(9.2,17.8,12,18.2);
             }
             case AIR_METER -> {
                 // The windpipe between both lungs.
