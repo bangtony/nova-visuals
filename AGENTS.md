@@ -6,6 +6,17 @@ Read only what the task needs:
 - [SCENES.md](SCENES.md) — mandatory for Studio, Friends, Title screen, Shader Editor, Atmosphere, Execution, block scenes, and shader packs.
 - [BENCHMARK.md](BENCHMARK.md) — mandatory before running tests, screenshots, FPS benchmarks, or hot-update checks.
 
+## Local CLI Tools (`bin/`)
+
+Prefer local tools over reading whole files or verbose command output (run `powershell -File tools/update-bin.ps1` if `bin/*.exe` are missing or outdated):
+
+```powershell
+.\bin\rg.exe -n "<text>" src/main/java/nova/visuals
+.\bin\ast-grep.exe run --lang java --pattern '<pattern>' src/main/java/nova/visuals
+.\bin\rtk.exe git status --short
+.\bin\rtk.exe git diff --stat
+```
+
 ## Engineering Rules
 
 - **Verify the minimum needed.** Build once (`build.ps1`), run one targeted check for the changed feature only. Never launch Minecraft repeatedly to explore UI, never run unrelated suites, and never loop on `Run-NovaUpdate.ps1`. Details and copy-paste DSL live in [BENCHMARK.md](BENCHMARK.md).

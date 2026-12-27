@@ -6,5 +6,6 @@ build/smoke/*
 !build/smoke/Run-Arena.ps1
 !build/smoke/NovaShotDiff.java
 logs/
+bin/*.exe
 *.class
 hs_err_pid*
