@@ -1,0 +1,19 @@
+Sounds of the kill effect Ryoiki Tenkai (Domain Expansion).
+
+These are NOT free recordings. They come from the anime Jujutsu Kaisen (MAPPA / TOHO animation, Gege Akutami / Shueisha),
+were supplied by the owner of Nova Visuals as audio clips, and were only cut and made louder for this mod. The noise in them
+stays on purpose: filtering it made the voice worse.
+The rights belong to their owners.
+
+voice.wav  the words of Sukuna
+bell.wav   the bell after them
+words.wav  the name of the domain, said when it is open, and the blast that falls into its end
+storm.wav  the storm of cuts
+echo.wav   the last cuts of it dying away in a large hall, worked out from storm.wav
+
+The sounds of the pieces do not come from the anime:
+
+tear.wav, spray.wav, slap_1..3.wav, drips.wav
+  https://soundeffect-lab.info: zombie-beat1, blow7, blow8, blood-drips2. Free to build into programs and games, without naming the source.
+  The files themselves must not be handed on as sound material.
+  https://freesound.org/s/495117/ (Wet Splat 2 by nebulasnails, CC0), in slap_2 and slap_3

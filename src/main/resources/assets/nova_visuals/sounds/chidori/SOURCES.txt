@@ -1,0 +1,16 @@
+Sounds of the kill effect Chidori.
+
+These are NOT free recordings. eye.wav and chirp.wav come from the anime Naruto (Pierrot / TV Tokyo, Masashi Kishimoto / Shueisha) and
+were supplied by the owner of Nova Visuals as audio clips. The rights belong to their owners.
+
+eye.wav    the Sharingan opens. The clip broke off, so its end was given the echo of a large hall that dies away softly
+chirp.wav  the Chidori, cut to its first sound, mono and a little louder
+
+pierce.wav  the hand goes into the body
+strike.wav  the discharge
+
+pierce.wav and strike.wav are mixed from clips that visitors of https://www.myinstants.com uploaded. Nobody there names a licence, so they are not free either:
+  raikiri.mp3, strongpunch_1.mp3 and the deep part of dark-souls-stab-sound.mp3 (pierce.wav)
+  lightning-strike-cool.mp3, raikiri.mp3 and the deep part of loud-lightning-strike.mp3 (strike.wav)
+
+The dash and the fall have the sounds of the game.

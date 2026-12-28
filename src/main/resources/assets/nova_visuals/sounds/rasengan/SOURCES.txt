@@ -1,0 +1,19 @@
+Sounds of the kill effect Rasengan.
+
+These are NOT free recordings. poof.wav, ball.wav and gone.wav come from the anime Naruto (Pierrot / TV Tokyo, Masashi Kishimoto / Shueisha),
+were supplied by the owner of Nova Visuals as audio clips, and were only cut, made mono and a little louder, and end softly.
+The rights belong to their owners.
+
+poof.wav  the shadow clone appears
+ball.wav  the Rasengan: at 0.855 s it suddenly gets loud, and in that moment the ball is ready, see RasenganScene.JUMP
+gone.wav  the clone disappears
+
+blow.wav   the ball meets the body
+blast.wav  the ball bursts and throws the victim away
+fly.wav    the wind around the flying victim. Worked out from noise for this mod, nobody else has rights in it
+
+blow.wav and blast.wav are mixed from clips that visitors of https://www.myinstants.com uploaded. Nobody there names a licence, so they are not free either:
+  strongpunch_1.mp3 (blow.wav)
+  shockwave-powerful-blast.mp3 and the deep part of boss-shockwave.mp3 (blast.wav)
+
+The dash and the fall have the sounds of the game.
