@@ -55,7 +55,7 @@ final class EmoteWheel extends Screen {
     private static final float BASE_PILL_W=236f,BASE_PILL_H=52f;
     private static final float ART_SPAN=BASE_OUTER*2.32f;
 
-    private record AtlasKey(int count,int slotsHash,boolean light,int accent,int langRev)
+    private record AtlasKey(int count,int slotsHash,boolean light,int accent,int langRev,boolean spray)
             implements ToIntFunction<Graphics2D> {
         @Override public int applyAsInt(Graphics2D g) { return paintAtlas(g,this); }
     }
@@ -106,15 +106,25 @@ final class EmoteWheel extends Screen {
     static MenuIcon icon(int id) { return EMOTE_ICONS[Math.clamp(id,0,EMOTE_COUNT-1)]; }
     static String shortName(int id) { return Lang.of(SHORT_NAMES[Math.clamp(id,0,EMOTE_COUNT-1)]); }
 
-    static void open(boolean hold) {
+    private static boolean spray;
+    private static int wheelKey() { return spray?Panels.GRAFFITI.key.code:Panels.EMOTES.wheelKey(); }
+    private static int count() { return spray?SprayArt.NAMES.length:Panels.EMOTES.slotCount(); }
+    private static void play(int slot) {
+        if (spray) Panels.GRAFFITI.place(slot);
+        else if (Panels.EMOTES.slot(slot)!=NONE) Emotes.play(Panels.EMOTES.slot(slot));
+    }
+    static void open(boolean hold) { open(hold,false); }
+    private static void open(boolean hold,boolean painting) {
         var mc=Minecraft.getInstance();
         if (mc.player==null || mc.gui==null || mc.gui.overlay()!=null) return;
-        if (!Panels.EMOTES.enabled) return;
+        if (!(painting?Panels.GRAFFITI.effective():Panels.EMOTES.enabled)) return;
         if (open) {
             if (!hold) close();
             return;
         }
-        hovered=-1;
+        spray=painting;
+        hovered=lastLabelCell=-1;
+        labelAlpha=0;
         hoverCenter=false;
         open=true;
         lastFrame=System.nanoTime();
@@ -178,21 +188,23 @@ final class EmoteWheel extends Screen {
     }
 
     static boolean key(int action,KeyEvent event) {
-        if (!Panels.EMOTES.enabled) return false;
+
         int code=event.key();
-        int wheelKey=Panels.EMOTES.wheelKey();
+        boolean painting=open?spray:Panels.GRAFFITI.effective() && code==Panels.GRAFFITI.key.code;
+        if (!painting && !Panels.EMOTES.enabled) return false;
+        int wheelKey=painting?Panels.GRAFFITI.key.code:Panels.EMOTES.wheelKey();
         if (code!=wheelKey || wheelKey==0) return false;
         if (event.hasControlDown() || event.hasAltDown() || InputConstants.isKeyDown(SDL_SCANCODE_F3)) return false;
 
         if (action==InputConstants.PRESS) {
             var mc=Minecraft.getInstance();
             if (open) {
-                if (!Panels.EMOTES.holdMode()) close();
+                if (!holdOpened) close();
                 return true;
             }
             if (mc.player==null || mc.gui==null || mc.gui.screen()!=null || mc.gui.overlay()!=null) return false;
             if (Freelook.active()) return false;
-            open(Panels.EMOTES.holdMode());
+            open(painting || Panels.EMOTES.holdMode(),painting);
             return true;
         } else if (action==InputConstants.RELEASE && open && holdOpened) {
             commitSelection();
@@ -203,14 +215,14 @@ final class EmoteWheel extends Screen {
 
     static void tick(Minecraft mc) {
         if (open && holdOpened) {
-            int wheelKey=Panels.EMOTES.wheelKey();
+            int wheelKey=wheelKey();
             // Another window took the keyboard: nothing was chosen.
             if (!mc.isWindowActive()) close();
             else if (wheelKey==0 || !InputConstants.isKeyDown(wheelKey)) {
                 commitSelection();
             }
         }
-        if (open && (mc.player==null || !mc.player.isAlive() || !Panels.EMOTES.enabled)) close();
+        if (open && (mc.player==null || !mc.player.isAlive() || !(spray?Panels.GRAFFITI.effective():Panels.EMOTES.enabled))) close();
     }
 
     private static void commitSelection() {
@@ -221,9 +233,8 @@ final class EmoteWheel extends Screen {
             if (Emotes.playing()) Emotes.stop();
             return;
         }
-        if (slot<0) return;
-        int id=Panels.EMOTES.slot(slot);
-        if (id!=NONE) Emotes.play(id);
+        if (spray && slot<0) slot=Panels.GRAFFITI.favorite.value;
+        if (slot>=0) play(slot);
     }
 
     private void updateHover(double mx,double my) {
@@ -236,7 +247,7 @@ final class EmoteWheel extends Screen {
         float inner=BASE_INNER*s;
         float outer=(BASE_OUTER+BASE_POP+24f)*s;
         if (dist<inner) {
-            hoverCenter=Emotes.playing();
+            hoverCenter=!spray && Emotes.playing();
             hovered=-1;
             return;
         }
@@ -245,7 +256,7 @@ final class EmoteWheel extends Screen {
             hovered=-1;
             return;
         }
-        int count=Panels.EMOTES.slotCount();
+        int count=count();
         double angle=Math.atan2(py,px)-angleOffset(count)+Math.PI/count;
         angle=((angle%TWO_PI)+TWO_PI)%TWO_PI;
         hovered=Math.clamp((int)(angle/(TWO_PI/count)),0,count-1);
@@ -261,7 +272,7 @@ final class EmoteWheel extends Screen {
     @Override public boolean mouseClicked(MouseButtonEvent event,boolean doubleClick) {
         updateHover(event.x(),event.y());
         if (event.button()==InputConstants.MOUSE_BUTTON_RIGHT) {
-            if (hovered>=0) {
+            if (!spray && hovered>=0) {
                 Panels.EMOTES.cycleSlot(hovered);
                 UiSounds.play(UiSounds.Kind.CLICK);
                 return true;
@@ -277,14 +288,13 @@ final class EmoteWheel extends Screen {
                 return true;
             }
             if (hovered>=0) {
-                int id=Panels.EMOTES.slot(hovered);
-                if (id==NONE) {
+                if (!spray && Panels.EMOTES.slot(hovered)==NONE) {
                     Panels.EMOTES.cycleSlot(hovered);
                     UiSounds.play(UiSounds.Kind.CLICK);
                 } else {
                     UiSounds.play(UiSounds.Kind.TOGGLE_ON);
                     close();
-                    Emotes.play(id);
+                    play(hovered);
                 }
                 return true;
             }
@@ -298,24 +308,23 @@ final class EmoteWheel extends Screen {
         if (code==SDL_SCANCODE_ESCAPE) { close(); return true; }
         if (code>=SDL_SCANCODE_1 && code<=SDL_SCANCODE_8) {
             int slot=code-SDL_SCANCODE_1;
-            if (slot<Panels.EMOTES.slotCount()) {
-                int id=Panels.EMOTES.slot(slot);
-                if (id!=NONE) {
+            if (slot<count()) {
+                if (spray || Panels.EMOTES.slot(slot)!=NONE) {
                     UiSounds.play(UiSounds.Kind.TOGGLE_ON);
                     close();
-                    Emotes.play(id);
+                    play(slot);
                     return true;
                 }
             }
         }
-        if (code==Panels.EMOTES.wheelKey() && !holdOpened) {
+        if (code==wheelKey() && !holdOpened) {
             close();
             return true;
         }
         return super.keyPressed(event);
     }
     @Override public boolean keyReleased(KeyEvent event) {
-        if (holdOpened && event.key()==Panels.EMOTES.wheelKey()) {
+        if (holdOpened && event.key()==wheelKey()) {
             commitSelection();
             return true;
         }
@@ -344,7 +353,7 @@ final class EmoteWheel extends Screen {
             return;
         }
 
-        int count=Panels.EMOTES.slotCount();
+        int count=count();
         float hoverRate=1f-(float)Math.exp(-dt*18f);
         for (int i=0;i<MAX_SLOTS;i++) {
             float want=open && i==hovered?1f:0f;
@@ -369,14 +378,14 @@ final class EmoteWheel extends Screen {
         int accent=style.visibleAccent()&0xffffff;
         int[] slots=Panels.EMOTES.slots();
         int hash=slotsHash(slots,count);
-        if (atlasKey==null || atlasKey.count!=count || atlasKey.slotsHash!=hash || atlasKey.light!=light
+        if (atlasKey==null || atlasKey.spray!=spray || atlasKey.count!=count || atlasKey.slotsHash!=hash || atlasKey.light!=light
                 || atlasKey.accent!=accent || atlasKey.langRev!=Lang.revision() || cachedSlotsHash!=hash) {
             cachedSlotsHash=hash;
-            atlasKey=new AtlasKey(count,hash,light,accent,Lang.revision());
+            atlasKey=new AtlasKey(count,hash,light,accent,Lang.revision(),spray);
         }
         if (atlas==null) atlas=new PaintedTexture("emote_wheel",ART_W,ART_H);
         atlas.request(atlasKey,atlasKey);
-        if (!atlas.ready()) return;
+        if (!atlas.shows(atlasKey)) return;
 
         int width=main.getColorTexture().getWidth(0),height=main.getColorTexture().getHeight(0);
         float s=wheelScale(height);
@@ -404,7 +413,7 @@ final class EmoteWheel extends Screen {
                 .m00(hover[0]).m01(hover[1]).m02(hover[2]).m03(hover[3])
                 .m10(hover[4]).m11(hover[5]).m12(hover[6]).m13(hover[7])
                 .m20(angleOffset(count)).m21(halfSpan(count)).m22(BASE_POP*s).m23(ART_SPAN*s)
-                .m30(lastLabelCell).m31(labelAlpha).m32(Emotes.playing()?1f:0f).m33(s);
+                .m30(lastLabelCell).m31(labelAlpha).m32(!spray && Emotes.playing()?1f:0f).m33(s);
         vecColor.set(BASE_PILL_W*s,BASE_PILL_H*s,centerHover,0f);
         vecOffset.set(0f,0f,0f);
 
@@ -444,6 +453,13 @@ final class EmoteWheel extends Screen {
             double mid=offset+i*step;
             double sx=ART_W*.5+Math.cos(mid)*rMid;
             double sy=ART_W*.5+Math.sin(mid)*rMid;
+            if (key.spray) {
+                SprayArt.paint(g,i,sx,sy,78);
+                if (i==5) SprayArt.signature(g,"Nova",(int)sx,(int)sy,42);
+                int cx=(i%2)*CELL_W+CELL_W/2,cy=512+(i/2)*CELL_H+CELL_H/2;
+                drawCellText(g,badgeTitle,badgeHint,Lang.of(SprayArt.NAMES[i]),Lang.of("Release to spray"),cx,cy,ink,dim);
+                continue;
+            }
             if (id==NONE) {
                 // Crisp '+' matching screenshot 2.
                 float arm=count>=8?8f:10.5f;

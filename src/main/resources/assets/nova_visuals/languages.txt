@@ -1492,3 +1492,17 @@ Click to copy|Натисніть, щоб скопіювати|Нажмите, ч
 Meet me at spawn!|Зустрінемось на спавні!|Встретимся на спавне!|¡Nos vemos en el spawn!|Nos vemos no spawn!|Spotkajmy się na spawnie!
 Ready to play?|Зіграємо?|Сыграем?|¿Jugamos?|Vamos jogar?|Gramy?
 Message tiles|Плитки повідомлень|Плашки сообщений|Tarjetas de mensajes|Blocos de mensagens|Kafelki wiadomości
+
+=Graffiti
+=Nova
+=Crown
+=Ghost
+=Tag
+Graffiti wheel|Колесо графіті|Колесо граффити|Rueda de grafitis|Roda de grafites|Koło graffiti
+Share position|Публікувати місце|Публиковать место|Compartir lugar|Compartilhar local|Udostępnij miejsce
+Show others|Чужі графіті|Чужие граффити|Ver los demás|Ver outros|Pokaż inne
+Release to spray|Відпусти для малювання|Отпусти, чтобы нанести|Suelta para pintar|Solte para pintar|Puść, aby malować
+Spray cooling down|Зачекай між графіті|Подожди перед следующим граффити|Espera para pintar|Aguarde para pintar|Poczekaj chwilę
+Aim at a solid face|Наведи на суцільну грань|Наведи на сплошную грань блока|Apunta a una cara sólida|Mire em uma face sólida|Wyceluj w pełną ścianę
+Local spray only|Графіті бачиш лише ти|Граффити видно только тебе|Solo tú ves el grafiti|Só você vê o grafite|Tylko ty widzisz graffiti
+Hold to choose a spray or tap for your favorite.|Утримуй для вибору або натисни для улюбленого графіті.|Зажми для выбора или нажми для любимого граффити.|Mantén para elegir o pulsa para tu favorito.|Segure para escolher ou toque para usar o favorito.|Przytrzymaj, aby wybrać lub naciśnij, aby użyć ulubionego graffiti.

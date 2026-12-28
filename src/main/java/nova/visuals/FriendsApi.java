@@ -58,7 +58,7 @@ final class FriendsApi {
                     String session,boolean register,String name,String status,String note,List<Contact> contacts,
                     String peer,List<Message> messages,boolean older,
                     String mark,String fresh,List<Knock> knocks,Place lobby,Visit visit,String worn,List<Worn> looks,String party,List<Mate> crew,
-                    List<Call> calls,Map<String,String> called,int picture,int capes,String art,String data,List<Worn> near,Scene scene,List<Waypoints.Signal> signals) {}
+                    List<Call> calls,Map<String,String> called,int picture,int capes,String art,String data,List<Worn> near,Scene scene,List<Waypoints.Signal> signals,List<Graffiti.Spray> sprays) {}
     /** The background of a lobby, see LobbyStage, and whether this player is its host. */
     record Scene(int id,boolean own) {}
     static final class Failure extends IOException {

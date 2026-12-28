@@ -15,12 +15,12 @@ final class EmoteStudio {
     // The three parts of the controls, then what is only moved over them.
     static final int LIST=0,WHEEL=1,BAR=2,PARTS=3,KNOB=3,GHOST=4;
     static final int PAD=4,EDGE=30,GAP=12;
-    static final int LIST_W=376,HEAD=72,CARD_H=108,LIST_H=HEAD+EMOTES.length*(GAP+CARD_H);
+    static final int LIST_W=376,HEAD=72,CARD_H=108,LIST_H=HEAD+EMOTES.length*(GAP+CARD_H)+GAP+HEAD;
     static final int OUTER=224,INNER=104,POP=9,DISC=2*(OUTER+POP+3),ROW=68,WHEEL_W=DISC,WHEEL_H=DISC+GAP+ROW,COUNTS_W=WHEEL_W-2*(ROW+GAP);
     static final int BAR_W=786,GAME_W=202,BAR_H=76,TRACK_X=88,TRACK_W=260,TIME_X=TRACK_X+TRACK_W+46,LOOP_X=446,VIEW_X=LOOP_X+62,GAME_X=VIEW_X+66,SMALL=56;
     static final int KNOB_SIZE=34,GHOST_SIZE=92;
     // What can be pressed.
-    static final int CARD=0,SWITCH=10,SLOT=20,COUNT=30,CLEAR=40,SETUP=41,PLAY=50,TRACK=51,LOOP=52,VIEW=53,GAME=54,STAGE=60;
+    static final int CARD=0,SPRAY_SWITCH=8,SPRAY=9,SWITCH=10,SLOT=20,COUNT=30,CLEAR=40,SETUP=41,PLAY=50,TRACK=51,LOOP=52,VIEW=53,GAME=54,STAGE=60;
 
     /** The emote on the stage, and whether it begins again after its end. */
     static int chosen=EMOTES[0];
@@ -227,9 +227,10 @@ final class EmoteStudio {
         x=px-left(LIST);
         y=py-top(LIST);
         if (seen[LIST]>.5 && x>=0 && x<LIST_W && y>=0 && y<LIST_H) {
+            if (y>=LIST_H-HEAD) return x>=LIST_W-104?SPRAY_SWITCH:SPRAY;
             if (y<HEAD) return x>=LIST_W-104?SWITCH:-1;
             int i=(int)((y-HEAD-GAP)/(CARD_H+GAP));
-            return y>=HEAD+GAP && y<cardY(i)+CARD_H?CARD+i:-1;
+            return i<EMOTES.length && y>=HEAD+GAP && y<cardY(i)+CARD_H?CARD+i:-1;
         }
         x=px-left(WHEEL);
         y=py-top(WHEEL);

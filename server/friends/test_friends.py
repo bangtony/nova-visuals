@@ -59,6 +59,35 @@ def auth_check():
         print("PASS simulated provider exchanges, state, nonce, audience, single use and separate identities")
 
 
+def graffiti_check(a, b, c):
+    room = "12345678-1111-2222-3333-123456789abc"
+    paint = dict(x=-7, y=60, z=102, face=2, art=5)
+
+    def see(who, **fields):
+        return call(who, "ping", sprayRoom=room, **fields)["sprays"]
+
+    for invalid in (dict(art=6), dict(x=True), dict(face=-1), dict(y=30000001)):
+        assert not see(a, spray=paint | invalid)
+    with patch("app.time.time", return_value=int(time.time())) as clock:
+        assert see(a, spray=paint)[0]["owner"] == "Alice"
+        assert see(b) == call(c, "sync", sprayRoom=room)["sprays"] == [dict(paint, owner="Alice", seconds=30)]
+        assert not call(c, "ping", sprayRoom=room.replace("1", "9"))["sprays"]
+        assert see(a, spray=dict(paint, art=1))[0]["art"] == 5
+        call(c, "block", peer="Alice")
+        assert not see(c)
+        call(c, "unblock", peer="Alice")
+        clock.return_value += 5
+        assert len(see(a, spray=dict(paint, art=1))) == 1 and see(b)[0]["art"] == 1
+        call(a, "status", status="Invisible", note="")
+        assert not see(b)
+        clock.return_value += 6
+        assert not see(a, spray=paint)
+        call(a, "status", status="Online", note="")
+        assert see(b)[0]["seconds"] == 24
+        clock.return_value += 24
+        assert not see(c)
+
+
 def marker_check(a, b, c):
     """Alice and Bob are friends. Carol is another player in their room."""
     room = "12345678-1111-2222-3333-123456789abc"
@@ -391,6 +420,7 @@ def main():
     call(a,"send",400,peer="Bob",text="Test",nonce="1")
     assert call(b,"sync")["contacts"][0]["kind"]=="requests"
     call(b,"accept",peer="Alice")
+    graffiti_check(a, b, c)
     marker_check(a, b, c)
     call(a,"status",status="Invisible",note="Музика")
     assert call(b,"sync")["contacts"][0]["status"]=="Offline"

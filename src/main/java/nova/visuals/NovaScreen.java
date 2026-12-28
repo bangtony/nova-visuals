@@ -37,7 +37,7 @@ public final class NovaScreen extends Screen {
     private long lastTurn;
     /** In the order of KillStudio.NAMES, and the one of the emotes. */
     private final Toggle[] killToggles=java.util.stream.IntStream.range(0,KillStudio.CARDS).mapToObj(i->new Toggle(KillStudio.enabled(i))).toArray(Toggle[]::new),
-            emoteToggles={new Toggle(Panels.EMOTES.enabled)};
+            emoteToggles={new Toggle(Panels.EMOTES.enabled),new Toggle(Panels.GRAFFITI.enabled)};
     private HomePage home;
     /** The settings that open in the studio as soon as the previous ones have closed. */
     private TrackerDialog.Widget following;
@@ -113,7 +113,12 @@ public final class NovaScreen extends Screen {
     /** Opens the menu with these settings in front of their page. */
     static void open(TrackerDialog.Widget widget,net.minecraft.client.Minecraft game) {
         open(Panels.page(widget),game);
-        if (game.gui.screen() instanceof NovaScreen menu) menu.tracker.show(widget);
+        if (game.gui.screen() instanceof NovaScreen menu) {
+            if (widget==TrackerDialog.Widget.GRAFFITI) {
+                menu.showStudioPage(KillStudio.Pages.EMOTES);
+                menu.openInStudio(widget);
+            } else menu.tracker.show(widget);
+        }
     }
     private void go(int next) {
         if (keyboard.visible()) keyboard.hide();
@@ -734,7 +739,7 @@ public final class NovaScreen extends Screen {
         if (studioPage==KillStudio.Pages.EMOTES) {
             emotes.advance(now,px,py,left,top,right,bottom,covered);
             if (!tracker.visible()) Panels.previewClosed();
-            refreshSwitches(emoteToggles,emotes.hover==EmoteStudio.SWITCH?0:-1,now);
+            refreshSwitches(emoteToggles,emotes.hover==EmoteStudio.SWITCH?0:emotes.hover==EmoteStudio.SPRAY_SWITCH?1:-1,now);
             return;
         }
         studio.advance(now,px,py,left,top,right,bottom,style.light(),covered);
@@ -862,6 +867,14 @@ public final class NovaScreen extends Screen {
             Panels.EMOTES.enabled=emoteToggles[0].isOn();
             Panels.EMOTES.switched();
             switched(Panels.EMOTES.title,Panels.EMOTES.enabled);
+        } else if (action==EmoteStudio.SPRAY_SWITCH) {
+            emoteToggles[1].flip();
+            Panels.GRAFFITI.enabled=emoteToggles[1].isOn();
+            Panels.GRAFFITI.switched();
+            switched(Panels.GRAFFITI.title,Panels.GRAFFITI.enabled);
+        } else if (action==EmoteStudio.SPRAY) {
+            UiSounds.play(UiSounds.Kind.CLICK);
+            openInStudio(inStudio(TrackerDialog.Widget.GRAFFITI)?null:TrackerDialog.Widget.GRAFFITI);
         } else if (action==EmoteStudio.SETUP) {
             UiSounds.play(UiSounds.Kind.CLICK);
             openInStudio(inStudio(TrackerDialog.Widget.EMOTES)?null:TrackerDialog.Widget.EMOTES);
@@ -949,7 +962,7 @@ public final class NovaScreen extends Screen {
     private final IconStage.Clock[] emoteClocks={new IconStage.Clock(.3),new IconStage.Clock(.3),new IconStage.Clock(.2),new IconStage.Clock(.1)};
     private void drawEmotes(GuiGraphicsExtractor g,double opacity,boolean open) {
         boolean setup=inStudio(TrackerDialog.Widget.EMOTES);
-        var looks=both(look->textures.emotes(emotes.look(look,setup),emoteToggles[0]));
+        var looks=both(look->textures.emotes(emotes.look(look,setup),emoteToggles));
         MenuTextures.Canvas[] first=looks.now,second=looks.next;
         if (first==null) return;
         g.nextStratum();

@@ -52,6 +52,7 @@ final class StudioCard {
             case MenuSearch.KILL -> stars(art,bright,deep,power);
             case MenuSearch.KILL+1 -> shards(art,bright,deep,power);
             case MenuSearch.KILL+2 -> bullet(art,bright,deep,power,light);
+            case MenuSearch.GRAFFITI -> SprayArt.paint(art,0,0,0,78);
             case MenuSearch.EMOTES -> stage(art,bright,deep,power,light);
             default -> figure(art,bright,deep,power,light);
         }

@@ -49,6 +49,7 @@ final class Panels {
     static final InventoryHelper.Tool AUTO_TOOL=new InventoryHelper.Tool();
     static final InventoryHelper.Locks LOCK_SLOTS=new InventoryHelper.Locks();
     static final InventoryHelper.Refill AUTO_REFILL=new InventoryHelper.Refill();
+    static final Graffiti GRAFFITI=new Graffiti();
     static final EmotePanel EMOTES=new EmotePanel();
     static final AutoSprint AUTO_SPRINT=new AutoSprint();
     static final CartFinder CART_FINDER=new CartFinder();
@@ -70,7 +71,7 @@ final class Panels {
                     CART_FINDER,new HitCounter(),ITEM_RADIUS,TNT_TIMER,PVP_SAVE,QUICK_REPORT,REGION_HELPER},
             POINTS={LOCAL,SHARED},TRADE={AUCTION_HELPER,AUCTION_FILTER,AUCTION_SELL,KIT_COLLECTOR};
     /** These have no card. The Studio shows them on a page of its own. */
-    private static final Panel[] STUDIO={EXECUTION,SUKUNA,RASENGAN,CHIDORI,EMOTES};
+    private static final Panel[] STUDIO={EXECUTION,SUKUNA,RASENGAN,CHIDORI,EMOTES,GRAFFITI};
     private static final Panel[][] PAGES={HUD,WORLD,PLAYERS,FIRST,COMBAT,HELPER,TRADE,POINTS,STUDIO};
     private static final EnumMap<Widget,Panel> WINDOWS=new EnumMap<>(Widget.class);
     static {

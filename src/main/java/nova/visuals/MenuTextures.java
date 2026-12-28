@@ -709,7 +709,7 @@ public final class MenuTextures implements AutoCloseable {
     /** The parts of the controls of EmoteStudio. */
     private final Canvas[][] emoteCanvases=new Canvas[2][];
     /** Null until all of them are painted. */
-    Canvas[] emotes(EmoteStudio.Look look,Toggle power) {
+    Canvas[] emotes(EmoteStudio.Look look,Toggle[] power) {
         int theme=look.style().light()?1:0;
         if (emoteCanvases[theme]==null) {
             int knob=EmoteStudio.KNOB_SIZE,ghost=EmoteStudio.GHOST_SIZE;

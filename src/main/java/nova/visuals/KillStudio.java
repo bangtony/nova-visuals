@@ -327,7 +327,7 @@ final class KillStudio {
         static int hit(double px,double py) { return px>=X && px<X+W && py>=Y && py<Y+H?(int)((px-X)*NAMES.length/W):-1; }
         /** The page on which this window opens. */
         static int of(TrackerDialog.Widget widget) {
-            return widget==TrackerDialog.Widget.EMOTES?EMOTES:KillStudio.of(widget)>=0?KILLS:COSMETICS;
+            return widget==TrackerDialog.Widget.EMOTES || widget==TrackerDialog.Widget.GRAFFITI?EMOTES:KillStudio.of(widget)>=0?KILLS:COSMETICS;
         }
     }
 }

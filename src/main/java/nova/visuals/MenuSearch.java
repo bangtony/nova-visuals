@@ -12,18 +12,18 @@ final class MenuSearch {
     static final int LEFT=10, ROW_X=15;
     private static final int ROW_W=Menu.LINK_W;
     /** The second page of the Studio and its effects, then the third page. */
-    static final int KILLS=Studio.CAPES+2,KILL=KILLS+1,EMOTES=KILL+4;
+    static final int KILLS=Studio.CAPES+2,KILL=KILLS+1,EMOTES=KILL+6,GRAFFITI=EMOTES+1;
     /** In the Studio 0 is the Studio itself, and a cosmetic has its number there plus one. */
     record Hit(int page,int index,String name,String keywords) {
         Hit { keywords=normalize(keywords); }
         boolean world() { return page==Menu.VISUALS; }
         /** Shown as a card of its own and opened by growing into the Studio. */
         boolean studio() { return page==Menu.STUDIO; }
-        MenuIcon icon() { return index==0?MenuIcon.STUDIO:index==EMOTES?MenuIcon.EMOTE:index>=KILL?KillStudio.ICONS[index-KILL]:index==KILLS?MenuIcon.SWORDS:Studio.ICONS[index-1]; }
+        MenuIcon icon() { return index==0?MenuIcon.STUDIO:index==GRAFFITI?MenuIcon.BUCKET:index==EMOTES?MenuIcon.EMOTE:index>=KILL?KillStudio.ICONS[index-KILL]:index==KILLS?MenuIcon.SWORDS:Studio.ICONS[index-1]; }
         /** The page of the Studio with it. */
-        int studioPage() { return index==EMOTES?KillStudio.Pages.EMOTES:index>=KILLS?KillStudio.Pages.KILLS:KillStudio.Pages.COSMETICS; }
+        int studioPage() { return index>=EMOTES?KillStudio.Pages.EMOTES:index>=KILLS?KillStudio.Pages.KILLS:KillStudio.Pages.COSMETICS; }
         /** Its window there, or null. */
-        TrackerDialog.Widget window() { return index==0 || index==KILLS || index==EMOTES?null:index>=KILL?KillStudio.WIDGETS[index-KILL]:Studio.WIDGETS[index-1]; }
+        TrackerDialog.Widget window() { return index==0 || index==KILLS || index==EMOTES?null:index==GRAFFITI?TrackerDialog.Widget.GRAFFITI:index>=KILL?KillStudio.WIDGETS[index-KILL]:Studio.WIDGETS[index-1]; }
         boolean wide() { return page==Menu.SETTINGS && cell()==Menu.LANGUAGE_CELL; }
         int cell() { return page==Menu.SETTINGS?(index==2?-1:index>2?index-1:index):index; }
         int height() { return cell()<0?190:Menu.CELL_H; }
@@ -96,6 +96,7 @@ final class MenuSearch {
         index.add(new Hit(Menu.STUDIO,KILL+3,KillStudio.NAMES[3],"studio kill effects combat pvp "+Panels.SUKUNA.words));
         index.add(new Hit(Menu.STUDIO,KILL+5,KillStudio.NAMES[5],"studio kill effects combat pvp "+Panels.CHIDORI.words));
         index.add(new Hit(Menu.STUDIO,KILL+4,KillStudio.NAMES[4],"studio kill effects combat pvp "+Panels.RASENGAN.words));
+        index.add(new Hit(Menu.STUDIO,GRAFFITI,Panels.GRAFFITI.title,"studio "+Panels.GRAFFITI.words));
         index.add(new Hit(Menu.STUDIO,EMOTES,Panels.EMOTES.title,"studio "+Panels.EMOTES.words));
         index.add(new Hit(Menu.HUD,1,Menu.hudName(1),"hud player armor armour equipment durability helmet boots leggings chestplate броня броні міцність прочность"));
         index.add(new Hit(Menu.HUD,2,Menu.hudName(2),"hud player potions potion effects timers buffs зілля ефекти таймер зелья эффекты"));

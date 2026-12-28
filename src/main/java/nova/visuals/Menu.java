@@ -1863,7 +1863,7 @@ final class Menu {
         });
     }
     /** The controls of EmoteStudio, each part on a picture of its own. */
-    static void paintEmotes(BufferedImage image,int part,Toggle power,EmoteStudio.Look look) {
+    static void paintEmotes(BufferedImage image,int part,Toggle[] power,EmoteStudio.Look look) {
         int knob=EmoteStudio.KNOB_SIZE,ghost=EmoteStudio.GHOST_SIZE;
         render(image,part==EmoteStudio.KNOB?knob:part==EmoteStudio.GHOST?ghost:EmoteStudio.artW(part),
                 part==EmoteStudio.KNOB?knob:part==EmoteStudio.GHOST?ghost:EmoteStudio.artH(part),look.style(),m -> {
@@ -1887,13 +1887,20 @@ final class Menu {
             else m.emoteTime(look);
         });
     }
-    private void emoteCards(Toggle power,EmoteStudio.Look look) {
+    private void emoteCards(Toggle[] powers,EmoteStudio.Look look) {
+        Toggle power=powers[0];
         int w=EmoteStudio.LIST_W,head=EmoteStudio.HEAD;
         box(0,0,w,head,24,tile());
         zone(0,0,w,head);
         MenuIcon.EMOTE.draw(g,39,head/2,36,power.isOn()?gearColor(false):secondary);
         label(Panels.EMOTES.title,70,head/2,27,SEMIBOLD,text,w-180);
         power.draw(g,w-56,head/2.,.78,style);
+        int sprayY=EmoteStudio.LIST_H-head;
+        box(0,sprayY,w,head,24,look.hover()==EmoteStudio.SPRAY?hotTile():tile());
+        zone(0,sprayY,w,head);
+        SprayArt.paint(g,0,40,sprayY+head/2.,54);
+        label("Graffiti",80,sprayY+head/2,26,SEMIBOLD,text,w-150);
+        powers[1].draw(g,w-56,sprayY+head/2.,.78,style);
         for (int i=0;i<EmoteStudio.EMOTES.length;i++) {
             int emote=EmoteStudio.EMOTES[i],y=EmoteStudio.cardY(i),h=EmoteStudio.CARD_H;
             boolean on=look.shown()==emote,hot=look.hover()==EmoteStudio.CARD+i;

@@ -24,3 +24,8 @@ To update, replace the four files and `location.conf`, then restart `nova-friend
 ## Checks
 
 Run `venv/bin/python test_friends.py` and `venv/bin/python test_worlds.py`, each as a separate process. They use a temporary state directory and local ports. `tools/FriendsCheck.java` tests the search and the local callback of the sign-in with assertions enabled. Passing `live` also checks the HTTPS endpoint and starts provider handshakes without completing a login. To point a game at another service, start it with `-Dnova.friends.api=http://127.0.0.1:8795/`.
+### Graffiti
+
+Restart the updated friends service with its existing database. Startup creates the sprays table and indexes. Updated clients send an optional sprayRoom on ping/sync, independently of shared markers. A spray contains integer block x/y/z, face (down, up, north, south, west, east) and a built-in art ID (0–5). No image uploads. One current spray per account, 5 s cooldown, visible for 30 s. Expired rows are removed on the next graffiti request. Logout removes the spray.
+
+Sharing is opt-in. Coordinates and the Nova profile name are visible to other users requesting the same server and dimension, including non-friends. Room hashes are self-reported and cannot verify membership or distinguish instances behind one proxy. Blocks and invisible status filter results. A legacy service ignores these fields and the client falls back to local painting.
