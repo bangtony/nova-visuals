@@ -219,6 +219,17 @@ public final class StandaloneSmoke {
             double v=what>=40?34:82+(what==20?num(value("KillStudio","GEAR_Y")):what==10?num(value("KillStudio","SWITCH_Y")):30);
             at(num(call("KillStudio",s,"dockX"))+u*k,num(call("KillStudio",s,"dockY"))+v*k); }); then(.012,this::down); then(.05,this::up); }
         /** A place on a part of the page of the emotes: the list (0), the wheel (1) or the time (2), in the coordinates of that part. */
+        /** The middle of something that can be pressed on the page of the totems, by its number in TotemStudio. */
+        private void totem(int what) throws Exception { var s=get(menu,"totems"); int parts=((Number)value("TotemStudio","PARTS")).intValue();
+            for(int y=num0("Y");y<num0("Y")+num0("H");y+=6) for(int x=num0("X");x<num0("X")+num0("W");x+=6) if(num(call("TotemStudio",s,"hit",(double)x,(double)y))==what) {
+                int r=x,b=y; while(num(call("TotemStudio",s,"hit",(double)r,(double)y))==what) r+=3; while(num(call("TotemStudio",s,"hit",(double)((x+r)/2),(double)b))==what) b+=3; at((x+r)/2.,(y+b)/2.); return; }
+            throw new IllegalStateException("nothing on the page of the totems is "+what); }
+        private static int num0(String name) { return ((Number)value("Studio",name)).intValue(); }
+        private void totemClick(double wait,int what) { then(wait,()->totem(what)); then(.06,this::down); then(.05,this::up); }
+        /** A pixel of the canvas. */
+        private void pixel(double x,double y) throws Exception { double p=num(value("TotemStudio","PIXEL")); at(num0("X")+num0("W")/2.+(x+.5-16)*p,num0("Y")+num(value("TotemStudio","BOARD_Y"))+(y+.5-16)*p); }
+        private void line(double wait,int[]... points) { then(wait,()->pixel(points[0][0],points[0][1])); then(.03,this::down);
+            for(int i=1;i<points.length;i++) for(int k=1;k<=6;k++) { int[] a=points[i-1],b=points[i]; double f=k/6.; then(.01,()->{ pixel(a[0]+(b[0]-a[0])*f,a[1]+(b[1]-a[1])*f); drag(); }); } then(.03,this::up); }
         private void emote(int part,double u,double v) throws Exception { var s=get(menu,"emotes"); at(num(call("EmoteStudio",s,"left",part))+u,num(call("EmoteStudio",s,"top",part))+v); }
         private void emoteClick(double wait,int part,double u,double v) { then(wait,()->emote(part,u,v)); then(.03,this::down); then(.05,this::up); }
         /** The middle of a place of the wheel when it has four of them. */
@@ -394,6 +405,44 @@ public final class StandaloneSmoke {
                     kill(.1,2,0); then(.1,()->at(1330,1390)); for(int i=0;i<10;i++) snap(.38,"shot-"+i);
                     kill(.1,0,0); then(.4,this::esc); for(int r=0;r<5;r++) { then(.6,()->at(1330,400)); then(.05,this::down); for(int i=0;i<=40;i++) { int k=i; then(.008,()->{ at(1330+k*3.9,400-k*.2); drag(); }); } then(.12,this::up); snap(.5,"turned-"+r); }
                     kill(.1,3,40); then(.1,()->at(1330,560)); for(int i=0;i<6;i++) then(.03,()->menu.mouseScrolled(cx,cy,0,1)); snap(1.2,"near"); for(int i=0;i<12;i++) then(.03,()->menu.mouseScrolled(cx,cy,0,-1)); snap(1.2,"far"); }
+                // The totems: "totempage" takes pictures of everything, "totemstage0".."totemstage2" measure the ring, the wall and the canvas.
+                // The first page of the Studio: "hub" goes into every card and back, "hubstage" measures it.
+                case "hub" -> { double[] theme={num(value0("THEME_X")),num(value0("THEME_Y"))}; then(0,()->call("NovaScreen",menu,"select",value("Menu","HUB"))); then(.05,()->at(1290,1420)); for(int i=0;i<8;i++) snap(.16,"in-"+i); snap(1,"cards");
+                    for(int c=0;c<4;c++) { int k=c; then(.1,()->at(682+k*404,700)); snap(.12,"hot-"+c+"-a"); snap(.5,"hot-"+c); }
+                    then(.1,()->at(2100,150)); snap(1.2,"right"); then(.1,()->at(470,1380)); snap(1.2,"left");
+                    click(.1,theme); snap(.12,"theme-a"); snap(.13,"theme-b"); snap(1.2,"light"); click(.1,theme); then(1.2,()->{});
+                    for(int c=0;c<4;c++) { int k=c; then(.1,()->at(682+k*404,700)); then(.3,this::down); then(.05,this::up); for(int i=0;i<9;i++) snap(.09,"go-"+c+"-"+i); snap(1.4,"page-"+c);
+                        click(.1,new double[]{570,64}); for(int i=0;i<7;i++) snap(.12,"back-"+c+"-"+i); snap(1.2,"home-"+c); } snap(.1,"hub"); }
+                // The light of a card in motion: the pointer comes in from the left and then goes down.
+                case "hubglow" -> { then(0,()->call("NovaScreen",menu,"select",value("Menu","HUB"))); then(.05,()->at(1290,1420)); then(2,()->at(960,500)); for(int i=0;i<4;i++) snap(.1,"glow-"+i); for(int i=4;i<8;i++) snap(.4,"glow-"+i); then(.1,()->at(1080,1000)); for(int i=8;i<12;i++) snap(.3,"glow-"+i); snap(.1,"hubglow"); }
+                // The card of the kill effects for all of its four blows.
+                case "hubkills" -> { then(0,()->call("NovaScreen",menu,"select",value("Menu","HUB"))); then(.05,()->at(1290,1420)); then(1.2,()->{}); for(int i=0;i<48;i++) snap(.28,"kill-"+i); snap(.1,"hubkills"); }
+                // The dance on the card of the emotes, every twentieth of a second of the video.
+                case "hubdance" -> { then(0,()->call("NovaScreen",menu,"select",value("Menu","HUB"))); then(1.4,()->{}); for(int i=0;i<137;i++) { double t=i*.05+.001; then(.05,()->((java.lang.reflect.Field)field("HubStage","danced")).setDouble(value("HubStage","scene"),t)); snap(.012,"dance-"+i); } snap(.1,"hubdance"); }
+                // Turning the ring of the totems: a step, two steps, a throw and a short pull, where it is and where the camera looks.
+                case "totemturn" -> { then(0,()->call("NovaScreen",menu,"select",value("Menu","TOTEMS"))); then(2,()->at(1290,300));
+                    String[] ways={"step","two","throw","pull","back"}; for(var way:ways) { then(.9,()->System.out.println("NOVA_TURN "+way));
+                        then(.01,()->{ var t=get(menu,"totems"); if(way.equals("step")||way.equals("two")) call("TotemStudio",t,"step",1); });
+                        if(way.equals("two")) then(.15,()->call("TotemStudio",get(menu,"totems"),"step",1));
+                        if(!way.equals("step")&&!way.equals("two")) { double by=way.equals("throw")?-26:way.equals("pull")?-9:9; then(.01,()->call("TotemStudio",get(menu,"totems"),"press",1290.,330.));
+                            for(int i=1;i<9;i++) { int k=i; then(.016,()->call("TotemStudio",get(menu,"totems"),"drag",1290+by*k,330.)); }
+                            then(way.equals("throw")?.01:.2,()->call("TotemStudio",get(menu,"totems"),"release",1290+by*8,330.)); }
+                        for(int i=0;i<40;i++) then(.025,()->{ var t=get(menu,"totems"); System.out.printf(java.util.Locale.ROOT,"NOVA_TURN %.3f %.4f%n",num(get(t,"pos")),num(get(t,"pan"))); }); }
+                    snap(.3,"totemturn"); }
+                // The cards and the page of the totems in all languages.
+                case "hubwords" -> { for(int i=0;i<6;i++) { int l=i; then(.1,()->{ call("Lang",null,"use",l,call("Lang",null,"read",l)); call("NovaScreen",menu,"select",value("Menu","HUB")); }); snap(1.6,"words-"+i); then(.1,()->call("NovaScreen",menu,"select",value("Menu","TOTEMS"))); snap(1.8,"totemwords-"+i); } then(.1,()->call("Lang",null,"use",0,java.util.Map.of())); snap(.3,"hubwords"); }
+                case "hubstage" -> { then(0,()->call("NovaScreen",menu,"select",value("Menu","HUB"))); then(.1,()->at(682,700)); then(9,()->{}); snap(.1,"hubstage"); }
+                case "totempage" -> { double[] theme={num(value0("THEME_X")),num(value0("THEME_Y"))}; then(0,()->put("Totems","enabled",false)); then(.05,()->call("NovaScreen",menu,"select",value("Menu","TOTEMS")));
+                    snap(.25,"in-a"); snap(.2,"in-b"); snap(1.6,"ring"); totemClick(.1,22); for(int i=0;i<4;i++) snap(.1,"next-"+i); snap(.8,"next"); totemClick(.1,21); for(int i=0;i<8;i++) snap(.09,"use-"+i); snap(1.2,"used");
+                    totemClick(.1,24); snap(.7,"tint"); then(.1,()->totem(30)); then(.05,this::down); then(.1,this::up); snap(.7,"tinted"); totemClick(.1,31); then(.4,()->{});
+                    totemClick(.1,25); for(int i=0;i<6;i++) snap(.13,"wall-"+i); snap(.8,"wall"); then(.1,()->totem(109)); snap(.5,"wall-hot"); then(.02,this::down); then(.05,this::up); for(int i=0;i<5;i++) snap(.14,"back-"+i); snap(1,"picked");
+                    totemClick(.1,11); for(int i=0;i<5;i++) snap(.12,"group-"+i); snap(1,"memes"); totemClick(.1,12); snap(1.4,"mobs"); totemClick(.1,13); snap(1.4,"mine"); totemClick(.1,10); snap(1.4,"all");
+                    click(.1,theme); snap(.12,"theme-a"); snap(.13,"theme-b"); snap(1.2,"light"); totemClick(.1,25); snap(1.5,"light-wall"); totemClick(.1,25); then(1,()->{});
+                    totemClick(.1,23); for(int i=0;i<8;i++) snap(.12,"open-"+i); snap(.8,"light-draw"); click(.1,theme); snap(1.3,"draw");
+                    totemClick(.1,68); line(.2,new int[]{5,4},new int[]{9,9},new int[]{12,5}); then(.02,()->pixel(12,12)); snap(.04,"line-a"); snap(.4,"line"); totemClick(.1,44+2); then(.1,()->pixel(9,20)); snap(.4,"brush"); totemClick(.1,42); totemClick(.1,70); then(.1,()->pixel(1,1)); then(.05,this::down); then(.05,this::up); snap(.07,"fill-a"); snap(.4,"fill");
+                    then(.1,()->press(com.mojang.blaze3d.platform.InputConstants.KEY_ESCAPE)); for(int i=0;i<8;i++) snap(.12,"close-"+i); snap(1,"kept"); totemClick(.1,27); snap(1,"removed"); snap(.1,"totempage"); }
+                case "totemstage0","totemstage1","totemstage2" -> { int k=name.charAt(10)-48; then(0,()->call("NovaScreen",menu,"select",value("Menu","TOTEMS"))); then(1.5,()->{}); if(k>0) totemClick(.1,k==1?25:23); then(1.4,()->at(1290,560));
+                    for(int i=0;i<60;i++) { int s=i; then(.05,()->{ at(1290+200*Math.sin(s*.2),560+100*Math.cos(s*.2)); if(k==0 && s%10==0) menu.mouseScrolled(cx,cy,0,-1); }); } snap(.1,name); }
                 // The third page of the Studio: "emotepage" takes pictures, "stage0".."stage2" measure one emote.
                 case "emotelook" -> { then(0,()->{ put("KillStudio","page",2); }); then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(.05,()->at(1330,300)); snap(.5,"a"); snap(.4,"b"); snap(.4,"c"); snap(1.5,"d"); snap(1.5,"e"); then(.1,()->put("EmoteStudio","chosen",java.lang.reflect.Array.getInt(value("EmoteStudio","EMOTES"),2))); snap(1,"f"); snap(1.8,"g"); then(.1,()->put("EmoteStudio","chosen",java.lang.reflect.Array.getInt(value("EmoteStudio","EMOTES"),1))); then(.3,()->{}); for(int i=0;i<9;i++) then(.03,()->{ at(1330,300); menu.mouseScrolled(cx,cy,0,-1); }); snap(2.5,"h"); then(.05,this::down); for(int i=0;i<=40;i++) { int k=i; then(.008,()->{ at(1330+k*6,300+k*3); drag(); }); } then(.1,this::up); snap(1,"i"); }
                 case "emotepage" -> { int cage=((Number)value("EmoteWheel","CAGE")).intValue(); double[] theme={num(value0("THEME_X")),num(value0("THEME_Y"))};

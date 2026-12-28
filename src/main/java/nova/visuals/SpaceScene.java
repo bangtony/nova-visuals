@@ -90,7 +90,7 @@ final class SpaceScene implements TitleStage.Scene {
                 .withUniform("Projection",UniformType.UNIFORM_BUFFER)
                 .withUniform("DynamicTransforms",UniformType.UNIFORM_BUFFER)
                 .withUniform("Blocks",UniformType.COMBINED_IMAGE_SAMPLER)
-                .withUniform("Shadow",UniformType.COMBINED_IMAGE_SAMPLER)
+                .withUniform("Shadow",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Most",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Least",UniformType.COMBINED_IMAGE_SAMPLER)
                 .withUniform("Deep",UniformType.COMBINED_IMAGE_SAMPLER);
         if (mirrors) layout.withUniform("Mirror",UniformType.COMBINED_IMAGE_SAMPLER);
         return BeachScene.as(place,RenderPipeline.builder().withLocation(id("pipeline/"+name)))
@@ -116,7 +116,7 @@ final class SpaceScene implements TitleStage.Scene {
         for (var sprite:Sprite.values()) sprites[sprite.ordinal()]=atlas.getSprite(Identifier.withDefaultNamespace("block/"+sprite.name().toLowerCase(Locale.ROOT)));
         mesh=new SceneMesh(pipes==TITLE?"Nova planet":pipes==CAMP?"Nova camp":"Nova mirage",()->{
             var done=(pipes==TITLE?new Builder(sprites):pipes==CAMP?new LobbyCamp(sprites):new LobbyMirage(sprites)).build();
-            return new SceneMesh.Built(done.data,done.at,done.solid,done.near);
+            return SceneMesh.Built.of(done.data,done.at,done.solid,done.near,0,1<<Builder.SKY|1<<Builder.WORLD,1<<Builder.CROWN|1<<Builder.GRASS,.12f);
         });
     }
     /** Only one of them has a ground that shows everything once more. */
@@ -147,7 +147,7 @@ final class SpaceScene implements TitleStage.Scene {
     }
     @Override public void draw(RenderPass pass,WinterScene.Look look,GpuTextureView mirror) {
         bind(pass,pipes.solid,look,mirror);
-        EffectQuads.draw(pass,0,mesh.solid);
+        look.blocks(pass,mesh.parts,mesh.solid,-1e9f);
     }
     @Override public void light(RenderPass pass,WinterScene.Look look,boolean all) {
         pass.setPipeline(RenderSystem.getCompiledPipeline(pipes.galaxy));
@@ -180,7 +180,8 @@ final class SpaceScene implements TitleStage.Scene {
         BLACKSTONE, BLACKSTONE_TOP, POLISHED_BLACKSTONE, POLISHED_BLACKSTONE_BRICKS, CRACKED_POLISHED_BLACKSTONE_BRICKS, CHISELED_POLISHED_BLACKSTONE, GILDED_BLACKSTONE,
         BASALT_SIDE, SMOOTH_BASALT, POLISHED_BASALT_SIDE, NETHERITE_BLOCK, MAGMA, SOUL_FIRE_0, SOUL_FIRE_1,
         STRIPPED_SPRUCE_LOG, SPRUCE_LOG, SPRUCE_LEAVES, DARK_OAK_PLANKS, STRIPPED_MANGROVE_LOG, STRIPPED_BAMBOO_BLOCK, CHERRY_LOG, CHERRY_LEAVES, STONE, MOSS_BLOCK, DEEPSLATE_TILES,
-        OAK_PLANKS, DARK_OAK_LOG, REDSTONE_LAMP_ON, NOTE_BLOCK, JUKEBOX_SIDE, JUKEBOX_TOP, BOOKSHELF }
+        OAK_PLANKS, DARK_OAK_LOG, REDSTONE_LAMP_ON, NOTE_BLOCK, JUKEBOX_SIDE, JUKEBOX_TOP, BOOKSHELF,
+        BAMBOO_BLOCK, BAMBOO_LARGE_LEAVES, BAMBOO_PLANKS, BARREL_SIDE, BARREL_TOP, MOSSY_COBBLESTONE, GRASS_BLOCK_TOP, RED_WOOL, CUT_COPPER, LILY_PAD }
     /** Builds everything. Worker thread. */
     static class Builder {
         static final int VERTEX=8;

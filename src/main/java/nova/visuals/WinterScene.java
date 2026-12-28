@@ -90,7 +90,7 @@ final class WinterScene implements TitleStage.Scene {
                         .withUniform("Mirror",UniformType.COMBINED_IMAGE_SAMPLER)
                         .withUniform("Ice",UniformType.COMBINED_IMAGE_SAMPLER)
                         .withUniform("Fishes",UniformType.COMBINED_IMAGE_SAMPLER)
-                        .withUniform("Shadow",UniformType.COMBINED_IMAGE_SAMPLER)
+                        .withUniform("Shadow",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Most",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Least",UniformType.COMBINED_IMAGE_SAMPLER)
                         .withUniform("Sun",UniformType.UNIFORM_BUFFER).build())
                 .withPrimitiveTopology(PrimitiveTopology.QUADS)
                 .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL,depth))
@@ -103,6 +103,15 @@ final class WinterScene implements TitleStage.Scene {
         final Vector4f color=new Vector4f();
         final Vector3f offset=new Vector3f();
         SceneLight light;
+        /** The projection with which it is drawn, and where the camera stands. */
+        private final Matrix4f clip=new Matrix4f();
+        private final Vector3f eye=new Vector3f();
+        void lens(Matrix4f projection) { clip.set(projection); }
+        /** The solid blocks of a scene that are in this picture. A mirror does not show what is below its ground. */
+        void blocks(RenderPass pass,SceneParts parts,int solid,float ground) {
+            parts.draw(pass,0,solid,whole.set(clip).translate(offset),offset.negate(eye),numbers.m01()>.5f?ground:-1e9f);
+        }
+        private final Matrix4f whole=new Matrix4f();
         /** The bay of the lobby, see LobbyBay. */
         boolean bay;
     }
@@ -112,6 +121,7 @@ final class WinterScene implements TitleStage.Scene {
     private TextureTarget ice,fishes;
     /** The first quads are blocks, the ones after them are light. */
     private int solid,quads,near;
+    private SceneParts parts;
     private boolean closed;
 
     WinterScene() {
@@ -155,6 +165,7 @@ final class WinterScene implements TitleStage.Scene {
         } finally { MemoryUtil.memFree(pixels); }
         solid=done.solid;
         near=done.near;
+        parts=done.parts;
         quads=done.at/(4*Builder.VERTEX);
         EffectQuads.prepare(6*quads);
         return true;
@@ -168,7 +179,7 @@ final class WinterScene implements TitleStage.Scene {
     /** The blocks. The projection is already set. Without a mirror this is the picture that the ice will show. */
     @Override public void draw(RenderPass pass,Look look,GpuTextureView mirror) {
         bind(pass,SOLID,look,mirror);
-        EffectQuads.draw(pass,0,solid);
+        look.blocks(pass,parts,solid,0);
     }
     /** The light around the lamps, sparks, smoke and the snow, after the player. */
     @Override public void light(RenderPass pass,Look look,boolean snow) {
@@ -195,7 +206,9 @@ final class WinterScene implements TitleStage.Scene {
         if (buffer!=null) buffer.close();
         if (ice!=null) ice.destroyBuffers();
         if (fishes!=null) fishes.destroyBuffers();
+        if (parts!=null) parts.close();
         buffer=null;
+        parts=null;
         ice=fishes=null;
     }
 
@@ -228,6 +241,7 @@ final class WinterScene implements TitleStage.Scene {
         private final ArrayList<float[]> shadows=new ArrayList<>();
         private int[] data=new int[60000*4*VERTEX];
         private int at,solid,near;
+        private SceneParts parts;
         private int[] fish;
 
         Builder(TextureAtlasSprite[] sprites) { this.sprites=sprites; }
@@ -265,6 +279,7 @@ final class WinterScene implements TitleStage.Scene {
             sky();
             solid=at/(4*VERTEX);
             Layers.part(data,solid,VERTEX);
+            parts=new SceneParts(data,new int[]{0,near,solid},1<<SKY,1<<SWAY|1<<TREE|1<<WOOD,.36f);
             for (var h:halos) halo(h);
             fish=FishArt.paint();
             return this;

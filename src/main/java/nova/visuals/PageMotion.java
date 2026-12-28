@@ -134,9 +134,9 @@ final class PageMotion {
         double clock=clock(ms,opening);
         double title=glide(time(clock,0,TITLE_TIME));
         out.slice(Surface.PAGE,0,120,Menu.LAYER_X+direction*24*(1-title),0,1,fade(time(clock,0,165)));
-        if (Menu.hasBack(page)) back(out,direction*24*(1-title),fade(time(clock,0,165)));
+        if (Menu.hasBack(page)) back(out,page,direction*24*(1-title),fade(time(clock,0,165)));
         // HomePage and the Studio draw the rest themselves.
-        if (page==Menu.STUDIO || page==Menu.HOME || page==Menu.FRIENDS || page==Menu.SHADERS) return;
+        if (page==Menu.STUDIO || page==Menu.HOME || page==Menu.FRIENDS || page==Menu.SHADERS || page==Menu.TOTEMS || page==Menu.HUB) return;
         if (!list(page)) {
             double p=glide(time(clock,0,290));
             out.slice(Surface.PAGE,550,320,Menu.LAYER_X,550+32*(1-p),1,fade(time(clock,0,195)));
@@ -208,15 +208,15 @@ final class PageMotion {
         grown=Math.clamp(grown+(back?dt/GROW:-dt/SHRINK),0,1);
     }
     /** The way back in front of the title of a page. */
-    void back(Painter out,double dx,double opacity) {
+    void back(Painter out,int page,double dx,double opacity) {
         double t=fade(grown),zoom=1+(Menu.BACK_GROWTH-1)*t;
         // One name takes over from the other without a gap between them.
-        if (t<1) row(out,0,dx,zoom,opacity*Math.min(1,2-2*t));
-        if (t>0) row(out,1,dx,zoom/Menu.BACK_GROWTH,opacity*Math.min(1,2*t));
-        row(out,2,dx,zoom,opacity);
+        if (t<1) row(out,page,0,dx,zoom,opacity*Math.min(1,2-2*t));
+        if (t>0) row(out,page,1,dx,zoom/Menu.BACK_GROWTH,opacity*Math.min(1,2*t));
+        row(out,page,2,dx,zoom,opacity);
     }
-    private static void row(Painter out,int row,double dx,double zoom,double opacity) {
-        out.slice(Surface.BACK,row*Menu.BACK_ROW,Menu.BACK_ROW,Menu.BACK_X+dx-Menu.BACK_W*.5*zoom,
+    private static void row(Painter out,int page,int row,double dx,double zoom,double opacity) {
+        out.slice(Surface.BACK,row*Menu.BACK_ROW,Menu.BACK_ROW,Menu.backX(page)+dx-Menu.BACK_W*.5*zoom,
                 Menu.BACK_Y-Menu.BACK_ROW*.5*zoom,zoom,opacity);
     }
 }

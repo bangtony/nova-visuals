@@ -1509,3 +1509,30 @@ Spray cooling down|Зачекай між графіті|Подожди пере�
 Aim at a solid face|Наведи на суцільну грань|Наведи на сплошную грань блока|Apunta a una cara sólida|Mire em uma face sólida|Wyceluj w pełną ścianę
 Local spray only|Графіті бачиш лише ти|Граффити видно только тебе|Solo tú ves el grafiti|Só você vê o grafite|Tylko ty widzisz graffiti
 Hold to choose a spray or tap for your favorite.|Утримуй для вибору або натисни для улюбленого графіті.|Зажми для выбора или нажми для любимого граффити.|Mantén para elegir o pulsa para tu favorito.|Segure para escolher ou toque para usar o favorito.|Przytrzymaj, aby wybrać lub naciśnij, aby użyć ulubionego graffiti.
+=Totems|Тотеми|Тотемы|Tótems|Totens|Totemy
+Replace totems|Замінити тотеми|Заменять тотемы|Cambiar tótems|Trocar totens|Zmieniaj totemy
+Glint|Блиск|Блеск|Brillo|Brilho|Połysk
+Colored sparks|Кольорові іскри|Цветные искры|Chispas de color|Faíscas coloridas|Kolorowe iskry
+Server totems|Тотеми сервера|Тотемы сервера|Tótems del servidor|Totens do servidor|Totemy serwera
+Memes|Меми|Мемы|Memes|Memes|Memy
+My totems|Мої тотеми|Мои тотемы|Mis tótems|Meus totens|Moje totemy
+Use this totem|Вибрати цей тотем|Выбрать этот тотем|Usar este tótem|Usar este totem|Użyj tego totemu
+In use|Вибрано|Выбран|En uso|Em uso|W użyciu
+Draw a new one|Намалювати новий|Нарисовать новый|Dibujar uno nuevo|Desenhar um novo|Narysuj nowy
+Redraw|Малювати|Рисовать|Redibujar|Desenhar|Przerysuj
+Edit|Змінити|Изменить|Editar|Editar|Edytuj
+Picture|Картинка|Картинка|Imagen|Imagem|Obraz
+Original color|Початковий колір|Исходный цвет|Color original|Cor original|Oryginalny kolor
+On this totem|На цьому тотемі|На этом тотеме|En este tótem|Neste totem|Na tym totemie
+Done|Готово|Готово|Listo|Pronto|Gotowe
+New totem|Новий тотем|Новый тотем|Nuevo tótem|Novo totem|Nowy totem
+Draw it yourself or use a picture|Намалюй сам або візьми картинку|Нарисуй сам или возьми картинку|Dibújalo tú o usa una imagen|Desenhe você ou use uma imagem|Narysuj albo użyj obrazu
+There is no room for another totem|Для ще одного тотема немає місця|Для ещё одного тотема нет места|No hay sitio para otro tótem|Não há espaço para outro totem|Nie ma miejsca na kolejny totem
+My totem {0}|Мій тотем {0}|Мой тотем {0}|Mi tótem {0}|Meu totem {0}|Mój totem {0}
+This picture is empty|Ця картинка порожня|Эта картинка пустая|Esta imagen está vacía|Esta imagem está vazia|Ten obraz jest pusty
+Wings, capes, trails and auras for your player|Крила, плащі, сліди та аури для гравця|Крылья, плащи, следы и ауры для игрока|Alas, capas, estelas y auras para tu jugador|Asas, capas, rastros e auras para o jogador|Skrzydła, peleryny, ślady i aury dla gracza
+What happens when an enemy falls|Що стається, коли ворог гине|Что происходит, когда враг погибает|Lo que pasa cuando cae un enemigo|O que acontece quando um inimigo cai|Co się dzieje, gdy wróg ginie
+Gestures and dances for the wheel in the game|Жести й танці для колеса у грі|Жесты и танцы для колеса в игре|Gestos y bailes para la rueda del juego|Gestos e danças para a roda do jogo|Gesty i tańce do koła w grze
+Ready ones, your own picture or a drawing|Готові, своя картинка або малюнок|Готовые, своя картинка или рисунок|Listos, con tu imagen o un dibujo|Prontos, sua imagem ou um desenho|Gotowe, własny obraz albo rysunek
+{0} on|Увімкнено: {0}|Включено: {0}|Activos: {0}|Ativos: {0}|Włączone: {0}
+{0} in the wheel|У колесі: {0}|В колесе: {0}|En la rueda: {0}|Na roda: {0}|W kole: {0}

@@ -305,7 +305,7 @@ public final class MenuTextures implements AutoCloseable {
 
     final class Palette {
         final Sheet background;
-        private final Sheet[] pages=new Sheet[Menu.LINK_COUNT];
+        private final Sheet[] pages=new Sheet[Menu.PAGE_COUNT];
         private final Canvas switches,nav,stats;
         private Canvas gears,settings,shortcut,blur,back;
         final java.awt.geom.RoundRectangle2D shortcutBounds=new java.awt.geom.RoundRectangle2D.Double();
@@ -440,8 +440,9 @@ public final class MenuTextures implements AutoCloseable {
         boolean fresh(int page) {
             return !frozen && ready(page) && nav.fresh() && stats.fresh() && settings().fresh() && shortcut().fresh() && blur().fresh();
         }
+        private String backKey(int page) { return Menu.studioPage(page)?prefix+"_studio":prefix; }
         private boolean controlsReady(int page) {
-            if (Menu.hasBack(page) && back().shown==null) return false;
+            if (Menu.hasBack(page) && !backKey(page).equals(back().shown)) return false;
             if (page==Menu.SETTINGS) return settings().shown!=null && shortcut().shown!=null && blur().shown!=null;
             if (!PageMotion.list(page)) return true;
             return gears().shown instanceof GearKey g && g.page==page && switches.shown instanceof SwitchKey s && s.page==page;
@@ -467,7 +468,10 @@ public final class MenuTextures implements AutoCloseable {
             background.advance(false);
             sheet(page).advance(false);
             stats.update(prefix,()->()->Menu.paintStats(stats.image,look));
-            if (Menu.hasBack(page)) back().update(prefix,()->()->Menu.paintBack(back.image,look));
+            if (Menu.hasBack(page)) {
+                boolean studio=Menu.studioPage(page);
+                back().update(backKey(page),()->()->Menu.paintBack(back.image,look,studio));
+            }
             if (page==Menu.SETTINGS) {
                 int hover=switch(control) {
                     case Menu.BLUR -> Menu.SIZE_CONTROL;
@@ -726,6 +730,32 @@ public final class MenuTextures implements AutoCloseable {
                     ()->PaintTape.record(()->Menu.paintEmotes(canvas.image,part,power,look)));
         }
         return ready?all:null;
+    }
+    private record TotemKey(TotemStudio.Face face,int revision) {}
+    private final Canvas[][] totemCanvases=new Canvas[2][TotemStudio.PARTS];
+    /** One part of the controls of TotemStudio. Null until it is painted. */
+    Canvas totems(int part,TotemStudio.Face face,Toggle[] switches) {
+        int theme=face.style().light()?1:0;
+        if (totemCanvases[theme][part]==null) totemCanvases[theme][part]=canvas("totems_"+part+(theme==1?"_light":""),TotemStudio.artW(part),TotemStudio.artH(part));
+        var canvas=totemCanvases[theme][part];
+        return canvas.update(new TotemKey(face,part==TotemStudio.OPTIONS?switchRevision:0),()->PaintTape.record(()->TotemPaint.paint(canvas.image,part,face,switches)))?canvas:null;
+    }
+    /** Whether all that is seen of it is there in both themes. */
+    boolean totemsIn(TotemStudio studio,long moment) {
+        for (int part=0;part<TotemStudio.PARTS;part++) if (studio.shown(part)>.004) for (var all:totemCanvases) if (all[part]==null || !all[part].since(moment)) return false;
+        return true;
+    }
+    private final Canvas[][] hubCanvases=new Canvas[2][StudioHub.CARDS];
+    /** The words of one card of StudioHub. Null until they are painted. */
+    Canvas hub(StudioHub.Face face) {
+        int theme=face.style().light()?1:0,card=face.card();
+        if (hubCanvases[theme][card]==null) hubCanvases[theme][card]=canvas("hub_"+card+(theme==1?"_light":""),StudioHub.CARD_W,StudioHub.CARD_H);
+        var canvas=hubCanvases[theme][card];
+        return canvas.update(face,()->PaintTape.record(()->HubPaint.paint(canvas.image,face)))?canvas:null;
+    }
+    boolean hubIn(long moment) {
+        for (var all:hubCanvases) if (!since(all,moment)) return false;
+        return true;
     }
     Canvas pages(Menu.PagesLook look) {
         var canvas=themed(pagesCanvas,look.style(),"studio_pages",KillStudio.Pages.ART_W,KillStudio.Pages.ART_H);

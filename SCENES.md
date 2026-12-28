@@ -13,9 +13,24 @@ Read this only when working on block scenes, Title Screen, Studio, Friends lobby
 - A picture of the player goes on a cape through `CapeArt`. It keeps its proportions unless the player asks for something else.
 - The search shows a feature of the Studio as a card (`Menu.studioResult`), all other results stay plain. The icon stands on a tile and the words are in line with the other results. At the right end is a drawing of the thing itself in its colors (`StudioCard`), and a few stars drift around it. A new cosmetic needs a drawing there. A click lets the card grow into the Studio.
 
+### The first page
+
+- The Studio opens with four cards (`StudioHub`, page `Menu.HUB`): cosmetics, kill effects, emotes and totems. `HubStage` draws them in front of a samurai lake at sunset (`StudioLake`), which shows everything once more in its water. `HubPaint` paints the words, `HubArt` the voxel pictures.
+- A card is glass: it blurs what is behind it as strongly as **Widget blur** says (`SceneLight.frost`), and is a little clearer at its top. The highlight under the pointer breathes, flows and leans to the pointer (`hall_card.fsh`). It stays moderate.
+- Opening a page: the card itself is stretched to the frame of the page (`StudioHub.stretch`), and both fade into each other while they have the same size. Closing is the same way back, so the card can be seen long before the frame has its size. The words of a card that gets covered go away, because they lie above the picture.
+- What stands on a card shows what its page does. Cosmetics: the player with the white wings of the Studio. Kill effects: a zombie that Rasengan, the cuts of Ryoiki Tenkai, Chidori and Hollow Purple hit in turn (`HubStage.enemy`); it falls apart into its pixels and comes back. Totems: the chosen one with others around it.
+- The dancer of the emotes has elbows and knees (`HubDance`, `studio_bone.vsh`). Its text table has one pose for every tenth of a second, and one more between them where a move is fast, as directions of the bones seen from the front. A curve runs through them. Every piece of an arm comes out of the one before by the shortest turn: an axis for the elbow, taken from the two bones, flips when the arm is almost straight, and the arm jerks. The feet are put on the ground by the code. Compare a change with the scene `hubdance`, which shows every pose at its time, not only the ones in the table.
+- `writeTransform` compares with the last object it got: give every part its own matrices, or all of them are drawn in one place.
+
+### The page of the totems
+
+- `TotemStudio` holds the page, `TotemStage` draws it in a grove (`TotemGrove`), `TotemPaint` the cards, `TotemCanvas` the drawing. A totem is a picture of 32 x 32 pixels that are there or not. The ready ones are in `totems/totems.png`, whose second row marks the pixels that take another color.
+- The ring runs on a spring that never passes its place, and stops on the way it was pushed. The camera follows only the pointer. A camera that leans along with the ring has to come back afterwards, and that looks like a jerk. Check with `totemturn`, which prints both.
+- `TotemItem` puts the chosen one into the game: hands, slots, ground, item frames and the moment it saves the player, with particles in its colors. A totem with its own name or model data from a server keeps its look.
+
 ### The page of the kill effects
 
-- The Studio has three pages, and the capsule in the line of the header changes them. The second one holds every kill effect (`KillStudio.NAMES`). A new kill effect gets a card there, a place in `KillDuel` and in `KillStage`, and has no card on another page. The search and the starting page lead into the Studio (`MenuSearch.KILL`).
+- The Studio has four pages, and the capsule in the line of the header changes them. The second one holds every kill effect (`KillStudio.NAMES`). A new kill effect gets a card there, a place in `KillDuel` and in `KillStage`, and has no card on another page. The search and the starting page lead into the Studio (`MenuSearch.KILL`).
 - The effect is drawn by the code of the world, on a fight that never stops: hits, a death, and the next enemy. A click on the enemy is a hit.
 - The button with the name of the place goes through them: the arena below an eclipse (`KillArena`), a grey test room (`KillRoom`) and a courtyard at night (`KillDojo`). The next place is built first, then the picture becomes dark and comes back. A new one needs a number in `KillStage`, light values there and in `arena.glsl`, and nothing higher than the knees within 8 blocks around the middle, where the camera goes.
 - A style that keeps the body whole (`ShatterRenderer.infall`) draws the lens, the body (`INFALL`) and then the light around it (`AIR`: seal, sword, sparks). `Burst.y` tells the body which texture there is: 1 the skin of a player, 2 the texture of a mob, 0 only the last picture. The lamps on blocks read a second copy (`Glass.glow`). The styles that break it take their paths from `ShatterFlight.wander`, which has to stay equal to `shatter.vsh`.

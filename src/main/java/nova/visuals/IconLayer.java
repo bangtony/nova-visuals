@@ -62,6 +62,8 @@ final class IconLayer {
         boolean same(Icon other) { return symbol==other.symbol && Math.abs(x-other.x)<3 && Math.abs(y-other.y)<3 && sizeY>0==other.sizeY>0; }
     }
     static final Icon[] NONE={};
+    /** White on a ground in the accent color. Below the cursor it stays as it is, because it would vanish in its own color. */
+    static final int ON_ACCENT=0xfffffe;
     private static final ThreadLocal<Places> OPEN=new ThreadLocal<>();
 
     /** Writes down the icons of one painting. */
@@ -298,7 +300,7 @@ final class IconLayer {
 
         void icon(Icon icon,float progress,float warmth,int warm) {
             // An icon in the accent color has it already.
-            if (!neutral(icon.ink)) warmth=0;
+            if (icon.ink==ON_ACCENT || !neutral(icon.ink)) warmth=0;
             var sketch=icon.symbol.sketch();
             int first=geometry().first[icon.symbol.ordinal()];
             if (progress==0) {

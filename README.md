@@ -339,7 +339,11 @@ Small helpers for playing on servers. Each one sends only what you have written 
 
 ## Studio
 
-**Studio**, above **Settings** in the menu, is a round mirrored room with your character in the middle, which fills the whole page. **Trails**, **Auras**, **Jump Pulse**, **Wings** and **Hands** have a tile below. The switch on a tile turns the effect on, and a click on the tile opens its settings next to the character, who shows every change at once. These five features are only here, not in the other tabs. The search shows them as small stages, and a click lets the stage grow into the Studio with the settings already open.
+**Studio**, above **Settings** in the menu, opens with four cards by a lake at sunset: **Cosmetics**, **Kill Effects**, **Emotes** and **Totems**. Click a card to open its page, and **Studio** in the menu to come back. The glass of the cards follows **Widget blur**.
+
+**Totems** changes how the Totem of Undying looks for you: in the hands, in the slots, on the ground, in item frames and when it saves you. Choose a ready one from **Memes** or **Mobs**, add your own picture, or draw one on 32 × 32 pixels. The server and other players do not see it.
+
+**Cosmetics** is a round mirrored room with your character in the middle, which fills the whole page. **Trails**, **Auras**, **Jump Pulse**, **Wings** and **Hands** have a tile below. The switch on a tile turns the effect on, and a click on the tile opens its settings next to the character, who shows every change at once. These five features are only here, not in the other tabs. The search shows them as small stages, and a click lets the stage grow into the Studio with the settings already open.
 
 Drag to turn the camera around the character, together with the whole room, and scroll to come as close or go as far away as you like. **Stand**, **Walk**, **Run** and **Jump** choose what the character does. With **Control** you walk through the room yourself, with the keys of the game: W, A, S and D, Space to jump and Ctrl to run, while the mouse still turns the camera. The buttons next to them turn the camera around slowly, show the other side, reset the camera and open the settings of the room.
 

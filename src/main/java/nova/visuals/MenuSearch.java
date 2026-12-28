@@ -115,6 +115,7 @@ final class MenuSearch {
         index.add(new Hit(Menu.COMBAT,Menu.rowCount(Menu.COMBAT)+1,"Widget position","combat enemy tracker edit layout move position перемістити позиція віджет виджет"));
         index.add(new Hit(Menu.FRIENDS,0,"Friends","chat messages requests social status google microsoft add friend invite server notifications nickname online account друзі друзья повідомлення сообщения чат"));
         index.add(new Hit(Menu.SHADERS,0,"Shader Editor","shader shaders shader pack shaderpack optifine iris sodium complementary bsl photon light shadows water шейдер шейдери шейдеры редактор ефект эффект фільтр фильтр графіка графика кольори цвета"));
+        index.add(new Hit(Menu.TOTEMS,0,"Totems","totem of undying talisman custom skin texture draw paint pixel editor pop glint mob meme creeper enderman capybara тотем тотеми тотемы талисман талісман бессмертия безсмертя намалювати нарисовать малювати рисовать піксель пиксель редактор меми мемы скін скин текстура"));
         for (int page:new int[]{Menu.HUD,Menu.PLAYERS,Menu.FIRST_PERSON,Menu.COMBAT,Menu.VISUALS,Menu.HELPER,Menu.AUCTION,Menu.POINTS}) {
             var panels=Panels.on(page);
             String words=switch(page) {

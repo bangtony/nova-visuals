@@ -175,7 +175,7 @@ final class LobbyStage {
                     .withUniform("Projection",UniformType.UNIFORM_BUFFER)
                     .withUniform("DynamicTransforms",UniformType.UNIFORM_BUFFER)
                     .withUniform("Beach",UniformType.UNIFORM_BUFFER)
-                    .withUniform("Shadow",UniformType.COMBINED_IMAGE_SAMPLER)
+                    .withUniform("Shadow",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Most",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Least",UniformType.COMBINED_IMAGE_SAMPLER)
                     .withUniform("Skin",UniformType.COMBINED_IMAGE_SAMPLER).build())
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL,true))
@@ -440,6 +440,7 @@ final class LobbyStage {
             upside.set(projection).translate(0,-2*eye.y,0).scale(1,-1,1);
             try (var pass=encoder.createRenderPass(()->"Nova lobby mirror",mirror.getColorTextureView(),DUSK,mirror.getDepthTextureView(),OptionalDouble.of(0.))) {
                 pass.setUniform("Projection",uniforms.writeTransform(upside).slice(0,64));
+                water.lens(upside);
                 scenery.place.draw(pass,water,null);
                 for (int i=0;i<cast.size();i++) if (cast.get(i).here()) body(pass,cast.get(i),skins.get(i),accent,time,beach);
                 for (int i=0;i<cast.size();i++) cast.get(i).costume.solid(pass,cast.get(i));
@@ -448,6 +449,7 @@ final class LobbyStage {
         }
         try (var pass=encoder.createRenderPass(()->"Nova lobby",target.getColorTextureView(),DUSK,target.getDepthTextureView(),OptionalDouble.of(0.))) {
             pass.setUniform("Projection",uniforms.writeTransform(projection).slice(0,64));
+            view.lens(projection);
             if (ready && scenery.winter!=null) scenery.winter.draw(pass,moon);
             else if (ready) scenery.place.draw(pass,view,mirror==null?null:mirror.getColorTextureView());
             for (int i=0;i<cast.size();i++) if (cast.get(i).here()) body(pass,cast.get(i),skins.get(i),accent,time,beach);

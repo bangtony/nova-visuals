@@ -141,13 +141,30 @@ float steps(vec2 p) {
 /** Small waves everywhere, as a height. */
 float ripple(vec2 p,float t,float close) {
     float a=noise(p*vec2(.62,1.05)+vec2(t*.23,t*.34))*.50+noise(p*vec2(1.55,2.3)+vec2(-t*.41,t*.52))*.27;
-    return a+(noise(p*vec2(3.6,5.1)+vec2(t*.71,t*.62))*.15+noise(p*vec2(8.3,10.7)+vec2(-t*1.1,t*.95))*.065)*close;
+    return close<=0.?a:a+(noise(p*vec2(3.6,5.1)+vec2(t*.71,t*.62))*.15+noise(p*vec2(8.3,10.7)+vec2(-t*1.1,t*.95))*.065)*close;
 }
 /** A net of light, which bent water throws on the ground. */
 float net(vec2 p,float t) {
     vec2 q=p*1.55+.42*vec2(noise(p*1.7+t*.31),noise(p*1.7-t*.27+9.));
     float a=1.-abs(2.*noise(q*1.6+vec2(t*.37,-t*.21))-1.),b=1.-abs(2.*noise(q*2.1-vec2(t*.29,t*.33)+4.)-1.);
     return pow(a*b,3.2)*1.9;
+}
+/**
+ * The sea at three places that are close together: here, a little further out, and a little along the coast. The first two have the same waves,
+ * so these are found once. crests is where the two waves are.
+ */
+vec3 swells(float s,float q,float e,out vec2 crests) {
+    float n=floor((s-BREAKS)/APART+beat()),m=floor((s+e-BREAKS)/APART+beat());
+    vec3 sum=vec3(0.,0.,swell(s,q+e));
+    for (int i=0;i<2;i++) {
+        float own=n+float(i),f=front(own,q);
+        crests[i]=f;
+        float high=(.035+.200*exp(-pow((f-3.6)/2.1,2.)))*power(own)*smoothstep(-.2,1.4,f)*(.70+.60*noise(vec2(q*.22,own*7.3)));
+        vec2 x=vec2(s,s+e)-f;
+        sum.xy+=high*exp(-x*x*mix(vec2(.75),vec2(3.6),lessThan(x,vec2(0.))));
+    }
+    if (m!=n) sum.y=swell(s+e,q);
+    return sum;
 }
 /** Foam is a net as well: thick at first, then holes grow in it. */
 float lace(vec2 p,float full) {
@@ -169,17 +186,24 @@ vec3 coastline(vec3 p,float t) {
     float s=shore(g),q=along(g),close=smoothstep(26.,5.,far),free=light.r;
     // The two waves that are on the sand now, and what the ones before them have left.
     float n=floor(beat()),end=99.,foam=0.,wet=smoothstep(-.75,.1,s+.16*noise(vec2(q*1.1,3.)))*.8,film=0.;
+    // Out in the sea nothing is left of the waves on the sand. What is less than what is there already is not asked for, here and below.
+    if (s<7.) {
     float fringe=.085*(noise(vec2(q*6.5,n))-.5)+.045*(noise(vec2(q*17.,n+3.))-.5);
     for (int i=0;i<4;i++) {
         float own=n-float(i),age,top=BREAKS-climb(own,q),e;
         if (i<2) {
-            e=reach(own,q,age)+fringe;
+            age=clamp((beat()-own)*.5,0.,1.);
+            e=BREAKS-(BREAKS-top)*sin(3.14159*pow(age,.58))+fringe;
             end=min(end,e);
             float back=s-e,fresh=1.-smoothstep(.30,1.,age);
             // The white edge, and the net of foam behind it. When the water goes back, the foam stays longer than the water.
             float rim=smoothstep(.0,.02,back)*exp(-back*mix(16.,9.,fresh))*(.55+.45*fresh);
             float body=exp(-back*mix(2.3,1.15,fresh))*mix(.15,.88,fresh);
-            foam=max(foam,step(0.,back)*max(rim*1.25,lace(vec2(q*2.6+own*7.,(s-e*.72)*3.4),body*.95)*min(body*1.5,1.)*.92));
+            if (back>=0.) {
+                foam=max(foam,rim*1.25);
+                float most=min(body*1.5,1.)*.92;
+                if (most>foam) foam=max(foam,lace(vec2(q*2.6+own*7.,(s-e*.72)*3.4),body*.95)*most);
+            }
         }
         float when=(beat()-own)*.5;
         if (when>.30) {
@@ -188,15 +212,21 @@ vec3 coastline(vec3 p,float t) {
             wet=max(wet,smoothstep(top-.02,top+.05+.9*dry,s)*(1.-.75*dry));
             film=max(film,smoothstep(top,top+.12,s)*(1.-smoothstep(0.,.55,dry)));
             // The highest line of a wave stays as a thin trace of foam.
-            foam=max(foam,smoothstep(.030,.0,abs(s-top-.015-fringe))*.60*(1.-smoothstep(.0,.75,dry))*step(.42,noise(vec2(q*9.,own))));
+            float line=smoothstep(.030,.0,abs(s-top-.015-fringe))*.60*(1.-smoothstep(.0,.75,dry));
+            if (line>foam && noise(vec2(q*9.,own))>=.42) foam=line;
         }
     }
+    } else end=0.;
     bool sea=s>end;
     float sun=light.g*sunlight(ModelViewMat[1],ModelViewMat[2],ModelViewMat[3],p,vec3(0.,1.,0.),gl_FragCoord.xy);
     vec3 c;
     if (!sea) {
-        float dune=smoothstep(.9,.2,wet)*exp(-far*.085),h=ripples(g),dx=ripples(g+vec2(.012,0.))-h,dz=ripples(g+vec2(0.,.012))-h,foot=0.;
-        vec3 up=vec3(-dx,0.,-dz)*.62*dune;
+        float dune=smoothstep(.9,.2,wet)*exp(-far*.085),foot=0.;
+        vec3 up=vec3(0.);
+        if (dune>.002) {
+            float h=ripples(g),dx=ripples(g+vec2(.012,0.))-h,dz=ripples(g+vec2(0.,.012))-h;
+            up=vec3(-dx,0.,-dz)*.62*dune;
+        }
 #ifdef BAY
         if (g.y>-3.1 && g.x>-.2 && g.x<5. && g.y<.6) {
 #else
@@ -221,7 +251,10 @@ vec3 coastline(vec3 p,float t) {
         return c;
     }
     // The surface, from the large waves to the small ones.
-    float high=swell(s,q),e_=.07,ps=swell(s+e_,q)-high,pq=swell(s,q+e_)-high;
+    float e_=.07;
+    vec2 crests;
+    vec3 three=swells(s,q,e_,crests);
+    float high=three.x,ps=three.y-high,pq=three.z-high;
     float ground=sand(g,s),depth=max(SEA+high,ground+.03)-ground;
 #ifdef BAY
     vec2 slope=(vec2(shore(g+vec2(.1,0.))-s,shore(g+vec2(0.,.1))-s)*10.*ps+vec2(1.,0.)*pq)/e_;
@@ -235,10 +268,11 @@ vec3 coastline(vec3 p,float t) {
     float steep=max(-dot(look,nrm),.02);
     // What lies on the ground: sand, darker reefs and weed further out, and the net of light above them.
     vec2 below=normalize(look.xz)*min(1.05,sqrt(1.-look.y*look.y)/max(-look.y,.05)*.62)*min(depth,2.)-slope*depth*.45,bed=g+below;
-    float reef=smoothstep(.54,.72,noise(bed*vec2(.15,.21)+3.)*.7+noise(bed*vec2(.5,.66))*.3)*smoothstep(4.,10.,s);
+    float reef=s<=4.?0.:smoothstep(.54,.72,noise(bed*vec2(.15,.21)+3.)*.7+noise(bed*vec2(.5,.66))*.3)*smoothstep(4.,10.,s);
     vec3 floor_=mix(grains(bed,far*.6)*.74,vec3(.20,.30,.25),reef*.80);
     vec3 above=lit(vec3(0.,1.,0.),1.,sun,light.b);
-    floor_*=above*(1.+net(bed,t)*smoothstep(.03,.28,depth)*exp(-depth*.5)*close*(.95*daytime()+.40*evening()+.25*midnight()));
+    float woven=smoothstep(.03,.28,depth)*exp(-depth*.5)*close*(.95*daytime()+.40*evening()+.25*midnight());
+    floor_*=above*(1.+(woven>.0005?net(bed,t)*woven:0.));
     vec3 through=exp(-depth*vec3(1.55,.200,.165)*1.35);
     // Turquoise above the sand, deep blue far away.
     float out_=smoothstep(7.,52.,s+5.*noise(g*.07)-2.5);
@@ -262,25 +296,36 @@ vec3 coastline(vec3 p,float t) {
     c+=vec3(1.30,.80,.38)*evening()*(exp(-toSun.x*toSun.x*70.-toSun.y*toSun.y*5.)*(.25+1.5*smoothstep(.22,.55,glint))+.12*exp(-toSun.x*toSun.x*9.));
     c+=vec3(.55,.70,1.)*midnight()*exp(-toMoon.x*toMoon.x*90.-toMoon.y*toMoon.y*6.)*(.12+1.1*smoothstep(.24,.55,glint));
     // Waves that break: a white roll with a torn end behind it.
-    float roll=0.;
+    float roll=foam;
     float number=floor((s-BREAKS)/APART+beat());
     for (int i=0;i<2;i++) {
-        float own=number+float(i),f=front(own,q)+.16*(noise(vec2(q*2.2,own))-.5),x=s-f;
-        float breaks=smoothstep(3.6,2.3,f+1.6*noise(vec2(q*.42,own*3.))-.8)*smoothstep(-.25,.3,f);
-        roll=max(roll,smoothstep(-.13,.0,x)*exp(-max(x,0.)*2.1)*breaks*(.75+.35*noise(g*5.+t)));
-        roll=max(roll,lace(vec2(q*2.1+own*5.,x*2.6),.95*exp(-max(x,0.)*.62)*breaks)*step(0.,x)*breaks*.85);
+        float own=number+float(i),f=crests[i];
+        // It is white only close to the sand. Further out it can only have a crest.
+        if (f>6.6) continue;
+        f+=.16*(noise(vec2(q*2.2,own))-.5);
+        float x=s-f,breaks=smoothstep(-.25,.3,f);
+        if (f<4.4 && breaks>0. && x>-.13) {
+            breaks*=smoothstep(3.6,2.3,f+1.6*noise(vec2(q*.42,own*3.))-.8);
+            float most=smoothstep(-.13,.0,x)*exp(-max(x,0.)*2.1)*breaks;
+            if (most*1.1>roll) roll=max(roll,most*(.75+.35*noise(g*5.+t)));
+            if (x>=0. && breaks*.85>roll) roll=max(roll,lace(vec2(q*2.1+own*5.,x*2.6),.95*exp(-max(x,0.)*.62)*breaks)*breaks*.85);
+        }
         // Before it breaks, only its crest is white here and there.
-        roll=max(roll,smoothstep(.16,.0,abs(x-.03))*smoothstep(6.5,3.6,f)*smoothstep(.50,.78,noise(vec2(q*.8,own*4.)))*.75);
+        float top=smoothstep(.16,.0,abs(x-.03))*smoothstep(6.5,3.6,f)*.75;
+        if (top>roll) roll=max(roll,smoothstep(.50,.78,noise(vec2(q*.8,own*4.)))*top);
     }
     // White crests far out, and old foam that swims between the waves.
-    float crest=noise(vec2(q*.55,s*2.3+t*.55))*noise(vec2(q*1.7+t*.2,s*.42+t*.40));
-    roll=max(roll,smoothstep(.50,.66,crest)*smoothstep(9.,16.,s)*.62*smoothstep(95.,30.,far));
-    roll=max(roll,lace(g*1.35+vec2(t*.05,t*.03),.36*smoothstep(.45,.75,noise(g*.33+vec2(t*.03,0.))))*smoothstep(6.5,1.,s)*.42*close);
+    float out2=smoothstep(9.,16.,s)*.62*smoothstep(95.,30.,far),old=smoothstep(6.5,1.,s)*.42*close;
+    if (out2>roll) roll=max(roll,smoothstep(.50,.66,noise(vec2(q*.55,s*2.3+t*.55))*noise(vec2(q*1.7+t*.2,s*.42+t*.40)))*out2);
+    if (old>roll) {
+        float full=.36*smoothstep(.45,.75,noise(g*.33+vec2(t*.03,0.)));
+        roll=max(roll,lace(g*1.35+vec2(t*.05,t*.03),full)*old);
+    }
     foam=clamp(max(foam,roll),0.,1.);
     vec3 white=vec3(.97,.99,1.)*lit(normalize(vec3(-slope.x*.8,1.,-slope.y*.8+.1)),1.,sun,light.b)*.80;
     c=mix(c,white,foam*.94);
     // At night the waves wake small lights in the water.
-    c+=midnight()*vec3(.05,.62,.95)*(foam*.55+smoothstep(.10,.24,high)*.16+.55*step(.985,hash(floor(g*17.)))*smoothstep(3.,.2,s)*close*(.5+.5*sin(t*3.+hash(floor(g*17.)+2.)*90.)));
+    if (midnight()>0.) c+=midnight()*vec3(.05,.62,.95)*(foam*.55+smoothstep(.10,.24,high)*.16+.55*step(.985,hash(floor(g*17.)))*smoothstep(3.,.2,s)*close*(.5+.5*sin(t*3.+hash(floor(g*17.)+2.)*90.)));
     return c;
 }
 

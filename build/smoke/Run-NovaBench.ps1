@@ -361,6 +361,8 @@ public final class StandaloneSmoke {
                 mc.gui.setScreen(scene.startsWith("vmchat")?new net.minecraft.client.gui.screens.ChatScreen("",false):null);
                 if(scene.equals("vmchat")) { var w=mc.getWindow(); member(e,"wheelX",mc.mouseHandler.xpos()*w.getGuiScaledWidth()/w.getScreenWidth()); member(e,"wheelY",mc.mouseHandler.ypos()*w.getGuiScaledHeight()/w.getScreenHeight()); member(e,"wheel",0); }
             } catch(ReflectiveOperationException old) { System.out.println("NOVA_SMOKE no view model: "+old); }
+            // A totem in both hands and in the hotbar: "totemoff" is the one of the game, "totemon" the own one.
+            if(scene.startsWith("totem")) { command(mc,"item replace entity @a weapon.mainhand with totem_of_undying","item replace entity @a weapon.offhand with totem_of_undying","item replace entity @a hotbar.7 with totem_of_undying"); put("Totems","enabled",scene.equals("totemon")); }
             // The Domain Expansion: "domoff" is the same place without it, "domidle" only waits, "domstorm" and "domfire" stand at the storm and in the fire.
             // "domback" is the fire from behind the player, "domlive" plays the scene again and again.
             try {

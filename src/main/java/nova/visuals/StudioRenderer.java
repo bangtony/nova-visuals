@@ -104,6 +104,8 @@ public final class StudioRenderer {
     private final Look[] looks={new Look(),new Look(),new Look(),new Look()};
 
     private static StudioRenderer scene;
+    /** What was drawn last, or null. */
+    static TextureSetup picture() { return scene==null?null:scene.texture; }
     private final int width,height;
     private final TextureTarget target,mirror,back;
     private final TextureSetup texture;

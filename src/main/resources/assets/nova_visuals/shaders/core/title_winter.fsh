@@ -39,6 +39,8 @@ vec3 night(float up) {
 vec3 curtain(vec2 d,float t,float own,float low,vec3 foot,vec3 head) {
     float x=d.x*1.9+own*3.1,fold=.42*noise(vec2(x*1.5+t*.045,t*.06+own))+.12*noise(vec2(x*5.-t*.09,own*7.));
     float wave=low+.075*sin(x*1.7+t*.11+own)+.13*(fold-.27),over=d.y-wave;
+    // Below its foot and far above it there is nothing of it.
+    if (over<-.010 || over>.9) return vec3(0.);
     float ray=.30+.70*pow(noise(vec2(x*17.+fold*9.+t*.16,t*.13+own)),1.3);
     float body=smoothstep(-.010,.016,over)*exp(-max(over,0.)*8.5),alive=.55+.45*noise(vec2(x*.9-t*.10,t*.05+own*5.));
     return mix(foot,head,smoothstep(0.,.20,over))*body*ray*alive;
@@ -71,14 +73,16 @@ vec3 heaven(vec2 d,float t) {
 }
 /** How milky the wall of a crack is, so far along it and so deep. It is torn: clouds, holes, and fibres that fan out downwards. */
 float torn(float s,float down,float own,float number) {
+    if (own<=.02) return 0.;
+    float end=(.40+.80*own)*(.45+.75*noise(vec2(s*.9,number*31.))+.35*noise(vec2(s*3.7,number*17.))+.12*noise(vec2(s*13.,number*7.)));
+    float fade=smoothstep(end,end*.15,down);
+    if (fade<=0.) return min(.42*exp(-down*30.)*own,.88)*smoothstep(.02,.34,own);
     vec2 m=vec2(s,down*1.7)+number*vec2(37.,11.);
     m+=.45*vec2(noise(m*1.9),noise(m*1.9+9.))+.12*vec2(noise(m*7.),noise(m*7.+5.));
     float cloud=noise(m*1.6)*.50+noise(m*3.7)*.27+noise(m*8.9)*.15+noise(m*21.)*.08;
     float fan=s*11.+down*(9.*noise(vec2(s*.8,number*9.))-4.5);
     float fibre=pow(1.-abs(2.*noise(vec2(fan,down*2.2))-1.),5.)*.6+pow(1.-abs(2.*noise(vec2(fan*2.7,down*5.))-1.),6.)*.4;
     float vein=pow(1.-abs(2.*noise(m*3.1+3.)-1.),9.);
-    float end=(.40+.80*own)*(.45+.75*noise(vec2(s*.9,number*31.))+.35*noise(vec2(s*3.7,number*17.))+.12*noise(vec2(s*13.,number*7.)));
-    float fade=smoothstep(end,end*.15,down);
     float body=(.07+.75*smoothstep(.36,.72,cloud)+.26*fibre+.30*vein)*fade*(.45+.55*own);
     // Where a crack ends, it fades away.
     return min(body+.42*exp(-down*30.)*own,.88)*smoothstep(.02,.34,own);
@@ -167,7 +171,7 @@ void main() {
         float reach=length(below),clear=1.,down=0.,fades=smoothstep(26.,11.,far);
         vec3 walls=vec3(0.);
         // The picture tells how far the next crack is, so the look goes from one to the next without missing any.
-        for (int i=0;i<30 && clear>.05 && down<1.5;i++) {
+        for (int i=0;i<30 && fades>0. && clear>.05 && down<1.5;i++) {
             float z=length(now.xy);
             vec2 n=now.xy/max(z,1e-4);
             float to=dot(n,below);

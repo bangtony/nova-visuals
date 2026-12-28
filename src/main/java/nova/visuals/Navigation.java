@@ -34,7 +34,7 @@ final class Navigation {
     Navigation(int page) {
         int link=Menu.pageLink(page);
         boolean child=Menu.subLink(link);
-        startY=endY=y=Menu.linkBounds(child?Menu.VISUALS:page).y;
+        startY=endY=y=Menu.linkBounds(child?Menu.VISUALS:link).y;
         startSub=endSub=sub=child?1:0;
         from=shape=Outline.rest(y,FIRST.height);
         subTarget=child?Menu.linkBounds(link).y:WORLD.y;
@@ -44,7 +44,7 @@ final class Navigation {
     void select(int page) {
         int link=Menu.pageLink(page);
         boolean child=Menu.subLink(link);
-        double target=Menu.linkBounds(child?Menu.VISUALS:page).y;
+        double target=Menu.linkBounds(child?Menu.VISUALS:link).y;
         double nextSub=child?Menu.linkBounds(link).y:subTarget;
         reveal(link);
         if (endY==target && subTarget==nextSub) return;

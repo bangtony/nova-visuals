@@ -32,6 +32,63 @@ void main() {
     gl_Position=size<=0.?vec4(0.,0.,-2.,1.):ProjMat*vec4(p+arena_.ModelOffset+vec3(corner*size,0.),1.);
     return;
 #endif
+#ifdef HALL
+#ifdef SHRINE
+    if (q<70) {
+        // Leaves of the bamboo sink outside.
+        float k=t*(.045+.030*a)+b,life=fract(k),own=n+floor(k)*61.;
+        p=vec3(hash(own)*22.-11.,mix(6.5,-2.6,life),-8.2-hash(own+5.)*13.);
+        p.xz+=vec2(life*2.5+.5*sin(t*.8+n),.4*cos(t*.6+n*2.));
+        size=.050+.030*e;
+        spin=t*(a-.5)*3.+n;
+        tall=.18+.22*abs(sin(t*(1.+1.2*d)+n));
+        soft=.1;
+        float show=smoothstep(0.,.06,life)*smoothstep(1.,.95,life);
+        paint=vec4(mix(vec3(.13,.24,.12),vec3(.30,.44,.20),d)*show,show*.95);
+    } else if (q<130) {
+        // Fireflies between the stems.
+        float w=(a-.5)*2.2,r=9.+15.*b;
+        p=vec3(sin(w)*r+sin(t*.31+n)*1.2,-2.1+2.6*d+.35*sin(t*.57+n*2.),-cos(w)*r+cos(t*.27+n*3.)*.9);
+        size=.034;
+        paint=vec4(vec3(.72,1.,.34)*pow(max(0.,sin(t*(.6+.5*e)+n*7.)),3.)*1.2,0.);
+    } else if (q<220) {
+        // Dust under the roof. It shines where the moon comes in.
+        float k=t*(.014+.014*a)+b,life=fract(k),own=n+floor(k)*61.;
+        p=vec3(hash(own)*11.-5.5,mix(-1.9,3.2,life),hash(own+5.)*8.-6.);
+        p.xz+=vec2(sin(t*.37+n),cos(t*.29+n*2.))*.35;
+        size=.010+.010*e;
+        soft=.2;
+        size*=smoothstep(.8,2.6,length(turned(p)+arena_.ModelOffset));
+        paint=vec4(mix(vec3(1.,.80,.55),vec3(.70,.95,1.),d)*(.16+.30*e)*smoothstep(0.,.1,life)*smoothstep(1.,.9,life)*(.6+.4*sin(t*(.9+d)+n)),0.);
+    }
+#else
+    if (q<150) {
+        // Leaves of the maples. The wind takes them over the lake.
+        float k=t*(.040+.030*a)+b,life=fract(k),own=n+floor(k)*61.;
+        p=vec3(hash(own)*24.-14.,mix(6.8,WATER+.03,life),3.5-hash(own+5.)*22.);
+        p.xz+=vec2(life*4.5+.6*sin(t*.9+n),.6*cos(t*.7+n*2.)+.3*sin(t*1.7+n*3.));
+        size=.034+.028*e;
+        spin=t*(a-.5)*4.+n;
+        tall=.30+.65*abs(sin(t*(1.1+1.3*d)+n));
+        soft=.12;
+        size*=smoothstep(1.8,4.6,length(turned(p)+arena_.ModelOffset));
+        float show=smoothstep(0.,.06,life)*smoothstep(1.,.96,life);
+        paint=vec4(mix(vec3(.62,.13,.07),vec3(1.,.46,.13),d)*(.55+.55*tall)*show,show*.96);
+    } else if (q<220) {
+        // Sparks of light over the water.
+        float k=t*(.030+.030*a)+b,life=fract(k),own=n+floor(k)*61.;
+        p=vec3(hash(own)*30.-15.,WATER+.1+2.6*life,-2.-hash(own+5.)*20.);
+        p.xz+=vec2(sin(t*.53+n),cos(t*.47+n*2.))*.5;
+        size=.018+.014*e;
+        paint=vec4(vec3(1.,.66,.30)*smoothstep(0.,.1,life)*smoothstep(1.,.5,life)*(.5+.5*sin(t*(1.+2.*d)+n*9.))*.9,0.);
+    }
+#endif
+    paint*=vec4(vec3(seen_()),1.);
+    p=turned(p);
+    vec2 r_=turn(spin)*(corner*size*vec2(1.,tall));
+    gl_Position=size<=0.?vec4(0.,0.,-2.,1.):ProjMat*vec4(p+arena_.ModelOffset+vec3(r_,0.),1.);
+    return;
+#endif
 #ifdef TEST
     if (q<SPARKS) {
         gl_Position=vec4(0.,0.,-2.,1.);

@@ -81,6 +81,8 @@ public final class TrackerPipelines {
 
     public static final class Gear extends TrackingItemStackRenderState {
         public final int opacity;
+        /** The pixels in a row of a flat picture that is not the one of the sprite, see TotemItem. */
+        int pixels;
         Gear(int opacity) { this.opacity=opacity; }
     }
 }

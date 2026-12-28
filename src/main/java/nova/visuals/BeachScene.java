@@ -80,7 +80,7 @@ final class BeachScene implements TitleStage.Scene {
                         .withUniform("DynamicTransforms",UniformType.UNIFORM_BUFFER)
                         .withUniform("Blocks",UniformType.COMBINED_IMAGE_SAMPLER)
                         .withUniform("Mirror",UniformType.COMBINED_IMAGE_SAMPLER)
-                        .withUniform("Shadow",UniformType.COMBINED_IMAGE_SAMPLER)
+                        .withUniform("Shadow",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Most",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Least",UniformType.COMBINED_IMAGE_SAMPLER)
                         .withUniform("Clouds",UniformType.COMBINED_IMAGE_SAMPLER).build())
                 .withPrimitiveTopology(PrimitiveTopology.QUADS)
                 .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL,depth))
@@ -101,7 +101,7 @@ final class BeachScene implements TitleStage.Scene {
         for (var sprite:Sprite.values()) sprites[sprite.ordinal()]=atlas.getSprite(Identifier.withDefaultNamespace("block/"+sprite.name().toLowerCase(Locale.ROOT)));
         mesh=new SceneMesh(lobby?"Nova bay":"Nova beach",()->{
             var done=(lobby?new LobbyBay(sprites):new Builder(sprites)).build();
-            return new SceneMesh.Built(done.data,done.at,done.solid,done.near);
+            return SceneMesh.Built.of(done.data,done.at,done.solid,done.near,0,1<<Builder.SKY|1<<Builder.SHORE,1<<Builder.PALM|1<<Builder.BUSH|1<<Builder.HANG|1<<Builder.CLOTH,2);
         });
     }
     @Override public boolean prepare() {
@@ -131,7 +131,7 @@ final class BeachScene implements TitleStage.Scene {
     }
     @Override public void draw(RenderPass pass,WinterScene.Look look,GpuTextureView mirror) {
         bind(pass,pipes.solid,look,mirror);
-        EffectQuads.draw(pass,0,mesh.solid);
+        look.blocks(pass,mesh.parts,mesh.solid,-.11f);
     }
     @Override public void light(RenderPass pass,WinterScene.Look look,boolean all) {
         bind(pass,pipes.glow,look,null);

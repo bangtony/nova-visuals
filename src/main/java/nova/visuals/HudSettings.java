@@ -56,6 +56,7 @@ final class HudSettings {
                 Studio.load(values);
                 KillStudio.load(values);
                 EmoteStudio.load(values);
+                Totems.load(values);
                 StudioPanel.load(values);
                 Hands.load(values);
                 BlockOutline.load(values);
@@ -197,6 +198,7 @@ final class HudSettings {
         Studio.save(values);
         KillStudio.save(values);
         EmoteStudio.save(values);
+        Totems.save(values);
         StudioPanel.save(values);
         Hands.save(values);
         BlockOutline.save(values);

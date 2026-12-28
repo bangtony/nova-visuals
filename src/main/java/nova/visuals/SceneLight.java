@@ -4,8 +4,8 @@ import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
-import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.commands.RenderPassDescriptor;
 import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuSampler;
@@ -27,25 +27,30 @@ import org.joml.Vector4fc;
  * the shaders whose names begin with scene_.
  */
 final class SceneLight {
-    private static final ColorTargetState PLAIN=new ColorTargetState(Optional.empty(),GpuFormat.RGBA8_UNORM,ColorTargetState.WRITE_ALL),
+    private static final ColorTargetState FULL=new ColorTargetState(Optional.empty(),GpuFormat.RGBA32_FLOAT,ColorTargetState.WRITE_ALL),
             SOFT=new ColorTargetState(Optional.empty(),GpuFormat.RGBA16_FLOAT,ColorTargetState.WRITE_ALL),
             OVER=new ColorTargetState(new BlendFunction(BlendFactor.ONE_MINUS_DST_COLOR,BlendFactor.ONE,BlendFactor.ZERO,BlendFactor.ONE));
     static final RenderPipeline FAR=screen("far","far",new ColorTargetState(Optional.empty(),GpuFormat.R32_FLOAT,ColorTargetState.WRITE_ALL),"Depth"),
-            BOUNCE=screen("bounce","bounce",SOFT,"Far","Scene"),
-            RAYS=screen("rays","rays",PLAIN,"Far","Shadow"),
-            CALM=calm("calm",1,SOFT),STILL=calm("still",1,PLAIN),WIDE=calm("wide",4,SOFT),WIDER=calm("wider",8,SOFT),WIDEST=calm("widest",16,SOFT),
-            MIST=screen("mist","mist",new ColorTargetState(new BlendFunction(BlendFactor.ONE,BlendFactor.SRC_ALPHA,BlendFactor.ZERO,BlendFactor.ONE)),"Depth","Far","Bounce","Rays"),
-            FLARE=screen("flare","flare",OVER,"Depth","Scene"),
+            TILES=tiles(0),BESIDE=tiles(1),ABOVE=tiles(2),
+            CORNERS=screen("corners","corners",new ColorTargetState(Optional.empty(),GpuFormat.R16_FLOAT,ColorTargetState.WRITE_ALL),"Far","Depth"),
+            BOUNCE=bounce("bounce",ColorTargetState.WRITE_ALL).build(),
+            BOUNCE_LIGHT=bounce("bounce_light",ColorTargetState.WRITE_COLOR).withShaderDefine("LIGHT").build(),BOUNCE_AIR=bounce("bounce_air",ColorTargetState.WRITE_ALPHA).withShaderDefine("AIR").build(),
+            CALM=calm("calm",1),WIDE=calm("wide",2),WIDER=calm("wider",4),WIDEST=calm("widest",8),
+            JOIN=screen("join","join",SOFT,"Far","Scene","Coarse","Light"),
+            MIST=screen("mist","mist",new ColorTargetState(new BlendFunction(BlendFactor.ONE,BlendFactor.SRC_ALPHA,BlendFactor.ZERO,BlendFactor.ONE)),"Depth","Far","Bounce","Rays","Coarse"),
+            FLARE=build("flare","flare",SOFT,"Depth","Scene").withVertexShader(id("core/scene_flare")).build(),
+            FROST=build("frost","frost",SOFT,"Scene","Depth").withShaderDefine("BEHIND").build(),FROST_SIDE=screen("frost_side","frost",SOFT,"Scene"),
             LESS=screen("glow_less","glow",SOFT,"Scene"),
             MORE=screen("glow_more","glow",new ColorTargetState(Optional.of(new BlendFunction(BlendFactor.ONE,BlendFactor.ONE,BlendFactor.ZERO,BlendFactor.ONE)),GpuFormat.RGBA16_FLOAT,ColorTargetState.WRITE_ALL),"Scene"),
-            POUR=screen("glow_pour","glow",OVER,"Scene");
+            POUR=build("glow_pour","glow",OVER,"Scene","Flares").withShaderDefine("POUR").build();
     private static final Optional<Vector4fc> CLEAR=Optional.of(new Vector4f(0,0,0,0));
     /** So many points the shadows have in each direction. */
-    private static final int SIZE=4096;
+    private static final int SIZE=4096,TILE=8,TILES_=SIZE/TILE;
     private static final int GLOWS=7;
 
-    /** All scenes share it, one after the other. */
+    /** All scenes share them, one after the other: the shadows, and what is known about every tile of them. */
     private static TextureTarget shadow;
+    private static final TextureTarget[] most=new TextureTarget[3],least=new TextureTarget[3];
 
     // ---- What a scene decides for itself ----
     /** The haze, and what is left where no light comes. */
@@ -59,19 +64,34 @@ final class SceneLight {
     /** From here on it is the sky. */
     float sky=500;
     float seconds,pullX,pullY;
+    /** The cosine and the sine by which the scene is turned around its height. The sides of its blocks face that way. */
+    float turnX=1,turnY;
 
     private final Matrix4f sun=new Matrix4f(),more=new Matrix4f(),numbers=new Matrix4f(),plain=new Matrix4f();
     private final Vector3f way=new Vector3f(),right=new Vector3f(),up=new Vector3f(),none=new Vector3f(),offset=new Vector3f();
-    private final Vector4f lens=new Vector4f();
+    private final Matrix4f less=new Matrix4f(),leans=new Matrix4f();
+    private final Vector4f lens=new Vector4f(),reach=new Vector4f();
     private final Vector4f[] steps=new Vector4f[2*GLOWS+1];
-    private TextureTarget bounced,rayed,calm,still,far;
+    private TextureTarget fresh,bounced,calm,corners,joined,far,coarse,flares;
     private final TextureTarget[] glows=new TextureTarget[GLOWS];
+    /**
+     * With more than so many pictures in a second, and while the camera hardly moves, one picture gets new bounced light and the next one new rays
+     * in the air. Each of them is then still newer than on most screens.
+     */
+    private static final double FAST=1/110.;
+    private final Vector3f lastWay=new Vector3f(),lastEye=new Vector3f();
+    private final Vector4f lastLens=new Vector4f();
+    private long before;
+    private boolean calmly,second;
 
     SceneLight() { for (int i=0;i<steps.length;i++) steps[i]=new Vector4f(); }
 
     private static Identifier id(String path) { return Identifier.fromNamespaceAndPath("nova_visuals",path); }
+    private static RenderPipeline.Builder bounce(String name,int parts) {
+        return build(name,"bounce",new ColorTargetState(Optional.empty(),GpuFormat.RGBA16_FLOAT,parts),"Far","Scene","Fine","Shadow");
+    }
     /** Light from other things is smooth: it never has the pattern of the boards that it comes from. So many points lie between two that are asked. */
-    private static RenderPipeline calm(String name,int wide,ColorTargetState color) { return build(name,"calm",color,"Far","Scene").withShaderDefine("WIDE",wide).build(); }
+    private static RenderPipeline calm(String name,int wide) { return build(name,"calm",SOFT,"Far","Scene").withShaderDefine("WIDE",wide).build(); }
     private static RenderPipeline screen(String name,String shader,ColorTargetState color,String... pictures) { return build(name,shader,color,pictures).build(); }
     private static RenderPipeline.Builder build(String name,String shader,ColorTargetState color,String... pictures) {
         var layout=BindGroupLayout.builder().withUniform("DynamicTransforms",UniformType.UNIFORM_BUFFER);
@@ -79,22 +99,46 @@ final class SceneLight {
         return RenderPipeline.builder().withLocation(id("pipeline/scene_"+name)).withVertexShader("core/screenquad").withFragmentShader(id("core/scene_"+shader))
                 .withBindGroupLayout(layout.build()).withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withColorTargetState(color).withCull(false);
     }
+    /** The most and the least of every tile of the shadows, then the same with the tiles beside and above it, see scene_tiles.fsh. */
+    private static RenderPipeline tiles(int step) {
+        var pipeline=step==0?build("tiles","tiles",FULL,"Shadow"):build("tiles_"+step,"tiles",FULL,"Shadow","Most","Least").withShaderDefine("AROUND",step);
+        var color=step==2?new ColorTargetState(Optional.empty(),GpuFormat.RGBA16_UNORM,ColorTargetState.WRITE_ALL):FULL;
+        return pipeline.withColorTargetState(0,color).withColorTargetState(1,color).build();
+    }
     private static GpuSampler near() { return RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST); }
     private static GpuSampler soft() { return RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR); }
     /** The shadows, for the shaders of a scene and of the player. */
-    static void bind(RenderPass pass) { pass.setUniform("Shadow",shadow().getDepthTextureView(),near()); }
+    static void bind(RenderPass pass) {
+        pass.setUniform("Shadow",shadow().getDepthTextureView(),near());
+        pass.setUniform("Most",most[2].getColorTextureView(),near());
+        pass.setUniform("Least",least[2].getColorTextureView(),near());
+    }
     /** The shadows and where they are, for shaders that have a block with the name Sun. */
     void tell(RenderPass pass) {
         bind(pass);
         pass.setUniform("Sun",RenderSystem.getDynamicUniforms().writeTransform(more,lens,offset,numbers));
     }
-    private static TextureTarget shadow() {
-        if (shadow==null) shadow=new TextureTarget("Nova shadows",SIZE,SIZE,GpuFormat.RGBA8_UNORM,GpuFormat.D32_FLOAT);
+    static TextureTarget shadow() {
+        if (shadow==null) {
+            shadow=new TextureTarget("Nova shadows",SIZE,SIZE,GpuFormat.RGBA8_UNORM,GpuFormat.D32_FLOAT);
+            for (int i=0;i<3;i++) {
+                var format=i<2?GpuFormat.RGBA32_FLOAT:GpuFormat.RGBA16_UNORM;
+                most[i]=new TextureTarget("Nova shadow tiles",TILES_,TILES_,format,null);
+                least[i]=new TextureTarget("Nova shadow tiles",TILES_,TILES_,format,null);
+            }
+        }
         return shadow;
     }
     /** Nobody shows a scene any more. */
     static void drop() {
-        if (shadow!=null) shadow.destroyBuffers();
+        if (shadow!=null) {
+            shadow.destroyBuffers();
+            for (int i=0;i<3;i++) {
+                most[i].destroyBuffers();
+                least[i].destroyBuffers();
+                most[i]=least[i]=null;
+            }
+        }
         shadow=null;
     }
 
@@ -125,15 +169,43 @@ final class SceneLight {
         lens.set(1/view.m00(),1/view.m11(),view.m20(),view.m21());
         numbers.zero().m00(w).m01(h).m02(bounce).m03(sky).m10(haze.x).m11(haze.y).m12(haze.z).m13(pullX).m20(shade.x).m21(shade.y).m22(shade.z).m23(pullY)
                 .m30(sunX).m31(sunY).m32(rgb&0xffffff).m33(glow);
-        if (bounced==null || bounced.width!=w || bounced.height!=h) {
+        // Light that comes from other things and the rays in the air are soft, a quarter of the points is enough for them.
+        int cw=Math.max(8,(w+1)/2),ch=Math.max(8,(h+1)/2);
+        less.set(numbers).m00(cw).m01(ch);
+        // So many tiles around a place sunlight.glsl may ask.
+        leans.zero();
+        lean(0,turnX,0,turnY,a,b,d);
+        lean(1,0,1,0,a,b,d);
+        lean(2,-turnY,0,turnX,a,b,d);
+        reach.set(turnX,turnY,(float)Math.ceil((.11*a*SIZE+2)/TILE),(float)Math.ceil((.11*b*SIZE+2)/TILE));
+        long now=System.nanoTime();
+        calmly=(now-before)*1e-9<FAST && far!=null && far.width==w && far.height==h && lastWay.distanceSquared(way)<2e-6f && lastEye.distanceSquared(eye)<6e-5f && lastLens.distanceSquared(lens)<2e-6f;
+        before=now;
+        second=!second;
+        lastWay.set(way);
+        lastEye.set(eye);
+        lastLens.set(lens);
+        if (far==null || far.width!=w || far.height!=h) {
             free();
-            bounced=new TextureTarget("Nova bounced light",w,h,GpuFormat.RGBA16_FLOAT,null);
-            rayed=new TextureTarget("Nova rays",w,h,GpuFormat.RGBA8_UNORM,null);
             far=new TextureTarget("Nova distances",w,h,GpuFormat.R32_FLOAT,null);
-            calm=new TextureTarget("Nova bounced light",w,h,GpuFormat.RGBA16_FLOAT,null);
-            still=new TextureTarget("Nova rays",w,h,GpuFormat.RGBA8_UNORM,null);
+            corners=new TextureTarget("Nova dark corners",w,h,GpuFormat.R16_FLOAT,null);
+            joined=new TextureTarget("Nova light and corners",w,h,GpuFormat.RGBA16_FLOAT,null);
+            coarse=new TextureTarget("Nova coarse distances",cw,ch,GpuFormat.R32_FLOAT,null);
+            fresh=new TextureTarget("Nova new light",cw,ch,GpuFormat.RGBA16_FLOAT,null);
+            bounced=new TextureTarget("Nova bounced light",cw,ch,GpuFormat.RGBA16_FLOAT,null);
+            calm=new TextureTarget("Nova bounced light",cw,ch,GpuFormat.RGBA16_FLOAT,null);
+            flares=new TextureTarget("Nova flares",w,h,GpuFormat.RGBA16_FLOAT,null);
             for (int i=0;i<GLOWS;i++) glows[i]=new TextureTarget("Nova glow",Math.max(2,w>>i+1),Math.max(2,h>>i+1),GpuFormat.RGBA16_FLOAT,null);
         }
+    }
+    /** How much a side of the blocks leans to the sun from one point of the shadows to the next, as leaning in sunlight.glsl. */
+    private void lean(int side,float x,float y,float z,float a,float b,float d) {
+        float facing=x*way.x+y*way.y+z*way.z,sign=facing<0?-1:1;
+        facing*=sign;
+        if (facing<=.02f) return;
+        float k=-sign*d/Math.max(facing,.08f);
+        leans.set(0,side,(x*right.x+y*right.y+z*right.z)*k/(a*SIZE));
+        leans.set(1,side,(x*up.x+y*up.y+z*up.z)*k/(b*SIZE));
     }
     /** From a place, seen from the camera, into the picture of the shadows. For things that carry their own lens. */
     Matrix4f lens(Matrix4f to) { return to.set(sun); }
@@ -149,86 +221,135 @@ final class SceneLight {
             pass.setUniform("Projection",RenderSystem.getDynamicUniforms().writeTransform(sun).slice(0,64));
             things.accept(pass);
         }
+        var written=RenderSystem.getDynamicUniforms().writeTransform(more,reach,offset,leans);
+        tiles(TILES,written,-1,0);
+        tiles(BESIDE,written,0,1);
+        tiles(ABOVE,written,1,2);
+    }
+    private static void tiles(RenderPipeline how,GpuBufferSlice written,int from,int to) {
+        try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(RenderPassDescriptor.builder(()->"Nova shadow tiles")
+                .withColorAttachment(most[to].getColorTextureView()).withColorAttachment(least[to].getColorTextureView()).build())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(how));
+            pass.setUniform("DynamicTransforms",written);
+            pass.setUniform("Shadow",shadow.getDepthTextureView(),near());
+            if (from>=0) {
+                pass.setUniform("Most",most[from].getColorTextureView(),near());
+                pass.setUniform("Least",least[from].getColorTextureView(),near());
+            }
+            pass.draw(3,1,0,0);
+        }
     }
     /** The bounced light, the corners and the haze, over everything that is solid. */
     void breathe(TextureTarget picture) {
-        var encoder=RenderSystem.getDevice().createCommandEncoder();
-        var written=RenderSystem.getDynamicUniforms().writeTransform(more,lens,offset,numbers);
-        try (var pass=encoder.createRenderPass(()->"Nova distances",far.getColorTextureView(),Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(FAR));
-            pass.setUniform("DynamicTransforms",written);
-            pass.setUniform("Depth",picture.getDepthTextureView(),near());
-            pass.draw(3,1,0,0);
-        }
-        try (var pass=encoder.createRenderPass(()->"Nova bounced light",bounced.getColorTextureView(),Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(BOUNCE));
-            pass.setUniform("DynamicTransforms",written);
+        var uniforms=RenderSystem.getDynamicUniforms();
+        GpuBufferSlice written=uniforms.writeTransform(more,lens,offset,numbers),small=uniforms.writeTransform(more,lens,offset,less);
+        draw("Nova distances",FAR,far,written,pass->pass.setUniform("Depth",picture.getDepthTextureView(),near()));
+        draw("Nova coarse distances",FAR,coarse,small,pass->pass.setUniform("Depth",picture.getDepthTextureView(),near()));
+        draw("Nova dark corners",CORNERS,corners,written,pass->{
             pass.setUniform("Far",far.getColorTextureView(),near());
+            pass.setUniform("Depth",picture.getDepthTextureView(),near());
+        });
+        draw("Nova bounced light",!calmly?BOUNCE:second?BOUNCE_LIGHT:BOUNCE_AIR,fresh,small,pass->{
+            pass.setUniform("Far",coarse.getColorTextureView(),near());
+            pass.setUniform("Fine",far.getColorTextureView(),near());
             pass.setUniform("Scene",picture.getColorTextureView(),soft());
-            pass.draw(3,1,0,0);
-        }
-        try (var pass=encoder.createRenderPass(()->"Nova rays",rayed.getColorTextureView(),Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(RAYS));
-            pass.setUniform("DynamicTransforms",written);
-            pass.setUniform("Far",far.getColorTextureView(),near());
-            bind(pass);
-            pass.draw(3,1,0,0);
-        }
-        calm(encoder,written,STILL,rayed,still);
+            pass.setUniform("Shadow",shadow().getDepthTextureView(),near());
+        });
         // There and back between two pictures, and further apart every time.
-        calm(encoder,written,CALM,bounced,calm);
-        calm(encoder,written,WIDE,calm,bounced);
-        calm(encoder,written,WIDER,bounced,calm);
-        calm(encoder,written,WIDEST,calm,bounced);
-        try (var pass=encoder.createRenderPass(()->"Nova haze",picture.getColorTextureView(),Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(MIST));
-            pass.setUniform("DynamicTransforms",written);
+        calm(small,CALM,fresh,calm);
+        calm(small,WIDE,calm,bounced);
+        calm(small,WIDER,bounced,calm);
+        calm(small,WIDEST,calm,bounced);
+        draw("Nova light and corners",JOIN,joined,written,pass->{
+            pass.setUniform("Far",far.getColorTextureView(),near());
+            pass.setUniform("Scene",corners.getColorTextureView(),near());
+            pass.setUniform("Coarse",coarse.getColorTextureView(),near());
+            pass.setUniform("Light",bounced.getColorTextureView(),near());
+        });
+        draw("Nova haze",MIST,picture,written,pass->{
             pass.setUniform("Depth",picture.getDepthTextureView(),near());
             pass.setUniform("Far",far.getColorTextureView(),near());
-            pass.setUniform("Bounce",bounced.getColorTextureView(),near());
-            pass.setUniform("Rays",still.getColorTextureView(),near());
-            pass.draw(3,1,0,0);
-        }
+            pass.setUniform("Bounce",joined.getColorTextureView(),near());
+            pass.setUniform("Rays",bounced.getColorTextureView(),near());
+            pass.setUniform("Coarse",coarse.getColorTextureView(),near());
+        });
     }
-    private void calm(CommandEncoder encoder,GpuBufferSlice written,RenderPipeline how,TextureTarget from,TextureTarget to) {
-        try (var pass=encoder.createRenderPass(()->"Nova calm light",to.getColorTextureView(),Optional.empty())) {
-            pass.setPipeline(RenderSystem.getCompiledPipeline(how));
-            pass.setUniform("DynamicTransforms",written);
-            pass.setUniform("Far",far.getColorTextureView(),near());
+    private void calm(GpuBufferSlice written,RenderPipeline how,TextureTarget from,TextureTarget to) {
+        draw("Nova calm light",how,to,written,pass->{
+            pass.setUniform("Far",coarse.getColorTextureView(),near());
             pass.setUniform("Scene",from.getColorTextureView(),near());
-            pass.draw(3,1,0,0);
+        });
+    }
+    private TextureTarget frost,frostSide;
+    private final Vector4f behind=new Vector4f(),across=new Vector4f(),down=new Vector4f();
+    /** Everything that is further away than this, as it looks through frosted glass. The width of the blur is in points of the picture. */
+    GpuTextureView frost(TextureTarget picture,float from,double wide) {
+        int w=Math.max(4,picture.width/4),h=Math.max(4,picture.height/4);
+        if (frost==null || frost.width!=w || frost.height!=h) {
+            thaw();
+            frost=new TextureTarget("Nova frost",w,h,GpuFormat.RGBA16_FLOAT,null);
+            frostSide=new TextureTarget("Nova frost",w,h,GpuFormat.RGBA16_FLOAT,null);
         }
+        float points=(float)Math.max(.35,wide/4);
+        draw("Nova frost",FROST,frost,numbers(behind.set(from,0,0,0)),pass->{
+            pass.setUniform("Scene",picture.getColorTextureView(),soft());
+            pass.setUniform("Depth",picture.getDepthTextureView(),near());
+        });
+        draw("Nova frost",FROST_SIDE,frostSide,numbers(across.set(1,0,points,0)),pass->pass.setUniform("Scene",frost.getColorTextureView(),soft()));
+        draw("Nova frost",FROST_SIDE,frost,numbers(down.set(0,1,points,0)),pass->pass.setUniform("Scene",frostSide.getColorTextureView(),soft()));
+        return frost.getColorTextureView();
+    }
+    private GpuBufferSlice numbers(Vector4f all) { return RenderSystem.getDynamicUniforms().writeTransform(plain,all,none,plain); }
+    private void thaw() {
+        if (frost==null) return;
+        frost.destroyBuffers();
+        frostSide.destroyBuffers();
+        frost=frostSide=null;
     }
     /** The glow of everything bright, and the sun in the glass of the camera. The last step. */
     void shine(TextureTarget picture) {
         for (int i=0;i<GLOWS;i++) step(LESS,glows[i].getColorTextureView(),(i==0?picture:glows[i-1]).getColorTextureView(),steps[i].set(i==0?0:1,from,1,0));
         for (int i=GLOWS-1;i>0;i--) step(MORE,glows[i-1].getColorTextureView(),glows[i].getColorTextureView(),steps[GLOWS+i].set(2,0,.94f,0));
-        if (flare>0) try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova flares",picture.getColorTextureView(),Optional.empty())) {
+        if (flare>0) try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova flares",flares.getColorTextureView(),CLEAR)) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(FLARE));
             pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(more,lens,offset,numbers));
             pass.setUniform("Depth",picture.getDepthTextureView(),near());
             pass.setUniform("Scene",glows[1].getColorTextureView(),soft());
             pass.draw(3,1,0,0);
         }
-        step(POUR,picture.getColorTextureView(),glows[0].getColorTextureView(),steps[2*GLOWS].set(3,0,glow,0));
+        step(POUR,picture.getColorTextureView(),glows[0].getColorTextureView(),steps[2*GLOWS].set(3,0,glow,flare>0?1:0));
     }
     private void step(RenderPipeline how,GpuTextureView to,GpuTextureView from,Vector4f numbers) {
         try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova glow",to,Optional.empty())) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(how));
             pass.setUniform("DynamicTransforms",RenderSystem.getDynamicUniforms().writeTransform(plain,numbers,none,plain));
             pass.setUniform("Scene",from,soft());
+            if (how==POUR) pass.setUniform("Flares",flares.getColorTextureView(),near());
+            pass.draw(3,1,0,0);
+        }
+    }
+    /** One step that covers its whole picture. */
+    private static void draw(String name,RenderPipeline how,TextureTarget to,GpuBufferSlice written,Consumer<RenderPass> pictures) {
+        try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->name,to.getColorTextureView(),Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(how));
+            pass.setUniform("DynamicTransforms",written);
+            pictures.accept(pass);
             pass.draw(3,1,0,0);
         }
     }
     /** Gives the pictures back. The next turn makes new ones. */
     void free() {
-        if (bounced==null) return;
-        bounced.destroyBuffers();
-        rayed.destroyBuffers();
-        calm.destroyBuffers();
-        still.destroyBuffers();
+        thaw();
+        if (far==null) return;
         far.destroyBuffers();
-        bounced=rayed=calm=still=far=null;
+        corners.destroyBuffers();
+        joined.destroyBuffers();
+        coarse.destroyBuffers();
+        fresh.destroyBuffers();
+        bounced.destroyBuffers();
+        calm.destroyBuffers();
+        flares.destroyBuffers();
+        far=corners=joined=coarse=fresh=bounced=calm=flares=null;
         for (int i=0;i<GLOWS;i++) {
             glows[i].destroyBuffers();
             glows[i]=null;

@@ -1,7 +1,7 @@
 #version 330
 #extension GL_ARB_separate_shader_objects : require
 // What the sun or the moon does in the glass of the camera: rays, a thin line, and a row of small lights that wanders when the camera turns. All of
-// it goes away while a palm or a cloud stands in front of the sun.
+// it goes away while a palm or a cloud stands in front of the sun. A point here is as large as four of the picture, see scene_glow.fsh.
 #include <nova_visuals:scene_light.glsl>
 float hash(float n) { return fract(sin(n*127.1+3.7)*43758.5453); }
 float hash(vec2 p) {
@@ -15,8 +15,7 @@ float noise(vec2 p) {
     return mix(mix(hash(i),hash(i+vec2(1.,0.)),f.x),mix(hash(i+vec2(0.,1.)),hash(i+1.),f.x),f.y);
 }
 mat2 turn(float a) { return mat2(cos(a),sin(a),-sin(a),cos(a)); }
-uniform sampler2D Depth;
-uniform sampler2D Scene; // the small picture of everything bright
+layout(location=1) flat in float power; // see scene_flare.vsh
 layout(location=0) out vec4 fragColor;
 
 /** A round light in the glass: almost even, with a rim that is a little brighter. */
@@ -26,29 +25,13 @@ vec3 ghost(vec2 p,float size,float soft,float rim) {
     return smoothstep(1.+soft,1.-soft,k)*(1.-rim+rim*smoothstep(.30,1.,k));
 }
 void main() {
-    vec2 size_=vec2(textureSize(Depth,0)),at=gl_FragCoord.xy/size_,wide=vec2(size_.x/size_.y,1.);
+    vec2 size_=light_.TextureMat[0].xy,at=gl_FragCoord.xy/size_,wide=vec2(size_.x/size_.y,1.);
     float t=light_.ModelViewMat[0].x,packed_=light_.TextureMat[3].z;
     vec3 warm=vec3(floor(packed_/65536.),mod(floor(packed_/256.),256.),mod(packed_,256.))/255.;
     vec2 sun=light_.TextureMat[3].xy/light_.ColorModulator.xy-light_.ColorModulator.zw;
-    // How much of the sun one sees between the leaves.
-    float seen=0.;
-    vec2 disc=vec2(.030)/light_.ColorModulator.xy;
-    for (int i=0;i<24;i++) {
-        float r=sqrt((float(i)+.5)/24.),w=float(i)*2.39996;
-        vec2 q=(sun+vec2(cos(w),sin(w))*r*disc)*.5+.5;
-        // Outside of the picture nobody knows, there it stays free.
-        seen+=q.x<.0||q.x>1.||q.y>1.?.55:step(light_.TextureMat[0].w,.05/max(textureLod(Depth,q,0.).r,1e-6));
-    }
-    seen/=24.;
-    vec2 q=clamp(sun*.5+.5,.004,.996);
-    float bright=textureLod(Scene,q,0.).g+textureLod(Scene,q+vec2(.004,0.),0.).g+textureLod(Scene,q-vec2(.004,0.),0.).g;
-    seen*=mix(.25,1.,smoothstep(.0,.05,bright));
-    // The camera follows the cursor: it is strongest when it turns to the sun.
     vec2 pull=vec2(light_.TextureMat[1].w,light_.TextureMat[2].w);
-    float turned=smoothstep(1.5,.25,length((pull-clamp(sun,-1.,1.))*vec2(1.,.55)));
     // Above 1 it is the large flare of a sun in a dark sky.
-    float grand=step(1.001,light_.ModelViewMat[0].w),power=seen*(mix(.30,.62,grand)+mix(.70,.38,grand)*turned)*(light_.ModelViewMat[0].w-grand);
-    if (power<.004) discard;
+    float grand=step(1.001,light_.ModelViewMat[0].w);
     vec2 p=(at*2.-1.)*wide,s=sun*wide,m=vec2(pull.x*.24,pull.y*-.12),r=p-s;
     float far=length(r),a=atan(r.y,r.x);
     vec3 c=vec3(0.);
@@ -66,9 +49,12 @@ void main() {
         const vec3 RAY[RAYS]=vec3[](vec3(1.84,.46,1.),vec3(.66,.52,.9),vec3(3.10,.50,.8),vec3(-.36,.40,.8),vec3(-.72,.44,.9),vec3(-1.83,.50,1.),vec3(2.52,.30,.5),vec3(-2.42,.34,.5));
         for (int i=0;i<RAYS;i++) {
             vec2 e=vec2(cos(RAY[i].x+sway*.25),sin(RAY[i].x+sway*.25));
-            float x=dot(r,e),y=abs(dot(r,vec2(-e.y,e.x))),k=1.-x/RAY[i].y;
+            float x=dot(r,e),y=dot(r,vec2(-e.y,e.x)),k=1.-x/RAY[i].y;
             if (x<=0. || k<=0.) continue;
-            c+=mix(amber,warm,k*k)*exp(-y/(.0011+.0042*k*k))*k*k*RAY[i].z*.85;
+            // They are thinner than a point: the middle of the four that it covers.
+            vec2 four=vec2(abs(e.x)+abs(e.y),abs(e.x)-abs(e.y))*.5/size_.y;
+            vec4 thin=exp(-abs(y+vec4(four,-four))/(.0011+.0042*k*k));
+            c+=mix(amber,warm,k*k)*dot(thin,vec4(.25))*k*k*RAY[i].z*.85;
         }
         c+=amber*(exp(-abs(r.y)*30.)*.12+exp(-abs(r.y)*130.)*.22)*exp(-abs(r.x)*1.15);
         c+=ember*(exp(-far*3.6)*.10+exp(-far*1.5)*.03);

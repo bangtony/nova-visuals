@@ -49,9 +49,14 @@ float lines(vec2 p,float wide) {
 /** The colors of the effect go around the middle. */
 vec3 colors(float r,float a) { return mix(arena_.ColorModulator.rgb,arena_.TextureMat[2].rgb,.5+.5*sin(r*1.9+a*TAU*2.)); }
 float wave_(float r) { return abs(arena_.TextureMat[0].z)*exp(-pow((r-arena_.TextureMat[0].w*7.5)*1.4,2.)); }
+/** The haze of the world has the color of the sky behind it. */
+vec3 air(vec3 look) { return horizon(look)*1.05; }
 void main() {
     vec2 across=dFdx(uv),down_=dFdy(uv);
     vec3 nrm=cross(dFdx(world),dFdy(world));
+#ifdef MIRRORED
+    if (kind!=SKY && own.y<WATER) discard;
+#endif
     float t=seconds();
     if (kind==SKY) {
         fragColor=vec4(calmed(heaven(own)),1.);
@@ -62,7 +67,7 @@ void main() {
         float r=dot(uv,uv);
         if (r>=1.) discard;
         float soft=(1.-r)*(1.-r);
-        fragColor=vec4(tint.rgb*(soft*.30+.70*exp(-r*9.))*flicker(light.r*20.),1.);
+        fragColor=vec4(tint.rgb*(soft*.30+.70*exp(-r*9.))*flicker(light.r*20.)*seen_(),1.);
         return;
     }
     if (kind==FIRE) {
@@ -71,12 +76,10 @@ void main() {
         fragColor=vec4(f.rgb*f.rgb*tint.rgb*1.5,1.);
         return;
     }
-    // The haze of the world has the color of the sky behind it.
-    vec3 air=horizon(look)*1.05;
     if (kind==LAVA) {
         vec3 c=lava(own.xz,far);
         float gone=1.-exp(-far*.0085);
-        fragColor=vec4(calmed(mix(c,air,gone)),1.);
+        fragColor=vec4(calmed(mix(c,air(look),gone)),1.);
         return;
     }
     nrm=normalize(nrm);
@@ -88,7 +91,7 @@ void main() {
         float k=cloud(q*vec2(1.,.55)),side=smoothstep(0.,.22,uv.x)*smoothstep(1.,.78,uv.x);
         if (side<.25+.5*noise(q*1.7)) discard;
         vec3 c=mix(vec3(.80,.16,.02),vec3(1.6,.86,.28),smoothstep(.35,.72,k)*side);
-        fragColor=vec4(calmed(mix(c,air,1.-exp(-far*.0085))),1.);
+        fragColor=vec4(calmed(mix(c,air(look),1.-exp(-far*.0085))),1.);
         return;
     }
 #ifdef DOJO
@@ -125,7 +128,7 @@ void main() {
         nrm=turned(nrm);
         float sun=light.g*(far>45.?1.:sunlight(arena_.ModelViewMat[1],arena_.ModelViewMat[2],arena_.ModelViewMat[3],world,vec3(0.,1.,0.),gl_FragCoord.xy));
         vec3 c=tint.rgb*(.90+.16*grain_)*(1.-.18*(.5-.5*cos(k*TAU*3.2))*fine)*(lit(nrm,world,light.r,sun)+bowls(nrm,world));
-        fragColor=vec4(calmed(mix(c,air,1.-exp(-max(far-14.,0.)*.030))),1.);
+        fragColor=vec4(calmed(mix(c,air(look),1.-exp(-max(far-14.,0.)*.030))),1.);
         return;
     }
 #endif
@@ -175,20 +178,25 @@ void main() {
     if (kind==ROCK) {
         vec3 c=texel.rgb*tint.rgb*1.7;
         vec3 way=normalize(arena_.ModelViewMat[3].xyz);
-#ifdef DOJO
+#if defined(SHRINE)
+        c*=vec3(.46,.78,.84)*max(dot(nrm,way),0.)+vec3(.050,.100,.112)*(.6+.4*nrm.y);
+#elif defined(LAKE)
+        c*=vec3(1.55,.80,.46)*max(dot(nrm,way),0.)+vec3(.205,.150,.250)*(.6+.4*nrm.y)+vec3(.20,.10,.07)*max(back(nrm).z,0.);
+#elif defined(DOJO)
         c*=vec3(.42,.58,.92)*max(dot(nrm,way),0.)+vec3(.060,.090,.170)*(.6+.4*nrm.y);
 #else
         c*=vec3(1.5,.66,.30)*max(dot(nrm,way),0.)+vec3(.24,.115,.105)*(.5+.5*nrm.y)+vec3(1.9,.56,.12)*exp(-max(own.y+6.8,0.)*.19)*(.55-.45*nrm.y);
 #endif
         // Somebody still lives in the citadel.
         c=mix(c,tint.rgb*1.7,light.b);
-        fragColor=vec4(calmed(mix(c,air,1.-exp(-far*.0125))),1.);
+        fragColor=vec4(calmed(mix(c,air(look),1.-exp(-far*.0125))),1.);
         return;
     }
     float sun=dot(nrm,arena_.ModelViewMat[3].xyz)<=0.?0.:far>45.?1.:light.g*sunlight(arena_.ModelViewMat[1],arena_.ModelViewMat[2],arena_.ModelViewMat[3],world,nrm,gl_FragCoord.xy);
     vec3 c=kind==METAL?tint.rgb:kind==GRID?texel.rgb*tint.rgb:texel.rgb*tint.rgb*1.95;
     vec3 shine_=c*light.b;
-    vec3 l=lit(nrm,world,light.r,sun)+lamp*3.4*flicker(floor(atan(own.x,own.z)/TAU*4.));
+    vec3 l=lit(nrm,world,light.r,sun);
+    if (lamp.r+lamp.g+lamp.b>0.) l+=lamp*3.4*flicker(floor(atan(own.x,own.z)/TAU*4.));
 #ifdef HELD
     l+=bowls(nrm,world);
 #endif
@@ -199,7 +207,7 @@ void main() {
 #ifdef TEST
     gloss*=kind==GRID?.12:.5;
 #endif
-    c+=STARLIGHT*.78*pow(max(dot(nrm,half_),0.),kind==METAL?26.:46.)*sun*gloss;
+    if (sun>0.) c+=STARLIGHT*.78*pow(max(dot(nrm,half_),0.),kind==METAL?26.:46.)*sun*gloss;
 #ifdef TEST
     // The floor itself is the sign here: hits light its lines from the middle outwards.
     if (marks>0.) {
@@ -209,8 +217,9 @@ void main() {
 #else
     if (nrm.y>.9 && kind==PLAIN) {
         // Seen flat, the floor shows the red sky.
-        float flat_=pow(1.-max(-v.y,0.),5.);
-        c+=horizon(back(reflect(v,nrm)))*flat_*.42*light.r;
+        float flat_=1.-max(-v.y,0.);
+        flat_=flat_*flat_*flat_*flat_*flat_;
+        if (flat_>.0005) c+=horizon(back(reflect(v,nrm)))*flat_*.42*light.r;
     }
 #endif
 #ifdef DOJO
@@ -221,11 +230,19 @@ void main() {
     }
 #endif
 #ifdef TEST
-    c=mix(c,air,1.-exp(-max(far-15.,0.)*.0125));
+    const vec2 HAZE=vec2(15.,.0125);
 #elif defined(STAGE)
-    c=mix(c,air,1.-exp(-max(far-17.,0.)*.030));
+    const vec2 HAZE=vec2(17.,.030);
+#elif defined(SHRINE)
+    const vec2 HAZE=vec2(15.,.034);
+#elif defined(LAKE)
+    const vec2 HAZE=vec2(16.,.012);
 #elif defined(DOJO)
-    c=mix(c,air,1.-exp(-max(far-14.,0.)*.022));
+    const vec2 HAZE=vec2(14.,.022);
+#else
+    const vec2 HAZE=vec2(1e9,0.);
 #endif
+    // Close to the camera there is none, and nobody asks for its color.
+    if (far>HAZE.x) c=mix(c,air(look),1.-exp(-(far-HAZE.x)*HAZE.y));
     fragColor=vec4(calmed(c+shine_),1.);
 }

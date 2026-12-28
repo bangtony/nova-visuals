@@ -27,7 +27,7 @@ final class KillStudio {
     /** Which page of the Studio is shown, and which effect on this one. */
     static int page,chosen,scene;
     static void load(Properties p) {
-        page=number(p,"studio.page",Pages.NAMES.length-1);
+        page=number(p,"studio.page",Pages.EMOTES);
         chosen=number(p,"studio.kill",CARDS-1);
         scene=number(p,"studio.place",PLACES.length-1);
     }
@@ -320,10 +320,10 @@ final class KillStudio {
     // ---- The pages ----
     /** All pages of the Studio, in the middle of the line of the header. */
     static final class Pages {
-        static final String[] NAMES={"Cosmetics","Kill Effects","Emotes"};
-        static final int COSMETICS=0,KILLS=1,EMOTES=2;
-        static final MenuIcon[] ICONS={MenuIcon.CAPE,MenuIcon.SWORDS,MenuIcon.EMOTE};
-        static final int W=720,H=68,X=Studio.X+(Studio.W-W)/2,Y=64-H/2,PAD=4,ART_W=W+2*PAD,ART_H=H+2*PAD;
+        static final String[] NAMES={"Cosmetics","Kill Effects","Emotes","Totems"};
+        static final int COSMETICS=0,KILLS=1,EMOTES=2,TOTEMS=3;
+        static final MenuIcon[] ICONS={MenuIcon.CAPE,MenuIcon.SWORDS,MenuIcon.EMOTE,MenuIcon.TOTEM};
+        static final int W=900,H=68,X=Studio.X+(Studio.W-W)/2,Y=64-H/2,PAD=4,ART_W=W+2*PAD,ART_H=H+2*PAD;
         static int hit(double px,double py) { return px>=X && px<X+W && py>=Y && py<Y+H?(int)((px-X)*NAMES.length/W):-1; }
         /** The page on which this window opens. */
         static int of(TrackerDialog.Widget widget) {

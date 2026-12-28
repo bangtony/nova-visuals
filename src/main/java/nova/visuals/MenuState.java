@@ -30,7 +30,7 @@ final class MenuState {
         }) return Menu.HUD;
         // Older profiles had the cosmetics on these pages.
         if ((page==Menu.PLAYERS || page==Menu.FIRST_PERSON) && cosmetic(data.getProperty("menu.dialog",""))) return Menu.STUDIO;
-        return page>=0 && page<Menu.LINK_COUNT?Menu.pageFor(page):Menu.HOME;
+        return page>=0 && page<Menu.PAGE_COUNT?Menu.pageFor(page):Menu.HOME;
     }
 
     void remember(int page,TrackerDialog panel,ColorPicker picker,ShortcutDialog keyboard) {

@@ -455,6 +455,7 @@ final class TitleStage {
         var encoder=RenderSystem.getDevice().createCommandEncoder();
         try (var pass=encoder.createRenderPass(()->"Nova title scene",blocks.getColorTextureView(),CLEAR,blocks.getDepthTextureView(),OptionalDouble.of(0.))) {
             pass.setUniform("Projection",uniforms.writeTransform(projection).slice(0,64));
+            look.lens(projection);
             scene.draw(pass,look,mirror.getColorTextureView());
             if (skin!=null) {
                 LobbyStage.body(pass,me,skin,accent,time,scene instanceof BeachScene?look:null);
@@ -486,6 +487,7 @@ final class TitleStage {
         try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova title player",target.getColorTextureView(),CLEAR,
                 target.getDepthTextureView(),OptionalDouble.of(0.))) {
             pass.setUniform("Projection",uniforms.writeTransform(lens).slice(0,64));
+            (mirrored?ice:look).lens(lens);
             if (scene!=null) scene.draw(pass,mirrored?ice:look,mirrored?null:mirror.getColorTextureView());
             if (skin!=null) {
                 // The light around the wings can be drawn only once.

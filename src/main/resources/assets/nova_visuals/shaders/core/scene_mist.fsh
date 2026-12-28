@@ -5,7 +5,8 @@
 uniform sampler2D Depth;
 uniform sampler2D Far;
 uniform sampler2D Bounce;
-uniform sampler2D Rays;
+uniform sampler2D Rays;   // in its alpha, as small as the next one
+uniform sampler2D Coarse;
 layout(location=0) out vec4 fragColor;
 float hash(vec2 p) {
     vec3 q=fract(p.xyx*.1031);
@@ -27,10 +28,20 @@ void main() {
         vec2 k=vec2(i&1,i>>1),q=from+k*one,near_=mix(1.-part,part,k);
         float own=textureLod(Far,q,0.).r,w=near_.x*near_.y*exp(-abs(own-d)*20./(1.+d*.35))+1e-5;
         bounce+=textureLod(Bounce,q,0.)*w;
-        rays+=textureLod(Rays,q,0.).r*w;
         all+=w;
     }
     bounce/=all;
+    all=0.;
+    vec2 wide=1./vec2(textureSize(Rays,0));
+    cell=at/wide-.5;
+    part=fract(cell);
+    from=(floor(cell)+.5)*wide;
+    for (int i=0;i<4;i++) {
+        vec2 k=vec2(i&1,i>>1),q=from+k*wide,near_=mix(1.-part,part,k);
+        float w=near_.x*near_.y*exp(-abs(textureLod(Coarse,q,0.).r-d)*20./(1.+d*.35))+1e-5;
+        rays+=textureLod(Rays,q,0.).a*w;
+        all+=w;
+    }
     rays/=all;
     vec2 way=(at*2.-1.+light_.ColorModulator.zw)*light_.ColorModulator.xy;
     float high=d>sky?9.:way.y*d-light_.ModelOffset.y,ao=pow(bounce.a,1.2);

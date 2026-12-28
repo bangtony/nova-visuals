@@ -17,7 +17,9 @@ final class Menu {
     static final int SIDE=434, LINK_W=SIDE-50, PAGE_W=WIDTH-15-SIDE, LEFT=SIDE+60;
     static final int HOME = 0, PLAYER = 1, VISUALS = 2, WORLD = 3, SETTINGS = 4, HUD = 5, COMBAT = 6, PLAYERS = 7, FIRST_PERSON = 8, STUDIO = 9, HELPER = 10;
     static final int FRIENDS=11, AUCTION=12, SHADERS=13, POINTS=14;
-    private static final String[] NAMES = {"Home", "Player", "Visuals", "World", "Settings", "HUD", "Combat", "Players", "First Person", "Studio", "Helper", "Friends", "Auction", "Shader Editor", "Markers"};
+    /** Pages without a link of their own. They belong to the one of the Studio: its first page with the cards, and the totems. */
+    static final int TOTEMS=15, HUB=16, PAGE_COUNT=17;
+    private static final String[] NAMES = {"Home", "Player", "Visuals", "World", "Settings", "HUD", "Combat", "Players", "First Person", "Studio", "Helper", "Friends", "Auction", "Shader Editor", "Markers", "Totems", "Studio"};
     // Reserve the footer above the FPS / GPU readout, independent of the list.
     static final int SETTINGS_Y = HEIGHT - 195, STUDIO_Y = SETTINGS_Y - 80, FRIENDS_Y = STUDIO_Y - 80;
     /** Friends, Studio and Settings stay at the bottom. The links above them scroll when they need more room, see Navigation. */
@@ -32,8 +34,11 @@ final class Menu {
     private static Rectangle link(int y) { return new Rectangle(25,y,LINK_W,75); }
     private static Rectangle child(int y) { return new Rectangle(85,y,LINK_W-60,68); }
     static final int LINK_COUNT=LINKS.length;
-    private static final java.util.List<Integer> PAGE_ORDER=java.util.List.of(HOME,PLAYER,VISUALS,PLAYERS,FIRST_PERSON,HUD,COMBAT,HELPER,AUCTION,SHADERS,POINTS,FRIENDS,STUDIO,SETTINGS);
+    private static final java.util.List<Integer> PAGE_ORDER=java.util.List.of(HOME,PLAYER,VISUALS,PLAYERS,FIRST_PERSON,HUD,COMBAT,HELPER,AUCTION,SHADERS,POINTS,FRIENDS,HUB,SETTINGS);
+    /** The Studio with its cards and all that is behind them. */
+    static boolean studioPage(int page) { return page==STUDIO || page==TOTEMS || page==HUB; }
     static int adjacentPage(int page,int step) {
+        if (studioPage(page)) page=HUB;
         return PAGE_ORDER.get(Math.floorMod(PAGE_ORDER.indexOf(page)+step,PAGE_ORDER.size()));
     }
     record Row(Widget widget,MenuIcon icon,String title,String detail,String description) {
@@ -200,10 +205,10 @@ final class Menu {
     }
 
     static int pageFor(int link) { return link == WORLD ? VISUALS : link; }
-    static int pageLink(int page) { return page == VISUALS ? WORLD : page; }
+    static int pageLink(int page) { return page == VISUALS ? WORLD : studioPage(page) ? STUDIO : page; }
     static boolean subLink(int link) { return link==WORLD || link==PLAYERS || link==FIRST_PERSON; }
     static boolean activeLink(int link,int page) {
-        return pageFor(link)==page || (link==VISUALS && subLink(page));
+        return pageFor(link)==page || (link==VISUALS && subLink(page)) || link==STUDIO && studioPage(page);
     }
 
     // The static card, animated controls, search highlight and mouse all share this grid.
@@ -596,8 +601,8 @@ final class Menu {
         g.setColor(new Color(light?0xffffff:0x060606));
         g.fill(pane);
         g.setClip(pane);
-        // Friends and the Shader Editor have their own scene behind everything.
-        if (page!=FRIENDS && page!=SHADERS) {
+        // Friends, the Shader Editor, the totems and the cards of the Studio have their own scene behind everything.
+        if (page!=FRIENDS && page!=SHADERS && page!=TOTEMS && page!=HUB) {
             var lines=light?LightBackground.CONTOURS:CONTOURS;
             g.drawImage(lines,SIDE,115,PAGE_W,PAGE_W*lines.getHeight()/lines.getWidth(),null);
         }
@@ -649,7 +654,7 @@ final class Menu {
                 g.translate(-2*CELL_W,CELL_H);
                 settingsButton(MenuIcon.HUD,hover==WIDGETS);
             }
-        } else if (page!=STUDIO && page!=FRIENDS && page!=SHADERS) emptyPage(page);
+        } else if (page!=STUDIO && page!=FRIENDS && page!=SHADERS && page!=TOTEMS && page!=HUB) emptyPage(page);
     }
 
     private static final String NAME="Nova Visuals";
@@ -968,37 +973,45 @@ final class Menu {
     // The title of a page. A tab inside Visuals has the way back in front of it, a button with a picture of its own:
     // the name, the name under the cursor and the icon, each in its own row.
     private static final int TITLE_X=LEFT,TITLE_Y=64,TITLE_ICON=35,TITLE_NAME=TITLE_ICON+10;
-    private static final int BACK_LENGTH=TITLE_NAME+(int)Math.ceil(MEDIUM.deriveFont(32f)
-            .getStringBounds(NAMES[VISUALS],new java.awt.font.FontRenderContext(null,true,true)).getWidth());
+    private static int backLength(int link) { return TITLE_NAME+(int)Math.ceil(MEDIUM.deriveFont(32f)
+            .getStringBounds(NAMES[link],new java.awt.font.FontRenderContext(null,true,true)).getWidth()); }
+    private static final int TO_VISUALS=backLength(VISUALS),TO_STUDIO=backLength(STUDIO),BACK_LENGTH=Math.max(TO_VISUALS,TO_STUDIO);
+    private static int backLength(boolean studio) { return studio?TO_STUDIO:TO_VISUALS; }
     static final double BACK_GROWTH=1.09;
-    static final int BACK_X=TITLE_X+BACK_LENGTH/2,BACK_Y=TITLE_Y,BACK_ROW=72;
+    static final int BACK_Y=TITLE_Y,BACK_ROW=72;
     static final int BACK_W=(int)(BACK_LENGTH*BACK_GROWTH)/2*2+16,BACK_H=3*BACK_ROW;
-    static boolean hasBack(int page) { return subLink(pageLink(page)); }
+    static int backX(int page) { return TITLE_X+backLength(studioPage(page))/2; }
+    /** From a tab to Visuals, and from what is behind the cards of the Studio to them. */
+    static boolean hasBack(int page) { return subLink(pageLink(page)) || page==STUDIO || page==TOTEMS; }
     static boolean overBack(int page,double x,double y) {
-        return hasBack(page) && Math.abs(x-BACK_X)<=BACK_LENGTH*.5+9 && Math.abs(y-BACK_Y)<=30;
+        return hasBack(page) && Math.abs(x-backX(page))<=backLength(studioPage(page))*.5+9 && Math.abs(y-BACK_Y)<=30;
     }
 
     private void header(int page) {
+        // The switch beside it says where one is.
+        if (page==STUDIO || page==TOTEMS) return;
         int link=pageLink(page),x=TITLE_X;
         if (hasBack(page)) {
-            label("/",x+BACK_LENGTH+21,TITLE_Y,32,REGULAR,muted);
-            x+=BACK_LENGTH+57;
+            label("/",x+TO_VISUALS+21,TITLE_Y,32,REGULAR,muted);
+            x+=TO_VISUALS+57;
         }
         zone(x,TITLE_Y-30,TITLE_NAME+g.getFontMetrics(SEMIBOLD.deriveFont(32f)).stringWidth(Lang.of(NAMES[link])),60);
         navIcon(link,x+TITLE_ICON/2,TITLE_Y,TITLE_ICON,text);
         label(NAMES[link],x+TITLE_NAME,TITLE_Y,32,SEMIBOLD,text);
     }
-    static void paintBack(BufferedImage image,Appearance style) {
+    static void paintBack(BufferedImage image,Appearance style,boolean studio) {
         render(image,BACK_W,BACK_H,style,m -> {
             var g=m.g;
-            int left=(BACK_W-BACK_LENGTH)/2,cy=BACK_ROW/2;
-            m.label(NAMES[VISUALS],left+TITLE_NAME,cy,32,MEDIUM,m.muted,BACK_LENGTH-TITLE_NAME);
+            int length=backLength(studio),left=(BACK_W-length)/2,cy=BACK_ROW/2;
+            String name=NAMES[studio?STUDIO:VISUALS];
+            m.label(name,left+TITLE_NAME,cy,32,MEDIUM,m.muted,length-TITLE_NAME);
             m.zone(0,2*BACK_ROW,BACK_W,BACK_ROW);
-            m.navIcon(VISUALS,left+TITLE_ICON/2,2*BACK_ROW+cy,TITLE_ICON,m.muted);
+            if (studio) MenuIcon.BACK.draw(g,left+TITLE_ICON/2,2*BACK_ROW+cy,TITLE_ICON,m.muted);
+            else m.navIcon(VISUALS,left+TITLE_ICON/2,2*BACK_ROW+cy,TITLE_ICON,m.muted);
             // At its full size already, so that it stays sharp there.
             g.translate(BACK_W*.5,BACK_ROW+cy);
             g.scale(BACK_GROWTH,BACK_GROWTH);
-            m.label(NAMES[VISUALS],TITLE_NAME-BACK_LENGTH/2,0,32,MEDIUM,m.text,BACK_LENGTH-TITLE_NAME);
+            m.label(name,TITLE_NAME-length/2,0,32,MEDIUM,m.text,length-TITLE_NAME);
         });
     }
 
@@ -2033,7 +2046,7 @@ final class Menu {
         label("Play in game",gx+53,cy,20,SEMIBOLD,works?text:muted,gw-53-18);
     }
     /** A round button on a bar. Its ground only shows below the cursor. */
-    private void small(int x,int y,int side,MenuIcon icon,boolean on,boolean hot,boolean works) {
+    void small(int x,int y,int side,MenuIcon icon,boolean on,boolean hot,boolean works) {
         if (on) {
             g.setColor(new Color(0x40000000|style.visibleAccent()&0xffffff,true));
             g.fillOval(x,y,side,side);
@@ -3357,6 +3370,7 @@ final class Menu {
             case POINTS -> MenuIcon.WAYPOINT;
             case FRIENDS -> MenuIcon.CHAT;
             case SHADERS -> MenuIcon.SHADER;
+            case TOTEMS -> MenuIcon.TOTEM;
             case STUDIO -> MenuIcon.STUDIO;
             case HOME -> MenuIcon.HOME;
             case VISUALS -> MenuIcon.EYE;

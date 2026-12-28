@@ -125,7 +125,7 @@ public final class Core implements Hooks {
                 EffectPreviews.AVATAR,Hands.PIPELINE,HandLayer.RESOLVE,
                 TrackerPipelines.capture,TrackerPipelines.blur,TrackerPipelines.glass,TrackerPipelines.merged,TrackerPipelines.arrows,
                 TrackerPipelines.menuGlass,TrackerPipelines.window,Minimap.TERRAIN,Minimap.MARKER,TrackerPipelines.minimap,
-                TrackerPipelines.grid,TrackerPipelines.tile,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,SkyTile.PIPELINE,IconLayer.PIPELINE,TitleMark.PIPELINE,HomePage.Pipeline.CARDS,FriendsPage.Pipeline.CARDS,LobbyStage.BODY,LobbyScene.SOLID,LobbyScene.GLOW,LobbyScene.SNOW,GlassAbove.PIPELINE,TitleStage.CLOUDS,TitleStage.SKY,WinterScene.SOLID,WinterScene.GLOW,WinterScene.AIR,WinterScene.CRACKS,WinterScene.FRAME,BeachScene.CLOUDS,WinterScene.CAST,LobbyScene.CAST,SceneLight.FAR,SceneLight.BOUNCE,SceneLight.RAYS,SceneLight.CALM,SceneLight.STILL,SceneLight.WIDE,SceneLight.WIDER,SceneLight.WIDEST,SceneLight.MIST,SceneLight.FLARE,SceneLight.LESS,SceneLight.MORE,SceneLight.POUR,LobbyStage.SUNNY,LobbyStage.SUNSET,
+                TrackerPipelines.grid,TrackerPipelines.tile,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,SkyTile.PIPELINE,IconLayer.PIPELINE,TitleMark.PIPELINE,HomePage.Pipeline.CARDS,FriendsPage.Pipeline.CARDS,LobbyStage.BODY,LobbyScene.SOLID,LobbyScene.GLOW,LobbyScene.SNOW,GlassAbove.PIPELINE,TitleStage.CLOUDS,TitleStage.SKY,WinterScene.SOLID,WinterScene.GLOW,WinterScene.AIR,WinterScene.CRACKS,WinterScene.FRAME,BeachScene.CLOUDS,WinterScene.CAST,LobbyScene.CAST,SceneLight.FAR,SceneLight.BOUNCE,SceneLight.BOUNCE_LIGHT,SceneLight.BOUNCE_AIR,SceneLight.TILES,SceneLight.BESIDE,SceneLight.ABOVE,SceneLight.CORNERS,SceneLight.JOIN,SceneLight.CALM,SceneLight.WIDE,SceneLight.WIDER,SceneLight.WIDEST,SceneLight.MIST,SceneLight.FLARE,SceneLight.FROST,SceneLight.FROST_SIDE,SceneLight.LESS,SceneLight.MORE,SceneLight.POUR,LobbyStage.SUNNY,LobbyStage.SUNSET,
                 TrackerPipelines.face,TrackerPipelines.health,TrackerPipelines.gear));
         for (var p:List.of(BeachScene.TITLE,BeachScene.BAY)) all.addAll(List.of(p.solid,p.glow,p.air,p.cast));
         for (var p:List.of(SpaceScene.TITLE,SpaceScene.CAMP,SpaceScene.MIRAGE)) all.addAll(List.of(p.solid,p.glow,p.air,p.galaxy,p.deep,p.cast));
@@ -137,6 +137,9 @@ public final class Core implements Hooks {
         all.addAll(HollowStage.ALL);
         all.addAll(KillStage.ALL);
         all.addAll(EmoteStage.ALL);
+        TotemStage.register();
+        HubStage.register();
+        all.addAll(HallStage.ALL);
         all.addAll(ChunkAnimator.Pipelines.OURS.values());
         return all;
     }
@@ -484,6 +487,8 @@ public final class Core implements Hooks {
         StudioRenderer.renderPending();
         KillStage.renderPending();
         EmoteStage.renderPending();
+        TotemStage.renderPending();
+        HubStage.renderPending();
         HomeStage.renderPending();
         LobbyStage.renderPending();
         MiniWorld.renderPending();
@@ -504,6 +509,8 @@ public final class Core implements Hooks {
         TitleStage.release();
         KillStage.release();
         EmoteStage.release();
+        TotemStage.release();
+        HubStage.release();
     }
     @Override public void guiClosed() {
         gear.clear();
@@ -515,6 +522,8 @@ public final class Core implements Hooks {
         StudioRenderer.release();
         KillStage.release();
         EmoteStage.release();
+        TotemStage.release();
+        HubStage.release();
         HomeStage.close();
         LobbyStage.release();
         TitleStage.release();
@@ -609,6 +618,7 @@ public final class Core implements Hooks {
         BeaconRange.close();
         FakePlayer.remove();
         CapeArt.leave();
+        Totems.leave();
         SettingsFile.close();
         return menu;
     }

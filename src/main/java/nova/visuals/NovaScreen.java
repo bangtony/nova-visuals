@@ -32,6 +32,11 @@ public final class NovaScreen extends Screen {
     /** The other pages of the Studio, the page that is still or already on the screen, and how much of it is there. */
     private KillStudio kills;
     private EmoteStudio emotes;
+    private TotemStudio totems;
+    private final Toggle[] totemToggles={new Toggle(Totems.enabled),new Toggle(Totems.glint),new Toggle(Totems.particles),new Toggle(Totems.special)};
+    private StudioHub hub;
+    /** The page of the Studio one comes from. Its last picture stays until the next one covers it. */
+    private int behind=-1;
     private int studioPage=KillStudio.page,overPages=-1;
     private double turned=1;
     private long lastTurn;
@@ -130,6 +135,7 @@ public final class NovaScreen extends Screen {
     @Override public void onFilesDrop(java.util.List<Path> files) {
         if (closing==null && !files.isEmpty() && tracker.visible() && tracker.capes()) CapeArt.choose(files.getFirst());
         else if (closing==null && page==Menu.SHADERS && !tracker.visible() && !keyboard.visible()) ShaderLab.drop(files);
+        else if (closing==null && page==Menu.TOTEMS && !files.isEmpty() && !tracker.visible() && !keyboard.visible()) Totems.use(files.getFirst());
         else super.onFilesDrop(files);
     }
     @Override protected void init() {
@@ -232,7 +238,9 @@ public final class NovaScreen extends Screen {
         if (transition!=null || control<Menu.SIZE_CONTROL) control=-1;
         // The Equip button switches the knife on as well.
         if (page==Menu.STUDIO && studioToggles[Studio.HANDS].isOn()!=Hands.enabled) studioToggles[Studio.HANDS].flip();
+        if (page==Menu.HUB || hub!=null) advanceHub(frame,(mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h,covered || picker.open || keyboard.visible());
         if (page==Menu.STUDIO) advanceStudio(frame,(mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h,covered || picker.open || keyboard.visible());
+        if (page==Menu.TOTEMS) advanceTotems(frame,(mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h,covered || picker.open || keyboard.visible());
         Toggle[] switches=Menu.widgetPage(page)?switches(page):toggles;
         double percent=page==Menu.COMBAT?HudSettings.scale():scale.preview();
         if (Menu.widgetPage(page)) refreshSwitches(switches,Menu.switchIndex(control),frame);
@@ -263,7 +271,9 @@ public final class NovaScreen extends Screen {
         // Another page was chosen while the theme changes. It has to be there in both of them.
         if (transition!=null) ready&=other.ready(page);
         if (transition!=null && ready) {
-            if (transition.waits(now) && !(overlaysIn(style) && (page!=Menu.STUDIO || textures.studioIn(studioPage,transition.born())))) transition.hold(now);
+            if (transition.waits(now) && !(overlaysIn(style) && (page!=Menu.STUDIO || textures.studioIn(studioPage,transition.born()))
+                    && (page!=Menu.TOTEMS || totems==null || textures.totemsIn(totems,transition.born()))
+                    && (page!=Menu.HUB || textures.hubIn(transition.born())))) transition.hold(now);
             else if (!transition.advance(style.light(),now) && (transition.begun() || overlaysIn(style))) transition=null;
         }
         if (transition==null && shot!=null) {
@@ -325,6 +335,8 @@ public final class NovaScreen extends Screen {
                     drawHint(graphics,now);
                 }
                 if (page==Menu.STUDIO) drawStudio(graphics,pageMs);
+                if (page==Menu.TOTEMS) drawTotems(graphics,pageMs);
+                if (page==Menu.HUB) drawHub(graphics,pageMs);
                 if (tracker.visible()) drawTracker(graphics,selected,now);
                 if ((page==Menu.SETTINGS || tracker.visible() && !picker.accent()) && (picker.open || picker.progress>0)) {
                     graphics.nextStratum();
@@ -384,6 +396,8 @@ public final class NovaScreen extends Screen {
                     }
                 } finally { style=chosen; }
                 if (page==Menu.STUDIO) drawStudio(graphics,pageMs);
+                if (page==Menu.TOTEMS) drawTotems(graphics,pageMs);
+                if (page==Menu.HUB) drawHub(graphics,pageMs);
                 style=overlayStyle();
                 try {
                     if (tracker.visible()) drawTracker(graphics,textures.palette(style.light()),now);
@@ -689,7 +703,7 @@ public final class NovaScreen extends Screen {
                 highlighted=new MenuSearch.Hit(Menu.VISUALS,Menu.TIME_ROW,"","");
                 highlightStart=0;
             }
-        } else if (action>=HomePage.ROW) select(HomePage.PAGES[action-HomePage.ROW]);
+        } else if (action>=HomePage.ROW) select(linked(HomePage.PAGES[action-HomePage.ROW]));
         else if (action>=HomePage.DISCS) {
             switchCosmetic(action-HomePage.DISCS);
             home().switched(action-HomePage.DISCS,studioToggles[action-HomePage.DISCS].isOn());
@@ -776,6 +790,17 @@ public final class NovaScreen extends Screen {
         UiSounds.play(UiSounds.Kind.TAB);
         HudSettings.save();
     }
+    /** The switch in the title also leads to the totems, which are a page of their own. */
+    private void showStudioTab(int next) {
+        if (page==Menu.STUDIO && next!=KillStudio.Pages.TOTEMS) showStudioPage(next);
+        else if ((next==KillStudio.Pages.TOTEMS)!=(page==Menu.TOTEMS)) {
+            if (next!=KillStudio.Pages.TOTEMS) {
+                KillStudio.page=studioPage=next;
+                HudSettings.save();
+            }
+            select(next==KillStudio.Pages.TOTEMS?Menu.TOTEMS:Menu.STUDIO);
+        }
+    }
     /** The scene of the shown page in this frame. */
     private void drawScene(GuiGraphicsExtractor g,int alpha,double left,double top,double width,double height,double radius,double over) {
         if (studioPage==0) StudioRenderer.submit(g,studio,alpha,motion.shell(),left,top,width,height,radius,over);
@@ -784,7 +809,7 @@ public final class NovaScreen extends Screen {
     }
     /** The pages, in the line of the title. */
     private void drawPages(GuiGraphicsExtractor g,int alpha,boolean free) {
-        var looks=both(look->textures.pages(new Menu.PagesLook(KillStudio.page,overPages,look)));
+        var looks=both(look->textures.pages(new Menu.PagesLook(page==Menu.TOTEMS?KillStudio.Pages.TOTEMS:KillStudio.page,overPages,look)));
         if (looks.now==null) return;
         var pose=g.pose();
         var shell=motion.shell();
@@ -895,16 +920,24 @@ public final class NovaScreen extends Screen {
     private void drawStudio(GuiGraphicsExtractor g,double ms) {
         if (openedAt==0) {
             if (entrance!=null) drawEntrance(g,0,0);
+            else drawBehind(g,0);
             return;
         }
-        double opacity=PageMotion.stageOpacity(ms-(entrance==null?0:CONTROLS_AT),opening);
+        boolean opens=opens() && entrance==null;
+        double opacity=opens?hub.controls():PageMotion.stageOpacity(ms-(entrance==null?0:CONTROLS_AT),opening);
         int whole=(int)Math.round(255*opacity);
+        if (entrance==null) drawBehind(g,opens?0:whole);
         opacity*=turned*turned*(3-2*turned);
         int alpha=(int)Math.round(255*opacity);
         if (entrance!=null) {
             double p=ThemeTransition.radiusFraction(ms/GROWTH);
             drawEntrance(g,ms,p);
             if (p>=1 && alpha==255) entrance=null;
+        } else if (opens) {
+            // Its blocks are built as soon as it is asked for, so it begins before one sees it.
+            var f=hub.frame();
+            g.nextStratum();
+            drawScene(g,Math.max(1,(int)Math.round(255*hub.page())),f[0],f[1],f[2],f[3],f[4],f[5]);
         } else {
             g.nextStratum();
             if (alpha>0) drawScene(g,alpha,Studio.X,Studio.Y,Studio.W,Studio.H,Studio.RADIUS,Studio.OVER);
@@ -1016,6 +1049,183 @@ public final class NovaScreen extends Screen {
             pose.popMatrix();
         }
         pose.popMatrix();
+    }
+
+    // ---- The totems ----
+    private void advanceTotems(long now,double px,double py,boolean covered) {
+        if (totems==null) totems=new TotemStudio();
+        totems.advance(now,px,py,covered);
+        overPages=covered?-1:KillStudio.Pages.hit(px,py);
+        boolean[] on={Totems.enabled,Totems.glint,Totems.particles,Totems.special};
+        for (int i=0;i<on.length;i++) if (totemToggles[i].isOn()!=on[i]) totemToggles[i].flip();
+        refreshSwitches(totemToggles,totems.hover>=TotemStudio.SWITCH && totems.hover<TotemStudio.GROUP?totems.hover-TotemStudio.SWITCH:-1,now);
+    }
+    private final IconStage.Clock[] totemClocks=java.util.stream.IntStream.range(0,TotemStudio.PARTS).mapToObj(i->new IconStage.Clock(.2)).toArray(IconStage.Clock[]::new);
+    private void drawTotems(GuiGraphicsExtractor g,double ms) {
+        boolean opens=opens() && openedAt!=0 && totems!=null;
+        double opacity=openedAt==0 || totems==null?0:opens?hub.controls():PageMotion.stageOpacity(ms,opening);
+        int whole=(int)Math.round(255*opacity);
+        drawBehind(g,opens?0:whole);
+        if (whole<=0 && !opens) return;
+        double[] f=opens?hub.frame():new double[]{Studio.X,Studio.Y,Studio.W,Studio.H,Studio.RADIUS,Studio.OVER};
+        var pose=g.pose();
+        var shell=motion.shell();
+        pose.pushMatrix();
+        pose.translate(shell.x(),shell.y()).scale(shell.zoom(),shell.zoom());
+        boolean first=transition==null?style.light():transition.startedLight;
+        if (transition!=null) circle.on(menuPose,pose,transition.radius());
+        double cx=circle.x,cy=circle.y,radius=transition==null?0:Math.max(1e-3,circle.radius);
+        pose.popMatrix();
+        g.nextStratum();
+        TotemStage.submit(g,totems,opens?Math.max(1,(int)Math.round(255*hub.page())):whole,shell,f[0],f[1],f[2],f[3],f[4],f[5],first,!first,cx,cy,radius);
+        if (whole<=0) return;
+        g.nextStratum();
+        pose.pushMatrix();
+        pose.translate(shell.x(),shell.y()).scale(shell.zoom(),shell.zoom());
+        boolean free=!picker.open && !keyboard.visible() && transition==null && !tracker.visible();
+        for (int part=0;part<TotemStudio.PARTS;part++) {
+            double there=totems.shown(part);
+            if (part==TotemStudio.NAME) there*=totems.named();
+            if (there<=.004) continue;
+            int at=part;
+            var looks=both(look->textures.totems(at,totems.face(at,look),totemToggles));
+            if (looks.now==null) continue;
+            int alpha=(int)Math.round(whole*there),wide=TotemStudio.artW(part),high=TotemStudio.artH(part);
+            double gone=1-there;
+            pose.pushMatrix();
+            pose.translate((float)(totems.left(part)+(part==TotemStudio.OPTIONS || part==TotemStudio.TOOLS?-40:part==TotemStudio.TINT || part==TotemStudio.COLORS?40:0)*gone-TotemStudio.PAD),
+                    (float)(totems.top(part)+(part==TotemStudio.GROUPS?-30:part==TotemStudio.BAR || part==TotemStudio.EDIT?30:part==TotemStudio.NAME?12:0)*gone-TotemStudio.PAD));
+            drawBoth(g,looks.now,looks.next,0,0,wide,high,alpha);
+            aim(pose,free);
+            drawBothIcons(pose,totemClocks[part],looks.now,looks.next,wide,high,alpha);
+            pose.popMatrix();
+        }
+        pose.popMatrix();
+        drawPages(g,whole,free);
+    }
+    /** A finished click on the page of the totems. What it does to the scene has already happened there. */
+    private void totemAction(int action) {
+        if (action<0 || action==TotemStudio.CANVAS || action==TotemStudio.STAGE) return;
+        if (action<TotemStudio.GROUP) {
+            boolean on;
+            switch(action) {
+                case 0 -> on=Totems.enabled=!Totems.enabled;
+                case 1 -> on=Totems.glint=!Totems.glint;
+                case 2 -> on=Totems.particles=!Totems.particles;
+                default -> on=Totems.special=!Totems.special;
+            }
+            if (action==0) switched("Totems",on);
+            else {
+                UiSounds.play(on?UiSounds.Kind.TOGGLE_ON:UiSounds.Kind.TOGGLE_OFF);
+                HudSettings.save();
+            }
+            return;
+        }
+        UiSounds.play(action==TotemStudio.USE?UiSounds.Kind.TOGGLE_ON:action==TotemStudio.GROUP || action==TotemStudio.WALL || action==TotemStudio.PREV || action==TotemStudio.NEXT?UiSounds.Kind.TAB:UiSounds.Kind.CLICK);
+        HudSettings.save();
+    }
+    // ---- The first page of the Studio ----
+    /** The link of the Studio leads to its cards. */
+    private static int linked(int link) { return link==Menu.STUDIO?Menu.HUB:link; }
+    private final IconStage.Clock[] hubClocks=java.util.stream.IntStream.range(0,StudioHub.CARDS).mapToObj(i->new IconStage.Clock(.2)).toArray(IconStage.Clock[]::new);
+    private void advanceHub(long now,double px,double py,boolean covered) {
+        if (hub==null) hub=new StudioHub(-1);
+        hub.advance(now,px,py,covered || page!=Menu.HUB,hub.entered()?this::pageLit:HubStage::ready);
+        // The page begins at once, and it lies in the card until that is open.
+        if (page==Menu.HUB && hub.entered() && transition==null && closing==null) openCard(hub.into);
+        if (hub.opened() && page!=Menu.HUB) {
+            hub=null;
+            behind=-1;
+        }
+    }
+    private boolean pageLit() {
+        return openedAt!=0 && (page==Menu.TOTEMS?TotemStage.lit():page==Menu.STUDIO && (studioPage==KillStudio.Pages.COSMETICS?StudioRenderer.picture()!=null
+                :studioPage==KillStudio.Pages.KILLS?KillStage.lit():EmoteStage.lit()));
+    }
+    /** The page grows out of its card. */
+    private boolean opens() { return hub!=null && page!=Menu.HUB && hub.entered(); }
+    private void openCard(int card) {
+        if (card!=StudioHub.TOTEMS) {
+            KillStudio.page=studioPage=card;
+            HudSettings.save();
+        }
+        select(card==StudioHub.TOTEMS?Menu.TOTEMS:Menu.STUDIO);
+    }
+    /** What was there before lies below a page that is not all there yet. */
+    private void drawBehind(GuiGraphicsExtractor g,int alpha) {
+        if (alpha>=255) {
+            behind=-1;
+            if (page!=Menu.HUB) hub=null;
+        }
+        if (behind<0) return;
+        if (behind==Menu.HUB && hub!=null) drawCards(g,255);
+        else {
+            var picture=pictureBehind();
+            if (picture==null) return;
+            g.nextStratum();
+            StudioRenderer.show(g,picture,255,motion.shell(),Studio.X,Studio.Y,Studio.W,Studio.H,Studio.RADIUS,Studio.OVER);
+        }
+        g.nextStratum();
+    }
+    private net.minecraft.client.gui.render.TextureSetup pictureBehind() {
+        return behind==Menu.TOTEMS?TotemStage.picture():behind!=Menu.STUDIO?null:studioPage==KillStudio.Pages.COSMETICS?StudioRenderer.picture()
+                :studioPage==KillStudio.Pages.KILLS?KillStage.picture():EmoteStage.picture();
+    }
+    private void submitHub(GuiGraphicsExtractor g,int alpha) {
+        var pose=g.pose();
+        var shell=motion.shell();
+        pose.pushMatrix();
+        pose.translate(shell.x(),shell.y()).scale(shell.zoom(),shell.zoom());
+        boolean first=transition==null?style.light():transition.startedLight;
+        if (transition!=null) circle.on(menuPose,pose,transition.radius());
+        double cx=circle.x,cy=circle.y,radius=transition==null?0:Math.max(1e-3,circle.radius);
+        pose.popMatrix();
+        g.nextStratum();
+        HubStage.submit(g,hub,alpha,shell,Studio.X,Studio.Y,Studio.W,Studio.H,Studio.RADIUS,Studio.OVER,first,!first,cx,cy,radius);
+    }
+    private void drawHub(GuiGraphicsExtractor g,double ms) {
+        if (hub==null) return;
+        double opacity=openedAt==0?0:PageMotion.stageOpacity(ms,opening);
+        int whole=(int)Math.round(255*opacity);
+        if (hub.between()) {
+            drawCards(g,255);
+            return;
+        }
+        drawBehind(g,whole);
+        if (whole>0) drawCards(g,whole);
+    }
+    /** The scene, the page that closes into its card, and the words. */
+    private void drawCards(GuiGraphicsExtractor g,int whole) {
+        submitHub(g,whole);
+        g.nextStratum();
+        var pose=g.pose();
+        var shell=motion.shell();
+        pose.pushMatrix();
+        pose.translate(shell.x(),shell.y()).scale(shell.zoom(),shell.zoom());
+        boolean free=!picker.open && !keyboard.visible() && transition==null && !tracker.visible();
+        for (int i=0;i<StudioHub.CARDS;i++) {
+            var card=hub.cards[i];
+            int at=i,alpha=(int)Math.round(whole*hub.words(card)*StudioHub.smooth(card.there*2.2-.9));
+            var looks=both(look->textures.hub(hub.face(at,look)));
+            if (looks.now==null || alpha<=0) continue;
+            pose.pushMatrix();
+            pose.mul(card.words).translate(-StudioHub.CARD_W*.5f,-StudioHub.CARD_H*.5f);
+            drawBoth(g,looks.now,looks.next,0,0,StudioHub.CARD_W,StudioHub.CARD_H,alpha);
+            aim(pose,free);
+            drawBothIcons(pose,hubClocks[i],looks.now,looks.next,StudioHub.CARD_W,StudioHub.CARD_H,alpha);
+            pose.popMatrix();
+        }
+        pose.popMatrix();
+        var closes=page==Menu.HUB && hub.between()?pictureBehind():null;
+        int there=closes==null?0:(int)Math.round(255*hub.page());
+        if (there<=0) return;
+        var f=hub.frame();
+        g.nextStratum();
+        StudioRenderer.show(g,closes,there,motion.shell(),f[0],f[1],f[2],f[3],f[4],f[5]);
+    }
+    private void leaveTotems() {
+        if (totems!=null) totems.finish();
+        totems=null;
     }
 
     /** The card of the result becomes the stage: it grows into its place, and the scene comes through its picture. */
@@ -1426,7 +1636,7 @@ public final class NovaScreen extends Screen {
             drawHover(graphics,255);
             settled.draw(gui,stats);
             if (Menu.hasBack(page)) motion.back((surface,srcY,height,left,top,zoom,opacity) ->
-                    drawSlice(graphics,palette,surface,srcY,height,left,top,zoom,opacity),0,1);
+                    drawSlice(graphics,palette,surface,srcY,height,left,top,zoom,opacity),page,0,1);
             TitleMark.draw(pose,textures.title(),style,1,0);
             drawIcon(graphics,-1);
             settled.icons(icons);
@@ -1551,6 +1761,10 @@ public final class NovaScreen extends Screen {
             shaderPage.wheel((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h,vertical);
             return true;
         }
+        if (page==Menu.TOTEMS && totems!=null && closing==null && !keyboard.visible()) {
+            totems.wheel(vertical,(mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h);
+            return true;
+        }
         if (page==Menu.STUDIO && (studio!=null || kills!=null || emotes!=null) && closing==null && !keyboard.visible()) {
             double px=(mx-x)*Menu.WIDTH/w,py=(my-y)*Menu.HEIGHT/h;
             if (kills!=null) {
@@ -1651,10 +1865,12 @@ public final class NovaScreen extends Screen {
             if (shaderPage!=null && transition==null) shaderPage.press(px,py,doubleClick);
             return true;
         }
-        if (page==Menu.STUDIO && KillStudio.Pages.hit(px,py)>=0) {
-            showStudioPage(KillStudio.Pages.hit(px,py));
+        if (page==Menu.HUB && hub!=null && transition==null && hub.press(px,py)) return true;
+        if ((page==Menu.STUDIO || page==Menu.TOTEMS) && KillStudio.Pages.hit(px,py)>=0) {
+            showStudioTab(KillStudio.Pages.hit(px,py));
             return true;
         }
+        if (page==Menu.TOTEMS && totems!=null && transition==null && totems.press(px,py)) return true;
         if (page==Menu.STUDIO && kills!=null && studioPage==KillStudio.page && kills.press(px,py)) {
             // Two quick blows are no wish for another camera.
             if (doubleClick && kills.hover==KillStudio.STAGE && !kills.onTarget()) kills.front();
@@ -1678,7 +1894,7 @@ public final class NovaScreen extends Screen {
         if (pressed>=0) return true;
         int target = link(event.x(),event.y());
         if (target < 0) return false;
-        select(target);
+        select(linked(target));
         return true;
     }
 
@@ -1928,6 +2144,10 @@ public final class NovaScreen extends Screen {
             return true;
         }
         if (event.button()!=InputConstants.MOUSE_BUTTON_LEFT && !tracker.erasing()) return false;
+        if (totems!=null && totems.dragging()) {
+            totems.drag((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
+            return true;
+        }
         if (studio!=null && studio.dragging()) {
             studio.drag((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
             return true;
@@ -1977,6 +2197,18 @@ public final class NovaScreen extends Screen {
                 picker.dragTo((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
             picker.drag=-1;
             savePickedColor();
+            return true;
+        }
+        if (page==Menu.HUB && hub!=null) {
+            int card=hub.release((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h);
+            if (card>=0) {
+                hub.enter(card);
+                UiSounds.play(UiSounds.Kind.OPEN);
+                return true;
+            }
+        }
+        if (totems!=null && totems.dragging()) {
+            totemAction(totems.release((event.x()-x)*Menu.WIDTH/w,(event.y()-y)*Menu.HEIGHT/h));
             return true;
         }
         if (studio!=null && studio.dragging()) {
@@ -2106,7 +2338,14 @@ public final class NovaScreen extends Screen {
             leaveKills();
         }
         entrance=null;
-        direction=Menu.linkBounds(next).y>Menu.linkBounds(page).y?1:-1;
+        boolean within=Menu.studioPage(next) && Menu.studioPage(page);
+        direction=within?next==Menu.HUB?-1:1:Menu.linkBounds(Menu.pageLink(next)).y>Menu.linkBounds(Menu.pageLink(page)).y?1:-1;
+        behind=within?page:-1;
+        if (next==Menu.HUB) {
+            // A card that was still opening closes from where it is.
+            if (hub!=null && within) hub.leave();
+            else hub=new StudioHub(page==Menu.TOTEMS?StudioHub.TOTEMS:page==Menu.STUDIO?studioPage:-1);
+        } else if (page!=Menu.HUB) hub=null;
         opening=false;
         openedAt=0;
         pressed = -1;
@@ -2114,6 +2353,7 @@ public final class NovaScreen extends Screen {
         if (page!=Menu.FRIENDS) Friends.get().blur();
         friendsPage=null;
         shaderPage=null;
+        leaveTotems();
         syncFriendsInput();
         // Its cards come in anew every time.
         if (page==Menu.HOME) home=null;
@@ -2134,6 +2374,10 @@ public final class NovaScreen extends Screen {
 
     /** The way back in the title. Visuals begins with World, so there the page only comes in anew. */
     private void back() {
+        if (page==Menu.STUDIO || page==Menu.TOTEMS) {
+            select(Menu.HUB);
+            return;
+        }
         if (page!=Menu.VISUALS) {
             select(Menu.VISUALS);
             return;
@@ -2241,7 +2485,7 @@ public final class NovaScreen extends Screen {
             var widget=result.window();
             if (widget!=null && !inStudio(widget)) openInStudio(widget);
         }
-        highlighted=result.page()==Menu.STUDIO || result.page()==Menu.FRIENDS || result.page()==Menu.SHADERS?null:result;
+        highlighted=result.page()==Menu.STUDIO || result.page()==Menu.FRIENDS || result.page()==Menu.SHADERS || result.page()==Menu.TOTEMS || result.page()==Menu.HUB?null:result;
         highlightStart=0;
     }
 
@@ -2400,6 +2644,7 @@ public final class NovaScreen extends Screen {
         if ((draggingGlass || scale.dragging()) && (key.key()==InputConstants.KEY_UP || key.key()==InputConstants.KEY_DOWN)) return true;
         if (page==Menu.FRIENDS && key.key()==InputConstants.KEY_ESCAPE && friendsPage!=null && transition==null && friendsPage.close(minecraft)) return true;
         if (page==Menu.SHADERS && key.key()==InputConstants.KEY_ESCAPE && shaderPage!=null && transition==null && shaderPage.close()) return true;
+        if (page==Menu.TOTEMS && totems!=null && transition==null && totems.key(key)) return true;
         switch (key.key()) {
             case InputConstants.KEY_UP -> select(Menu.adjacentPage(page,-1));
             case InputConstants.KEY_DOWN -> select(Menu.adjacentPage(page,1));
@@ -2472,6 +2717,7 @@ public final class NovaScreen extends Screen {
         for (var toggle:emoteToggles) toggle.settle();
         for (Toggle widget:hudToggles) widget.settle();
         for (Toggle toggle : toggles) toggle.settle();
+        leaveTotems();
         leaveKills();
         releaseTexture();
         if (languages!=null) languages.close();

@@ -106,4 +106,8 @@ void main() {
     place=vec2(p.y+TextureMat[2].z,own);
     seen=mat3(ModelViewMat)*(ModelOffset+p);
     gl_Position=ProjMat*vec4(seen,1.);
+#ifdef MIRRORED
+    // In the lake it stands upside down.
+    gl_Position=ProjMat*vec4(seen.x,TextureMat[3].z-seen.y,seen.z,1.);
+#endif
 }

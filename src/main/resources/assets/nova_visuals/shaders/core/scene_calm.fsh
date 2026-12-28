@@ -35,7 +35,7 @@ void main() {
     }
     fragColor=sum/all;
 #else
-    // 1 2 1, with gaps between the points, each step twice as wide as the one before. The steps before have filled the gaps. The dark corners stay as sharp as they are.
+    // 1 2 1, with gaps between the points, each step twice as wide as the one before. The steps before have filled the gaps. The rays in the air stay as they are.
     for (int j=-1;j<=1;j++) for (int i=-1;i<=1;i++) {
         // Nothing is known outside of the picture. A point beyond its edge does not count, instead of the one at the edge many times.
         ivec2 k=at+ivec2(i,j)*WIDE,q=clamp(k,ivec2(0),last);

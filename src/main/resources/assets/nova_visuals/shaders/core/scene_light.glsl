@@ -20,3 +20,13 @@ vec2 spread(vec2 pixel) {
 /** The middle of the point of the large picture that belongs to this place. The small pictures are half as large, so their points lie
  *  exactly between two of the large one: without this, rounding chooses now the one and now the other, and whole rows become dark. */
 vec2 middle(vec2 at,vec2 size) { return (clamp(floor(at*size+.25),vec2(0.),size-1.)+.5)/size; }
+/**
+ * The same for a whole number of a point of the small picture, as a part of the lens: how far beside the middle it is, one block away. What does
+ * not change is found out once for a picture: grow is one point of the large one, and odd is 1 where the large one has a point more than twice as many.
+ */
+struct Lens { vec2 grow,first,odd,edge; };
+Lens lens(vec2 small_,vec2 large) {
+    vec2 grow=2.*light_.ColorModulator.xy/large,odd=large-2.*small_;
+    return Lens(grow,(light_.ColorModulator.zw-1.)*light_.ColorModulator.xy+1.5*grow,odd,.75*small_-.5);
+}
+vec2 beside(Lens l,vec2 k) { return (2.*k+l.odd*step(l.edge,k))*l.grow+l.first; }

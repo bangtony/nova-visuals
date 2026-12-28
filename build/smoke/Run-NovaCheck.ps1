@@ -288,6 +288,17 @@ public final class StandaloneSmoke {
             later(.15,()->shot(mc,picture)); later(.1,()->mc.gui.screen().mouseReleased(press(button,keys))); }
         private void values(String what) { later(.02,()->{ var e=((java.lang.reflect.Field)field("Panels","VIEW_MODEL")).get(null); var goal=e.getClass().getDeclaredMethod("goal",int.class); goal.setAccessible(true);
             System.out.println("NOVA_SMOKE place "+what+" "+java.util.Arrays.toString((float[])member(goal.invoke(e,0),"v"))+" "+java.util.Arrays.toString((float[])member(goal.invoke(e,1),"v"))); }); }
+        /** "totem": the own totem in both hands, from outside, in the inventory, on the ground, in a frame, with a name and as a talisman, and when it saves somebody. */
+        private void totem(Minecraft mc) throws Exception {
+            plan.clear(); at=0; put("WatermarkHud","enabled",false); put("MediaHud","enabled",false); put("Totems","enabled",true); put("Totems","particles",true); put("Totems","glint",false); put("Totems","special",false);
+            command(mc,"time set noon","gamemode survival @a","item replace entity @a weapon.mainhand with totem_of_undying","item replace entity @a weapon.offhand with totem_of_undying","fill 320 159 284 335 159 300 smooth_stone","fill 324 160 287 331 163 287 stone_bricks","tp @a 327.5 160 292.5 180 12","effect clear @a","summon item_frame 328 161 288 {Facing:3b,Item:{id:\"minecraft:totem_of_undying\"}}","summon item 326.2 161 289.5 {Item:{id:\"minecraft:totem_of_undying\"},PickupDelay:32767s,Age:-32768s}");
+            later(3,()->shot(mc,"totem-first")); later(.1,()->put("Totems","glint",true)); later(.6,()->shot(mc,"totem-glint")); later(.1,()->put("Totems","glint",false));
+            later(.1,()->mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_FRONT)); later(.7,()->shot(mc,"totem-front")); later(.1,()->mc.options.setCameraType(net.minecraft.client.CameraType.THIRD_PERSON_BACK)); later(.7,()->shot(mc,"totem-back")); later(.1,()->mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON));
+            later(.1,()->command(mc,"item replace entity @a container.10 with totem_of_undying","item replace entity @a container.11 with totem_of_undying[custom_model_data={floats:[1f]}]","item replace entity @a container.12 with totem_of_undying[custom_name=\"Name\"]"));
+            later(.6,()->mc.gui.setScreen(new net.minecraft.client.gui.screens.inventory.InventoryScreen(mc.player))); later(.8,()->shot(mc,"totem-inventory")); later(.1,()->mc.gui.setScreen(null));
+            later(.5,()->mc.getConnection().handleEntityEvent(new net.minecraft.network.protocol.game.ClientboundEntityEventPacket(mc.player,(byte)35))); for(int i=0;i<8;i++) { int k=i; later(i==0?.12:.22,()->shot(mc,"totem-pop-"+k)); }
+            later(2,()->put("Totems","enabled",false)); later(.6,()->shot(mc,"totem-off")); later(.1,()->{ command(mc,"gamemode creative @a","kill @e[type=item_frame]","kill @e[type=item]"); System.out.println("NOVA_SMOKE totem done"); });
+        }
         /** "viewmodel": the item in the hand is taken with the mouse in the chat: moved, turned, resized, put back, then a block, the other hand, the empty hand and a map. */
         private void viewModel(Minecraft mc) throws Exception {
             plan.clear(); at=0; int LEFT=com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT,RIGHT=com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT,MIDDLE=com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_MIDDLE;
@@ -451,6 +462,7 @@ public final class StandaloneSmoke {
             if(scene.equals("domainsound") || scene.equals("rasensound") || scene.equals("chisound") || scene.equals("holsound")) { film=scene.equals("holsound")?"HOLLOW":scene.equals("rasensound")?"RASENGAN":scene.equals("chisound")?"CHIDORI":"SUKUNA"; domainSound(mc); }
             if(scene.equals("bossbars")) bossBars(mc);
             if(scene.equals("viewmodel")) viewModel(mc);
+            if(scene.equals("totem")) totem(mc);
             if(java.util.Set.of("effects","emotes","kills","tags","beasts","quantum").contains(scene)) effects(mc,scene);
             if(scene.equals("swap")) put("HudSettings","inventory",true);
             if(scene.equals("churn")) command(mc,"fill 318 140 270 330 140 276 gold_block","fill 300 120 300 303 135 303 red_wool");

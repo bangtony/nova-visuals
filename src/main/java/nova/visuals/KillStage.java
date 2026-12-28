@@ -39,7 +39,7 @@ final class KillStage {
     static RenderPipeline.Builder stones(String name,boolean held,boolean light) {
         var layout=BindGroupLayout.builder().withUniform("Projection",UniformType.UNIFORM_BUFFER).withUniform("DynamicTransforms",UniformType.UNIFORM_BUFFER);
         if (held) layout.withUniform("Held",UniformType.UNIFORM_BUFFER);
-        if (light) layout.withUniform("Blocks",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Shadow",UniformType.COMBINED_IMAGE_SAMPLER);
+        if (light) layout.withUniform("Blocks",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Shadow",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Most",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Least",UniformType.COMBINED_IMAGE_SAMPLER);
         var pipeline=RenderPipeline.builder().withLocation(id("pipeline/"+name)).withVertexShader(id("core/arena")).withFragmentShader(id(light?"core/arena":"core/scene_cast"))
                 .withVertexBinding(0,SpaceScene.corner()).withBindGroupLayout(layout.build()).withPrimitiveTopology(PrimitiveTopology.QUADS).withCull(false);
         return held?pipeline.withShaderDefine("HELD"):pipeline;
@@ -62,7 +62,7 @@ final class KillStage {
                     .withColorTargetState(new ColorTargetState(new BlendFunction(BlendFactor.ONE,BlendFactor.ONE_MINUS_SRC_ALPHA,BlendFactor.ZERO,BlendFactor.ONE))).withCull(false).build();
             AVATAR[i]=in(i,RenderPipeline.builder()).withLocation(id("pipeline/"+called(i,"arena_avatar"))).withVertexShader(id("core/studio_avatar")).withFragmentShader(id("core/arena_avatar"))
                     .withBindGroupLayout(BindGroupLayout.builder().withUniform("Projection",UniformType.UNIFORM_BUFFER).withUniform("DynamicTransforms",UniformType.UNIFORM_BUFFER)
-                            .withUniform("Arena",UniformType.UNIFORM_BUFFER).withUniform("Shadow",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Skin",UniformType.COMBINED_IMAGE_SAMPLER).build())
+                            .withUniform("Arena",UniformType.UNIFORM_BUFFER).withUniform("Shadow",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Most",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Least",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Skin",UniformType.COMBINED_IMAGE_SAMPLER).build())
                     .withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withDepthStencilState(WRITES).withColorTargetState(PLAIN).withCull(false).build();
             ALL.addAll(List.of(SOLID[i],HELD[i],GLOW[i],AIR[i],AVATAR[i]));
         }
@@ -87,6 +87,9 @@ final class KillStage {
     }
 
     private static KillStage scene;
+    /** What was drawn last, or null. */
+    static TextureSetup picture() { return scene==null?null:scene.texture; }
+    static boolean lit() { return scene!=null && scene.shown>.04; }
     private static KillStudio asked;
     private final int width,height;
     private final TextureTarget target,dark;
@@ -264,7 +267,8 @@ final class KillStage {
             if (mine) body(pass,own,arena);
             if (theirs) body(pass,foe,arena);
             if (sword_!=null) sword(pass,HELD[place],arena,sword_);
-            stones(pass,SOLID[place],arena,0,mesh.solid);
+            ready(pass,SOLID[place],arena);
+            mesh.parts.draw(pass,0,mesh.solid,clip,shot.eye,-1e9f);
         }
         if (film!=null) film.arenaDraw(picture,depth);
         boolean broken=false;
@@ -374,6 +378,8 @@ final class KillStage {
         sun.sunY=ahead?way.y/-way.z:40;
         sun.flare=!ahead || place==1?0:place==2?.42f:1.55f;
         turned.transformDirection(way.set(LIGHT[place]));
+        sun.turnX=numbers.m01();
+        sun.turnY=numbers.m02();
         sun.turn(way,-12.5f,-.6f,-12.5f,12.5f,9.4f,12.5f,eye,lens,Math.max(16,width/2),Math.max(16,height/2));
         sun.rows(numbers);
     }
@@ -411,11 +417,14 @@ final class KillStage {
         EffectQuads.draw(pass,held[0],mesh.quads-held[0]);
     }
     private void stones(RenderPass pass,RenderPipeline how,GpuBufferSlice arena,int first,int count) {
+        ready(pass,how,arena);
+        EffectQuads.draw(pass,first,count);
+    }
+    private void ready(RenderPass pass,RenderPipeline how,GpuBufferSlice arena) {
         pass.setPipeline(RenderSystem.getCompiledPipeline(how));
         pass.setUniform("DynamicTransforms",arena);
         blocks(pass);
         pass.setVertexBuffer(0,mesh.buffer().slice());
-        EffectQuads.draw(pass,first,count);
     }
     private static void blocks(RenderPass pass) {
         var atlas=Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);

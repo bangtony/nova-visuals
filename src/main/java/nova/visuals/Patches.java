@@ -408,6 +408,15 @@ final class Patches {
         state.reset();
         return true;
     }
+    @Patch(in="net.minecraft.client.renderer.item.ItemModelResolver",method="appendItemLayers")
+    static boolean totem(net.minecraft.client.renderer.item.ItemModelResolver models,net.minecraft.client.renderer.item.ItemStackRenderState out,net.minecraft.world.item.ItemStack stack,
+            net.minecraft.world.item.ItemDisplayContext how) {
+        return Totems.enabled && TotemItem.replace(out,stack,how);
+    }
+    @Patch(in="net.minecraft.client.particle.TotemParticle$Provider",method="createParticle(Lnet/minecraft/core/particles/SimpleParticleType;Lnet/minecraft/client/multiplayer/ClientLevel;DDDDDDLnet/minecraft/util/RandomSource;)Lnet/minecraft/client/particle/Particle;",at=Patch.At.RETURN)
+    static void totemLight(net.minecraft.client.particle.TotemParticle.Provider from,net.minecraft.client.particle.Particle light) {
+        if (Totems.enabled) TotemItem.color(light);
+    }
     @Patch(in="net.minecraft.client.multiplayer.ClientLevel",method="addParticle")
     static boolean noParticle(net.minecraft.client.multiplayer.ClientLevel level,net.minecraft.core.particles.ParticleOptions particle) {
         return Panels.NO_RENDER.effective() && Panels.NO_RENDER.hides(particle)

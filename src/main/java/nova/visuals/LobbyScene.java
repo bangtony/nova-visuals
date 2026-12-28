@@ -71,7 +71,7 @@ final class LobbyScene {
                         .withUniform("Projection",UniformType.UNIFORM_BUFFER)
                         .withUniform("DynamicTransforms",UniformType.UNIFORM_BUFFER)
                         .withUniform("Blocks",UniformType.COMBINED_IMAGE_SAMPLER)
-                        .withUniform("Shadow",UniformType.COMBINED_IMAGE_SAMPLER)
+                        .withUniform("Shadow",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Most",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Least",UniformType.COMBINED_IMAGE_SAMPLER)
                         .withUniform("Sun",UniformType.UNIFORM_BUFFER).build())
                 .withPrimitiveTopology(PrimitiveTopology.QUADS)
                 .withDepthStencilState(new DepthStencilState(CompareOp.GREATER_THAN_OR_EQUAL,depth))

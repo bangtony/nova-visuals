@@ -20,7 +20,7 @@ layout(location=6) out vec3 lamp;
 layout(location=7) out vec3 own;   // the place in the world, or the way into the sky
 // The kinds of KillArena.
 const int SKY=1,HALO=2,FIRE=10;
-const int CHAINED=2,FLOATS=3,SWAY=6,CURTAIN=7,CROWD=8;
+const int CHAINED=2,FLOATS=3,SWAY=6,CURTAIN=7,CROWD=8,RISES=9,SINKS=10;
 void main() {
     float t=seconds();
     kind=int(Light.w*255.+.5);
@@ -31,9 +31,17 @@ void main() {
     light=Light.xyz;
     lamp=how==0?Motion.xyz:vec3(0.);
     if (kind==SKY) {
+#ifdef MIRRORED
+        // Water never shows what is above the line where it ends.
+        vec4 ahead=ProjMat*vec4(0.,0.,-1.,0.);
+        p.y=min(p.y,ahead.y/ahead.w+.01);
+#endif
         // Behind everything, whatever way the camera looks.
         own=back((inverse(ProjMat)*vec4(p.xy,ProjMat[3][2],1.)).xyz);
         far=3000.;
+#ifdef MIRRORED
+        own.y=-own.y;
+#endif
         world=vec3(0.);
         gl_Position=vec4(p.xy,.05/far,1.);
         return;
@@ -61,6 +69,18 @@ void main() {
         p+=k*vec3(.10*sin(t*.9+a+p.y)+.03*sin(t*2.7+p.z*3.),.03*sin(t*1.3+a*2.+p.x),.07*sin(t*.8+a*1.7+p.y));
         lamp=vec3(1.,.50,.30)*Motion.z*.25;
     }
+#ifdef HALL
+    else if (how==RISES) {
+        // The easel of the canvas comes up out of the floor.
+        float up=arena_.TextureMat[0].y;
+        p.y-=(1.-up)*4.6;
+        lamp=vec3(.10,.075,.055)*up;
+        if (up<=0.) p=vec3(0.,-60.,0.);
+    } else if (how==SINKS) {
+        p.y-=arena_.TextureMat[0].z*1.3;
+        lamp=arena_.ColorModulator.rgb*Motion.z*(1.-arena_.TextureMat[0].z);
+    }
+#endif
 #ifdef STAGE
     else if (how==CURTAIN) {
         // Every column of wool slides to its side. The edges never stand between the eye and the player.
@@ -78,6 +98,11 @@ void main() {
     }
 #endif
     own=p;
+#ifdef MIRRORED
+    // What the lake shows is the same once more, upside down. The light stays as it is above.
+    vec3 above=turned(p);
+    p.y=2.*WATER-p.y;
+#endif
     p=turned(p);
     if (kind==HALO) {
         p.xy+=Sprite;
@@ -93,4 +118,7 @@ void main() {
     world=p;
     gl_Position=ProjMat*vec4(p+arena_.ModelOffset,1.);
     far=gl_Position.w;
+#ifdef MIRRORED
+    world=above;
+#endif
 }

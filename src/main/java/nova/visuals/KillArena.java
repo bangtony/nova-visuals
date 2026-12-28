@@ -38,7 +38,8 @@ class KillArena extends SpaceScene.Builder {
         for (var sprite:SpaceScene.Sprite.values()) sprites[sprite.ordinal()]=atlas.getSprite(Identifier.withDefaultNamespace("block/"+sprite.name().toLowerCase(Locale.ROOT)));
         var files=Minecraft.getInstance().getResourceManager();
         return new SceneMesh("Nova arena",()->{
-            var arena=place==1?new KillRoom(sprites):place==2?new KillDojo(sprites):place==EmoteTheater.PLACE?new EmoteTheater(sprites):new KillArena(sprites);
+            var arena=place==1?new KillRoom(sprites):place==2?new KillDojo(sprites):place==EmoteTheater.PLACE?new EmoteTheater(sprites):
+                    place==TotemGrove.PLACE?new TotemGrove(sprites):place==StudioLake.PLACE?new StudioLake(sprites):new KillArena(sprites);
             for (int i=0;i<BLADES.length;i++) {
                 var file=files.getResource(Identifier.withDefaultNamespace("textures/item/"+BLADES[i]+"_sword.png"));
                 if (file.isEmpty()) continue;
@@ -53,7 +54,7 @@ class KillArena extends SpaceScene.Builder {
             }
             arena.build();
             arena.marks(held);
-            return new SceneMesh.Built(arena.data,arena.at,arena.solid,arena.near);
+            return SceneMesh.Built.of(arena.data,arena.at,arena.solid,arena.near,place==EmoteTheater.PLACE?held[1]:0,1<<SKY,1<<CHAINED|1<<FLOATS|1<<Garden.SWAY,.36f);
         });
     }
 

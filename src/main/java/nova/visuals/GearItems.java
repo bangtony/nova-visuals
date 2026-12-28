@@ -73,6 +73,7 @@ final class GearItems {
         if (gear.usesBlockLight()) return 0;
         double depth=gear.getModelBoundingBox().getZsize();
         if (depth<=0 || depth>0.07) return 0;
+        if (gear.pixels>0) return gear.pixels;
         sample.setSeed(0L);
         var material=gear.pickParticleMaterial(sample);
         if (material==null) return 0;

@@ -14,6 +14,13 @@ const float TAU=6.28318530718;
 // There are three places: the arena below the eclipse, with TEST a room out of grey blocks, and with DOJO a courtyard at night. STAGE is the
 // theatre of the emotes, see EmoteStage. Its numbers in TextureMat are: [0] nothing, how far the curtain stands apart, nothing, how far it is open,
 // [1] as above, from the ring of lamps, [2] the places of the wheel, the one of this emote or -1, the angle of the first one, 1 while it is played.
+// SHRINE is the pavilion of the totems and LAKE the first page of the Studio, see HallStage. Both are a HALL: [0] of TextureMat is how dark the scene
+// is behind something else, how far the easel has come up, how far the stone in the middle is down, nothing.
+#if defined(SHRINE) || defined(LAKE)
+#define HALL
+#endif
+/** The height of the lake. Repeated in StudioLake. */
+const float WATER=-3.;
 /** Where the eclipse or the moon stands in the sky, in the world. Repeated in KillStage. */
 #ifdef DOJO
 const vec3 STAR=vec3(.0500,.0800,-.9955);
@@ -24,6 +31,14 @@ const vec3 BLAZE=vec3(1.,.55,.20),STARLIGHT=vec3(.62,.86,1.36),RIM=vec3(.42,.62,
 #elif defined(STAGE)
 const float BOWL_R=1.,BOWL_Y=0.;
 const vec3 BLAZE=vec3(1.,.62,.28),STARLIGHT=vec3(1.62,1.50,1.28),RIM=vec3(.62,.52,.44);
+#elif defined(SHRINE)
+const vec3 STAR=vec3(.1900,.0800,-.9785);
+const float DISC=.074,BOWL_R=1.,BOWL_Y=0.;
+const vec3 BLAZE=vec3(1.,.62,.28),STARLIGHT=vec3(.78,1.16,1.36),RIM=vec3(.38,.62,.72);
+#elif defined(LAKE)
+const vec3 STAR=vec3(-.1195,.0697,-.9904);
+const float DISC=.070,BOWL_R=1.,BOWL_Y=0.;
+const vec3 BLAZE=vec3(1.,.62,.28),STARLIGHT=vec3(2.05,1.12,.62),RIM=vec3(1.,.55,.36);
 #elif defined(TEST)
 const vec3 STAR=vec3(-.4851,.7276,.4851);
 const float DISC=.02,BOWL_R=1.,BOWL_Y=0.;
@@ -78,6 +93,18 @@ vec3 lit(vec3 n,vec3 p,float open,float sun) {
     c+=vec3(.36,.335,.385)*(.42+.58*up)*mix(1.,.40,hall)*open;
     c+=vec3(.52,.34,.17)*(max(w.z,0.)*.80+max(-w.y,0.)*.45)*smoothstep(-16.,2.6,q.z)*(1.-hall)*open;
     c+=vec3(.95,.74,.58)*max(-w.z,0.)*hall*smoothstep(25.,3.,q.z)*open;
+#elif defined(SHRINE)
+    // The moon between the bamboo, the lanterns under the roof, and what comes back from the floor.
+    vec3 w=back(n),q=back(p);
+    float inside=smoothstep(-8.6,-5.6,q.z);
+    c+=mix(vec3(.085,.150,.165)*(.45+.60*up),vec3(.225,.172,.140)*(.62+.38*up),inside)*open;
+    c+=vec3(.26,.185,.125)*max(-w.y,0.)*inside*open;
+    c+=vec3(.235,.215,.215)*max(w.z,0.)*inside*open;
+#elif defined(LAKE)
+    // The glowing sky behind everything, the violet one above, and a little light behind the camera.
+    vec3 w=back(n);
+    c+=(vec3(.235,.185,.310)*(.35+.65*up)+vec3(.44,.215,.130)*max(dot(n,normalize(vec3(way.x,.10,way.z))),0.)+vec3(.24,.120,.095)*max(-w.y,0.))*open;
+    c+=vec3(.300,.245,.285)*max(w.z,0.)*open;
 #elif defined(DOJO)
     // The night sky, the lanterns on all sides, and the pink of the trees.
     c+=(vec3(.135,.185,.330)*(.40+.60*up)+vec3(.12,.17,.30)*max(dot(n,normalize(vec3(way.x,.05,way.z))),0.)+vec3(.16,.075,.090)*(1.-abs(n.y)))*open;
@@ -90,6 +117,7 @@ vec3 lit(vec3 n,vec3 p,float open,float sun) {
     c+=vec3(.190,.185,.250)*max(n.z,0.)*open;
 #endif
     // What the effect itself throws onto everything around it.
+    if (arena_.TextureMat[1].w<=0.) return c;
     vec3 to=arena_.TextureMat[1].xyz-p;
     float far=dot(to,to);
     c+=arena_.ColorModulator.rgb*arena_.TextureMat[1].w*(max(dot(n,to)*inversesqrt(far+1e-3),0.)*.85+.15)/(.6+.55*far);
@@ -98,7 +126,7 @@ vec3 lit(vec3 n,vec3 p,float open,float sun) {
 /** The light of the fires for what moves. In the stones it is already there. */
 vec3 bowls(vec3 n,vec3 p) {
     vec3 c=vec3(0.);
-#if !defined(TEST) && !defined(STAGE)
+#if !defined(TEST) && !defined(STAGE) && !defined(HALL)
     for (int i=0;i<4;i++) {
         vec3 to=turned(bowl(i))-p;
         float far=dot(to,to);
@@ -107,5 +135,11 @@ vec3 bowls(vec3 n,vec3 p) {
 #endif
     return c;
 }
+/** How much of the scene is left while something else is in front of it. */
+#ifdef HALL
+float seen_() { return 1.-arena_.TextureMat[0].x; }
+#else
+float seen_() { return 1.; }
+#endif
 /** Bright colors come softly to their end. */
-vec3 calmed(vec3 c) { c=max(c,0.); return c*(1.+c*.12)/(1.02+c*.48); }
+vec3 calmed(vec3 c) { c=max(c,0.); return c*(1.+c*.12)/(1.02+c*.48)*seen_(); }

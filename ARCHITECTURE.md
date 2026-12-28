@@ -75,6 +75,7 @@ Use `Panel` (handles window layout, height, search, saving, Reset automatically)
 
 - Dialog width: `TrackerDialog.W = 760`, header: `HEADER = 92`, content: `x = 32..728` (`696` wide).
 - Preview stage in `Panel.preview(g, opacity, style)`: `x = 32..728`, `y = Menu.STAGE_Y (112) .. Menu.STAGE_Y + MiniWorld.H (312)`, `MiniWorld.W = 696`, `MiniWorld.H = 200`.
+- Pages of the Studio: `Menu.STUDIO` (also the kill effects and the emotes), `Menu.TOTEMS = 15`, and the four cards before them, `Menu.HUB = 16`. The scenes of `HUB` and `TOTEMS` share `HallStage`; release a new stage in `Core.leave` and `Core.guiReload`
 - Menu canvas: `Menu.WIDTH = 2150`, `Menu.HEIGHT = 1400`. The sidebar ends at `Menu.SIDE = 434`, a page is `Menu.PAGE_W` wide and its content begins at `Menu.LEFT`. Derive every width from them, also in pictures, shaders and `blit` calls. Never write the number.
 - Control ID ranges: `TrailPanel.RESET = 2033`, `Panel.STAGE_FIRST = 19936` (`..19999`), `Panel.FIRST = 20000`, `CrosshairPad.ID = 90000`.
 

@@ -43,7 +43,7 @@ final class EmoteStage {
             ACTOR=RenderPipeline.builder().withLocation(id("pipeline/theatre_actor")).withShaderDefine(PLACE).withShaderDefine("TURNED")
                     .withVertexShader(id("core/studio_avatar")).withFragmentShader(id("core/arena_avatar"))
                     .withBindGroupLayout(BindGroupLayout.builder().withUniform("Projection",UniformType.UNIFORM_BUFFER).withUniform("DynamicTransforms",UniformType.UNIFORM_BUFFER)
-                            .withUniform("Arena",UniformType.UNIFORM_BUFFER).withUniform("Shadow",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Skin",UniformType.COMBINED_IMAGE_SAMPLER).build())
+                            .withUniform("Arena",UniformType.UNIFORM_BUFFER).withUniform("Shadow",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Most",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Least",UniformType.COMBINED_IMAGE_SAMPLER).withUniform("Skin",UniformType.COMBINED_IMAGE_SAMPLER).build())
                     .withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withDepthStencilState(WRITES).withColorTargetState(PLAIN).withCull(false).build(),
             /** The same body, seen from the lamp. */
             ACTOR_CAST=RenderPipeline.builder().withLocation(id("pipeline/theatre_actor_cast")).withShaderDefine("TURNED")
@@ -60,15 +60,18 @@ final class EmoteStage {
     private static final Vector3f LIGHT=new Vector3f(-.30f,.80f,.52f).normalize();
 
     private static EmoteStage scene;
+    /** What was drawn last, or null. */
+    static TextureSetup picture() { return scene==null?null:scene.texture; }
+    static boolean lit() { return scene!=null && scene.shown>.04; }
     private final int width,height;
     private final TextureTarget target,dark;
     private final TextureSetup texture,night;
     private final int[] marks=new int[3];
     private final SceneMesh mesh=KillArena.mesh(EmoteTheater.PLACE,marks);
     private final SceneLight sun=new SceneLight();
-    private final Matrix4f lens=new Matrix4f(),full=new Matrix4f(),turned=new Matrix4f(),numbers=new Matrix4f(),more=new Matrix4f(),view=new Matrix4f(),limbs=new Matrix4f();
+    private final Matrix4f lens=new Matrix4f(),full=new Matrix4f(),turned=new Matrix4f(),numbers=new Matrix4f(),more=new Matrix4f(),view=new Matrix4f(),clip=new Matrix4f(),limbs=new Matrix4f();
     private final Vector4f accent=new Vector4f(),ink=new Vector4f();
-    private final Vector3f eye=new Vector3f(),offset=new Vector3f(),feet=new Vector3f(),way=new Vector3f();
+    private final Vector3f eye=new Vector3f(),offset=new Vector3f(),feet=new Vector3f(),way=new Vector3f(),spot=new Vector3f();
     private EmoteStudio studio;
     private double shown;
     private long lastUse;
@@ -171,7 +174,8 @@ final class EmoteStage {
         try (var pass=encoder.createRenderPass(()->"Nova theatre",picture,DARK,depth,OptionalDouble.of(0.))) {
             pass.setUniform("Projection",projection);
             if (!own) actor(pass,actor,house,skinView);
-            blocks(pass,SOLID,house,0,own?mesh.solid:marks[1]);
+            ready(pass,SOLID,house);
+            mesh.parts.draw(pass,0,own?mesh.solid:marks[1],clip.set(full).mul(view.set(turned).translate(feet)),spot.set(feet).negate(),-1e9f);
             if (acts) stage.solid(pass,view.set(turned).translate(feet),skinView,slim);
         }
         sun.breathe(target);
@@ -214,6 +218,8 @@ final class EmoteStage {
         sun.flare=0;
         sun.sunX=sun.sunY=40;
         turned.transformDirection(way.set(LIGHT));
+        sun.turnX=numbers.m01();
+        sun.turnY=numbers.m02();
         sun.turn(way,-14.5f,-1.2f,-14.5f,14.5f,9.4f,14.5f,eye,lens,Math.max(16,width/2),Math.max(16,height/2));
         sun.rows(numbers);
     }
@@ -226,13 +232,16 @@ final class EmoteStage {
         EffectQuads.draw(pass,BODY);
     }
     private void blocks(RenderPass pass,RenderPipeline how,GpuBufferSlice house,int first,int count) {
+        ready(pass,how,house);
+        EffectQuads.draw(pass,first,count);
+    }
+    private void ready(RenderPass pass,RenderPipeline how,GpuBufferSlice house) {
         var atlas=Minecraft.getInstance().getAtlasManager().getAtlasOrThrow(AtlasIds.BLOCKS);
         pass.setPipeline(RenderSystem.getCompiledPipeline(how));
         pass.setUniform("DynamicTransforms",house);
         pass.setUniform("Blocks",atlas.getTextureView(),atlas.getSampler());
         SceneLight.bind(pass);
         pass.setVertexBuffer(0,mesh.buffer().slice());
-        EffectQuads.draw(pass,first,count);
     }
     /** An angle as a whole number, two of them fit into one number of the shader. */
     private static float turned(float angle) { return Math.round(Math.IEEEremainder(angle,2*Math.PI)/Math.PI*2047); }
