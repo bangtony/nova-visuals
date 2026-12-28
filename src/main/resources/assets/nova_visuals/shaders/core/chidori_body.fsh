@@ -104,9 +104,12 @@ void main() {
         dim=length(Place.yzw);
         where1.yzw/=max(dim,1e-3);
     }
-    vec3 light=roomLight(n,Light.rgb,Eye.xyz,where1)*dim+boltLight(place,n);
+    vec3 light=roomLight(n,Light.rgb,Eye.xyz,where1)*dim;
+    // The own arm is so near to the eyes that the full light would leave nothing of its colors.
+    vec3 bolt=boltLight(place,n)*(who==0 && Feet.y>0.5?0.50:1.0);
+    light+=bolt;
     float edge=pow(1.0-abs(dot(n,to)),3.0);
-    light+=boltLight(place,n)*edge*1.2;
+    light+=bolt*edge*1.2;
     // In the dark everybody keeps a thin cold line around them.
     glow+=vec3(0.05,0.10,0.22)*edge*Film.x*1.4;
     vec2 flat1=abs(normal.y)>0.7?at.xz:at.xy+vec2(at.z*0.9,0.0);

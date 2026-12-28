@@ -133,6 +133,27 @@ final class RasenganPose {
             put(out,first+HAND_R+i,new Matrix4f(chest).mul(new Matrix4f(x.x,x.y,x.z,0,arm.fingers.x,arm.fingers.y,arm.fingers.z,0,z.x,z.y,z.z,0,arm.wrist.x,arm.wrist.y,arm.wrist.z,1)));
         }
     }
+    /**
+     * An arm of the first player out of their own eyes, 0 for the right one: straight as the arm of the game, from a shoulder below the corner of the
+     * picture to that place, or so far before it. An arm that hangs on the body would show the inside of its sleeve there.
+     */
+    static void own(Matrix4f[] out,int i,Vector3f eye,Vector3f right,Vector3f up,Vector3f place,float before) {
+        int s=i==0?1:-1;
+        float thick=.85f*PIXEL;
+        var from=new Vector3f(eye).fma(.44f*s,right).fma(-.64f,up).fma(.10f,up.cross(right,new Vector3f()));
+        var y=new Vector3f(from).sub(place);
+        float far=Math.max(y.length()-before,FORE*thick+.05f);
+        y.normalize();
+        // One sees its upper side, and a little of the inner one.
+        var x=y.cross(new Vector3f(up).fma(-.45f*s,right),new Vector3f()).normalize();
+        var z=x.cross(y,new Vector3f());
+        var elbow=new Vector3f(from).fma(FORE*thick-far,y);
+        put(out,UPPER_R+i,straight(x,y,z,thick,(far-FORE*thick)/UPPER,from));
+        put(out,FORE_R+i,straight(x,y,z,thick,thick,elbow));
+    }
+    private static Matrix4f straight(Vector3f x,Vector3f y,Vector3f z,float thick,float s,Vector3f at) {
+        return new Matrix4f(x.x*thick,x.y*thick,x.z*thick,0,y.x*s,y.y*s,y.z*s,0,z.x*thick,z.y*thick,z.z*thick,0,at.x,at.y,at.z,1);
+    }
     private static void put(Matrix4f[] out,int i,Matrix4f m) {
         if (out[i]==null) out[i]=m;
         else out[i].set(m);

@@ -30,7 +30,9 @@ void main() {
         color.rgb=mix(color.rgb,vec3(0.30,0.52,0.80),0.55*smoothstep(0.0,0.35,gone));
         glow+=vec3(0.35,0.80,1.40)*smoothstep(0.14,0.0,left)*1.2+vec3(0.05,0.16,0.30)*smoothstep(0.0,0.3,gone);
     }
-    vec3 light=roomLight(n,Light.rgb,Eye.xyz,Place)+ballLight(place,n);
+    // The own arm is so near to the eyes that the full light would leave nothing of its colors.
+    float take=who==0 && Flight[0].w>0.5?0.42:1.0;
+    vec3 light=roomLight(n,Light.rgb,Eye.xyz,Place)+ballLight(place,n)*take;
     float drill=Light.w>0.0?exp(-max(Power.z,0.0)*3.4)*smoothstep(0.0,0.08,Light.w):0.0;
     if (who==2 && drill>0.0) {
         // The turning ball winds up everything around the place where it goes in.
@@ -44,7 +46,7 @@ void main() {
     }
     // The ball draws a bright line around whoever stands before it.
     float edge=pow(1.0-abs(dot(n,to)),3.0);
-    light+=ballLight(place,n)*edge*0.8;
+    light+=ballLight(place,n)*edge*0.8*take;
     vec3 result=color.rgb*light+glow;
     fragColor=vec4(result/(1.0+0.22*max(result-0.75,0.0)),1.0);
 }

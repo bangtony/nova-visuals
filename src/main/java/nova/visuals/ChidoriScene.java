@@ -362,7 +362,21 @@ final class ChidoriScene {
         place(t,at);
         p.solve(root(at,ahead),slim,parts,0);
         tip(parts,out);
+        if (eyes) carry(t,at,out);
     }
+    /** Until the blow the hand with the lightning is held before the own eyes, to the right. It comes up from below. Then it is where it goes in. */
+    private void carry(double t,Vector3f base,Vector3f hand) {
+        double lately=hit-Math.min(.17,(hit-go)*.4),k=1-Math.pow(part(lately,hit,t),1.5);
+        contact(look);
+        double tremor=t<hit?0:Math.sin(t*113)*.006;
+        hand.lerp(look.add((float)(side.x*tremor),(float)(tremor*Math.sin(t*61)),(float)(side.z*tremor)),smooth(lately,hit,t)*(1-smooth(leaves,leaves+.25,t)));
+        if (k<=0) return;
+        double step=2.15*run*run(t),jolt=t<lit?0:Math.exp(-(t-lit)*7),shake=Math.sin(t*83)*(.004+.03*jolt);
+        at(look,base,.92,-.36+.02*Math.sin(step)+shake,1.62-.29-1.0*(1-smooth(lit-.32,lit-.03,t))+.024*Math.sin(2*step)+shake*Math.sin(t*61));
+        hand.lerp(look,(float)k);
+    }
+    /** Where the own hand is, seen by the own eyes. In the body it is on the near side of the light, so that both are at the same place of the picture. */
+    void hand(double t,Vector3f eye,Vector3f ball,Vector3f out) { out.set(ball).lerp(eye,.13f*smooth(hit-.04,hit+.03,t)*(1-smooth(leaves,leaves+.2,t))); }
     /** All bones of this moment. */
     void bones(double t,boolean slimFoe,Vector3f ball,Matrix4f[] out) {
         var p=new RasenganPose();
@@ -371,6 +385,7 @@ final class ChidoriScene {
         place(t,at);
         p.solve(root(at,ahead),slim,out,0);
         tip(out,ball);
+        if (eyes) carry(t,at,ball);
         var root=new Matrix4f();
         victim(t,p,root);
         p.solve(root,slimFoe,out,FOE*RasenganPose.BONES);

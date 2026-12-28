@@ -234,7 +234,7 @@ public final class StandaloneSmoke {
             later(1.5,()->shot(mc,"tags-0")); later(.2,()->mc.player.setYRot(150)); later(.5,()->shot(mc,"tags-1")); later(.1,()->{ mc.player.setYRot(180); mc.player.setXRot(-20); }); later(.5,()->shot(mc,"tags-2")); later(.1,()->System.out.println("NOVA_SMOKE effects done"));
         }
         /** What the sound system really plays now. Prints every sound that begins or ends, with the second of the scene. */
-        private int[] heardAt; private long flown; private boolean listens; private static String film="SUKUNA";
+        private int[] heardAt; private long flown; private boolean listens; private static String film="SUKUNA"; private static boolean eyesOnly;
         private void ears(Minecraft mc,String which) throws Exception {
             var e=((java.lang.reflect.Field)field("Panels",film)).get(null); var show=member(e,which); String at=show==null?"--":String.format(java.util.Locale.ROOT,"%.2f",((Number)member(show,"t")).doubleValue());
             if(!listens) { listens=true; mc.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MASTER).set(.3);
@@ -325,7 +325,9 @@ public final class StandaloneSmoke {
             later(4,()->{ mc.player.getAbilities().flying=false; set("FakePlayer","enabled",true); find(type,"enabled").set(e,true); var sw=type.getDeclaredMethod("switched"); sw.setAccessible(true); sw.invoke(e); });
             double[][] when={{.1,1.2,2.1,3.0,7.1,9.1,9.7,10.7,11.8,12.7,13.25,13.6,13.85,14.3},{.3,1.2,2.1,3.0,7.1,9.7,11.8},{.6,2.1,3.0,7.1,9.7,11.8,12.9,13.9},{.6,1.7,3.0,7.1,9.7,11.8,12.9}}; if(film.equals("RASENGAN")) when=new double[][]{{.3,.55,1.0,1.6,2.1,2.4,2.6,2.85,3.2,3.35,3.5,3.65,4.0,4.4,4.56,4.65,4.8,5.0,5.3,5.8,6.2,6.6},{.3,1.0,1.6,2.4,3.4,3.6,4.2,4.6,4.8,5.3,6.2},{.6,1.6,2.4,2.9,3.4,4.0,4.6,5.0,5.8},{.6,1.6,2.4,2.9,3.4,4.0,4.6,5.0,5.8,6.7}};
             if(film.equals("CHIDORI")) when=new double[][]{{.05,.2,.35,.6,1.0,1.55,1.8,2.2,2.5,2.8,3.0,3.1,3.2,3.4,3.7,4.0,4.3,4.45,4.55,4.7,4.9,5.3,5.8,6.5,6.9},{.2,.4,1.0,1.6,1.9,2.3,2.7,3.0,3.3,3.8,4.3,4.5,4.7,5.0,5.6,6.5},{.3,.8,1.7,2.3,2.8,3.4,4.0,4.5,4.8,5.3,6.3},{.4,1.6,2.0,2.4,2.8,3.4,4.1,4.5,4.7,5.0,5.8,6.8}};
-            for(int v:new int[]{0,1,3,2}) { int w=v; later(v==0?5:2.4,()->{ var view=member(e,"view"); find(view.getClass(),"value").setInt(view,w); mc.options.setCameraType(w==2?net.minecraft.client.CameraType.THIRD_PERSON_BACK:net.minecraft.client.CameraType.FIRST_PERSON);
+            // "raseneyes", "chieyes": only out of the own eyes, from the beginning to the end.
+            if(eyesOnly) { when[1]=new double[36]; for(int i=0;i<36;i++) when[1][i]=.2+.18*i; }
+            for(int v:eyesOnly?new int[]{1}:new int[]{0,1,3,2}) { int w=v; later(v==0 || eyesOnly?5:2.4,()->{ var view=member(e,"view"); find(view.getClass(),"value").setInt(view,w); mc.options.setCameraType(w==2?net.minecraft.client.CameraType.THIRD_PERSON_BACK:net.minecraft.client.CameraType.FIRST_PERSON);
                     var dummy=((java.lang.reflect.Field)field("FakePlayer","dummy")).get(null); var m=type.getDeclaredMethod("struck",net.minecraft.world.entity.player.Player.class); m.setAccessible(true); m.invoke(e,dummy);
                     var foe=((java.util.List<?>)member(member(e,"watch"),"foes")).getLast(); m=type.getDeclaredMethod("begin",foe.getClass()); m.setAccessible(true); m.invoke(e,foe); if(!film.equals("SUKUNA")) ((net.minecraft.world.entity.LivingEntity)dummy).deathTime=1; }); later(.6,()->{});
                 double[] row=when[v==3?2:v==2?3:v]; for(double t:row) { later(.05,()->{ var show=member(e,"show"); find(show.getClass(),"t").setDouble(show,t); }); later(.12,()->shot(mc,(film.equals("RASENGAN")?"ras":film.equals("CHIDORI")?"chi":"dom")+w+"-"+(int)Math.round(1000+100*t))); }
@@ -443,6 +445,7 @@ public final class StandaloneSmoke {
             if(scene.equals("pulse")) put("JumpPulse","enabled",true);
             acted=0; plan.clear();
             if(scene.equals("swing")) swings(mc);
+            eyesOnly=scene.endsWith("eyes"); if(eyesOnly) { film=scene.equals("raseneyes")?"RASENGAN":"CHIDORI"; domain(mc); }
             if(scene.equals("domain") || scene.equals("rasen") || scene.equals("chi")) { film=scene.equals("rasen")?"RASENGAN":scene.equals("chi")?"CHIDORI":"SUKUNA"; domain(mc); }
             if(scene.equals("domainsound") || scene.equals("rasensound") || scene.equals("chisound")) { film=scene.equals("rasensound")?"RASENGAN":scene.equals("chisound")?"CHIDORI":"SUKUNA"; domainSound(mc); }
             if(scene.equals("bossbars")) bossBars(mc);

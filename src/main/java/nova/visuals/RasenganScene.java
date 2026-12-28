@@ -358,6 +358,33 @@ final class RasenganScene {
         place(t,at);
         p.solve(root(at,ahead),slim,parts,0);
         palm(parts,Math.max(size*.5f,Math.min(ball(t),size*1.3f)),out);
+        if (eyes) carry(t,at,out);
+    }
+    /** How high the own eyes are. */
+    private double sight(double t) { return 1.62-.26*smooth(draws,go,t)*(1-smooth(blast+.8,blast+1.5,t)); }
+    /** Behind the hip nobody would see the ball with the own eyes. In the run it is held before them, to the right. */
+    private void carry(double t,Vector3f base,Vector3f ball) {
+        double lately=hit-Math.min(.16,(hit-go)*.5),k=smooth(draws-.02,go-.04,t)*(1-Math.pow(part(lately,hit,t),1.6));
+        if (k<=0) return;
+        double step=2.35*Math.hypot(strikes.x-from.x,strikes.z-from.z)*run(t);
+        at(look,base,1.0,-.31+.02*Math.sin(step),sight(t)-.21+.022*Math.sin(2*step)+.004*Math.sin(t*83));
+        ball.lerp(look,(float)k);
+    }
+    /** Where the own hands are, seen by the own eyes: first both of them crossed, then the right one at the ball. How far the right one stays before that place. */
+    float hands(double t,Vector3f ball,Vector3f right,Vector3f left) {
+        place(t,base);
+        double up=sight(t)-.62*(1-smooth(0,.26,t));
+        float k=smooth(POOF+.12,offer+.16,t);
+        at(right,base,.66,.07,up-.27);
+        right.lerp(ball,k);
+        at(left,base,.86-.7*k,-.07,up-.25-1.4*k);
+        // The arm stays out for a moment after the blow, and then sinks.
+        float free=smooth(blast,blast+.14,t);
+        if (free>0) {
+            at(look,base,.88,-.16,sight(t)-.30-.75*smooth(blast+.60,blast+1.15,t));
+            right.lerp(look,free);
+        }
+        return 1.02f*size*k*(1-free);
     }
     /** All bones of this moment. */
     void bones(double t,boolean slimFoe,Vector3f ball,Matrix4f[] out) {
@@ -367,6 +394,7 @@ final class RasenganScene {
         place(t,at);
         p.solve(root(at,ahead),slim,out,0);
         palm(out,Math.max(size*.5f,Math.min(ball(t),size*1.3f)),ball);
+        if (eyes) carry(t,at,ball);
         var root=root(helps,helping);
         helper(t,ball,root,p);
         p.solve(root,slim,out,CLONE*RasenganPose.BONES);
@@ -389,7 +417,7 @@ final class RasenganScene {
         heart(t,heart);
         float wide;
         if (mode==FIRST_PERSON) {
-            at(eye,base,.10-.26*smooth(offer-.1,offer+.3,t)*(1-smooth(draws,go,t))+.16*smooth(go-.1,go+.1,t)*(1-smooth(hit-.1,hit+.1,t)),0,1.62-.26*smooth(draws,go,t)*(1-smooth(blast+.8,blast+1.5,t)));
+            at(eye,base,.10-.26*smooth(offer-.1,offer+.3,t)*(1-smooth(draws,go,t))+.16*smooth(go-.1,go+.1,t)*(1-smooth(hit-.1,hit+.1,t)),0,sight(t));
             chest(t,look);
             goal.set(look);
             // First the own hands, then the ball in the right one, and from the run on only the victim.

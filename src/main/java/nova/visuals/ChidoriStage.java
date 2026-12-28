@@ -132,7 +132,7 @@ final class ChidoriStage {
     private GpuTextureView copied;
     private final Matrix4f[] parts=new Matrix4f[ChidoriScene.PARTS];
     private final Vector3f ball=new Vector3f(),at=new Vector3f(),face=new Vector3f();
-    private boolean ready,rocky,lit,night,screened;
+    private boolean ready,bare,rocky,lit,night,screened;
 
     ChidoriStage(ExecutionStage.Dress self,ExecutionStage.Dress victim,long seed) {
         number=(seed&1023)/1024f;
@@ -191,7 +191,14 @@ final class ChidoriStage {
         // Out of the own eyes the lids are what one sees: they fall, and red light is behind them.
         float lids=v.inside?ChidoriScene.smooth(0,.09,t)*(1-ChidoriScene.smooth(ChidoriScene.AWAKE,ChidoriScene.AWAKE+.16,t)):0;
         boolean copied1=scene.keeps()?t>.05 && t<scene.end-.03:!over;
-        if (v.inside) for (int i:INSIDE) parts[i]=null;
+        bare=v.inside;
+        if (v.inside) {
+            for (int i:INSIDE) parts[i]=null;
+            // The lightning sits right before the end of the arm. The left one has nothing to do.
+            scene.hand(t,v.eye,ball,at);
+            RasenganPose.own(parts,0,v.eye,v.right,v.up,at,.02f);
+            parts[RasenganPose.UPPER_L]=parts[RasenganPose.FORE_L]=null;
+        }
         float floor=scene.floor(t);
         float self=copied1?v.self:0;
         rocky=v.dust && struck>0 && blown<2.2;
@@ -313,7 +320,8 @@ final class ChidoriStage {
         pass.setVertexBuffer(0,mesh.slice());
         for (int i=0;i<5*ChidoriScene.ACTORS;i++) {
             int count=model.first[i+1]-model.first[i];
-            if (pictures[i]==null || count==0) continue;
+            // As in the game, the own arm has no armor on.
+            if (pictures[i]==null || count==0 || bare && i>0 && i<5) continue;
             pass.setUniform("Skin",pictures[i],nearest());
             EffectQuads.draw(pass,model.first[i],count);
         }

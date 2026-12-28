@@ -136,7 +136,7 @@ final class RasenganStage {
     private final Matrix4f[] parts=new Matrix4f[RasenganScene.PARTS];
     private final Vector3f ball=new Vector3f(),at=new Vector3f();
     private final Vector4f[] clouds=new Vector4f[CLOUDS],ages=new Vector4f[CLOUDS];
-    private boolean ready,painted,smokes,airy,rocky,lit,holds,screened;
+    private boolean ready,bare,painted,smokes,airy,rocky,lit,holds,screened;
 
     RasenganStage(ExecutionStage.Dress self,ExecutionStage.Dress victim,long seed) {
         number=(seed&1023)/1024f;
@@ -200,7 +200,13 @@ final class RasenganStage {
 
         scene.bones(t,slimFoe,ball,parts);
         boolean over=t>=scene.end;
-        if (v.inside) for (int i:INSIDE) parts[i]=null;
+        bare=v.inside;
+        if (v.inside) {
+            for (int i:INSIDE) parts[i]=null;
+            float before=scene.hands(t,ball,at,clone);
+            RasenganPose.own(parts,0,v.eye,v.right,v.up,at,before);
+            RasenganPose.own(parts,1,v.eye,v.right,v.up,clone,0);
+        }
         double struck=t-scene.hit,blown=t-scene.blast,formed=t-scene.form;
         float radius=scene.ball(t),deep=struck<0 || blown>0?0:(float)Math.pow(Math.clamp(struck/(scene.blast-scene.hit),0.,1.),.7);
         float jolt=formed<0?0:(float)Math.exp(-formed*7),glow=radius<=0?0:formed<0?.10f+.40f*RasenganScene.smooth(scene.swirl,scene.form,t):.85f+.9f*jolt+.55f*deep+(blown>0?1.6f:0);
@@ -380,7 +386,8 @@ final class RasenganStage {
         pass.setVertexBuffer(0,mesh.slice());
         for (int i=0;i<5*RasenganScene.ACTORS;i++) {
             int picture=i<10?i%5:i-5,count=model.first[i+1]-model.first[i];
-            if (pictures[picture]==null || count==0) continue;
+            // As in the game, the own arm has no armor on.
+            if (pictures[picture]==null || count==0 || bare && i>0 && i<5) continue;
             pass.setUniform("Skin",pictures[picture],nearest());
             EffectQuads.draw(pass,model.first[i],count);
         }

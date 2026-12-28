@@ -105,7 +105,7 @@ void main() {
         vec3 to=normalize(Eye.xyz-Ball.xyz);
         // It lies before the hand, not in it. Once the hand is through the body it stands dark before the light.
         place=Ball.xyz+to*(Light.w>0.0?-0.17:min(0.14,0.4*distance(Eye.xyz,Ball.xyz)))+(Right.xyz*st.x+Up.xyz*st.y)*Ball.w*6.5;
-        look=vec4(2.0,0.0,0.0,min(Power.x,1.6));
+        look=vec4(2.0,Feet.y,0.0,min(Power.x*(1.0+0.65*Feet.y),1.6));
     } else if ((id-=1)<HAND*HANDS) {
         // Strokes out of the hand. They jump to another way many times in a second.
         if (!shines) return;

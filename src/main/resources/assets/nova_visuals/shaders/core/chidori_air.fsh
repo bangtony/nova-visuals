@@ -22,7 +22,10 @@ void main() {
         float q=r*6.5,beat=floor(Right.w*17.0);
         vec2 dir=uv/max(r,1e-4);
         float a=noise(dir*3.1+vec2(beat*3.7,beat*1.9)+40.0),b=noise(dir*6.7-vec2(beat*2.3,beat*4.1)+90.0);
-        float edge=0.78+3.1*pow(a,3.2)+1.3*b*b*b,soft=max(fwidth(q),0.03)*1.5;
+        float edge=0.78+3.1*pow(a,3.2)+1.3*b*b*b;
+        // Right before the own eyes round rays would look like petals. There they are many and thin.
+        if (look.y>0.5) edge=0.80+3.4*pow(noise(dir*9.5+vec2(beat*3.7,beat*1.9)+40.0),4.5)+1.6*pow(noise(dir*19.0-vec2(beat*2.3,beat*4.1)+90.0),3.0);
+        float soft=max(fwidth(q),0.03)*1.5;
         float white=1.0-smoothstep(edge-soft,edge+soft,q);
         float halo=exp(-max(q-edge*0.8,0.0)*1.05)*0.95+0.42*exp(-q*q*0.085);
         halo*=smoothstep(1.0,0.72,r);
