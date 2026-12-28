@@ -229,6 +229,9 @@ public final class StandaloneSmoke {
                 mc.level.addEntity(p); people.add(p);
             }
         }
+        /** Two bars of a server, the first with the longest words one sees. */
+        private static final String[] BOSSES={"bossbar add nova:a [{\"text\":\"LIFESTEAL SEASON 1!\",\"color\":\"gold\"},{\"text\":\" - SEASON 1 IS NOW LIVE! GET READY TO STAKE YOUR CLAIM AND SURVIVE\",\"color\":\"yellow\"}]","bossbar add nova:b [{\"text\":\"METEOR\",\"color\":\"aqua\"},{\"text\":\" play.example.net EU!\",\"color\":\"white\"}]",
+            "bossbar set nova:a color red","bossbar set nova:b color yellow","bossbar set nova:a max 100","bossbar set nova:a value 70","bossbar set nova:b max 100","bossbar set nova:b value 45","bossbar set nova:b style notched_10","bossbar set nova:a players @a","bossbar set nova:b players @a"};
         private void configure(Minecraft mc,String scene) throws Exception {
             boolean all=scene.equals("all");
             if(Boolean.getBoolean("nova.freeze")) {
@@ -303,7 +306,7 @@ public final class StandaloneSmoke {
             mc.player.setYRot(180); mc.player.setXRot(scene.endsWith("down")?60:15);
             // Builds before 0.3.0 do not have these. "target" is the same view without the light.
             for(var c:new String[]{"TargetEsp","FakePlayer","MotionBlur","SpawnerZone","BeaconRange"}) try { put(c,"enabled",false); } catch(ClassNotFoundException old) {}
-            if(scene.startsWith("target") || scene.startsWith("esp") || scene.startsWith("zone") || scene.startsWith("enemy") || scene.startsWith("exec")) {
+            if(scene.startsWith("target") || scene.startsWith("esp") || scene.startsWith("zone") || scene.startsWith("enemy") || scene.startsWith("exec") || scene.startsWith("dom") || scene.startsWith("chi") || scene.startsWith("ras")) {
                 mc.player.setPos(327.5,120,300.5); mc.player.setXRot(8);
                 command(mc,"tp @a 327.5 120 300.5 180 8",scene.startsWith("zone")?"setblock 327 120 292 spawner":"setblock 327 120 292 air");
                 if(!scene.startsWith("zone")) put("FakePlayer","enabled",true);
@@ -346,6 +349,34 @@ public final class StandaloneSmoke {
                 var off=ours("nova.visuals.Execution").getDeclaredMethod("closed"); off.setAccessible(true); off.invoke(e); member(e,"enabled",on);
                 member(member(e,"view"),"value",scene.equals("execclose") || scene.equals("execlive")?1:2); member(member(e,"pose"),"value",0); member(member(e,"sound"),"value",0); member(member(e,"speed"),"value",scene.equals("execlive")?100:1);
             } catch(ReflectiveOperationException old) { System.out.println("NOVA_SMOKE no kill effect: "+old); }
+            // Two boss bars of a server: "bossnone" is the same place without them, "bossgame" as the game draws them, "bossglass" on glass, "bossown" on glass below the player of music and the watermark.
+            command(mc,"bossbar remove nova:a","bossbar remove nova:b"); if(scene.startsWith("boss") && !scene.equals("bossnone")) command(mc,BOSSES);
+            try { member(((java.lang.reflect.Field)field("Panels","BOSS_BARS")).get(null),"enabled",!scene.equals("bossgame")); } catch(ReflectiveOperationException old) { System.out.println("NOVA_SMOKE no boss bars: "+old); }
+            if(scene.equals("bossown")) put("WatermarkHud","enabled",true);
+            // View Model with a sword in the hand: "vmoff" without it, "vmon" with another place, "vmchatoff" and "vmchat" the same with an open chat, the last one with the mouse over the sword.
+            if(scene.startsWith("vm")) command(mc,"item replace entity @a weapon.mainhand with diamond_sword");
+            try {
+                var e=((java.lang.reflect.Field)field("Panels","VIEW_MODEL")).get(null); member(e,"enabled",scene.equals("vmon") || scene.equals("vmchat"));
+                var place=(float[])member(((Object[])member(e,"common"))[0],"v"); place[0]=scene.startsWith("vm")?-20:0; place[4]=scene.startsWith("vm")?25:0;
+                mc.gui.setScreen(scene.startsWith("vmchat")?new net.minecraft.client.gui.screens.ChatScreen("",false):null);
+                if(scene.equals("vmchat")) { var w=mc.getWindow(); member(e,"wheelX",mc.mouseHandler.xpos()*w.getGuiScaledWidth()/w.getScreenWidth()); member(e,"wheelY",mc.mouseHandler.ypos()*w.getGuiScaledHeight()/w.getScreenHeight()); member(e,"wheel",0); }
+            } catch(ReflectiveOperationException old) { System.out.println("NOVA_SMOKE no view model: "+old); }
+            // The Domain Expansion: "domoff" is the same place without it, "domidle" only waits, "domstorm" and "domfire" stand at the storm and in the fire.
+            // "domback" is the fire from behind the player, "domlive" plays the scene again and again.
+            try {
+                var e=((java.lang.reflect.Field)field("Panels","SUKUNA")).get(null); var off=ours("nova.visuals.Sukuna").getDeclaredMethod("closed"); off.setAccessible(true); off.invoke(e);
+                member(e,"enabled",scene.startsWith("dom") && !scene.equals("domoff")); member(member(e,"view"),"value",scene.equals("domback")?3:0); member(member(e,"sound"),"value",0);
+            } catch(ReflectiveOperationException old) { System.out.println("NOVA_SMOKE no domain: "+old); }
+            // The Rasengan: "rasoff" is the same place without it, "rasidle" only waits, "rassmoke", "rasball", "rasdrill" and "rasblast" stand at that moment, "raslive" plays again and again.
+            try {
+                var e=((java.lang.reflect.Field)field("Panels","RASENGAN")).get(null); var off=ours("nova.visuals.Rasengan").getDeclaredMethod("closed"); off.setAccessible(true); off.invoke(e);
+                member(e,"enabled",scene.startsWith("ras") && !scene.equals("rasoff")); member(member(e,"sound"),"value",0);
+            } catch(ReflectiveOperationException old) { System.out.println("NOVA_SMOKE no rasengan: "+old); }
+            // The Chidori: "chioff", "chiidle", "chieye", "chirun", "chibody", "chiburst" and "chilive" in the same way.
+            try {
+                var e=((java.lang.reflect.Field)field("Panels","CHIDORI")).get(null); var off=ours("nova.visuals.Chidori").getDeclaredMethod("closed"); off.setAccessible(true); off.invoke(e);
+                member(e,"enabled",scene.startsWith("chi") && !scene.equals("chioff")); member(member(e,"sound"),"value",0);
+            } catch(ReflectiveOperationException old) { System.out.println("NOVA_SMOKE no chidori: "+old); }
             if(scene.startsWith("land")) { mc.player.setPos(400.5,88,300.5); mc.player.setYRot(215); mc.player.setXRot(20); command(mc,"tp @a 400.5 88 300.5 215 20"); }
         }
         // Share of render thread time spent under each method of the mod.
@@ -439,8 +470,29 @@ public final class StandaloneSmoke {
                     var e=((java.lang.reflect.Field)field("Panels","EXECUTION")).get(null); var shows=(java.util.List<?>)member(e,"shows"); var dummy=((java.lang.reflect.Field)field("FakePlayer","dummy")).get(null);
                     double at=shows.isEmpty()?-1:((Number)member(shows.getLast(),"t")).doubleValue();
                     if(dummy!=null && (at<0 || now0.equals("execlive") && at>4)) { var m=ours("nova.visuals.Execution").getDeclaredMethod("struck",net.minecraft.world.entity.player.Player.class); m.setAccessible(true); m.invoke(e,dummy);
-                        var foe=((java.util.List<?>)member(e,"foes")).getLast(); m=ours("nova.visuals.Execution").getDeclaredMethod("begin",foe.getClass()); m.setAccessible(true); m.invoke(e,foe); }
+                        Object held; try { held=member(e,"watch"); } catch(ReflectiveOperationException old) { held=e; } var foe=((java.util.List<?>)member(held,"foes")).getLast(); m=ours("nova.visuals.Execution").getDeclaredMethod("begin",foe.getClass()); m.setAccessible(true); m.invoke(e,foe); }
                     else if(at>=0 && !now0.equals("execlive") && member(shows.getLast(),"flight")!=null) member(shows.getLast(),"t",now0.equals("execrest")?6.:1.15);
+                }
+                if(now0.startsWith("dom") && !now0.equals("domoff") && !now0.equals("domidle") && t>.4) {
+                    var e=((java.lang.reflect.Field)field("Panels","SUKUNA")).get(null); var show=member(e,"show"); var dummy=((java.lang.reflect.Field)field("FakePlayer","dummy")).get(null);
+                    if(show==null) { if(dummy!=null) { var m=ours("nova.visuals.Sukuna").getDeclaredMethod("struck",net.minecraft.world.entity.player.Player.class); m.setAccessible(true); m.invoke(e,dummy);
+                        var foe=((java.util.List<?>)member(member(e,"watch"),"foes")).getLast(); m=ours("nova.visuals.Sukuna").getDeclaredMethod("begin",foe.getClass()); m.setAccessible(true); m.invoke(e,foe); } }
+                    else if(!now0.equals("domlive")) { var plan0=member(show,"scene"); double held=((Number)member(plan0,now0.equals("domstorm")?"lines":"fire")).doubleValue()+(now0.equals("domstorm")?-.2:1.0);
+                        if(((Number)member(show,"t")).doubleValue()>.3) member(show,"t",held); }
+                }
+                if(now0.startsWith("ras") && !now0.equals("rasoff") && !now0.equals("rasidle") && t>.4) {
+                    var e=((java.lang.reflect.Field)field("Panels","RASENGAN")).get(null); var show=member(e,"show"); var dummy=((java.lang.reflect.Field)field("FakePlayer","dummy")).get(null);
+                    if(show==null) { if(dummy!=null) { var m=ours("nova.visuals.Rasengan").getDeclaredMethod("struck",net.minecraft.world.entity.player.Player.class); m.setAccessible(true); m.invoke(e,dummy);
+                        var foe=((java.util.List<?>)member(member(e,"watch"),"foes")).getLast(); m=ours("nova.visuals.Rasengan").getDeclaredMethod("begin",foe.getClass()); m.setAccessible(true); m.invoke(e,foe); } }
+                    else if(!now0.equals("raslive")) { var plan0=member(show,"scene"); double held=now0.equals("rassmoke")?.75:now0.equals("rasball")?((Number)member(plan0,"form")).doubleValue()+.3:((Number)member(plan0,"blast")).doubleValue()+(now0.equals("rasdrill")?-.3:.2);
+                        if(((Number)member(show,"t")).doubleValue()>.3) member(show,"t",held); }
+                }
+                if(now0.startsWith("chi") && !now0.equals("chioff") && !now0.equals("chiidle") && t>.4) {
+                    var e=((java.lang.reflect.Field)field("Panels","CHIDORI")).get(null); var show=member(e,"show"); var dummy=((java.lang.reflect.Field)field("FakePlayer","dummy")).get(null);
+                    if(show==null) { if(dummy!=null) { var m=ours("nova.visuals.Chidori").getDeclaredMethod("struck",net.minecraft.world.entity.player.Player.class); m.setAccessible(true); m.invoke(e,dummy);
+                        var foe=((java.util.List<?>)member(member(e,"watch"),"foes")).getLast(); m=ours("nova.visuals.Chidori").getDeclaredMethod("begin",foe.getClass()); m.setAccessible(true); m.invoke(e,foe); } }
+                    else if(!now0.equals("chilive")) { var plan0=member(show,"scene"); double held=now0.equals("chieye")?.7:now0.equals("chirun")?((Number)member(plan0,"hit")).doubleValue()-.3:((Number)member(plan0,"burst")).doubleValue()+(now0.equals("chibody")?-.3:.2);
+                        if(((Number)member(show,"t")).doubleValue()>.3) member(show,"t",held); }
                 }
                 if(now0.endsWith("hit") && t-blow>.6) { blow=t; var h=(java.lang.reflect.Field)field("TargetEsp","hit"); var m=h.getType().getDeclaredMethod("hit",boolean.class); m.setAccessible(true); m.invoke(h.get(null),true); }
                 if(Boolean.getBoolean("nova.mid") && !mid && t>Integer.getInteger("nova.seconds")-1.) { mid=true; shot(mc,now0+"-mid"); }
@@ -556,7 +608,7 @@ try {
     @(
         'version:5023', 'graphicsPreset:"custom"', 'onboardAccessibility:false', 'fullscreen:false', 'pauseOnLostFocus:false'
         'inactivityFpsLimit:"minimized"', "renderDistance:$View"
-        'tutorialStep:none', 'soundCategory_master:0.0', 'maxFps:260', 'enableVsync:false', "guiScale:$GuiScale"
+        'tutorialStep:none', 'soundCategory_master:0.0','soundCategory_music:0.0','soundCategory_record:0.0','soundCategory_ambient:0.0', 'maxFps:260', 'enableVsync:false', "guiScale:$GuiScale"
         if($View -gt 20) {
             # The user's own graphics settings, read-only.
             Get-Content -LiteralPath "$base\profiles\Nova Visuals\game\options.txt" | Where-Object {

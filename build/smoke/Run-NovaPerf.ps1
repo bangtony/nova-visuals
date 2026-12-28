@@ -256,7 +256,7 @@ try {
     'size=94',$(if ($Light){'accent=#46C1FA'}else{'accent=#FF299D'}),"light=$theme" | Set-Content -LiteralPath $appearance -Encoding ascii
     @(
         'version:5023', 'onboardAccessibility:false', 'fullscreen:false', 'pauseOnLostFocus:false',
-        'menuBackgroundBlurriness:0',$(if ($ShortView){'renderDistance:2'}else{'renderDistance:10'}),'simulationDistance:5','tutorialStep:none','soundCategory_master:0.0', 'maxFps:260','enableVsync:false', "guiScale:$GuiScale"
+        'menuBackgroundBlurriness:0',$(if ($ShortView){'renderDistance:2'}else{'renderDistance:10'}),'simulationDistance:5','tutorialStep:none','soundCategory_master:0.0','soundCategory_music:0.0','soundCategory_record:0.0','soundCategory_ambient:0.0', 'maxFps:260','enableVsync:false', "guiScale:$GuiScale"
     ) | Set-Content "$game\options.txt" -Encoding ascii
     $started = [DateTime]::UtcNow
     $process = Start-Process -FilePath $java -ArgumentList '@launch.args' -WorkingDirectory $game -WindowStyle Hidden -PassThru -RedirectStandardOutput $out -RedirectStandardError $err

@@ -18,9 +18,12 @@ final class ShaderFiles {
     static String source(Identifier id,ShaderType type) {
         if (!id.getNamespace().equals("nova_visuals")) return null;
         String end=type==ShaderType.VERTEX?".vsh":type==ShaderType.FRAGMENT?".fsh":null;
-        String source=end==null?null:read(id.getPath()+end);
+        return end==null?null:whole(read(id.getPath()+end));
+    }
+    /** With everything it includes. An included file may include another one. */
+    private static String whole(String source) {
         return source==null || !source.contains("<nova_visuals:")?source:
-                INCLUDE.matcher(source).replaceAll(m->Matcher.quoteReplacement(read("core/"+m.group(1))));
+                INCLUDE.matcher(source).replaceAll(m->Matcher.quoteReplacement(whole(read("core/"+m.group(1)))));
     }
 
     private static String read(String name) {

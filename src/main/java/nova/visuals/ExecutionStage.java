@@ -81,7 +81,7 @@ final class ExecutionStage {
         }
         return out;
     }
-    private static Identifier picture(String material,int slot) {
+    static Identifier picture(String material,int slot) {
         return Identifier.withDefaultNamespace("textures/entity/equipment/humanoid"+(slot==2?"_leggings/":"/")+material+".png");
     }
 
@@ -106,7 +106,7 @@ final class ExecutionStage {
                 for (int layer=0;layer<2;layer++) for (int part=0;part<6;part++) limb(who,part,layer==1,slim,-1);
                 for (int slot=0;slot<4;slot++) {
                     first[section++]=quads;
-                    for (int part=0;part<6;part++) if ((MASK[slot]>>part&1)!=0) limb(who,part,false,false,slot);
+                    for (int part=0;part<6;part++) if (BodyBox.covers(slot,part)) limb(who,part,false,false,slot);
                 }
             }
             first[section++]=quads;
@@ -114,54 +114,33 @@ final class ExecutionStage {
             first[section]=quads;
             data=java.util.Arrays.copyOf(data,at);
         }
-        /** The parts that each piece of armor covers, in the order of ExecutionScene. */
-        private static final int[] MASK={1,2|4|8,2|16|32,16|32};
-
+        private final float[] corner=new float[BodyBox.NUMBERS];
         private void limb(int who,int part,boolean outer,boolean slim,int slot) {
             boolean armor=slot>=0;
-            float w=part==0 || part==1?8:part<4 && slim?3:4,h=part==0?8:12,d=part==0?8:4,grow=armor?slot==2?.5f:1:outer?part==0?.5f:.25f:0;
-            var joint=ExecutionScene.JOINTS[part];
-            float cx=part<2?0:part==2?-(4+w*.5f):part==3?4+w*.5f:part==4?-2:2,cy=part==0?28:part==1 || part<4?18:6;
-            int u,v;
-            if (part==0) { u=outer?32:0; v=0; }
-            else if (part==1) { u=16; v=outer?32:16; }
-            else if (part==2 || armor && part==3) { u=40; v=outer?32:16; }
-            else if (part==3) { u=outer?48:32; v=48; }
-            else if (part==4 || armor) { u=0; v=outer?32:16; }
-            else { u=outer?0:16; v=48; }
-            boolean mirror=armor && (part==3 || part==5);
-            int bone=who==1 && slot==0?ExecutionScene.HELMET:part+(who==0?0:ExecutionScene.VICTIM),kind=(armor?ARMOR:0)+who;
-            box(cx-joint[0],cy-joint[1],0,w*.5f+grow,h*.5f+grow,d*.5f+grow,bone,kind,u,v,w,h,d,armor?32:64,mirror);
+            int bone=who==1 && slot==0?ExecutionScene.HELMET:part+(who==0?0:ExecutionScene.VICTIM);
+            box(BodyBox.limb(part,outer,slim,slot),ExecutionScene.JOINTS[part],bone,(armor?ARMOR:0)+who);
         }
-        /** A cuboid with the pictures of its sides laid out as in every skin. Without a picture u is the stuff. */
-        private void box(float cx,float cy,float cz,float hx,float hy,float hz,int bone,int kind,float u,float v,float w,float h,float d,float tall,boolean mirror) {
-            for (int face=0;face<6;face++) {
+        /** The joint is the zero of the part. */
+        private void box(BodyBox box,float[] joint,int bone,int kind) {
+            for (int face=0;face<BodyBox.FACES;face++) {
                 for (int c=0;c<4;c++) {
-                    float s=c==1 || c==2?1:0,t=c>=2?1:0,x=2*s-1,y=2*t-1,px,py,pz,nx=0,ny=0,nz=0,au,av,su,sv;
-                    if (face==0) { px=x; py=-y; pz=1; nz=1; au=d; av=d; su=w; sv=h; }
-                    else if (face==1) { px=-1; py=-y; pz=x; nx=-1; au=0; av=d; su=d; sv=h; }
-                    else if (face==2) { px=1; py=-y; pz=-x; nx=1; au=w+d; av=d; su=d; sv=h; }
-                    else if (face==3) { px=-x; py=-y; pz=-1; nz=-1; au=w+2*d; av=d; su=w; sv=h; }
-                    else { px=x; py=face==4?1:-1; pz=y; ny=py; au=face==4?d:w+d; av=0; su=w; sv=d; }
-                    if (mirror) { px=-px; nx=-nx; }
                     if (at+FLOATS>data.length) data=java.util.Arrays.copyOf(data,data.length*2);
-                    data[at++]=cx+px*hx;
-                    data[at++]=cy+py*hy;
-                    data[at++]=cz+pz*hz;
-                    data[at++]=tall>0?(u+au+.015f+(su-.03f)*s)/64:u;
-                    data[at++]=tall>0?(v+av+.015f+(sv-.03f)*t)/tall:0;
-                    data[at++]=nx;
-                    data[at++]=ny;
-                    data[at++]=nz;
+                    box.corner(face,c,0,1,corner);
+                    data[at++]=corner[0]-joint[0];
+                    data[at++]=corner[1]-joint[1];
+                    data[at++]=corner[2]-joint[2];
+                    System.arraycopy(corner,3,data,at,5);
+                    at+=5;
                     data[at++]=bone+32*kind;
                 }
                 quads++;
             }
         }
+        private static final float[] HERE={0,0,0};
         private void holster() {
             // The holster on the right leg.
-            box(-2.9f,-1.6f,0,.75f,2.6f,1.25f,ExecutionScene.LEG_R,LEATHER,0,0,0,0,0,0,false);
-            box(.0f,.35f,0,2.3f,.45f,2.28f,ExecutionScene.LEG_R,LEATHER,0,0,0,0,0,0,false);
+            box(BodyBox.plain(-2.9f,-1.6f,0,.75f,2.6f,1.25f),HERE,ExecutionScene.LEG_R,LEATHER);
+            box(BodyBox.plain(0,.35f,0,2.3f,.45f,2.28f),HERE,ExecutionScene.LEG_R,LEATHER);
         }
     }
 

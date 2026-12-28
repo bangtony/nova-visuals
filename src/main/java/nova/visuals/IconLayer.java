@@ -259,7 +259,10 @@ final class IconLayer {
     record Run(Icon[] icons,float[] state,int left,int top,int right,int bottom,float x,float y,float scale,float opacity,Selection selection) {}
 
     /** One element for all icons that are drawn together. Everything in it belongs to this frame only. */
-    record Layer(Run[] runs,Matrix3x2f pose,ScreenRectangle bounds,int warm,float circle,TextureSetup textureSetup) implements GuiElementRenderState {
+    record Layer(Run[] runs,Matrix3x2f pose,ScreenRectangle bounds,int warm,float circle,float circleX,float circleY,TextureSetup textureSetup) implements GuiElementRenderState {
+        Layer(Run[] runs,Matrix3x2f pose,ScreenRectangle bounds,int warm,float circle,TextureSetup textureSetup) {
+            this(runs,pose,bounds,warm,circle,Menu.THEME_X,Menu.THEME_Y,textureSetup);
+        }
         @Override public RenderPipeline pipeline() { return PIPELINE; }
         @Override public ScreenRectangle scissorArea() { return null; }
         @Override public void buildVertices(VertexConsumer out) {
@@ -267,6 +270,8 @@ final class IconLayer {
             pen.out=out;
             pen.pose=pose;
             pen.circle=circle;
+            pen.circleX=circleX;
+            pen.circleY=circleY;
             for (var run:runs) {
                 pen.run=run;
                 for (int i=0;i<run.icons.length;i++) {
@@ -289,7 +294,7 @@ final class IconLayer {
         VertexConsumer out;
         Matrix3x2f pose;
         Run run;
-        float circle;
+        float circle,circleX,circleY;
 
         void icon(Icon icon,float progress,float warmth,int warm) {
             // An icon in the accent color has it already.
@@ -390,7 +395,7 @@ final class IconLayer {
         /** In the units of the surface. */
         private void quad(float x0,float y0,float x1,float y1,int color) {
             if (y0>=y1 || color>>>24==0) return;
-            if (circle<=0) {
+            if (circle==0) {
                 vertex(x0,y0,color);
                 vertex(x0,y1,color);
                 vertex(x1,y1,color);
@@ -398,7 +403,7 @@ final class IconLayer {
                 return;
             }
             // The other theme comes in a growing circle. Its edge is almost straight across one icon.
-            double cx=run.x+(icon.x-run.left)*run.scale-Menu.THEME_X,cy=run.y+(icon.y-run.top)*run.scale-Menu.THEME_Y,length=Math.max(1e-6,Math.hypot(cx,cy));
+            double cx=run.x+(icon.x-run.left)*run.scale-circleX,cy=run.y+(icon.y-run.top)*run.scale-circleY,length=Math.max(1e-6,Math.hypot(cx,cy));
             double nx=cx/length,ny=cy/length;
             var p=polygon;
             p[0]=x0; p[1]=y0; p[2]=x0; p[3]=y1; p[4]=x1; p[5]=y1; p[6]=x1; p[7]=y0;
@@ -421,7 +426,9 @@ final class IconLayer {
             }
         }
         private double distance(float x,float y,double nx,double ny) {
-            return (run.x+(x-run.left)*run.scale-Menu.THEME_X)*nx+(run.y+(y-run.top)*run.scale-Menu.THEME_Y)*ny-circle;
+            // A negative circle leaves only what is outside of it.
+            double beyond=(run.x+(x-run.left)*run.scale-circleX)*nx+(run.y+(y-run.top)*run.scale-circleY)*ny-Math.abs(circle);
+            return circle<0?-beyond:beyond;
         }
 
         private void vertex(float x,float y,int color) {

@@ -3,6 +3,8 @@ package nova.visuals;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.*;
 import com.mojang.renderpearl.api.textures.FilterMode;
@@ -31,8 +33,7 @@ final class SceneLight {
     static final RenderPipeline FAR=screen("far","far",new ColorTargetState(Optional.empty(),GpuFormat.R32_FLOAT,ColorTargetState.WRITE_ALL),"Depth"),
             BOUNCE=screen("bounce","bounce",SOFT,"Far","Scene"),
             RAYS=screen("rays","rays",PLAIN,"Far","Shadow"),
-            CALM=screen("calm","calm",SOFT,"Far","Scene"),
-            STILL=screen("still","calm",PLAIN,"Far","Scene"),
+            CALM=calm("calm",1,SOFT),STILL=calm("still",1,PLAIN),WIDE=calm("wide",4,SOFT),WIDER=calm("wider",8,SOFT),WIDEST=calm("widest",16,SOFT),
             MIST=screen("mist","mist",new ColorTargetState(new BlendFunction(BlendFactor.ONE,BlendFactor.SRC_ALPHA,BlendFactor.ZERO,BlendFactor.ONE)),"Depth","Far","Bounce","Rays"),
             FLARE=screen("flare","flare",OVER,"Depth","Scene"),
             LESS=screen("glow_less","glow",SOFT,"Scene"),
@@ -69,11 +70,14 @@ final class SceneLight {
     SceneLight() { for (int i=0;i<steps.length;i++) steps[i]=new Vector4f(); }
 
     private static Identifier id(String path) { return Identifier.fromNamespaceAndPath("nova_visuals",path); }
-    private static RenderPipeline screen(String name,String shader,ColorTargetState color,String... pictures) {
+    /** Light from other things is smooth: it never has the pattern of the boards that it comes from. So many points lie between two that are asked. */
+    private static RenderPipeline calm(String name,int wide,ColorTargetState color) { return build(name,"calm",color,"Far","Scene").withShaderDefine("WIDE",wide).build(); }
+    private static RenderPipeline screen(String name,String shader,ColorTargetState color,String... pictures) { return build(name,shader,color,pictures).build(); }
+    private static RenderPipeline.Builder build(String name,String shader,ColorTargetState color,String... pictures) {
         var layout=BindGroupLayout.builder().withUniform("DynamicTransforms",UniformType.UNIFORM_BUFFER);
         for (var p:pictures) layout.withUniform(p,UniformType.COMBINED_IMAGE_SAMPLER);
         return RenderPipeline.builder().withLocation(id("pipeline/scene_"+name)).withVertexShader("core/screenquad").withFragmentShader(id("core/scene_"+shader))
-                .withBindGroupLayout(layout.build()).withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withColorTargetState(color).withCull(false).build();
+                .withBindGroupLayout(layout.build()).withPrimitiveTopology(PrimitiveTopology.TRIANGLES).withColorTargetState(color).withCull(false);
     }
     private static GpuSampler near() { return RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST); }
     private static GpuSampler soft() { return RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR); }
@@ -170,23 +174,28 @@ final class SceneLight {
             bind(pass);
             pass.draw(3,1,0,0);
         }
-        for (int i=0;i<2;i++) {
-            var to=i==0?calm:still;
-            try (var pass=encoder.createRenderPass(()->"Nova calm light",to.getColorTextureView(),Optional.empty())) {
-                pass.setPipeline(RenderSystem.getCompiledPipeline(i==0?CALM:STILL));
-                pass.setUniform("DynamicTransforms",written);
-                pass.setUniform("Far",far.getColorTextureView(),near());
-                pass.setUniform("Scene",(i==0?bounced:rayed).getColorTextureView(),near());
-                pass.draw(3,1,0,0);
-            }
-        }
+        calm(encoder,written,STILL,rayed,still);
+        // There and back between two pictures, and further apart every time.
+        calm(encoder,written,CALM,bounced,calm);
+        calm(encoder,written,WIDE,calm,bounced);
+        calm(encoder,written,WIDER,bounced,calm);
+        calm(encoder,written,WIDEST,calm,bounced);
         try (var pass=encoder.createRenderPass(()->"Nova haze",picture.getColorTextureView(),Optional.empty())) {
             pass.setPipeline(RenderSystem.getCompiledPipeline(MIST));
             pass.setUniform("DynamicTransforms",written);
             pass.setUniform("Depth",picture.getDepthTextureView(),near());
             pass.setUniform("Far",far.getColorTextureView(),near());
-            pass.setUniform("Bounce",calm.getColorTextureView(),near());
+            pass.setUniform("Bounce",bounced.getColorTextureView(),near());
             pass.setUniform("Rays",still.getColorTextureView(),near());
+            pass.draw(3,1,0,0);
+        }
+    }
+    private void calm(CommandEncoder encoder,GpuBufferSlice written,RenderPipeline how,TextureTarget from,TextureTarget to) {
+        try (var pass=encoder.createRenderPass(()->"Nova calm light",to.getColorTextureView(),Optional.empty())) {
+            pass.setPipeline(RenderSystem.getCompiledPipeline(how));
+            pass.setUniform("DynamicTransforms",written);
+            pass.setUniform("Far",far.getColorTextureView(),near());
+            pass.setUniform("Scene",from.getColorTextureView(),near());
             pass.draw(3,1,0,0);
         }
     }

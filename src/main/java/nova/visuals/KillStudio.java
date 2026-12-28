@@ -10,12 +10,12 @@ import org.joml.Vector3f;
  * main choice of the chosen one. This class holds the camera and the controls, KillDuel the fight, KillStage draws both.
  */
 final class KillStudio {
-    static final String[] NAMES={"Constellations","Shatter","Execution"},
-            HINTS={"Stars light up with every hit","Cracks, then a rain of glass","A Deagle to the temple"};
-    static final MenuIcon[] ICONS={MenuIcon.CONSTELLATIONS,MenuIcon.SHATTER,MenuIcon.PISTOL};
-    static final TrackerDialog.Widget[] WIDGETS={TrackerDialog.Widget.CONSTELLATIONS,TrackerDialog.Widget.SHATTER,TrackerDialog.Widget.EXECUTION};
-    /** The controls: three cards, above them the main choice, the button of the place and four round buttons. */
-    static final int CARDS=NAMES.length,CARD_W=350,CARD_H=112,GAP=12,BUTTON=68,BUTTONS=4,DOCK_W=CARDS*CARD_W+(CARDS-1)*GAP,PLACE_W=184,CHOICE_W=DOCK_W-BUTTONS*(BUTTON+GAP)-PLACE_W-GAP,
+    static final String[] NAMES={"Constellations","Shatter","Execution","Ryoiki Tenkai","Rasengan","Chidori"},
+            HINTS={"Stars light up with every hit","Cracks, then a rain of glass","A Deagle to the temple","A red night, a storm of cuts","A clone, a ball of power","Red eyes, a thousand birds"};
+    static final MenuIcon[] ICONS={MenuIcon.CONSTELLATIONS,MenuIcon.SHATTER,MenuIcon.PISTOL,MenuIcon.DOMAIN,MenuIcon.RASENGAN,MenuIcon.CHIDORI};
+    static final TrackerDialog.Widget[] WIDGETS={TrackerDialog.Widget.CONSTELLATIONS,TrackerDialog.Widget.SHATTER,TrackerDialog.Widget.EXECUTION,TrackerDialog.Widget.SUKUNA,TrackerDialog.Widget.RASENGAN,TrackerDialog.Widget.CHIDORI};
+    /** The controls: a card for each effect, above them the main choice, the button of the place and four round buttons. */
+    static final int CARDS=NAMES.length,CARD_W=266,CARD_H=112,GAP=12,BUTTON=68,BUTTONS=4,DOCK_W=CARDS*CARD_W+(CARDS-1)*GAP,PLACE_W=184,CHOICE_W=DOCK_W-BUTTONS*(BUTTON+GAP)-PLACE_W-GAP,
             CARDS_Y=BUTTON+14,DOCK_H=CARDS_Y+CARD_H,PAD=4,ART_W=DOCK_W+2*PAD,ART_H=DOCK_H+2*PAD;
     /** In a card: the gear and the switch. */
     static final int GEAR_X=CARD_W-34,GEAR_Y=34,GEAR=46,SWITCH_X=CARD_W-47,SWITCH_Y=CARD_H-28;
@@ -45,11 +45,20 @@ final class KillStudio {
         for (int i=0;i<CARDS;i++) if (WIDGETS[i]==widget) return i;
         return -1;
     }
-    static boolean enabled(int i) { return i==0?Constellations.enabled:i==1?Shatter.enabled:Panels.EXECUTION.enabled; }
+    static boolean enabled(int i) { return i==0?Constellations.enabled:i==1?Shatter.enabled:film(i).enabled; }
+    /** The settings of an effect that is a film. */
+    private static Panel film(int i) { return i==5?Panels.CHIDORI:i==4?Panels.RASENGAN:i==3?Panels.SUKUNA:Panels.EXECUTION; }
+    private static Panel.Choice view() { return chosen==5?Panels.CHIDORI.view:chosen==4?Panels.RASENGAN.view:chosen==3?Panels.SUKUNA.view:Panels.EXECUTION.view; }
 
     // ---- The main choice of an effect ----
-    static String[] choices() { return chosen==0?Constellations.STYLES:chosen==1?Shatter.STYLES:Panels.EXECUTION.view.names; }
-    static MenuIcon[] choiceIcons() { return chosen==2?Panels.EXECUTION.view.icons:null; }
+    static String[] choices() { return chosen==0?Constellations.STYLES:chosen==1?Shatter.STYLES:view().names; }
+    /** One for each place in the ring. */
+    static MenuIcon[] choiceIcons() {
+        if (chosen<2) return null;
+        var icons=new MenuIcon[slots()];
+        for (int i=0;i<icons.length;i++) icons[i]=view().icons[inSlot(i)];
+        return icons;
+    }
     /** More choices than fit stand in a ring: the chosen one in the middle, its neighbours beside it. */
     static final int SHOWN=3;
     static int slots() { return Math.min(SHOWN,choices().length); }
@@ -57,11 +66,11 @@ final class KillStudio {
         int all=choices().length;
         return all<=SHOWN?slot:Math.floorMod(choice()+slot-1,all);
     }
-    static int choice() { return chosen==0?Constellations.style:chosen==1?Shatter.style:Panels.EXECUTION.view.value; }
+    static int choice() { return chosen==0?Constellations.style:chosen==1?Shatter.style:view().value; }
     static void choose(int i) {
         if (chosen==0) Constellations.select(TrailPanel.STYLE+i);
         else if (chosen==1) Shatter.select(TrailPanel.STYLE+i);
-        else Panels.EXECUTION.view.value=i;
+        else view().value=i;
     }
 
     // ---- The camera ----
@@ -120,6 +129,7 @@ final class KillStudio {
     }
     void again() {
         freed=0;
+        if (KillDuel.film(chosen)!=null) KillDuel.film(chosen).arenaHeard();
         duel.play(chosen);
     }
     void front() {
@@ -195,15 +205,15 @@ final class KillStudio {
             double rest=Math.atan2(aim-up,away)-down;
             shot.upwards=lens*Math.tan(rest)-shiftY;
         }
-        if (duel.effect!=KillDuel.SHOT) return;
-        double k=Panels.EXECUTION.arenaCamera(filmEye,filmGoal)*(1-freed);
+        if (duel.film()==null) return;
+        double k=duel.film().arenaCamera(filmEye,filmGoal)*(1-freed);
         if (k<=0) return;
         double dx=filmGoal.x-filmEye.x,dy=filmGoal.y-filmEye.y,dz=filmGoal.z-filmEye.z,to=Math.atan2(dx,-dz);
         shot.taken=k;
         shot.eye.lerp(filmEye,(float)k);
         shot.yaw=turn+Math.IEEEremainder(to-turn,2*Math.PI)*k;
         shot.pitch+=(Math.atan2(dy,Math.hypot(dx,dz))-shot.pitch)*k;
-        double film=1/Math.tan(Math.toRadians(Panels.EXECUTION.stageFov()*.5));
+        double film=1/Math.tan(Math.toRadians(duel.film().arenaFov()*.5));
         shot.lens=Math.exp(Math.log(lens)+(Math.log(film)-Math.log(lens))*k);
         shot.sideways+=(-shiftX-shot.sideways)*k;
         shot.upwards+=(-shiftY-shot.upwards)*k;

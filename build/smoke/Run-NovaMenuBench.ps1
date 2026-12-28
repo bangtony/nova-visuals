@@ -10,6 +10,7 @@ param(
     [int]$Load=9000,
     [int]$View=10,
     [string]$Heap='3G',
+    [string]$Moments='',
     [switch]$Jfr,
     [switch]$Profile,
     [switch]$Freeze,
@@ -155,7 +156,7 @@ public final class StandaloneSmoke {
             throw new NoSuchMethodException(name);
         }
         private static Object get(Object o,String name) throws Exception {
-            var f=o.getClass().getDeclaredField(name); f.setAccessible(true); return f.get(o); }
+            for(Class<?> c=o.getClass();;c=c.getSuperclass()) try { var f=c.getDeclaredField(name); f.setAccessible(true); return f.get(o); } catch(NoSuchFieldException e) { if(c.getSuperclass()==null) throw e; } }
         private static double num(Object v) { return ((Number)v).doubleValue(); }
         private Screen menu;
         private void at(double px,double py) throws Exception {
@@ -170,6 +171,20 @@ public final class StandaloneSmoke {
         private record Event(double t,Act act) {}
         private final java.util.ArrayDeque<Event> script=new java.util.ArrayDeque<>();
         private double clock;
+        /** What the sound system really plays now. Prints every sound that begins or ends, with the second of the scene. */
+        private int[] heardAt; private long flown; private boolean listens; private static String film="SUKUNA";
+        private void ears(Minecraft mc,String which) throws Exception {
+            var e=value("Panels",film); var show=get(e,which); String at=show==null?"--":String.format(java.util.Locale.ROOT,"%.2f",((Number)get(show,"t")).doubleValue());
+            if(!listens) { listens=true; mc.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MASTER).set(.3);
+                mc.getSoundManager().addListener((sound,events,range)->{ if(sound.getSource()==net.minecraft.sounds.SoundSource.PLAYERS) try { var now=get(value("Panels",film),which); System.out.printf(java.util.Locale.ROOT,"NOVA_SMOKE sound %s game %s at %.2f%n",which,sound.getIdentifier(),now==null?-1:((Number)get(now,"t")).doubleValue()); } catch(Exception bad) { System.out.println("NOVA_SMOKE sound "+bad); } }); }
+            var sources=(int[])value("ExecutionSounds","sources"); if(sources==null) return;
+            var plays=(Object[])value("ExecutionSounds","plays"); if(heardAt==null) heardAt=new int[sources.length];
+            for(int i=0;i<sources.length;i++) { int state=org.lwjgl.openal.AL10.alGetSourcei(sources[i],org.lwjgl.openal.AL10.AL_SOURCE_STATE),buffer=org.lwjgl.openal.AL10.alGetSourcei(sources[i],org.lwjgl.openal.AL10.AL_BUFFER); int now=state==org.lwjgl.openal.AL10.AL_PLAYING?buffer:0;
+                if(now!=0 && now==heardAt[i] && (plays[i]+"").equals("FLY") && System.nanoTime()-flown>80_000_000L) { flown=System.nanoTime(); var p=new float[3]; org.lwjgl.openal.AL10.alGetSourcefv(sources[i],org.lwjgl.openal.AL10.AL_POSITION,p); var c=mc.gameRenderer.mainCamera(); double dx=p[0]-c.position().x,dy=p[1]-c.position().y,dz=p[2]-c.position().z,a=Math.toDegrees(Math.atan2(-dx,dz))-c.yRot();
+                    System.out.printf(java.util.Locale.ROOT,"NOVA_SMOKE sound %s FLY moves at %s far %.2f side %.0f up %.2f gain %.3f pitch %.2f%n",which,at,Math.sqrt(dx*dx+dy*dy+dz*dz),Math.IEEEremainder(a,360),dy,org.lwjgl.openal.AL10.alGetSourcef(sources[i],org.lwjgl.openal.AL10.AL_GAIN),org.lwjgl.openal.AL10.alGetSourcef(sources[i],org.lwjgl.openal.AL10.AL_PITCH)); }
+                if(now==heardAt[i]) continue; heardAt[i]=now;
+                System.out.printf(java.util.Locale.ROOT,"NOVA_SMOKE sound %s %s %s at %s gain %.2f pitch %.2f relative %d%n",which,now!=0?"begins":"ends",plays[i],at,org.lwjgl.openal.AL10.alGetSourcef(sources[i],org.lwjgl.openal.AL10.AL_GAIN),org.lwjgl.openal.AL10.alGetSourcef(sources[i],org.lwjgl.openal.AL10.AL_PITCH),org.lwjgl.openal.AL10.alGetSourcei(sources[i],org.lwjgl.openal.AL10.AL_SOURCE_RELATIVE)); }
+        }
         private void then(double wait,Act act) { clock+=wait; script.add(new Event(clock,act)); }
         private void sweep(double seconds,double[][] points) {
             int n=(int)(seconds/.004);
@@ -187,6 +202,10 @@ public final class StandaloneSmoke {
         private static int menuInt(String name,Object... a) { try { return ((Number)call("Menu",null,name,a)).intValue(); } catch(Exception e) { throw new RuntimeException(e); } }
         private static int link(int page) { return menuInt("pageLink",page); }
         private double[] linkPoint(int l) { try { var r=(java.awt.Rectangle)call("Menu",null,"linkBounds",l); return new double[]{r.x+r.width*.5,r.y+r.height*.5}; } catch(Exception e) { throw new RuntimeException(e); } }
+        private static String moments(String usual) { var given=System.getProperty("nova.moments",""); return given.isEmpty()?usual:given; }
+        private static final double[] RASEN=java.util.Arrays.stream(moments("0.1,0.28,0.44,0.5,0.6,0.8,1.0,1.2,1.35,1.6,1.9,2.2,2.36,2.4,2.5,2.65,2.78,2.85,2.95,3.1,3.2,3.28,3.36,3.44,3.5,3.55,3.62,3.7,3.9,4.1,4.3,4.5,4.56,4.6,4.66,4.75,4.9,5.05,5.2,5.4,5.7,6.0,6.3,6.6,6.9").split(",")).mapToDouble(Double::parseDouble).toArray();
+        private static final double[] CHIDORI=java.util.Arrays.stream(moments("0.05,0.14,0.2,0.28,0.36,0.4,0.45,0.52,0.62,0.75,0.95,1.2,1.45,1.55,1.64,1.7,1.85,2.0,2.1,2.25,2.4,2.55,2.7,2.85,2.95,3.0,3.04,3.09,3.15,3.3,3.5,3.7,3.9,4.1,4.3,4.36,4.4,4.45,4.52,4.6,4.7,4.8,4.95,5.1,5.3,5.6,6.0,6.4,6.8,7.1").split(",")).mapToDouble(Double::parseDouble).toArray();
+        private static final double[] DOMAIN=java.util.Arrays.stream(moments("0.1,0.3,0.6,1.0,1.5,1.9,2.0,2.1,2.3,2.6,3.0,3.5,4.45,4.6,4.8,5.1,5.5,6,6.5,7,7.5,7.85,8.1,8.5,8.8,9.1,9.38,9.45,9.55,9.7,9.9,10.1,10.3,10.6,11,11.22,11.3,11.37,11.44,11.5,11.58,11.7,11.9,12.2,12.5,12.8,13.1,13.25,13.4,13.55,13.75,14.1").split(",")).mapToDouble(Double::parseDouble).toArray();
         private void page(double wait,int page) { then(wait,()->{ var q=linkPoint(link(page)); at(q[0],q[1]); }); then(.012,this::down); then(.05,this::up); }
         private double[] gear(int i) { return new double[]{menuInt("actionX",i)+num(value("Menu","GEARS_W"))/2,menuInt("cellY",i)+num(value("Menu","ACTION_Y"))}; }
         private double[] toggle(int i) { return new double[]{menuInt("switchX",i),menuInt("cellY",i)+num(value("Menu","SWITCH_Y"))}; }
@@ -195,7 +214,7 @@ public final class StandaloneSmoke {
         private static double value0(String name) { try { return num(value("Menu",name)); } catch(Exception e) { throw new RuntimeException(e); } }
         /** What of the dock: a card (0), its gear (20) or its switch (10), or one of the buttons (40). */
         private void kill(double wait,int i,int what) { then(wait,()->{ var s=get(menu,"kills"); double k=num(call("KillStudio",s,"dockSize"));
-            double u=what==44?num(value("KillStudio","CHOICE_W"))+100:what==40?num(call("KillStudio",null,"buttonX",i))+34:i*362+(what==20?num(value("KillStudio","GEAR_X")):what==10?num(value("KillStudio","SWITCH_X")):150);
+            double u=what==44?num(value("KillStudio","CHOICE_W"))+100:what==40?num(call("KillStudio",null,"buttonX",i))+34:num(call("KillStudio",null,"cardX",i))+(what==20?num(value("KillStudio","GEAR_X")):what==10?num(value("KillStudio","SWITCH_X")):150);
             double v=what>=40?34:82+(what==20?num(value("KillStudio","GEAR_Y")):what==10?num(value("KillStudio","SWITCH_Y")):30);
             at(num(call("KillStudio",s,"dockX"))+u*k,num(call("KillStudio",s,"dockY"))+v*k); }); then(.012,this::down); then(.05,this::up); }
         /** A place on a part of the page of the emotes: the list (0), the wheel (1) or the time (2), in the coordinates of that part. */
@@ -241,6 +260,9 @@ public final class StandaloneSmoke {
             for(int i=0;i<=260;i++) { double u=.05+.9*Math.abs((i/20.)%2-1),v=.05+.9*i/260.; then(.004,()->inDialog(u,v)); }
             then(.05,this::esc); then(.2,()->{});
         }
+        private void killOn(String film,boolean on) throws Exception { var p=value("Panels",film); for(Class<?> c=p.getClass();c!=null;c=c.getSuperclass()) try { var f=c.getDeclaredField("enabled"); f.setAccessible(true); f.setBoolean(p,on); return; } catch(NoSuchFieldException e) {} }
+        private void killsOn(String when) throws Exception { var b=new StringBuilder("NOVA_SMOKE kills "+when+":"); int films=0; for(int i=0;i<6;i++) if((Boolean)call("KillStudio",null,"enabled",i)) { b.append(' ').append(new String[]{"Constellations","Shatter","Execution","Ryoiki","Rasengan","Chidori"}[i]); if(i>1) films++; }
+            System.out.println(b+(films>1?" TWO FILMS":"")); if(films>1) throw new IllegalStateException("two films"); }
         private void snap(double wait,String label) { then(wait,()->shot(Minecraft.getInstance(),label)); }
         private void esc() throws Exception { boolean open=false;
             for(var d:new String[]{"tracker","keyboard","picker"}) open|=(Boolean)get(get(menu,d),"open");
@@ -414,7 +436,59 @@ public final class StandaloneSmoke {
                     kill(.1,1,20); snap(1.3,"theme-window"); then(.05,this::esc); then(.4,()->{});
                     click(.1,new double[]{1200,64}); snap(.8,"back"); 
                 }
-                case "kills0","kills1","kills2" -> {
+                // The card and the window of Boss Bars in both themes, and its two looks.
+                case "viewmodel" -> {
+                    page(0,FIRST); snap(1.2,"vm-page"); double[] theme={num(value("Menu","THEME_X")),num(value("Menu","THEME_Y"))};
+                    for(var mode:new String[]{"dark","light"}) {
+                        then(0,()->{ var p=value("Panels","VIEW_MODEL"); int i=java.util.Arrays.asList((Object[])value("Panels","FIRST")).indexOf(p)+5; var q=gear(i); at(q[0],q[1]); }); then(.02,this::down); then(.05,this::up); snap(1.5,"vm-"+mode+"-0");
+                        for(int part=1;part<3;part++) { double u=part==1?.5:.83; then(.1,()->{ var p=value("Panels","VIEW_MODEL"); inDialog(u,num(get(get(p,"group"),"cy"))/num(get(p,"height"))); }); then(.05,this::down); then(.05,this::up); then(.5,()->{}); int k=part;
+                            then(.1,()->{ var p=value("Panels","VIEW_MODEL"); inDialog(.62,num(get(java.lang.reflect.Array.get(get(p,"dials"),k==1?4:6),"cy"))/num(get(p,"height"))); }); then(.05,this::down); then(.05,this::up); snap(1,"vm-"+mode+"-"+part); }
+                        then(.1,()->{ var p=value("Panels","VIEW_MODEL"); inDialog(.73,num(get(get(p,"hand"),"cy"))/num(get(p,"height"))); }); then(.05,this::down); then(.05,this::up); snap(1,"vm-"+mode+"-off");
+                        then(.1,this::esc); click(.5,theme); then(1,()->{});
+                    }
+                    snap(.4,"viewmodel");
+                }
+                case "bossbars" -> {
+                    page(0,VISUAL); snap(1.2,"page"); double[] theme={num(value("Menu","THEME_X")),num(value("Menu","THEME_Y"))};
+                    for(var mode:new String[]{"dark","light"}) {
+                        click(.4,gear(13)); snap(1.5,mode+"-0"); snap(3,mode+"-1"); if(mode.equals("light")) for(int part=0;part<2;part++) { double u=part==0?.27:.73; then(.1,()->{ var panel=value("Panels","BOSS_BARS"); inDialog(u,num(get(get(panel,"what"),"cy"))/num(get(panel,"height"))); }); then(.05,this::down); then(.05,this::up); snap(1,"light-off"+part); }
+                        for(double u:new double[]{.75,.25}) { then(.1,()->{ var panel=value("Panels","BOSS_BARS"); inDialog(u,num(get(get(panel,"look"),"cy"))/num(get(panel,"height"))); }); then(.05,this::down); then(.05,this::up); snap(1.2,mode+(u>.5?"-original":"-glass")); }
+                        then(.1,this::esc); click(.5,theme); then(1,()->{});
+                    }
+                    snap(.4,"bossbars");
+                }
+                // One whole scene in the Studio after a click on "again", not muted, and the sounds in it.
+                case "domainsound","rasensound","chisound" -> { int card=name.equals("chisound")?5:name.equals("rasensound")?4:3; if(card>3) film=card==4?"RASENGAN":"CHIDORI"; then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",card); call("KillStudio",null,"choose",0); }); then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(3,()->{ ears(Minecraft.getInstance(),"arena"); });
+                    then(1,()->{ call("KillStudio",get(menu,"kills"),"again"); System.out.println("NOVA_SMOKE sound again"); }); for(int i=0;i<1700;i++) then(.02,()->ears(Minecraft.getInstance(),"arena")); }
+                // Every moment of the Domain Expansion: in the film, through the own eyes and with a free camera. "domainlook" shows its card and its window.
+                case "domain","domainback","domainfirst","domainfree","domainshort" -> {
+                    then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",3); call("KillStudio",null,"choose",name.equals("domainback")?3:name.equals("domainfirst")?1:name.equals("domainfree")?2:0); });
+                    then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(.1,()->at(1330,1390)); snap(2.4,"stand"); then(.05,()->call("KillStudio",get(menu,"kills"),"again")); then(1,()->{});
+                    double[] when=DOMAIN; for(double t:when) { then(.02,()->{ var show=get(value("Panels","SUKUNA"),"arena"); var f=show.getClass().getDeclaredField("t"); f.setAccessible(true); f.setDouble(show,t); }); snap(.05,"d"+(int)Math.round(1000+t*100)); }
+                }
+                // The same of the Rasengan, "rasenback", "rasenfirst", "rasenfree", "rasenshort"; "rasenroom" and "rasendojo" in the other two places.
+                case "rasen","rasenback","rasenfirst","rasenfree","rasenshort","rasenroom","rasendojo" -> {
+                    then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",4); put("KillStudio","scene",name.equals("rasenroom")?1:name.equals("rasendojo")?2:0); call("KillStudio",null,"choose",name.equals("rasenback")?3:name.equals("rasenfirst")?1:name.equals("rasenfree")?2:0); var way=get(value("Panels","RASENGAN"),"length"); var f0=way.getClass().getDeclaredField("value"); f0.setAccessible(true); f0.setInt(way,name.equals("rasenshort")?1:0); });
+                    then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(.1,()->at(1330,1390)); snap(2.4,"rstand"); then(.05,()->call("KillStudio",get(menu,"kills"),"again")); then(1,()->{});
+                    double[] when=RASEN; for(double t:when) { then(.02,()->{ var show=get(value("Panels","RASENGAN"),"arena"); var f=show.getClass().getDeclaredField("t"); f.setAccessible(true); f.setDouble(show,t); }); snap(.05,"r"+(int)Math.round(1000+t*100)); }
+                }
+                // The same of the Chidori. The first picture says when everything happens.
+                case "chi","chiback","chifirst","chifree","chishort","chiroom","chidojo" -> {
+                    then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",5); put("KillStudio","scene",name.equals("chiroom")?1:name.equals("chidojo")?2:0); call("KillStudio",null,"choose",name.equals("chiback")?3:name.equals("chifirst")?1:name.equals("chifree")?2:0); var way=get(value("Panels","CHIDORI"),"length"); var f0=way.getClass().getDeclaredField("value"); f0.setAccessible(true); f0.setInt(way,name.equals("chishort")?1:0); });
+                    then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(.1,()->at(1330,1390)); snap(2.4,"rstand"); then(.05,()->call("KillStudio",get(menu,"kills"),"again")); then(1,()->{});
+                    then(.02,()->{ var s=get(get(value("Panels","CHIDORI"),"arena"),"scene"); var b=new StringBuilder("NOVA_SMOKE chidori"); for(String n:new String[]{"cut","lit","go","hit","burst","leaves","lands","end"}) b.append(' ').append(n).append(' ').append(String.format("%.2f",num(get(s,n)))); System.out.println(b); });
+                    double[] when=CHIDORI; for(double t:when) { then(.02,()->{ var show=get(value("Panels","CHIDORI"),"arena"); var f=show.getClass().getDeclaredField("t"); f.setAccessible(true); f.setDouble(show,t); }); snap(.05,"r"+(int)Math.round(1000+t*100)); }
+                }
+                // Clicks on the real switch of every kill effect, there and back, then settings with all of them on.
+                case "killonly" -> { then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",0); for(var f:new String[]{"EXECUTION","SUKUNA","RASENGAN","CHIDORI"}) killOn(f,false); put("Shatter","enabled",false); put("Constellations","enabled",false); });
+                    then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(2,()->killsOn("start"));
+                    for(int i:new int[]{0,1,2,3,4,5,2,5,3,2,2}) { kill(.4,i,10); then(.4,()->killsOn("clicked "+i)); } snap(1,"cards");
+                    then(.1,()->{ var p=new java.util.Properties(); for(var k:new String[]{"execution","sukuna","rasengan","chidori"}) p.setProperty(k,"true"); call("Panels",null,"load",p); killsOn("loaded with all four"); }); then(.5,()->{}); }
+                case "rasenlook","chilook" -> { int card=name.equals("chilook")?5:4; then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",0); }); then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(.1,()->at(1330,1390)); snap(1.5,"cards");
+                    kill(.1,card,0); then(.1,()->at(1330,1390)); snap(1.0,"chosen"); kill(.1,card,20); for(int i=0;i<9;i++) snap(1,"window-"+(10+i)); click(.1,new double[]{value0("THEME_X"),value0("THEME_Y")}); snap(1.6,"light"); }
+                case "domainlook" -> { then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",0); }); then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(.1,()->at(1330,1390)); snap(1.5,"cards");
+                    kill(.1,3,0); then(.1,()->at(1330,1390)); snap(1.0,"chosen"); kill(.1,3,20); for(int i=0;i<12;i++) snap(1,"window-"+(10+i)); click(.1,new double[]{value0("THEME_X"),value0("THEME_Y")}); snap(1.6,"light"); }
+                case "kills0","kills1","kills2","kills3" -> {
                     int k=name.charAt(5)-'0'; then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",k); });
                     then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(12,()->{});
                 }
@@ -431,6 +505,9 @@ public final class StandaloneSmoke {
                         then(.1,()->call("NovaScreen",menu,"select",VISUAL)); then(.6,()->{}); click(.1,q); then(1.2,()->{}); } }
                 case "find" -> { for(String word:new String[]{"sh","kill","constellation","налаштування меню"}) { then(.1,()->call("NovaScreen",menu,"focusSearch",System.nanoTime())); then(.4,()->{ for(char c:word.toCharArray()) menu.charTyped(new net.minecraft.client.input.CharacterEvent(c)); }); snap(1.2,"word"+word.length()); then(.05,this::esc); then(.4,()->{}); } }
                 case "backs" -> { for(int i=0;i<4;i++) { int k=i; then(.1,()->{ call("NovaScreen",menu,"select",0); call("HudSettings",null,"lobby",k); }); then(.4,()->call("NovaScreen",menu,"select",value("Menu","FRIENDS"))); then(.05,()->at(1300,20)); snap(4.5,"lobby-"+k); } }
+                // Lit things from close by, in every scene: nothing on them may look like grain, spots or stripes.
+                case "grain" -> { for(int i=0;i<4;i++) { int p=i; then(.1,()->{ call("NovaScreen",menu,"select",0); put("KillStudio","page",p==3?2:1); put("KillStudio","chosen",0); if(p<3) put("KillStudio","scene",p); });
+                        then(.4,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(.05,()->at(1330,p==3?300:560)); if(p==3) snap(3.2,"wide-3"); else snap(1.6,"wide-"+p); for(int k=0;k<6;k++) then(.03,()->menu.mouseScrolled(cx,cy,0,1)); snap(.6,"near-"+p); } }
                 case "tabs" -> { for(int k=0;k<4;k++) for(int p:new int[]{VISUAL,PLAYERS,FIRST,COMBAT,HUD,SETTINGS}) page(.28,p); }
                 case "dialogs" -> {
                     page(0,VISUAL); then(.7,()->{}); for(int i=0;i<3;i++) dialog(VISUAL,i);
@@ -472,6 +549,18 @@ public final class StandaloneSmoke {
                     then(.05,this::esc); then(.4,()->{}); }
                 case "theme" -> { page(0,VISUAL); then(.8,()->{}); double[] q={num(value("Menu","THEME_X")),num(value("Menu","THEME_Y"))};
                     for(int k=0;k<4;k++) { then(.2,()->at(1200,800)); click(.2,q); then(.75,()->{}); } }
+                // The change of the theme in the middle of its circle: "reveal" on the Studio with and without windows, in the search, back again and with another page.
+                case "reveal" -> { double[] q={num(value0("THEME_X")),num(value0("THEME_Y"))}; int studio=((Number)value("Menu","STUDIO")).intValue();
+                    for(int j=0;j<3;j++) { int o=j; then(.05,()->{ call("NovaScreen",menu,"select",0); put("KillStudio","page",o); }); then(.3,()->call("NovaScreen",menu,"select",studio)); then(2.2,()->at(1300,1392));
+                        for(int s=0;s<2;s++) { click(.3,q); snap(.13,"page"+j+s+"-a"); snap(.13,"page"+j+s+"-b"); then(.9,()->{}); }
+                        if(j==0) tile(.1,1); else if(j==1) kill(.1,1,20); else emoteClick(.1,1,438,540);
+                        then(1.4,()->{}); for(int s=0;s<2;s++) { click(.3,q); snap(.13,"window"+j+s+"-a"); snap(.13,"window"+j+s+"-b"); snap(.7,"window"+j+s+"-c"); }
+                        if(j==2) { click(.3,q); then(.1,()->{}); click(.1,q); snap(.02,"back-a"); snap(.1,"back-b"); snap(.05,"back-c"); snap(.05,"back-d"); snap(.6,"back-e"); }
+                        then(.05,this::esc); then(.5,()->{}); }
+                    page(0,VISUAL); then(.6,()->call("NovaScreen",menu,"focusSearch",System.nanoTime())); then(.4,()->{ for(char c:"sh".toCharArray()) menu.charTyped(new net.minecraft.client.input.CharacterEvent(c)); }); then(1.2,()->{});
+                    for(int s=0;s<2;s++) { click(.3,q); snap(.2,"find"+s+"-a"); snap(.15,"find"+s+"-b"); then(.9,()->{}); }
+                    then(.05,()->call("NovaScreen",menu,"focusSearch",System.nanoTime())); then(.05,this::esc); then(.6,()->{});
+                    for(int s=0;s<2;s++) { int t=s; click(.3,q); then(.08,()->call("NovaScreen",menu,"select",t==0?HUD:studio)); snap(.06,"turn"+s+"-a"); snap(.1,"turn"+s+"-b"); snap(.15,"turn"+s+"-c"); snap(1,"turn"+s+"-d"); } }
                 case "shots" -> { then(0,()->call("HudSettings",null,"menuOpacity",100));
                     int[] all={((Number)value("Menu","HOME")).intValue(),((Number)value("Menu","PLAYER")).intValue(),VISUAL,PLAYERS,FIRST,HUD,COMBAT,SETTINGS};
                     shots("dark",all); double[] q={num(value("Menu","THEME_X")),num(value("Menu","THEME_Y"))}; click(.2,q); then(1.2,()->{});
@@ -743,7 +832,7 @@ $variant = $Tag
 $arguments = @(
     "-Dnova.smoke.theme=$variant",
     "-Dnova.smoke.short=$($ShortView.IsPresent.ToString().ToLowerInvariant())",
-    "-Xmx$Heap", "-Dnova.scenes=$Scenes", "-Dnova.seconds=$Seconds", "-Dnova.load=$Load", "-Dnova.w=$Width", "-Dnova.h=$Height", '-Xss1M', '-XX:StackShadowPages=32', '--enable-native-access=ALL-UNNAMED',
+    "-Xmx$Heap", "-Dnova.moments=$Moments", "-Dnova.scenes=$Scenes", "-Dnova.seconds=$Seconds", "-Dnova.load=$Load", "-Dnova.w=$Width", "-Dnova.h=$Height", '-Xss1M', '-XX:StackShadowPages=32', '--enable-native-access=ALL-UNNAMED',
     '--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED', '-Djava.awt.headless=true',
     '-Duser.home=home', "-Djava.io.tmpdir=$game\tmp", "-Djdk.net.hosts.file=$game\hosts.local",
     "-Djava.library.path=$game\natives", "-Djna.tmpdir=$game\tmp",
@@ -784,7 +873,7 @@ try {
     @(
         'version:5023', 'graphicsPreset:"custom"', 'onboardAccessibility:false', 'fullscreen:false', 'pauseOnLostFocus:false'
         'inactivityFpsLimit:"minimized"', "renderDistance:$View"
-        'tutorialStep:none', 'soundCategory_master:0.0', 'maxFps:260', 'enableVsync:false', "guiScale:$GuiScale"
+        'tutorialStep:none', 'soundCategory_master:0.0','soundCategory_music:0.0','soundCategory_record:0.0','soundCategory_ambient:0.0', 'maxFps:260', 'enableVsync:false', "guiScale:$GuiScale"
         if($View -gt 20) {
             # The user's own graphics settings, read-only.
             Get-Content -LiteralPath "$base\profiles\Nova Visuals\game\options.txt" | Where-Object {

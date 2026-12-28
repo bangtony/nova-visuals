@@ -171,7 +171,9 @@ void main() {
         bend+=.35*(vec2(noise(g*1.7+t*.17),noise(g*1.7-t*.15+9.))-.5)+.20*(vec2(noise(g*5.1-t*.31),noise(g*5.1+t*.27+5.))-.5);
         vec2 move=vec2(bend.x,bend.y*.55)*mix(.0025,.0100,close);
         vec3 seen=vec3(0.);
-        float a0=grain(gl_FragCoord.xy)*TAU;
+        // Four neighbours share the points, as in sunlight(). Random ones would be grain.
+        vec2 four=mod(floor(gl_FragCoord.xy),2.);
+        float a0=(four.x+2.*four.y)*.6283185;
         for (int i=0;i<10;i++) {
             float a=a0+float(i)*2.39996,r=sqrt((float(i)+.5)/10.);
             seen+=textureLod(Mirror,clamp(place+move+vec2(cos(a),sin(a)*1.7)*r*.0020,vec2(.001),vec2(.999)),0.).rgb;

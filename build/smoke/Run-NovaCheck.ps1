@@ -233,6 +233,112 @@ public final class StandaloneSmoke {
                 for(var a:all) { var b=(net.minecraft.core.BlockPos)a[3]; Object p=pin.newInstance(room,"Friend"+n++,b.getX(),b.getY(),b.getZ(),world,false); visible.add(p); by.put(p,mark.newInstance(a)); ends.put(p,System.nanoTime()+25_000_000_000L); } });
             later(1.5,()->shot(mc,"tags-0")); later(.2,()->mc.player.setYRot(150)); later(.5,()->shot(mc,"tags-1")); later(.1,()->{ mc.player.setYRot(180); mc.player.setXRot(-20); }); later(.5,()->shot(mc,"tags-2")); later(.1,()->System.out.println("NOVA_SMOKE effects done"));
         }
+        /** What the sound system really plays now. Prints every sound that begins or ends, with the second of the scene. */
+        private int[] heardAt; private long flown; private boolean listens; private static String film="SUKUNA";
+        private void ears(Minecraft mc,String which) throws Exception {
+            var e=((java.lang.reflect.Field)field("Panels",film)).get(null); var show=member(e,which); String at=show==null?"--":String.format(java.util.Locale.ROOT,"%.2f",((Number)member(show,"t")).doubleValue());
+            if(!listens) { listens=true; mc.options.getSoundSourceOptionInstance(net.minecraft.sounds.SoundSource.MASTER).set(.3);
+                mc.getSoundManager().addListener((sound,events,range)->{ if(sound.getSource()==net.minecraft.sounds.SoundSource.PLAYERS) try { var now=member(((java.lang.reflect.Field)field("Panels",film)).get(null),which); System.out.printf(java.util.Locale.ROOT,"NOVA_SMOKE sound %s game %s at %.2f%n",which,sound.getIdentifier(),now==null?-1:((Number)member(now,"t")).doubleValue()); } catch(Exception bad) { System.out.println("NOVA_SMOKE sound "+bad); } }); }
+            var sources=(int[])((java.lang.reflect.Field)field("ExecutionSounds","sources")).get(null); if(sources==null) return;
+            var plays=(Object[])((java.lang.reflect.Field)field("ExecutionSounds","plays")).get(null); if(heardAt==null) heardAt=new int[sources.length];
+            for(int i=0;i<sources.length;i++) { int state=org.lwjgl.openal.AL10.alGetSourcei(sources[i],org.lwjgl.openal.AL10.AL_SOURCE_STATE),buffer=org.lwjgl.openal.AL10.alGetSourcei(sources[i],org.lwjgl.openal.AL10.AL_BUFFER); int now=state==org.lwjgl.openal.AL10.AL_PLAYING?buffer:0;
+                if(now!=0 && now==heardAt[i] && (plays[i]+"").equals("FLY") && System.nanoTime()-flown>80_000_000L) { flown=System.nanoTime(); var p=new float[3]; org.lwjgl.openal.AL10.alGetSourcefv(sources[i],org.lwjgl.openal.AL10.AL_POSITION,p); var c=mc.gameRenderer.mainCamera(); double dx=p[0]-c.position().x,dy=p[1]-c.position().y,dz=p[2]-c.position().z,a=Math.toDegrees(Math.atan2(-dx,dz))-c.yRot();
+                    System.out.printf(java.util.Locale.ROOT,"NOVA_SMOKE sound %s FLY moves at %s far %.2f side %.0f up %.2f gain %.3f pitch %.2f%n",which,at,Math.sqrt(dx*dx+dy*dy+dz*dz),Math.IEEEremainder(a,360),dy,org.lwjgl.openal.AL10.alGetSourcef(sources[i],org.lwjgl.openal.AL10.AL_GAIN),org.lwjgl.openal.AL10.alGetSourcef(sources[i],org.lwjgl.openal.AL10.AL_PITCH)); }
+                if(now==heardAt[i]) continue; heardAt[i]=now;
+                System.out.printf(java.util.Locale.ROOT,"NOVA_SMOKE sound %s %s %s at %s gain %.2f pitch %.2f relative %d%n",which,now!=0?"begins":"ends",plays[i],at,org.lwjgl.openal.AL10.alGetSourcef(sources[i],org.lwjgl.openal.AL10.AL_GAIN),org.lwjgl.openal.AL10.alGetSourcef(sources[i],org.lwjgl.openal.AL10.AL_PITCH),org.lwjgl.openal.AL10.alGetSourcei(sources[i],org.lwjgl.openal.AL10.AL_SOURCE_RELATIVE)); }
+        }
+
+        /** Two bars of a server, the first with the longest words one sees. */
+        private static final String[] BOSSES={"bossbar add nova:a [{\"text\":\"LIFESTEAL SEASON 1!\",\"color\":\"gold\"},{\"text\":\" - SEASON 1 IS NOW LIVE! GET READY TO STAKE YOUR CLAIM AND SURVIVE\",\"color\":\"yellow\"}]","bossbar add nova:b [{\"text\":\"METEOR\",\"color\":\"aqua\"},{\"text\":\" play.example.net EU!\",\"color\":\"white\"}]",
+            "bossbar set nova:a color red","bossbar set nova:b color yellow","bossbar set nova:a max 100","bossbar set nova:a value 70","bossbar set nova:b max 100","bossbar set nova:b value 45","bossbar set nova:b style notched_10","bossbar set nova:a players @a","bossbar set nova:b players @a"};
+        /** "bossbars": the bars of a server alone, below the widgets, with a minimap beside them, in the old look, with letters that are pictures, and switched off. */
+        private void bossBars(Minecraft mc) throws Exception {
+            plan.clear(); at=0; command(mc,"bossbar remove nova:a","bossbar remove nova:b"); command(mc,BOSSES);
+            var e=((java.lang.reflect.Field)field("Panels","BOSS_BARS")).get(null); var look=member(e,"look"); var type=e.getClass();
+            put("WatermarkHud","enabled",false); put("MediaHud","enabled",false);
+            later(2,()->shot(mc,"boss-alone"));
+            later(.1,()->{ var example=((java.lang.reflect.Field)field("MediaHud","live")).getDeclaringClass().getDeclaredMethod("example"); example.setAccessible(true); set("MediaFeed","track",example.invoke(null)); set("MediaFeed","next",System.nanoTime()+300_000_000_000L); set("MediaHud","enabled",true); set("WatermarkHud","enabled",true); });
+            for(int i=0;i<3;i++) { int k=i; later(.12,()->shot(mc,"boss-glide"+k)); }
+            later(1.5,()->shot(mc,"boss-widgets"));
+            later(.1,()->mc.gui.setScreen(new net.minecraft.client.gui.screens.ChatScreen("",false))); later(1.2,()->shot(mc,"boss-chat")); later(.1,()->mc.gui.setScreen(null));
+            later(.1,()->{ set("Minimap","enabled",true); find(look.getClass(),"value").setInt(look,1); }); later(1.5,()->shot(mc,"boss-original"));
+            later(.1,()->{ find(look.getClass(),"value").setInt(look,0); command(mc,"bossbar set nova:b name \"\ue001\ue002 picture\""); }); later(1,()->shot(mc,"boss-picture"));
+            later(.1,()->command(mc,"bossbar set nova:a name {\"text\":\""+"The words of this server are longer than the screen is wide, so they need a second line. ".repeat(3)+"\",\"color\":\"aqua\"}")); later(.5,()->shot(mc,"boss-long"));
+            later(.1,()->command(mc,"bossbar set nova:a name \"METEOR\"")); later(.3,()->{}); later(.1,()->command(mc,"bossbar remove nova:a")); later(.12,()->shot(mc,"boss-leave")); later(.6,()->shot(mc,"boss-left"));
+            later(.1,()->command(mc,BOSSES)); var parts=(boolean[])find(member(e,"what").getClass(),"on").get(member(e,"what"));
+            for(int i=1;i<8;i++) { int k=i; later(.1,()->{ parts[0]=(k&1)!=0; parts[1]=(k&2)!=0; find(look.getClass(),"value").setInt(look,k>>2); }); later(.8,()->shot(mc,"boss-parts"+k)); }
+            later(.1,()->{ parts[0]=parts[1]=false; find(look.getClass(),"value").setInt(look,0); }); later(.8,()->shot(mc,"boss-nothing"));
+            later(.1,()->{ parts[0]=parts[1]=true; find(type,"enabled").set(e,false); }); later(1,()->shot(mc,"boss-off"));
+            later(.1,()->{ find(type,"enabled").set(e,true); command(mc,"bossbar remove nova:a","bossbar remove nova:b"); }); later(.6,()->System.out.println("NOVA_SMOKE effects done"));
+        }
+        // The mouse of View Model: where it is, and what it does to the hand.
+        private double handX,handY;
+        private void mouse(Minecraft mc,double x,double y) throws Exception {
+            handX=x; handY=y; var w=mc.getWindow(); for(var name:new String[]{"xpos","ypos"}) { var f=net.minecraft.client.MouseHandler.class.getDeclaredField(name); f.setAccessible(true);
+                f.setDouble(mc.mouseHandler,name.equals("xpos")?x*w.getScreenWidth()/w.getGuiScaledWidth():y*w.getScreenHeight()/w.getGuiScaledHeight()); } }
+        private void overHand(Minecraft mc,int which) throws Exception {
+            var e=((java.lang.reflect.Field)field("Panels","VIEW_MODEL")).get(null); var s=member(((Object[])member(e,"hands"))[which],"shape"); var w=mc.getWindow();
+            double l=((Number)member(s,"left")).doubleValue(),r=((Number)member(s,"right")).doubleValue(),b=((Number)member(s,"low")).doubleValue(),t=((Number)member(s,"high")).doubleValue();
+            System.out.printf(java.util.Locale.ROOT,"NOVA_SMOKE hand %d %.2f..%.2f %.2f..%.2f%n",which,l,r,b,t);
+            mouse(mc,(Math.max(l,-1)+Math.min(r,1)+2)/4*w.getGuiScaledWidth(),(2-Math.max(b,-1)-t)/4*w.getGuiScaledHeight()); }
+        private net.minecraft.client.input.MouseButtonEvent press(int button,int keys) { return new net.minecraft.client.input.MouseButtonEvent(handX,handY,new net.minecraft.client.input.MouseButtonInfo(button,keys)); }
+        private void pull(Minecraft mc,int button,int keys,double dx,double dy,String picture) {
+            later(.1,()->System.out.println("NOVA_SMOKE took "+mc.gui.screen().mouseClicked(press(button,keys),false)));
+            for(int i=1;i<=20;i++) later(.015,()->{ mouse(mc,handX+dx/20,handY+dy/20); mc.gui.screen().mouseDragged(press(button,keys),dx/20,dy/20); });
+            later(.15,()->shot(mc,picture)); later(.1,()->mc.gui.screen().mouseReleased(press(button,keys))); }
+        private void values(String what) { later(.02,()->{ var e=((java.lang.reflect.Field)field("Panels","VIEW_MODEL")).get(null); var goal=e.getClass().getDeclaredMethod("goal",int.class); goal.setAccessible(true);
+            System.out.println("NOVA_SMOKE place "+what+" "+java.util.Arrays.toString((float[])member(goal.invoke(e,0),"v"))+" "+java.util.Arrays.toString((float[])member(goal.invoke(e,1),"v"))); }); }
+        /** "viewmodel": the item in the hand is taken with the mouse in the chat: moved, turned, resized, put back, then a block, the other hand, the empty hand and a map. */
+        private void viewModel(Minecraft mc) throws Exception {
+            plan.clear(); at=0; int LEFT=com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_LEFT,RIGHT=com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_RIGHT,MIDDLE=com.mojang.blaze3d.platform.InputConstants.MOUSE_BUTTON_MIDDLE;
+            var e=((java.lang.reflect.Field)field("Panels","VIEW_MODEL")).get(null); var type=e.getClass(); put("WatermarkHud","enabled",false); put("MediaHud","enabled",false);
+            command(mc,"item replace entity @a weapon.mainhand with diamond_sword","item replace entity @a weapon.offhand with shield"); find(type,"enabled").set(e,true);
+            var each=(boolean[])find(member(e,"what").getClass(),"on").get(member(e,"what"));
+            later(1.5,()->shot(mc,"vm-rest")); later(.1,()->mc.gui.setScreen(new net.minecraft.client.gui.screens.ChatScreen("",false))); later(.3,()->mouse(mc,20,20)); later(.4,()->shot(mc,"vm-chat"));
+            later(.1,()->overHand(mc,0)); later(.7,()->shot(mc,"vm-hover"));
+            pull(mc,LEFT,0,-150,-60,"vm-move"); values("moved"); pull(mc,RIGHT,0,120,40,"vm-turn"); values("turned"); pull(mc,RIGHT,com.mojang.blaze3d.platform.InputConstants.MOD_SHIFT,0,90,"vm-roll"); values("rolled");
+            for(int i=0;i<8;i++) later(.04,()->mc.gui.screen().mouseScrolled(handX,handY,0,1)); later(.4,()->shot(mc,"vm-big")); values("big");
+            for(int i=0;i<20;i++) later(.04,()->mc.gui.screen().mouseScrolled(handX,handY,0,-1)); later(.4,()->shot(mc,"vm-small")); values("small");
+            later(.1,()->mc.gui.setScreen(null)); later(.5,()->shot(mc,"vm-closed")); later(.1,()->mc.player.swing(net.minecraft.world.InteractionHand.MAIN_HAND,net.minecraft.world.item.component.SwingAnimation.DEFAULT,true)); later(.12,()->shot(mc,"vm-swing"));
+            later(.5,()->mc.gui.setScreen(new net.minecraft.client.gui.screens.ChatScreen("",false))); later(.4,()->overHand(mc,0)); later(.2,()->mc.gui.screen().mouseClicked(press(MIDDLE,0),false)); values("reset"); later(.6,()->shot(mc,"vm-reset"));
+            later(.1,()->overHand(mc,1)); later(.7,()->shot(mc,"vm-off")); pull(mc,LEFT,0,60,-70,"vm-off-move"); values("off");
+            later(.1,()->{ each[0]=true; var m=type.getDeclaredMethod("changed"); m.setAccessible(true); m.invoke(e); command(mc,"item replace entity @a weapon.mainhand with grass_block"); }); later(1,()->overHand(mc,0)); later(.5,()->shot(mc,"vm-block")); pull(mc,LEFT,0,-200,-30,"vm-block-move"); values("block");
+            later(.1,()->command(mc,"item replace entity @a weapon.mainhand with diamond_sword")); later(1,()->shot(mc,"vm-each-sword")); values("sword"); later(.1,()->command(mc,"item replace entity @a weapon.mainhand with grass_block")); later(1,()->shot(mc,"vm-each-block")); values("block again");
+            later(.1,()->command(mc,"item replace entity @a weapon.mainhand with air","item replace entity @a weapon.offhand with air")); later(1,()->overHand(mc,0)); later(.5,()->shot(mc,"vm-arm"));
+            later(.1,()->command(mc,"item replace entity @a weapon.mainhand with filled_map[map_id=0]")); later(1,()->overHand(mc,0)); later(.5,()->shot(mc,"vm-map"));
+            later(.1,()->{ mc.gui.setScreen(null); find(type,"enabled").set(e,false); }); later(.5,()->shot(mc,"vm-switched-off")); later(.1,()->System.out.println("NOVA_SMOKE effects done"));
+        }
+        /** "domainsound", "rasensound", "chisound": one whole scene in its own time, not muted, and the sounds in it. */
+        private void domainSound(Minecraft mc) throws Exception {
+            plan.clear(); at=0; command(mc,"fill 312 120 280 344 128 308 air","kill @e[type=villager]","tp @a 327.5 120 300.5 180 8");
+            var e=((java.lang.reflect.Field)field("Panels",film)).get(null); var type=e.getClass();
+            later(0,()->{ mc.player.getAbilities().flying=false; set("FakePlayer","enabled",true); find(type,"enabled").set(e,true); var sw=type.getDeclaredMethod("switched"); sw.setAccessible(true); sw.invoke(e); ears(mc,"show"); });
+            for(int brief=0;brief<2;brief++) { int length=brief; later(5,()->{ var way=member(e,"length"); find(way.getClass(),"value").setInt(way,length); System.out.println("NOVA_SMOKE sound "+(length==0?"full":"short")); var dummy=((java.lang.reflect.Field)field("FakePlayer","dummy")).get(null); var m=type.getDeclaredMethod("struck",net.minecraft.world.entity.player.Player.class); m.setAccessible(true); m.invoke(e,dummy);
+                var foe=((java.util.List<?>)member(member(e,"watch"),"foes")).getLast(); m=type.getDeclaredMethod("begin",foe.getClass()); m.setAccessible(true); m.invoke(e,foe); });
+            for(int i=0;i<760;i++) later(.02,()->ears(mc,"show")); }
+            later(.1,()->System.out.println("NOVA_SMOKE effects done"));
+        }
+        /** "domain", "rasen", "chi": the Domain Expansion, the Rasengan or the Chidori in the world, seen in its four ways, and then stopped by a hit. */
+        private void domain(Minecraft mc) throws Exception {
+            plan.clear(); at=0; command(mc,"fill 312 120 280 344 128 308 air","kill @e[type=villager]","tp @a 327.5 120 300.5 180 8");
+            var e=((java.lang.reflect.Field)field("Panels",film)).get(null); var type=e.getClass();
+            later(4,()->{ mc.player.getAbilities().flying=false; set("FakePlayer","enabled",true); find(type,"enabled").set(e,true); var sw=type.getDeclaredMethod("switched"); sw.setAccessible(true); sw.invoke(e); });
+            double[][] when={{.1,1.2,2.1,3.0,7.1,9.1,9.7,10.7,11.8,12.7,13.25,13.6,13.85,14.3},{.3,1.2,2.1,3.0,7.1,9.7,11.8},{.6,2.1,3.0,7.1,9.7,11.8,12.9,13.9},{.6,1.7,3.0,7.1,9.7,11.8,12.9}}; if(film.equals("RASENGAN")) when=new double[][]{{.3,.55,1.0,1.6,2.1,2.4,2.6,2.85,3.2,3.35,3.5,3.65,4.0,4.4,4.56,4.65,4.8,5.0,5.3,5.8,6.2,6.6},{.3,1.0,1.6,2.4,3.4,3.6,4.2,4.6,4.8,5.3,6.2},{.6,1.6,2.4,2.9,3.4,4.0,4.6,5.0,5.8},{.6,1.6,2.4,2.9,3.4,4.0,4.6,5.0,5.8,6.7}};
+            if(film.equals("CHIDORI")) when=new double[][]{{.05,.2,.35,.6,1.0,1.55,1.8,2.2,2.5,2.8,3.0,3.1,3.2,3.4,3.7,4.0,4.3,4.45,4.55,4.7,4.9,5.3,5.8,6.5,6.9},{.2,.4,1.0,1.6,1.9,2.3,2.7,3.0,3.3,3.8,4.3,4.5,4.7,5.0,5.6,6.5},{.3,.8,1.7,2.3,2.8,3.4,4.0,4.5,4.8,5.3,6.3},{.4,1.6,2.0,2.4,2.8,3.4,4.1,4.5,4.7,5.0,5.8,6.8}};
+            for(int v:new int[]{0,1,3,2}) { int w=v; later(v==0?5:2.4,()->{ var view=member(e,"view"); find(view.getClass(),"value").setInt(view,w); mc.options.setCameraType(w==2?net.minecraft.client.CameraType.THIRD_PERSON_BACK:net.minecraft.client.CameraType.FIRST_PERSON);
+                    var dummy=((java.lang.reflect.Field)field("FakePlayer","dummy")).get(null); var m=type.getDeclaredMethod("struck",net.minecraft.world.entity.player.Player.class); m.setAccessible(true); m.invoke(e,dummy);
+                    var foe=((java.util.List<?>)member(member(e,"watch"),"foes")).getLast(); m=type.getDeclaredMethod("begin",foe.getClass()); m.setAccessible(true); m.invoke(e,foe); if(!film.equals("SUKUNA")) ((net.minecraft.world.entity.LivingEntity)dummy).deathTime=1; }); later(.6,()->{});
+                double[] row=when[v==3?2:v==2?3:v]; for(double t:row) { later(.05,()->{ var show=member(e,"show"); find(show.getClass(),"t").setDouble(show,t); }); later(.12,()->shot(mc,(film.equals("RASENGAN")?"ras":film.equals("CHIDORI")?"chi":"dom")+w+"-"+(int)Math.round(1000+100*t))); }
+                later(.1,()->{ var m=type.getDeclaredMethod("finish"); m.setAccessible(true); m.invoke(e); }); }
+            later(1,()->{ mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); shot(mc,"dom-after"); });
+            // A hit gives the camera back at once.
+            later(2,()->{ var view=member(e,"view"); find(view.getClass(),"value").setInt(view,0);
+                var dummy=((java.lang.reflect.Field)field("FakePlayer","dummy")).get(null); var m=type.getDeclaredMethod("struck",net.minecraft.world.entity.player.Player.class); m.setAccessible(true); m.invoke(e,dummy);
+                var foe=((java.util.List<?>)member(member(e,"watch"),"foes")).getLast(); m=type.getDeclaredMethod("begin",foe.getClass()); m.setAccessible(true); m.invoke(e,foe); });
+            later(1.5,()->{ var m=type.getDeclaredMethod("films"); m.setAccessible(true); System.out.println("NOVA_SMOKE domain films before the hit "+m.invoke(e)); mc.player.hurtDuration=10; mc.player.hurtTime=10; });
+            later(.04,()->{ var m=type.getDeclaredMethod("films"); m.setAccessible(true); System.out.println("NOVA_SMOKE domain films after the hit "+m.invoke(e)); });
+            later(.5,()->System.out.println("NOVA_SMOKE domain gone after the hit "+(member(e,"show")==null))); later(.3,()->System.out.println("NOVA_SMOKE effects done"));
+        }
         private void burst(Minecraft mc,String name,double gap,int count) { for(int i=0;i<count;i++) { int k=10+i; later(gap,()->shot(mc,name+"-"+k)); } }
         /** "effects": the scan of the Target ESP, the three emotes, the zones, the chorus and a real mob that dies in five ways. "emotes" and "kills": only these. */
         private void effects(Minecraft mc,String what) throws Exception {
@@ -337,6 +443,10 @@ public final class StandaloneSmoke {
             if(scene.equals("pulse")) put("JumpPulse","enabled",true);
             acted=0; plan.clear();
             if(scene.equals("swing")) swings(mc);
+            if(scene.equals("domain") || scene.equals("rasen") || scene.equals("chi")) { film=scene.equals("rasen")?"RASENGAN":scene.equals("chi")?"CHIDORI":"SUKUNA"; domain(mc); }
+            if(scene.equals("domainsound") || scene.equals("rasensound") || scene.equals("chisound")) { film=scene.equals("rasensound")?"RASENGAN":scene.equals("chisound")?"CHIDORI":"SUKUNA"; domainSound(mc); }
+            if(scene.equals("bossbars")) bossBars(mc);
+            if(scene.equals("viewmodel")) viewModel(mc);
             if(java.util.Set.of("effects","emotes","kills","tags","beasts","quantum").contains(scene)) effects(mc,scene);
             if(scene.equals("swap")) put("HudSettings","inventory",true);
             if(scene.equals("churn")) command(mc,"fill 318 140 270 330 140 276 gold_block","fill 300 120 300 303 135 303 red_wool");
@@ -532,7 +642,7 @@ try {
     @(
         'version:5023', 'graphicsPreset:"custom"', 'onboardAccessibility:false', 'fullscreen:false', 'pauseOnLostFocus:false'
         'inactivityFpsLimit:"minimized"', "renderDistance:$View"
-        'tutorialStep:none', 'soundCategory_master:0.0', 'maxFps:260', 'enableVsync:false', "guiScale:$GuiScale"
+        'tutorialStep:none', 'soundCategory_master:0.0','soundCategory_music:0.0','soundCategory_record:0.0','soundCategory_ambient:0.0', 'maxFps:260', 'enableVsync:false', "guiScale:$GuiScale"
         if($View -gt 20) {
             # The user's own graphics settings, read-only.
             Get-Content -LiteralPath "$base\profiles\Nova Visuals\game\options.txt" | Where-Object {

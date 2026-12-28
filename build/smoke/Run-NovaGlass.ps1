@@ -667,7 +667,7 @@ try {
     @(
         'version:5023', 'graphicsPreset:"custom"', 'onboardAccessibility:false', 'fullscreen:false', 'pauseOnLostFocus:false'
         'inactivityFpsLimit:"minimized"', "renderDistance:$View"
-        'tutorialStep:none', 'soundCategory_master:0.0', 'maxFps:260', 'enableVsync:false', "guiScale:$GuiScale"
+        'tutorialStep:none', 'soundCategory_master:0.0','soundCategory_music:0.0','soundCategory_record:0.0','soundCategory_ambient:0.0', 'maxFps:260', 'enableVsync:false', "guiScale:$GuiScale"
         if($View -gt 20) {
             # The user's own graphics settings, read-only.
             Get-Content -LiteralPath "$base\profiles\Nova Visuals\game\options.txt" | Where-Object {

@@ -73,6 +73,14 @@ final class CloseFade implements AutoCloseable {
         }
     }
 
+    /** A part of the frame, as far as the circle of a new theme has not reached it. All numbers are in the units of the pose. */
+    void outside(Minecraft mc,Matrix3x2f pose,Matrix3x2f then,float left,float top,float width,float height,ThemeShot.Circle circle,int alpha) {
+        float scale=mc.getWindow().getGuiScale(),w=frame.getWidth(0),h=frame.getHeight(0);
+        var a=then.transformPosition(new org.joml.Vector2f(left,top)).mul(scale);
+        var b=then.transformPosition(new org.joml.Vector2f(left+width,top+height)).mul(scale);
+        Reveal.draw(setup,pose,left,top,width,height,a.x/w,1-a.y/h,b.x/w,1-b.y/h,circle.x,circle.y,circle.radius,true,alpha<<24|0xffffff);
+    }
+
     boolean finished() { return since!=0 && System.nanoTime()-since>=DURATION; }
 
     void draw(Minecraft mc,GuiGraphicsExtractor graphics) {

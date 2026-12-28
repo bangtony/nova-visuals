@@ -106,7 +106,7 @@ public final class NameTagHud {
     private static boolean nameChar(char c) { return c=='_' || Character.isLetterOrDigit(c); }
 
     public static void render(GuiGraphicsExtractor g,DeltaTracker delta) {
-        if (!effective()) {
+        if (!effective() || KillDuel.alone()) {
             if (!tags.isEmpty()) resetRender();
             return;
         }

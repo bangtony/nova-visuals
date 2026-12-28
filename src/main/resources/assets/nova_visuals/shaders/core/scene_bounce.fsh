@@ -25,9 +25,12 @@ void main() {
         return;
     }
     vec3 l=p-spot(at-vec2(one.x,0.)),r=spot(at+vec2(one.x,0.))-p,u=p-spot(at-vec2(0.,one.y)),t=spot(at+vec2(0.,one.y))-p;
-    vec3 n=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(u.z)<abs(t.z)?u:t));
+    // At the edge of the picture there is a neighbor on one side only, see scene_calm.fsh.
+    bvec2 less=bvec2(at.x>one.x && (at.x>1.-one.x || abs(l.z)<abs(r.z)),at.y>one.y && (at.y>1.-one.y || abs(u.z)<abs(t.z)));
+    vec3 n=normalize(cross(less.x?l:r,less.y?u:t));
     if (dot(n,p)>0.) n=-n;
-    float sum=0.,asked=0.;
+    // As large is one point here. Gaps between boards that are finer than that would come and go in dashes.
+    float point=2.*light_.ColorModulator.y*d*one.y,sum=0.,asked=0.;
     const int MANY=32;
     for (int i=0;i<MANY;i++) {
         // Every second one looks close around, for the edges of blocks, the others look further.
@@ -39,7 +42,7 @@ void main() {
         asked+=1.;
         vec3 v=spot(q)-p;
         float len=length(v)+1e-4;
-        sum+=max(dot(v,n)/len-.10-.0005*d/reach,0.)*clamp(1.35-len/reach,0.,1.)*(i%2==0?1.:1.25);
+        sum+=max((dot(v,n)-1.5*point)/len-.10-.0005*d/reach,0.)*clamp(1.35-len/reach,0.,1.)*(i%2==0?1.:1.25);
     }
     ao=mix(clamp(1.-sum/max(asked,8.)*2.6,0.,1.),1.,smoothstep(28.,60.,d));
     // The rays. More of them fly along the surface normal than beside it.
@@ -56,7 +59,7 @@ void main() {
             vec2 c=screen(q);
             if (c.x<0. || c.y<0. || c.x>1. || c.y>1.) break;
             float there=textureLod(Far,c,0.).r,behind=-q.z-there;
-            if (behind>.012 && behind<.25+go*.45) {
+            if (behind>.012+point && behind<.25+go*.45) {
                 vec3 seen=textureLod(Scene,c,0.).rgb;
                 // What is bright gives much more than what is dull.
                 light+=seen*seen*(1.2+1.6*max(seen.r,max(seen.g,seen.b)))/(1.+.16*go*go);
@@ -64,5 +67,7 @@ void main() {
             }
         }
     }
+    // One wrong point would be spread over the whole corner of the picture.
+    if (!(dot(light,light)<1e6)) light=vec3(0.);
     fragColor=vec4(light/float(RAYS)*smoothstep(75.,40.,d),ao);
 }

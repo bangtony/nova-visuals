@@ -23,6 +23,7 @@ final class Panels {
     static final HotbarHud HOTBAR=new HotbarHud();
     static final GlassInventory GLASS_INVENTORY=new GlassInventory();
     static final PlayerListHud PLAYER_LIST=new PlayerListHud();
+    static final BossBars BOSS_BARS=new BossBars();
     static final SlotTimer SLOT_TIMER=new SlotTimer();
     static final NoRender NO_RENDER=new NoRender();
     static final Atmosphere ATMOSPHERE=new Atmosphere();
@@ -37,9 +38,13 @@ final class Panels {
     static final AspectRatio ASPECT_RATIO=new AspectRatio();
     static final HandHighlight HAND_HIGHLIGHT=new HandHighlight();
     static final Hands3d HANDS_3D=new Hands3d();
+    static final ViewModel VIEW_MODEL=new ViewModel();
     static final Prediction PREDICTION=new Prediction();
     static final CustomHitbox CUSTOM_HITBOX=new CustomHitbox();
     static final Execution EXECUTION=new Execution();
+    static final Sukuna SUKUNA=new Sukuna();
+    static final Rasengan RASENGAN=new Rasengan();
+    static final Chidori CHIDORI=new Chidori();
     static final ChorusPreview CHORUS_PREVIEW=new ChorusPreview();
     static final InventoryHelper.Tool AUTO_TOOL=new InventoryHelper.Tool();
     static final InventoryHelper.Locks LOCK_SLOTS=new InventoryHelper.Locks();
@@ -59,12 +64,12 @@ final class Panels {
     /** Its card stands before the others of its page and has the switch of HudSettings. */
     static final EnemyPanel ENEMY=new EnemyPanel();
 
-    private static final Panel[] NONE={},HUD={COOLDOWNS,SLOT_TIMER,HOTBAR,PLAYER_LIST,SCOREBOARD,NAME_PROTECT},WORLD={ATMOSPHERE,TITLE_SCREEN,CHUNK_ANIMATOR,NO_RENDER,GLASS_INVENTORY,FT_EVENTS},PLAYERS={ACCOUNT_SWITCHER},FIRST={CUSTOM_FOV,ASPECT_RATIO,HAND_HIGHLIGHT,HANDS_3D,AUTO_TOOL,LOCK_SLOTS,AUTO_REFILL},COMBAT={PREDICTION,CUSTOM_HITBOX,CHORUS_PREVIEW},
+    private static final Panel[] NONE={},HUD={COOLDOWNS,SLOT_TIMER,HOTBAR,PLAYER_LIST,SCOREBOARD,NAME_PROTECT},WORLD={ATMOSPHERE,TITLE_SCREEN,CHUNK_ANIMATOR,NO_RENDER,GLASS_INVENTORY,BOSS_BARS,FT_EVENTS},PLAYERS={ACCOUNT_SWITCHER},FIRST={CUSTOM_FOV,ASPECT_RATIO,HAND_HIGHLIGHT,HANDS_3D,VIEW_MODEL,AUTO_TOOL,LOCK_SLOTS,AUTO_REFILL},COMBAT={PREDICTION,CUSTOM_HITBOX,CHORUS_PREVIEW},
             HELPER={new AutoCommand(),new AutoFix(),new AutoHeal(),new AutoSell(),new AutoSetHome(),AUTO_SPRINT,new KeyCommand(),new CoordDropper(),
                     CART_FINDER,new HitCounter(),ITEM_RADIUS,TNT_TIMER,PVP_SAVE,QUICK_REPORT,REGION_HELPER},
             POINTS={LOCAL,SHARED},TRADE={AUCTION_HELPER,AUCTION_FILTER,AUCTION_SELL,KIT_COLLECTOR};
     /** These have no card. The Studio shows them on a page of its own. */
-    private static final Panel[] STUDIO={EXECUTION,EMOTES};
+    private static final Panel[] STUDIO={EXECUTION,SUKUNA,RASENGAN,CHIDORI,EMOTES};
     private static final Panel[][] PAGES={HUD,WORLD,PLAYERS,FIRST,COMBAT,HELPER,TRADE,POINTS,STUDIO};
     private static final EnumMap<Widget,Panel> WINDOWS=new EnumMap<>(Widget.class);
     static {
@@ -99,6 +104,7 @@ final class Panels {
 
     static void load(Properties p) {
         for (var page:PAGES) for (var panel:page) panel.load(p);
+        KillDuel.loaded();
     }
     static void previewClosed() { for (var panel:WINDOWS.values()) panel.previewClosed(); }
     static void save(Properties p) { for (var page:PAGES) for (var panel:page) panel.save(p); }

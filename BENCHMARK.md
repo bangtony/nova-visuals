@@ -88,7 +88,11 @@ case "myfeature" -> {
 
 ## World Bench Scenes (`Run-NovaBench.ps1`)
 
-Pictures of effects in the world: `Run-NovaCheck.ps1 -Scenes effects` (75 s), or only `emotes`, `kills`, `beasts` (Singularity, Rift and Verdict on four mobs) and `tags`. In the Studio: `Run-NovaMenuBench.ps1 -Scenes glassall` and `auraall`. All pages in both themes: `wide`. The search: `find`. All backgrounds of the title screen and the lobby: `backs`. The places of the kill effects: `places`. The theatre: `emotepage`, `emotelook`.
+Pictures of effects in the world: `Run-NovaCheck.ps1 -Scenes effects` (75 s), or only `emotes`, `kills`, `beasts` (Singularity, Rift and Verdict on four mobs) and `tags`. In the Studio: `Run-NovaMenuBench.ps1 -Scenes glassall` and `auraall`. All pages in both themes: `wide`. The search: `find`. Light and shadow of the Studio from far and close: `grain`. The change of the theme in the middle of its circle: `reveal`. All backgrounds of the title screen and the lobby: `backs`. The places of the kill effects: `places`. The theatre: `emotepage`, `emotelook`. Ryoiki Tenkai in the Studio: `domain`, `domainback`, `domainfirst`, `domainfree`, `domainshort` (one view each, `-Moments '9.4,9.52'` takes pictures at these seconds of the scene as `d1940`, `d1952`) and `domainlook` (card, window, light theme). In the world: `Run-NovaCheck.ps1 -Scenes domain -Seconds 40` shows all four views, `domainsound` (42 s, not muted) prints when every sound begins and ends, also in `Run-NovaMenuBench.ps1`, `Run-NovaBench.ps1 -Scenes 'domoff,domidle,domstorm,domfire,domback,domlive' -Seconds 15` measures it.
+
+Rasengan and Chidori have the same scenes with their own names. In the Studio: `rasen`, `rasenback`, `rasenfirst`, `rasenfree`, `rasenshort`, `rasenroom`, `rasendojo`, `rasenlook`, `rasensound`, and `chi`, `chiback`, … `chisound`. In the world (`Run-NovaCheck.ps1`): `rasen`, `rasensound`, `chi`, `chisound` (45 s). Measured by `Run-NovaBench.ps1`: `rasoff`, `rasidle`, `rassmoke`, `rasball`, `rasdrill`, `rasblast`, `raslive`, and `chioff`, `chiidle`, `chieye`, `chirun`, `chibody`, `chiburst`, `chilive`. Boss Bars: `bossbars`. View Model: `viewmodel`.
+
+The test game plays no music (`soundCategory_music:0.0` in every script). Keep it so: the user hears it. Only the scenes that check a sound turn the master volume up.
 
 Add a branch inside `configure(Minecraft mc, String scene)`:
 - Toggle features via `put("Class", "enabled", true)` or `effect("SKY"|"PARTICLES", true, mode)`.

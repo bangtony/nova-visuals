@@ -131,9 +131,9 @@ public final class MenuTextures implements AutoCloseable {
         private final BufferedImage image;
         private final PixelPatch.Tracker pixels=new PixelPatch.Tracker();
         private Future<PixelPatch> job;
-        private Object next,shown;
+        private Object next,shown,wanted;
         private int nextWords,shownWords;
-        private long started;
+        private long started,shownAt;
         private IconLayer.Places places;
         /** The icons that belong on the last finished painting, and what it says about them. */
         IconLayer.Icon[] icons=IconLayer.NONE;
@@ -155,6 +155,7 @@ public final class MenuTextures implements AutoCloseable {
         /** Starts a repaint when the key is new. True once the texture holds a painting. */
         boolean update(Object key,Supplier<Runnable> painter) {
             poll(false);
+            wanted=key;
             int words=Lang.revision();
             if (job==null && (!key.equals(shown) || words!=shownWords)) {
                 long now=System.nanoTime();
@@ -182,6 +183,7 @@ public final class MenuTextures implements AutoCloseable {
             var patch=PixelPatch.result(job);
             job=null;
             shown=next;
+            shownAt=started;
             shownWords=nextWords;
             icons=places.icons();
             lines=places.lines();
@@ -190,6 +192,9 @@ public final class MenuTextures implements AutoCloseable {
             patch.upload(slot.texture.getTexture());
         }
 
+        /** The painting is the one that was asked for last, or was at least begun after this moment. */
+        boolean since(long moment) { return shown!=null && (shown.equals(wanted) || shownAt>=moment); }
+        /** False while a newer painting is on its way. */
         boolean fresh() { return job==null && shown!=null && shownWords==Lang.revision(); }
         void finish() {
             poll(true);
@@ -649,6 +654,22 @@ public final class MenuTextures implements AutoCloseable {
         dialogCanvas.update(dialogKey,()->PaintTape.record(()->Menu.paintTrackerDialog(dialogCanvas.image,dialog,style)));
         return dialogCanvas.shown instanceof DialogKey k && k.widget==dialog.widget();
     }
+    /** The window and the search are painted in this theme. */
+    boolean trackerIn(Appearance style) { return dialogCanvas!=null && dialogCanvas.shown instanceof DialogKey k && k.style.light()==style.light(); }
+    boolean searchIn(Appearance style,boolean list) {
+        return inputCanvas!=null && inputCanvas.shown instanceof InputKey i && i.style.light()==style.light()
+                && (!list || resultCanvas!=null && resultCanvas.shown instanceof ResultKey r && r.light==style.light());
+    }
+    /** What lies over this page of the Studio is painted in both themes. */
+    boolean studioIn(int page,long moment) {
+        return since(pagesCanvas,moment) && (page==KillStudio.Pages.KILLS?since(killCanvas,moment)
+                :page==KillStudio.Pages.EMOTES?since(emoteCanvases[0],moment) && since(emoteCanvases[1],moment):since(studioCanvas,moment));
+    }
+    private static boolean since(Canvas[] all,long moment) {
+        if (all==null) return false;
+        for (var canvas:all) if (canvas==null || !canvas.since(moment)) return false;
+        return true;
+    }
     boolean trackerCurrent() { return dialogKey.equals(dialogCanvas.shown); }
     int trackerHeight() { return ((DialogKey)dialogCanvas.shown).height; }
     /** The tab on the texture. The live parts change together with it. */
@@ -665,50 +686,51 @@ public final class MenuTextures implements AutoCloseable {
         if (friendsAtlas==null) friendsAtlas=new FriendsAtlas((double)size.pw()/Menu.WIDTH);
         return friendsAtlas;
     }
-    private Canvas studioCanvas;
+    /** What lies over the Studio has a picture for each theme, so that both are there while the circle grows. */
+    private final Canvas[] studioCanvas=new Canvas[2],killCanvas=new Canvas[2],pagesCanvas=new Canvas[2];
+    private Canvas themed(Canvas[] both,Appearance style,String name,int w,int h) {
+        int i=style.light()?1:0;
+        if (both[i]==null) both[i]=canvas(i==1?name+"_light":name,w,h);
+        return both[i];
+    }
     /** The controls of the studio. Null until painted. */
-    Identifier studio(Menu.StudioLook look,Toggle[] switches) {
-        if (studioCanvas==null) studioCanvas=canvas("studio_controls",Studio.ART_W,Studio.ART_H);
+    Canvas studio(Menu.StudioLook look,Toggle[] switches) {
+        var canvas=themed(studioCanvas,look.style(),"studio_controls",Studio.ART_W,Studio.ART_H);
         // The springs keep moving, so their positions are read here.
-        boolean ready=studioCanvas.update(new StudioKey(look,switchRevision),
-                ()->PaintTape.record(()->Menu.paintStudio(studioCanvas.image,switches,look)));
-        return ready?studioCanvas.slot.id:null;
+        return canvas.update(new StudioKey(look,switchRevision),()->PaintTape.record(()->Menu.paintStudio(canvas.image,switches,look)))?canvas:null;
     }
-    IconLayer.Icon[] studioIcons() { return studioCanvas.icons; }
     private record KillKey(Menu.KillLook look,int revision) {}
-    private Canvas killCanvas,pagesCanvas;
-    /** The controls of the kill effects, and the two pages of the Studio. Null until painted. */
-    Identifier kills(Menu.KillLook look,Toggle[] switches) {
-        if (killCanvas==null) killCanvas=canvas("studio_kills",KillStudio.ART_W,KillStudio.ART_H);
-        return killCanvas.update(new KillKey(look,switchRevision),
-                ()->PaintTape.record(()->Menu.paintKills(killCanvas.image,switches,look)))?killCanvas.slot.id:null;
+    /** The controls of the kill effects, and the pages of the Studio. Null until painted. */
+    Canvas kills(Menu.KillLook look,Toggle[] switches) {
+        var canvas=themed(killCanvas,look.style(),"studio_kills",KillStudio.ART_W,KillStudio.ART_H);
+        return canvas.update(new KillKey(look,switchRevision),()->PaintTape.record(()->Menu.paintKills(canvas.image,switches,look)))?canvas:null;
     }
-    IconLayer.Icon[] killIcons() { return killCanvas.icons; }
     private record EmoteKey(EmoteStudio.Look look,int part,int revision) {}
     /** The parts of the controls of EmoteStudio. */
-    private Canvas[] emoteCanvases;
-    Canvas emotePart(int part) { return emoteCanvases[part]; }
-    /** False until all of them are painted. */
-    boolean emotes(EmoteStudio.Look look,Toggle power) {
-        if (emoteCanvases==null) {
+    private final Canvas[][] emoteCanvases=new Canvas[2][];
+    /** Null until all of them are painted. */
+    Canvas[] emotes(EmoteStudio.Look look,Toggle power) {
+        int theme=look.style().light()?1:0;
+        if (emoteCanvases[theme]==null) {
             int knob=EmoteStudio.KNOB_SIZE,ghost=EmoteStudio.GHOST_SIZE;
-            emoteCanvases=new Canvas[]{canvas("studio_emotes",EmoteStudio.artW(0),EmoteStudio.artH(0)),canvas("studio_wheel",EmoteStudio.artW(1),EmoteStudio.artH(1)),
-                    canvas("studio_time",EmoteStudio.artW(2),EmoteStudio.artH(2)),canvas("studio_knob",knob,knob),canvas("studio_ghost",ghost,ghost)};
+            var end=theme==1?"_light":"";
+            emoteCanvases[theme]=new Canvas[]{canvas("studio_emotes"+end,EmoteStudio.artW(0),EmoteStudio.artH(0)),canvas("studio_wheel"+end,EmoteStudio.artW(1),EmoteStudio.artH(1)),
+                    canvas("studio_time"+end,EmoteStudio.artW(2),EmoteStudio.artH(2)),canvas("studio_knob"+end,knob,knob),canvas("studio_ghost"+end,ghost,ghost)};
         }
         boolean ready=true;
-        for (int i=0;i<emoteCanvases.length;i++) {
+        var all=emoteCanvases[theme];
+        for (int i=0;i<all.length;i++) {
             int part=i;
-            var canvas=emoteCanvases[i];
+            var canvas=all[i];
             ready&=canvas.update(new EmoteKey(look.only(part),part,part==EmoteStudio.LIST?switchRevision:0),
                     ()->PaintTape.record(()->Menu.paintEmotes(canvas.image,part,power,look)));
         }
-        return ready;
+        return ready?all:null;
     }
-    Identifier pages(Menu.PagesLook look) {
-        if (pagesCanvas==null) pagesCanvas=canvas("studio_pages",KillStudio.Pages.ART_W,KillStudio.Pages.ART_H);
-        return pagesCanvas.update(look,()->PaintTape.record(()->Menu.paintPages(pagesCanvas.image,look)))?pagesCanvas.slot.id:null;
+    Canvas pages(Menu.PagesLook look) {
+        var canvas=themed(pagesCanvas,look.style(),"studio_pages",KillStudio.Pages.ART_W,KillStudio.Pages.ART_H);
+        return canvas.update(look,()->PaintTape.record(()->Menu.paintPages(canvas.image,look)))?canvas:null;
     }
-    IconLayer.Icon[] pagesIcons() { return pagesCanvas.icons; }
 
     private record BoardKey(int revision,Appearance style) {}
     private record MorphKey(List<Integer> keys,boolean hot,Appearance style) {}
@@ -877,7 +899,8 @@ public final class MenuTextures implements AutoCloseable {
 
     @Override public void close() {
         for (var canvas:new Canvas[]{titleCanvas,badgeCanvas,glintCanvas,frameCanvas,inputCanvas,cursorCanvas,resultCanvas,starCanvas,dotCanvas,hintCanvas,
-                padCanvas,pickerCanvas,keyboardCanvas,dialogCanvas,morphCanvas,iconCanvas,studioCanvas,killCanvas,pagesCanvas}) if (canvas!=null) canvas.release();
+                padCanvas,pickerCanvas,keyboardCanvas,dialogCanvas,morphCanvas,iconCanvas}) if (canvas!=null) canvas.release();
+        for (var both:new Canvas[][]{studioCanvas,killCanvas,pagesCanvas,emoteCanvases[0],emoteCanvases[1]}) if (both!=null) for (var canvas:both) if (canvas!=null) canvas.release();
         if (friendsAtlas!=null) friendsAtlas.close();
         highlights.values().forEach(Canvas::release);
         if (keyHighlight!=null) keyHighlight.release();

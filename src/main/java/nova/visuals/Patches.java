@@ -356,7 +356,9 @@ final class Patches {
         return fog;
     }
     @Patch(in="net.minecraft.client.gui.components.BossHealthOverlay",method="extractRenderState")
-    static boolean noBossBar() { return hides(NoRender.BOSS); }
+    static boolean bossBars(BossHealthOverlay bars,GuiGraphicsExtractor graphics) {
+        return hides(NoRender.BOSS) || Panels.BOSS_BARS.enabled && Panels.BOSS_BARS.show(bars,graphics);
+    }
     @Patch(in="net.minecraft.client.gui.Hud",method="extractScoreboardSidebar")
     static boolean noScoreboard() { return hides(NoRender.SCOREBOARD); }
     @Patch(in="net.minecraft.client.gui.Hud",method="extractEffects")
@@ -367,7 +369,7 @@ final class Patches {
     static Object noHotbarCharge(net.minecraft.client.gui.Hud hud,net.minecraft.client.OptionInstance<?> option) { return charge(option); }
     static Object charge(net.minecraft.client.OptionInstance<?> option) {
         var value=option.get();
-        return value instanceof net.minecraft.client.AttackIndicatorStatus && hides(NoRender.ATTACK)?net.minecraft.client.AttackIndicatorStatus.OFF:value;
+        return value instanceof net.minecraft.client.AttackIndicatorStatus && (hides(NoRender.ATTACK) || KillDuel.films())?net.minecraft.client.AttackIndicatorStatus.OFF:value;
     }
     @Patch(in="net.minecraft.client.renderer.GameRenderer",method="render3dHud")
     static void lines(net.minecraft.client.renderer.GameRenderer renderer,net.minecraft.client.renderer.state.level.CameraRenderState camera) {
@@ -375,8 +377,8 @@ final class Patches {
     }
     @Patch(in="net.minecraft.client.renderer.GameRenderer",method="renderItemInHand")
     static boolean hands(net.minecraft.client.renderer.GameRenderer renderer) {
-        // The camera is somewhere else, see Execution.
-        if (Panels.EXECUTION.films()) return true;
+        // The camera is somewhere else, see KillFilm.
+        if (KillDuel.films()) return true;
         HandLayer.hands(true);
         return false;
     }
@@ -479,11 +481,19 @@ final class Patches {
         value=own.enabled?own.camera(camera,value):value;
         if (Emotes.front()) value=Emotes.fov(value);
         value=Zoom.fov(value);
-        return Panels.EXECUTION.enabled?Panels.EXECUTION.fov(value):value;
+        if (Panels.EXECUTION.enabled) value=Panels.EXECUTION.fov(value);
+        if (Panels.RASENGAN.enabled) value=Panels.RASENGAN.fov(value);
+        if (Panels.CHIDORI.enabled) value=Panels.CHIDORI.fov(value);
+        return Panels.SUKUNA.enabled?Panels.SUKUNA.fov(value):value;
     }
     /** The scene after a kill has a camera of its own. */
     @Patch(in="net.minecraft.client.Camera",method="alignWithEntity",at=Patch.At.RETURN)
-    static void aligned(Camera camera) { if (Panels.EXECUTION.enabled) Panels.EXECUTION.view(camera); }
+    static void aligned(Camera camera) {
+        if (Panels.EXECUTION.enabled) Panels.EXECUTION.view(camera);
+        if (Panels.SUKUNA.enabled) Panels.SUKUNA.view(camera);
+        if (Panels.RASENGAN.enabled) Panels.RASENGAN.view(camera);
+        if (Panels.CHIDORI.enabled) Panels.CHIDORI.view(camera);
+    }
     static void place(Camera camera,double x,double y,double z,float yaw,float pitch) {
         try {
             SET_ROTATION.invokeExact(camera,yaw,pitch);
@@ -523,15 +533,27 @@ final class Patches {
         if (own.hasSwing() && player.avatarRenderState!=null) {
             own.begin(player,hand,item,lowered,state.useItemRemainingTicks>0);
         }
+        if (Panels.VIEW_MODEL.enabled && player.avatarRenderState!=null) Panels.VIEW_MODEL.begin(player,hand,item,stack);
         return false;
     }
     @Patch(in="net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer",method="submitArmWithItem",at=Patch.At.RETURN)
-    static void heldBack(FirstPersonHandsAndItemsRenderer renderer) { Emotes.raise(); }
+    static void heldBack(FirstPersonHandsAndItemsRenderer renderer) {
+        Panels.VIEW_MODEL.end();
+        Emotes.raise();
+    }
+    /** View Model wants to know where the arm and a map are while the chat is open. */
+    @Patch(in="net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer",method="renderPlayerHand")
+    static void bareHand(FirstPersonHandsAndItemsRenderer renderer,PoseStack stack,SubmitNodeCollector nodes,int light,net.minecraft.world.entity.HumanoidArm arm) {
+        if (Panels.VIEW_MODEL.enabled) Panels.VIEW_MODEL.arm(stack,arm);
+    }
+    @Patch(in="net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer",method="renderMap")
+    static void map(FirstPersonHandsAndItemsRenderer renderer,PoseStack stack) { if (Panels.VIEW_MODEL.enabled) Panels.VIEW_MODEL.map(stack); }
     @Patch(in="net.minecraft.client.renderer.FirstPersonHandsAndItemsRenderer",method="submitArmWithItem",at=Patch.At.REPLACE,
             call="net.minecraft.client.renderer.item.ItemStackRenderState.submit")
     static void held(FirstPersonHandsAndItemsRenderer renderer,ItemStackRenderState item,PoseStack stack,SubmitNodeCollector nodes,int light,int overlay,int outline) {
         var own=Panels.HANDS_3D;
         if (own.hasSwing()) own.apply(renderer,item,stack,nodes,light);
+        if (Panels.VIEW_MODEL.enabled) Panels.VIEW_MODEL.item(item,stack);
         item.submit(stack,nodes,light,overlay,outline);
     }
 
@@ -554,6 +576,8 @@ final class Patches {
            method="submitNameDisplay(Lnet/minecraft/client/renderer/entity/state/AvatarRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;)V")
     static boolean hidePlayerNameTag(AvatarRenderer<?> renderer,AvatarRenderState state,PoseStack poses,
                                      SubmitNodeCollector collector,CameraRenderState camera) {
+        // No name floats in a film.
+        if (KillDuel.alone()) return true;
         var self=Minecraft.getInstance().player;
         if (Emotes.front() && self!=null && state.id==self.getId()) return true;
         if (NameTagHud.effective() && NameTagHud.hidesVanilla(state)) return true;
@@ -576,6 +600,7 @@ final class Patches {
            method="submitNameDisplay(Lnet/minecraft/client/renderer/entity/state/EntityRenderState;Lcom/mojang/blaze3d/vertex/PoseStack;Lnet/minecraft/client/renderer/SubmitNodeCollector;Lnet/minecraft/client/renderer/state/level/CameraRenderState;I)V")
     static boolean hideStandLabel(EntityRenderer<?,?> renderer,EntityRenderState state,PoseStack poses,
                                   SubmitNodeCollector collector,CameraRenderState camera,int offset) {
+        if (KillDuel.alone()) return true;
         if (NameTagHud.effective() && state instanceof ArmorStandRenderState && state.isInvisible && NameTagHud.duplicate(state,state.nameTag)) return true;
         if (Panels.NAME_PROTECT.enabled) Panels.NAME_PROTECT.entity(state);
         return false;

@@ -95,13 +95,16 @@ void main() {
     if (kind==BRUSH) {
         // A circle painted with one stroke. Every hit fills it with light.
         float r=length(own.xz),a=fract(atan(own.x,own.z)/TAU+.06),charge=arena_.TextureMat[2].w,wide=mix(.30,.10,pow(a,.8))*(.9+.25*noise(vec2(a*9.,3.)));
-        float at=(r-2.75-.05*sin(a*TAU+1.))/wide,dry=noise(vec2(at*8.+20.,a*5.))*.65+noise(vec2(at*19.,a*13.))*.35;
+        float at=(r-2.75-.05*sin(a*TAU+1.))/wide,thin=fwidth(length(own.xz))/wide;
+        // Hairs that are finer than a pixel melt into their mean, otherwise they fall apart into dots.
+        float dry=mix(noise(vec2(at*8.+20.,a*5.)),.5,smoothstep(.09,.22,thin))*.65+mix(noise(vec2(at*19.,a*13.)),.5,smoothstep(.035,.10,thin))*.35;
         float ink=smoothstep(1.,.86,abs(at))*step(smoothstep(.25,1.,a)*.68,dry+.10)*step(.012,a)*step(a,.965),wave=wave_(r);
         // Splashes beside the stroke.
         vec2 g=own.xz*3.4,i=floor(g);
         float h=hash(i+7.),drop=smoothstep(.02,-.02,length(fract(g)-.5-.3*(vec2(hash(i),hash(i+3.))-.5))-.17*h*h)*step(.80,h)*smoothstep(1.1,.2,abs(r-2.9));
         ink=max(ink,drop);
-        if (ink<.5*hash(gl_FragCoord.xy)+.02) discard;
+        if (ink<.28) discard;
+        ink=.55+.45*ink;
         float full=smoothstep(.0,.03,charge-a);
         vec3 c=colors(r,a)*(arena_.ModelViewMat[0].w*(.24+.10*sin(t*1.7)+1.05*full)*ink+wave*.9)+vec3(.05)*full;
         fragColor=vec4(calmed(c*1.3+vec3(.035,.04,.06)*ink),1.);
@@ -148,6 +151,10 @@ void main() {
 #endif
     texel=calm(Blocks,uv,across,down_);
     if (texel.a<.3) discard;
+#ifdef DOJO
+    // In the blue light of the night the brown of the boards falls apart into green and pink spots. They keep only their grain.
+    if (kind==PLAIN && nrm.y>.9 && abs(own.y)<.06) texel.rgb=vec3(1.24,.96,.56)*mix(.367,dot(texel.rgb,vec3(.30,.59,.11)),.60);
+#endif
 #ifdef STAGE
     vec3 dye=arena_.ColorModulator.rgb;
     if (kind==LAMP) {

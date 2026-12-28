@@ -48,6 +48,10 @@ final class HandHighlight extends Panel {
             .withPrimitiveTopology(PrimitiveTopology.TRIANGLES)
             .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT_PREMULTIPLIED_ALPHA)).build();
 
+    /** The outline in pixels of a screen that is 1080 high, the size of the glow in percent, the color with its strength, and the box of the picture that gets light, see ViewModel.Shape. Null for all of it. */
+    record Look(float outline,float glow,boolean fill,int rgb,float power,float[] room) {}
+    private static final float[] EVERYWHERE={0,0,1,0,99,99};
+
     /** The small pictures of the light. The game and the preview have their own. */
     static final class Passes {
         private final GpuTexture[] textures=new GpuTexture[2];
@@ -56,6 +60,9 @@ final class HandHighlight extends Panel {
 
         /** Puts the hands of the layer and their light onto a picture. The unit is one pixel of a screen that is 1080 high. */
         void draw(HandHighlight on,GpuTextureView layer,GpuTextureView out,int w,int h,float unit,boolean over) {
+            draw(new Look(on.what.on(OUTLINE)?on.width.value:0,on.what.on(GLOW)?on.size.value:0,on.what.on(FILL),on.tint.rgb(),on.strength.value*.01f,null),layer,out,w,h,unit,over);
+        }
+        void draw(Look on,GpuTextureView layer,GpuTextureView out,int w,int h,float unit,boolean over) {
             // One pixel of the light covers about four units.
             int sw=Math.max(16,Math.round(w/(4*unit))),sh=Math.max(16,Math.round(h/(4*unit)));
             var device=RenderSystem.getDevice();
@@ -70,16 +77,17 @@ final class HandHighlight extends Panel {
             }
             int lw=layer.getWidth(0),lh=layer.getHeight(0);
             // The outline needs a little light around the hands, too: it shows where to look for them.
-            float wide=on.what.on(GLOW)?1.1f+on.size.value*.044f:1.6f;
+            float wide=on.glow>0?1.1f+on.glow*.044f:1.6f;
             var encoder=device.createCommandEncoder();
             blur(encoder,layer,views[0],1f/sw,1f/sh,0,0,0);
             blur(encoder,views[0],views[1],1f/sw,1f/sh,1f/sw,0,wide);
             blur(encoder,views[1],views[0],1f/sw,1f/sh,0,1f/sh,wide);
-            int rgb=on.tint.rgb();
-            float power=on.strength.value*.01f;
+            int rgb=on.rgb;
+            var room=on.room==null?EVERYWHERE:on.room;
             var transform=RenderSystem.getDynamicUniforms().writeTransform(new Matrix4f(),new Vector4f(1f/w,1f/h,1f/lw,1f/lh),new Vector3f(),
-                    new Matrix4f().zero().m00((rgb>>16&255)/255f).m01((rgb>>8&255)/255f).m02((rgb&255)/255f).m03(power)
-                            .m10(on.what.on(OUTLINE)?on.width.value*unit*lw/w:0).m11(on.what.on(GLOW)?1:0).m12(on.what.on(FILL)?1:0).m13(over?1:0));
+                    new Matrix4f().zero().m00((rgb>>16&255)/255f).m01((rgb>>8&255)/255f).m02((rgb&255)/255f).m03(on.power)
+                            .m10(on.outline*unit*lw/w).m11(on.glow>0?1:0).m12(on.fill?1:0).m13(over?1:0)
+                            .m20(room[0]).m21(room[1]).m22(room[2]).m23(room[3]).m30(room[4]).m31(room[5]).m32(w/(float)h));
             var linear=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR);
             try (var pass=encoder.createRenderPass(()->"Nova hand highlight",out,Optional.empty())) {
                 pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));

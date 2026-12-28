@@ -294,6 +294,7 @@ Drag an emote onto the wheel|Перетягніть емоцію на колес
 Face to face|Обличчям до обличчя|Лицом к лицу|Cara a cara|Cara a cara|Twarzą w twarz
 From the side|Збоку|Сбоку|Desde un lado|De lado|Z boku
 My camera|Моя камера|Моя камера|Mi cámara|A minha câmara|Moja kamera
+From behind|Ззаду|Сзади|Desde atrás|Por trás|Zza pleców
 Steel|Сталь|Сталь|Acero|Aço|Stal
 Flames|Полум'я|Пламя|Llamas|Chamas|Płomienie
 Gold|Золото|Золото|Oro|Ouro|Złoto
@@ -301,6 +302,23 @@ Blood|Кров|Кровь|Sangre|Sangue|Krew
 Helmet flies off|Шолом відлітає|Шлем отлетает|El casco sale volando|O capacete voa|Hełm odlatuje
 Slow motion|Сповільнення|Замедление|Cámara lenta|Câmara lenta|Zwolnione tempo
 Stop when hit|Стоп від удару|Стоп от удара|Parar al recibir golpe|Parar ao ser atingido|Stop po trafieniu
+=Ryoiki Tenkai|Розширення території|Расширение территории|Expansión de dominio|Expansão de domínio|Rozszerzenie domeny
+A red night, a storm of cuts|Червона ніч і шквал розрізів|Красная ночь и шквал разрезов|Noche roja, tormenta de cortes|Noite vermelha, tempestade de cortes|Czerwona noc, burza cięć
+After a kill you fold your hands and open the domain of Sukuna: a red night, a storm of cuts, and your enemy falls apart. Only you see it.|Після вбивства ви складаєте руки й розкриваєте територію Сукуни: червона ніч, шквал розрізів, і ворог розпадається на частини. Бачите це лише ви.|После убийства вы складываете руки и раскрываете территорию Сукуны: красная ночь, шквал разрезов, и враг распадается на части. Видите это только вы.|Tras matar a un jugador juntas las manos y abres el dominio de Sukuna: una noche roja, una tormenta de cortes y tu enemigo se deshace en pedazos. Solo lo ves tú.|Depois de matar um jogador, juntas as mãos e abres o domínio de Sukuna: uma noite vermelha, uma tempestade de cortes e o inimigo desfaz-se em pedaços. Só tu vês isto.|Po zabójstwie składasz dłonie i otwierasz domenę Sukuny: czerwona noc, burza cięć i wróg rozpada się na kawałki. Widzisz to tylko ty.
+=Rasengan|Расенґан|Расенган|Rasengan|Rasengan|Rasengan
+A clone, a ball of power|Клон і куля чистої сили|Клон и шар чистой силы|Un clon y una bola de poder|Um clone e uma bola de poder|Klon i kula mocy
+After a kill a shadow clone helps you to form a Rasengan. You run and drive it into your enemy. Only you see it.|Після вбивства тіньовий клон допомагає вам закрутити Расенґан. Ви робите ривок і вганяєте його у ворога. Бачите це лише ви.|После убийства теневой клон помогает вам закрутить Расенган. Вы делаете рывок и вгоняете его во врага. Видите это только вы.|Tras matar a un jugador, un clon de sombra te ayuda a formar un Rasengan. Corres y se lo clavas al enemigo. Solo lo ves tú.|Depois de matar um jogador, um clone das sombras ajuda-te a formar um Rasengan. Corres e cravas-lo no inimigo. Só tu vês isto.|Po zabójstwie klon cienia pomaga ci stworzyć Rasengana. Biegniesz i wbijasz go we wroga. Widzisz to tylko ty.
+=Chidori|Чідорі|Чидори|Chidori|Chidori|Chidori
+Red eyes, a thousand birds|Червоні очі й тисяча птахів|Красные глаза и тысяча птиц|Ojos rojos y mil pájaros|Olhos vermelhos e mil pássaros|Czerwone oczy i tysiąc ptaków
+After a kill you awaken the Sharingan, run with a hand full of lightning and drive it through your enemy. Only you see it.|Після вбивства ви пробуджуєте Шарінґан, біжите з блискавкою в руці й пробиваєте нею ворога наскрізь. Бачите це лише ви.|После убийства вы пробуждаете Шаринган, бежите с молнией в руке и пробиваете ею врага насквозь. Видите это только вы.|Tras matar a un jugador despiertas el Sharingan, corres con la mano llena de rayos y atraviesas a tu enemigo. Solo lo ves tú.|Depois de matar um jogador, despertas o Sharingan, corres com a mão cheia de raios e atravessas o inimigo. Só tu vês isto.|Po zabójstwie budzisz Sharingana, biegniesz z dłonią pełną błyskawic i przebijasz nią wroga na wylot. Widzisz to tylko ty.
+Lightning size|Розмір блискавки|Размер молнии|Tamaño del rayo|Tamanho do raio|Rozmiar błyskawicy
+Bright flashes|Яскраві спалахи|Яркие вспышки|Destellos brillantes|Clarões intensos|Jasne błyski
+Dust and stones|Пил і камінці|Пыль и камешки|Polvo y piedras|Pó e pedras|Pył i kamienie
+Camera shake|Тряска камери|Тряска камеры|Temblor de cámara|Tremor da câmara|Wstrząsy kamery
+Ball size|Розмір кулі|Размер шара|Tamaño de la bola|Tamanho da bola|Rozmiar kuli
+Full scene|Повна сцена|Полная сцена|Escena completa|Cena completa|Pełna scena
+Short|Коротка|Короткая|Corta|Curta|Krótka
+Sukuna marks|Мітки Сукуни|Метки Сукуны|Marcas de Sukuna|Marcas de Sukuna|Znaki Sukuny
 Sound|Звук|Звук|Sonido|Som|Dźwięk
 Scene speed|Швидкість сцени|Скорость сцены|Velocidad de la escena|Velocidade da cena|Prędkość sceny
 Traces stay for|Сліди лишаються|Следы остаются|Las huellas duran|Os vestígios duram|Ślady zostają przez
@@ -355,6 +373,11 @@ Put the hotbar and the second hand on widget glass, with rounded slots and the s
 Show the list of players on widget glass while you hold its key. Names, colors and texts of the server stay the same.|Показує список гравців на склі віджетів, поки ви тримаєте його клавішу. Імена, кольори й тексти сервера не змінюються.|Показывает список игроков на стекле виджетов, пока вы держите его клавишу. Имена, цвета и тексты сервера не меняются.|Muestra la lista de jugadores sobre cristal mientras mantienes su tecla. Los nombres, colores y textos del servidor no cambian.|Mostra a lista de jogadores sobre vidro enquanto você segura a tecla. Nomes, cores e textos do servidor não mudam.|Pokazuje listę graczy na szkle widżetów, gdy trzymasz jej klawisz. Nazwy, kolory i teksty serwera pozostają bez zmian.
 =Scoreboard|Таблиця рахунку|Таблица счёта|Marcador|Placar|Tablica wyników
 Use widget glass behind the server sidebar. Keep the original text, colors and position.|Скло віджетів за бічною таблицею сервера. Текст, кольори й місце лишаються як були.|Стекло виджетов за боковой таблицей сервера. Текст, цвета и место остаются прежними.|Pone cristal tras la tabla lateral del servidor. El texto, los colores y la posición no cambian.|Coloca vidro atrás da tabela lateral do servidor. Texto, cores e posição continuam iguais.|Szkło widżetów za boczną tablicą serwera. Tekst, kolory i pozycja pozostają bez zmian.
+=Boss Bars|Смуги босів|Полосы боссов|Barras de jefe|Barras de chefe|Paski bossów
+Keep the boss bars of the server in sight: they move below your widgets and stand on glass.|Бос-бари сервера завжди видно: вони опускаються під ваші віджети та стоять на склі.|Босс-бары сервера всегда видны: они опускаются под ваши виджеты и стоят на стекле.|Las barras de jefe del servidor siempre se ven: bajan bajo tus widgets y van sobre cristal.|As barras de chefe do servidor ficam sempre visíveis: descem para baixo dos seus widgets e ficam sobre vidro.|Paski bossów serwera są zawsze widoczne: zsuwają się pod twoje widżety i stoją na szkle.
+Text|Текст|Текст|Texto|Texto|Tekst
+Bar|Смуга|Полоса|Barra|Barra|Pasek
+Glass|Скло|Стекло|Cristal|Vidro|Szkło
 =Region Helper|Помічник регіонів|Помощник регионов|Ayuda de regiones|Ajuda de regiões|Pomocnik regionów
 
 # HUD: the windows
@@ -463,6 +486,14 @@ Auto F5|Авто F5|Авто F5|F5 automático|F5 automático|Auto F5
 Clamp pitch|Межа нахилу|Предел наклона|Limitar ángulo|Limitar ângulo|Limit kąta
 =Hand Highlight|Підсвітка рук|Подсветка рук|Brillo de manos|Brilho das mãos|Podświetlenie rąk
 Light around your hands and the item you hold.|Світло навколо ваших рук і предмета в них.|Свет вокруг ваших рук и предмета в них.|Luz alrededor de tus manos y del objeto que llevas.|Luz ao redor das suas mãos e do item que você segura.|Światło wokół twoich rąk i trzymanego przedmiotu.
+=View Model|Положення рук|Положение рук|Posición de manos|Posição das mãos|Położenie rąk
+Open the chat and take the item in your hand with the mouse: move it, turn it and change its size.|Відкрийте чат і візьміть предмет у руці мишкою: рухайте, повертайте та змінюйте розмір.|Откройте чат и возьмите предмет в руке мышью: двигайте, поворачивайте и меняйте размер.|Abre el chat y agarra con el ratón el objeto de tu mano: muévelo, gíralo y cambia su tamaño.|Abra o chat e pegue com o mouse o item da sua mão: mova, gire e mude o tamanho.|Otwórz czat i chwyć myszą trzymany przedmiot: przesuwaj go, obracaj i zmieniaj rozmiar.
+Each item on its own|Кожен предмет окремо|Каждый предмет отдельно|Cada objeto aparte|Cada item à parte|Każdy przedmiot osobno
+Hints in the chat|Підказки в чаті|Подсказки в чате|Ayuda en el chat|Dicas no chat|Podpowiedzi na czacie
+Right button to turn|Права кнопка повертає|Правая кнопка поворачивает|Botón derecho para girar|Botão direito para girar|Prawy przycisk obraca
+Shift + right button to tilt|Shift + права кнопка нахиляє|Shift + правая кнопка наклоняет|Shift + botón derecho para inclinar|Shift + botão direito para inclinar|Shift + prawy przycisk przechyla
+Shift + scroll for depth|Shift + колесо змінює глибину|Shift + колесо меняет глубину|Shift + rueda para la profundidad|Shift + roda para a profundidade|Shift + kółko zmienia głębię
+Middle button to reset|Середня кнопка скидає|Средняя кнопка сбрасывает|Botón central para restablecer|Botão do meio para redefinir|Środkowy przycisk resetuje
 =Hands 3D|Руки 3D|Руки 3D|Manos 3D|Mãos 3D|Ręce 3D
 Your arms hold the items, and the sleeves of your skin stand out in 3D.|Руки тримають предмети, а рукави вашого скіна стають об'ємними.|Руки держат предметы, а рукава вашего скина становятся объёмными.|Tus brazos sostienen los objetos y las mangas de tu skin tienen volumen.|Seus braços seguram os itens e as mangas da sua skin ganham volume.|Ramiona trzymają przedmioty, a rękawy twojego skina stają się trójwymiarowe.
 Arms hold items|Руки тримають предмети|Руки держат предметы|Brazos con objetos|Braços com itens|Ręce trzymają przedmioty

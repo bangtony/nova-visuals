@@ -10,11 +10,23 @@ import org.lwjgl.openal.ALC10;
 
 /** The recorded sounds of the kill effect. They come from the own files, so that they also work after an update of a running game. */
 final class ExecutionSounds {
-    /** The files in sounds/execution and how many of each there are. One of them is chosen at random. */
+    /** Who needs a sound: Execution, the Domain Expansion, the Rasengan, or the Chidori. */
+    static final int GUN=1,DOMAIN=2,CHAKRA=4,BIRDS=8,ALL=GUN|DOMAIN|CHAKRA|BIRDS;
+    /** The files and how many of each there are. One of them is chosen at random. */
     enum Kind {
-        DRAW(1),COCK(1),SHOT(1),GORE(3),CASING(1),BODY(1),SHEATH(1);
-        final int count;
-        Kind(int count) { this.count=count; }
+        DRAW(1,GUN),COCK(1,GUN),SHOT(1,GUN),GORE(3,GUN),CASING(1,GUN),BODY(1,GUN),SHEATH(1,GUN),VOICE(1,DOMAIN),WORDS(1,DOMAIN),BELL(1,DOMAIN),STORM(1,DOMAIN),ECHO(1,DOMAIN),
+        TEAR(1,DOMAIN),SPRAY(1,DOMAIN),SLAP(3,DOMAIN),DRIPS(1,DOMAIN),POOF(1,CHAKRA),BALL(1,CHAKRA),GONE(1,CHAKRA),BLOW(1,CHAKRA),BLAST(1,CHAKRA),FLY(1,CHAKRA),
+        EYE(1,BIRDS),CHIRP(1,BIRDS),PIERCE(1,BIRDS),STRIKE(1,BIRDS);
+        final int count,users;
+        Kind(int count,int users) {
+            this.count=count;
+            this.users=users;
+        }
+        /** An echo dies away evenly, and the tearing is recorded as slow as the picture is then. */
+        private boolean steady() { return this==ECHO || this==TEAR; }
+        /** It sounds in the head of the player, in both ears alike, and not from a place in the world. */
+        private boolean near() { return this==EYE; }
+        private String folder() { return users==DOMAIN?"sukuna":users==CHAKRA?"rasengan":users==BIRDS?"chidori":"execution"; }
     }
     private record Wave(ByteBuffer pcm,int rate) {}
 
@@ -24,10 +36,15 @@ final class ExecutionSounds {
     private static final double FAR=48;
 
     private static Future<Wave[]> reading;
-    private static Wave[] waves;
+    private static final Wave[] waves=new Wave[KINDS.length*EACH];
+    /** For whom the files are read by now, and for whom they are being read. */
+    private static int known,asked;
     private static final int[] buffers=new int[KINDS.length*EACH];
     private static int[] sources;
-    private static int next,loaded;
+    private static int next;
+    /** What each source plays, and how loud. */
+    private static final Kind[] plays=new Kind[SOURCES];
+    private static final float[] gains=new float[SOURCES];
     /** How high each of them was asked for, and how slowly time runs for all of them. */
     private static final float[] highs=new float[SOURCES];
     private static float tempo=1;
@@ -36,11 +53,18 @@ final class ExecutionSounds {
 
     private ExecutionSounds() {}
 
-    /** Every frame while the effect is on. Copies at most one sound, so that the first shot has nothing left to wait for. */
-    static void frame() {
-        if (waves==null) {
-            if (reading==null) reading=Workers.FILES.submit(ExecutionSounds::read);
-            else if (reading.isDone()) waves=PixelPatch.result(reading);
+    /** Every frame while an effect is on. Copies at most one sound, so that the first scene has nothing left to wait for. */
+    static void frame(int user) {
+        if (reading!=null) {
+            if (!reading.isDone()) return;
+            var read=PixelPatch.result(reading);
+            for (int i=0;i<read.length;i++) if (waves[i]==null) waves[i]=read[i];
+            known|=asked;
+            reading=null;
+        }
+        if ((known&user)==0) {
+            asked=user;
+            reading=Workers.FILES.submit(()->read(user));
             return;
         }
         long now=ALC10.alcGetCurrentContext();
@@ -49,7 +73,7 @@ final class ExecutionSounds {
             // The numbers of a sound system that is gone mean nothing in this one.
             java.util.Arrays.fill(buffers,0);
             sources=null;
-            loaded=next=0;
+            next=0;
             context=now;
         }
         if (sources==null) {
@@ -57,16 +81,18 @@ final class ExecutionSounds {
             for (int i=0;i<SOURCES;i++) sources[i]=AL10.alGenSources();
             return;
         }
-        while (loaded<waves.length && waves[loaded]==null) loaded++;
-        if (loaded==waves.length) return;
-        int id=AL10.alGenBuffers();
-        AL10.alBufferData(id,AL10.AL_FORMAT_MONO16,waves[loaded].pcm,waves[loaded].rate);
-        buffers[loaded++]=id;
+        for (int i=0;i<waves.length;i++) {
+            if (waves[i]==null || buffers[i]!=0) continue;
+            int id=AL10.alGenBuffers();
+            AL10.alBufferData(id,AL10.AL_FORMAT_MONO16,waves[i].pcm,waves[i].rate);
+            buffers[i]=id;
+            return;
+        }
     }
-    private static Wave[] read() {
+    private static Wave[] read(int user) {
         var all=new Wave[KINDS.length*EACH];
-        for (var kind:KINDS) for (int i=0;i<kind.count;i++) {
-            String name="/assets/nova_visuals/sounds/execution/"+kind.name().toLowerCase(java.util.Locale.ROOT)+(kind.count>1?"_"+(i+1):"")+".wav";
+        for (var kind:KINDS) if ((kind.users&user)!=0) for (int i=0;i<kind.count;i++) {
+            String name="/assets/nova_visuals/sounds/"+kind.folder()+"/"+kind.name().toLowerCase(java.util.Locale.ROOT)+(kind.count>1?"_"+(i+1):"")+".wav";
             try (var in=ExecutionSounds.class.getResourceAsStream(name)) {
                 if (in!=null) all[kind.ordinal()*EACH+i]=wave(in.readAllBytes());
             } catch (java.io.IOException missing) {
@@ -98,29 +124,75 @@ final class ExecutionSounds {
         if (sources==null || Math.abs(to-tempo)<.001f) return;
         tempo=to;
         if (context!=ALC10.alcGetCurrentContext()) return;
-        for (int i=0;i<SOURCES;i++) if (highs[i]>0) AL10.alSourcef(sources[i],AL10.AL_PITCH,highs[i]*tempo);
+        for (int i=0;i<SOURCES;i++) if (highs[i]>0 && plays[i]!=null && !plays[i].steady()) AL10.alSourcef(sources[i],AL10.AL_PITCH,highs[i]*tempo);
     }
 
     static void play(Kind kind,double x,double y,double z,float loud,float high) {
         if (sources==null || context!=ALC10.alcGetCurrentContext()) return;
         int id=buffers[kind.ordinal()*EACH+java.util.concurrent.ThreadLocalRandom.current().nextInt(kind.count)];
         if (id==0) return;
-        var mc=Minecraft.getInstance();
-        double far=mc.gameRenderer.mainCamera().position().distanceTo(new net.minecraft.world.phys.Vec3(x,y,z));
-        float gain=loud*mc.options.getFinalSoundSourceVolume(SoundSource.PLAYERS)*(float)Math.pow(Math.max(0,1-far/FAR),1.5);
+        if (kind.near()) {
+            var eye=Minecraft.getInstance().gameRenderer.mainCamera().position();
+            x=eye.x;
+            y=eye.y;
+            z=eye.z;
+        }
+        float gain=heard(x,y,z,loud);
         if (gain<.002f) return;
         int source=sources[next];
         highs[next]=high;
+        plays[next]=kind;
+        gains[next]=Math.min(gain,1);
         next=(next+1)%SOURCES;
         AL10.alSourceStop(source);
         AL10.alSourcei(source,AL10.AL_BUFFER,id);
         AL10.alSourcef(source,AL10.AL_GAIN,Math.min(gain,1));
-        AL10.alSourcef(source,AL10.AL_PITCH,high*tempo);
+        AL10.alSourcef(source,AL10.AL_PITCH,kind.steady()?high:high*tempo);
         // Only the direction comes from the sound system, the distance is counted above.
-        AL10.alSourcei(source,AL10.AL_SOURCE_RELATIVE,AL10.AL_FALSE);
+        AL10.alSourcei(source,AL10.AL_SOURCE_RELATIVE,kind.near()?AL10.AL_TRUE:AL10.AL_FALSE);
         AL10.alSourcef(source,AL10.AL_ROLLOFF_FACTOR,0);
-        AL10.alSource3f(source,AL10.AL_POSITION,(float)x,(float)y,(float)z);
+        if (kind.near()) AL10.alSource3f(source,AL10.AL_POSITION,0,0,0);
+        else AL10.alSource3f(source,AL10.AL_POSITION,(float)x,(float)y,(float)z);
         AL10.alSourcePlay(source);
+    }
+
+    private static float heard(double x,double y,double z,float loud) {
+        var mc=Minecraft.getInstance();
+        double far=mc.gameRenderer.mainCamera().position().distanceTo(new net.minecraft.world.phys.Vec3(x,y,z));
+        return loud*mc.options.getFinalSoundSourceVolume(SoundSource.PLAYERS)*(float)Math.pow(Math.max(0,1-far/FAR),1.5);
+    }
+    /** What makes this sound is somewhere else by now. */
+    static void move(Kind kind,double x,double y,double z,float loud,float high) {
+        if (sources==null || context!=ALC10.alcGetCurrentContext()) return;
+        for (int i=0;i<SOURCES;i++) if (plays[i]==kind) {
+            gains[i]=Math.min(heard(x,y,z,loud),1);
+            highs[i]=high;
+            AL10.alSourcef(sources[i],AL10.AL_GAIN,gains[i]);
+            AL10.alSourcef(sources[i],AL10.AL_PITCH,kind.steady()?high:high*tempo);
+            AL10.alSource3f(sources[i],AL10.AL_POSITION,(float)x,(float)y,(float)z);
+        }
+    }
+
+    /** How loud these go on, from 0 to 1. Null means all of them. */
+    static void level(Kind kind,float part) {
+        if (sources==null || context!=ALC10.alcGetCurrentContext()) return;
+        for (int i=0;i<SOURCES;i++) if (plays[i]!=null && (kind==null || plays[i]==kind)) {
+            AL10.alSourcef(sources[i],AL10.AL_GAIN,gains[i]*Math.clamp(part,0f,1f));
+            if (part>0) continue;
+            AL10.alSourceStop(sources[i]);
+            plays[i]=null;
+        }
+    }
+    private static boolean held;
+    /** While the game stands still, so do they. */
+    static void hold(boolean still) {
+        if (still==held || sources==null || context!=ALC10.alcGetCurrentContext()) return;
+        held=still;
+        for (int source:sources) {
+            int state=AL10.alGetSourcei(source,AL10.AL_SOURCE_STATE);
+            if (still && state==AL10.AL_PLAYING) AL10.alSourcePause(source);
+            else if (!still && state==AL10.AL_PAUSED) AL10.alSourcePlay(source);
+        }
     }
 
     /** When the effect is switched off, the mod leaves or the game closes its sound system. */
@@ -135,14 +207,17 @@ final class ExecutionSounds {
         java.util.Arrays.fill(buffers,0);
         sources=null;
         java.util.Arrays.fill(highs,0);
+        java.util.Arrays.fill(plays,null);
         tempo=1;
-        loaded=next=0;
+        next=0;
+        held=false;
         context=0;
     }
-    /** Also forgets what was read. */
-    static void close() {
+    /** This one does not need its sounds any more. What the others still need is copied once more. */
+    static void close(int user) {
         release();
-        waves=null;
-        reading=null;
+        known&=ALL&~user;
+        if (asked==user) reading=null;
+        for (int i=0;i<waves.length;i++) if ((KINDS[i/EACH].users&known)==0) waves[i]=null;
     }
 }

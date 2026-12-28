@@ -257,7 +257,7 @@ final class Studio {
             led=!led;
             frame();
         }
-        light=light<0?(lightTheme?1:0):follow(light,lightTheme?1:0,dt,9);
+        light=light<0?(lightTheme?1:0):follow(light,lightTheme?1:0,dt,5.5);
         boolean grabbed=pressed==STAGE;
         if(!grabbed) {
             // A push goes on for a moment.

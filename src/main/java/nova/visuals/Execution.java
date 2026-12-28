@@ -7,6 +7,7 @@ import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.commands.RenderPass;
+import com.mojang.renderpearl.api.textures.GpuTextureView;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
@@ -23,11 +24,9 @@ import net.minecraft.network.protocol.game.ClientboundDamageEventPacket;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.player.PlayerSkin;
-import net.minecraft.world.phys.shapes.CollisionContext;
 import org.joml.Matrix4f;
 import org.joml.Vector3f;
 
@@ -35,7 +34,7 @@ import org.joml.Vector3f;
  * A scene after a kill: a copy of the player runs up to the victim, puts a Desert Eagle to the temple and fires. Only a picture on this
  * screen. The real player stays where they are and can go on playing, and the server hears nothing of it.
  */
-final class Execution extends Panel {
+final class Execution extends Panel implements KillFilm {
     private static final int BLOOD=0,HAT=1,SLOW=2,STOP=3;
     final Choice view=add(new Choice("view",names("Cinematic","First person","My camera"),icons(MenuIcon.VIDEO,MenuIcon.EYE,MenuIcon.PERSON),ExecutionScene.CINEMATIC));
     private static final int UP_CLOSE=0;
@@ -58,52 +57,10 @@ final class Execution extends Panel {
     private boolean close() { return view.value==ExecutionScene.FIRST_PERSON && pose.value==UP_CLOSE; }
 
     // ---- Whom the player fights ----
-    /** What they wore at the last hit. A server may take it away before it tells of the death. */
-    private static final class Foe {
-        final AbstractClientPlayer player;
-        final CombatTarget life;
-        String[] armor;
-        long hit;
-        double x,y,z;
-        float turn;
-        Foe(AbstractClientPlayer player) {
-            this.player=player;
-            life=CombatTarget.watch(player);
-        }
-        void see() {
-            x=player.getX();
-            y=player.getY();
-            z=player.getZ();
-            turn=player.yBodyRot;
-        }
-    }
-    private final List<Foe> foes=new ArrayList<>();
-    private static final long FORGET=20_000_000_000L;
-
-    @Override void damaged(ClientboundDamageEventPacket packet) {
-        var mc=Minecraft.getInstance();
-        if (mc.player==null || mc.level==null || packet.sourceCauseId()!=mc.player.getId() || packet.sourceType().is(DamageTypes.THORNS)) return;
-        if (mc.level.getEntity(packet.entityId()) instanceof Player target) struck(target);
-    }
+    private final KillWatch watch=new KillWatch();
+    @Override void damaged(ClientboundDamageEventPacket packet) { watch.damaged(packet); }
     /** The player has hit somebody. */
-    void struck(Player target) {
-        var mc=Minecraft.getInstance();
-        if (!enabled || target==mc.player || target.isInvisible() || !(target instanceof AbstractClientPlayer player)) return;
-        Foe foe=null;
-        for (var f:foes) if (f.player==player && !f.life.dead()) foe=f;
-        if (foe==null) {
-            if (foes.size()>=8) forget(foes.getFirst());
-            foes.add(foe=new Foe(player));
-        }
-        foe.life.hit();
-        foe.hit=System.nanoTime();
-        foe.armor=ExecutionStage.armor(player);
-        foe.see();
-    }
-    private void forget(Foe foe) {
-        foe.life.release();
-        foes.remove(foe);
-    }
+    void struck(Player target) { if (enabled) watch.struck(target); }
     static final FirstPicture FIRST=new FirstPicture(ExecutionStage.ALL);
     private static boolean warm;
     static void warmUp() {
@@ -111,7 +68,7 @@ final class Execution extends Panel {
         warm=true;
         Workers.POOL.submit(()->{
             // The whole way once, so that the classes are there and quick.
-            room(null,0,0,0);
+            KillWatch.room(null,0,0,0);
             flying(null,0,0,0,null);
             var scene=new ExecutionScene(ExecutionFlight.FLOOR,0,new Vector3f(3,0,1),true,true,true,false);
             var stage=new ExecutionStage(new ExecutionStage.Dress(DefaultPlayerSkin.getDefaultSkin(),new String[4]),new ExecutionStage.Dress(DefaultPlayerSkin.getDefaultSkin(),new String[4]));
@@ -171,20 +128,22 @@ final class Execution extends Panel {
     }
     boolean alive() { return enabled || !shows.isEmpty(); }
 
-    private void begin(Foe foe) {
+    private void begin(KillWatch.Foe foe) {
         var mc=Minecraft.getInstance();
         var self=mc.player;
         if (self==null || !self.isAlive() || self.isSpectator()) return;
         for (var show:shows) if (show.acts()) return;
+        // Only one of these films can have the camera.
+        if (Panels.SUKUNA.enabled || Panels.RASENGAN.enabled || Panels.CHIDORI.enabled) return;
         double dx=self.getX()-foe.x,dz=self.getZ()-foe.z,far=Math.hypot(dx,dz);
         if (far>48) return;
         // Whoever dies in a jump is met on the ground.
-        double floor=ground(mc.level,foe.x,foe.y,foe.z);
+        double floor=KillWatch.ground(mc.level,foe.x,foe.y,foe.z);
         if (Double.isNaN(floor)) return;
         if (shows.size()>=3) shows.removeFirst().close();
         double x=foe.x,z=foe.z,near=far>7?7/far:1;
         var world=mc.level;
-        var scene=new ExecutionScene(room(world,x,floor,z),(float)-Math.toRadians(foe.turn),new Vector3f((float)(dx*near),(float)Math.clamp(self.getY()-floor,-2.,2.5),(float)(dz*near)),
+        var scene=new ExecutionScene(KillWatch.room(world,x,floor,z),(float)-Math.toRadians(foe.turn),new Vector3f((float)(dx*near),(float)Math.clamp(self.getY()-floor,-2.,2.5),(float)(dz*near)),
                 foe.armor[0]!=null,what.on(HAT),foe.armor[1]!=null,close());
         var victim=new ExecutionStage.Dress(foe.player.getSkin(),foe.armor);
         var stage=new ExecutionStage(new ExecutionStage.Dress(Lobby.mine(mc),ExecutionStage.armor(self)),victim);
@@ -196,22 +155,10 @@ final class Execution extends Panel {
         ShatterRenderer.leave(foe.player);
         last=0;
     }
-    private static ExecutionFlight.Room room(ClientLevel world,double x,double floor,double z) { return (px,py,pz)->solid(world,x+px,floor+py,z+pz); }
     private static java.util.concurrent.Callable<ExecutionFlight> flying(ClientLevel world,double x,double floor,double z,ExecutionFlight.Start start) {
         return ()->new ExecutionFlight(ExecutionFlight.room(world,x,floor,z),start).fly();
     }
     private static final BlockPos.MutableBlockPos spot=new BlockPos.MutableBlockPos();
-    private static boolean solid(ClientLevel level,double x,double y,double z) {
-        var shape=level.getBlockState(spot.set((int)Math.floor(x),(int)Math.floor(y),(int)Math.floor(z))).getCollisionShape(level,spot,CollisionContext.empty());
-        if (shape.isEmpty()) return false;
-        double u=x-spot.getX(),v=y-spot.getY(),w=z-spot.getZ();
-        for (var box:shape.toAabbs()) if (u>=box.minX && u<=box.maxX && v>=box.minY && v<=box.maxY && w>=box.minZ && w<=box.maxZ) return true;
-        return false;
-    }
-    private static double ground(ClientLevel level,double x,double y,double z) {
-        for (double at=y+.55;at>y-7;at-=.0625) if (solid(level,x,at-.0625,z)) return Math.ceil(at*16-1)/16.;
-        return Double.NaN;
-    }
 
     /** Moves the clocks. The first one who needs the time of this frame does it. */
     private void advance() {
@@ -380,22 +327,14 @@ final class Execution extends Panel {
             warmUp();
             Deagle.prepare(false);
             FIRST.next();
-            if (sound.value>0) ExecutionSounds.frame();
+            if (sound.value>0) ExecutionSounds.frame(ExecutionSounds.GUN);
         }
         if (level!=mc.level || !enabled) {
             closed();
             level=mc.level;
         }
         if (level==null || !enabled) return;
-        long now=System.nanoTime();
-        for (int i=foes.size()-1;i>=0;i--) {
-            var foe=foes.get(i);
-            if (foe.life.dead()) {
-                begin(foe);
-                forget(foe);
-            } else if (now-foe.hit>FORGET || foe.player.level()!=level) forget(foe);
-            else if (!foe.player.isRemoved()) foe.see();
-        }
+        watch.frame(level,this::begin);
         if (shows.isEmpty()) return;
         var camera=state.cameraRenderState;
         var clip=new Matrix4f(ZoneOverlay.projection()).mul(camera.viewRotationMatrix);
@@ -456,13 +395,16 @@ final class Execution extends Panel {
         }
     }
     @Override void switched() {
-        if (enabled) return;
+        if (enabled) {
+            KillDuel.only(this);
+            return;
+        }
         closed();
-        ExecutionSounds.close();
+        ExecutionSounds.close(ExecutionSounds.GUN);
         if (sample==null && arena==null) Deagle.close();
     }
     @Override void closed() {
-        while (!foes.isEmpty()) forget(foes.getLast());
+        watch.clear();
         while (!shows.isEmpty()) shows.removeLast().close();
         taken=0;
         last=0;
@@ -533,8 +475,7 @@ final class Execution extends Panel {
 
     // ---- The arena of the Studio ----
     private Show arena;
-    /** Somebody new stands at the zero of the arena and waits. The player will come from there. */
-    void arenaBegin(Vector3f from,float facing,PlayerSkin foe) {
+    @Override public void arenaBegin(Vector3f from,float facing,PlayerSkin foe) {
         arenaClose();
         var mc=Minecraft.getInstance();
         var scene=new ExecutionScene(ExecutionFlight.FLOOR,facing,from,true,what.on(HAT),true,close());
@@ -542,18 +483,21 @@ final class Execution extends Panel {
         var start=scene.start(System.nanoTime());
         arena=new Show(0,0,0,scene,stage,Workers.POOL.submit(()->new ExecutionFlight(ExecutionFlight.FLOOR,start).fly()));
     }
-    /** The clock runs only while somebody dies. */
-    void arenaAdvance(double dt,boolean runs) {
+    @Override public void arenaAdvance(double dt,boolean runs) {
         if (arena.flight==null && arena.job.isDone()) arena.flight=PixelPatch.result(arena.job);
         if (!runs) return;
         arena.t+=dt*pace(arena);
         if (arena.flight==null) arena.t=Math.min(arena.t,ExecutionScene.SHOT-.01);
     }
-    double arenaTime() { return arena==null?0:arena.t; }
-    /** Whether the window has changed something that belongs to the whole scene. */
-    boolean arenaStale() { return arena!=null && arena.t==0 && (arena.scene.close!=close() || arena.scene.flies!=what.on(HAT)); }
-    /** Where the film looks from and to, and how much of the picture belongs to it. */
-    float arenaCamera(Vector3f from,Vector3f to) {
+    @Override public double arenaTime() { return arena==null?0:arena.t; }
+    @Override public double arenaAge() { return arenaTime()-ExecutionScene.SHOT; }
+    @Override public boolean arenaOver() { return arenaTime()>ExecutionScene.SHOT+3.6; }
+    @Override public double arenaTaken() {
+        double t=arenaTime();
+        return ExecutionScene.smooth(0,.08,t)*(1-ExecutionScene.smooth(ExecutionScene.BACK+.10,ExecutionScene.END+.10,t));
+    }
+    @Override public boolean arenaStale() { return arena!=null && arena.t==0 && (arena.scene.close!=close() || arena.scene.flies!=what.on(HAT)); }
+    @Override public float arenaCamera(Vector3f from,Vector3f to) {
         if (arena==null || arena.t==0 || view.value==ExecutionScene.FREE) return 0;
         double t=arena.t,s=t-ExecutionScene.SHOT;
         arena.scene.camera(view.value,t,from,to);
@@ -564,14 +508,13 @@ final class Execution extends Panel {
         }
         return ExecutionScene.smooth(0,ExecutionScene.DASH,t)*(1-ExecutionScene.smooth(ExecutionScene.BACK,ExecutionScene.END,t));
     }
-    boolean arenaFirst() { return view.value==ExecutionScene.FIRST_PERSON; }
-    /** Outside of a render pass. The clip leads from the arena to the picture and the shade to its shadows, here is how much of the victim is there. */
-    void arenaPrepare(Matrix4f clip,org.joml.Matrix4fc camera,Vector3f eye,Matrix4f shade,Vector3f sun,int place,float taken,float here,float wide) {
+    @Override public float arenaFov() { return stageFov(); }
+    @Override public void arenaPrepare(Matrix4f clip,org.joml.Matrix4fc camera,Vector3f eye,Matrix4f shade,Vector3f sun,int place,float taken,float here,float wide) {
         look.eye.set(eye);
         look.clip.set(clip);
         axes(camera);
         look.light.set(.92f,.70f,.62f);
-        look.inside=arenaFirst() && taken>.85f;
+        look.inside=view.value==ExecutionScene.FIRST_PERSON && taken>.85f;
         look.actor=1;
         look.splash=taken>.5f && view1()?1:0;
         look.wide=wide;
@@ -586,16 +529,19 @@ final class Execution extends Panel {
         look.shade=null;
         look.sun=null;
     }
-    boolean arenaFlashes() { return arena!=null && arena.stage.flashes(); }
-    void arenaFlash(RenderPass pass,com.mojang.renderpearl.api.textures.GpuTextureView depth) { arena.stage.light(pass,depth); }
-    void arenaCast(RenderPass pass) { if (arena!=null) arena.stage.cast(pass); }
-    void arenaDraw(RenderPass pass) {
-        if (arena!=null) arena.stage.draw(pass);
+    @Override public void arenaCast(RenderPass pass) { if (arena!=null) arena.stage.cast(pass); }
+    @Override public void arenaDraw(GpuTextureView picture,GpuTextureView depth) {
+        if (arena==null) return;
+        var encoder=RenderSystem.getDevice().createCommandEncoder();
+        if (arena.stage.flashes()) try (var pass=encoder.createRenderPass(()->"Nova arena shot",picture,Optional.empty())) { arena.stage.light(pass,depth); }
+        try (var pass=encoder.createRenderPass(()->"Nova arena execution",picture,Optional.empty(),depth,OptionalDouble.empty())) { arena.stage.draw(pass); }
     }
-    void arenaSplash(RenderPass pass) { if (arena!=null) arena.stage.splash(pass); }
-    /** The end of the barrel, for the light of the shot. */
-    Vector3f arenaMuzzle() { return arena.scene.muzzle; }
-    void arenaClose() {
+    @Override public void arenaCover(GpuTextureView picture,GpuTextureView depth,int width,int height) {
+        if (arena==null) return;
+        try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova arena splash",picture,Optional.empty(),depth,OptionalDouble.empty())) { arena.stage.splash(pass); }
+    }
+    @Override public int arenaColor(int stop) { return stop==0?0xff4a30:0xffa052; }
+    @Override public void arenaClose() {
         if (arena==null) return;
         arena.close();
         arena=null;

@@ -398,8 +398,8 @@ final class ExecutionScene {
         var port=all[GUN].transformPosition(new Vector3f(1.7f,1.35f,.45f));
         var eject=all[GUN].transformDirection(new Vector3f(-.35f,1.0f,.75f)).normalize().mul(3.4f);
         var head=all[VICTIM+HEAD].transformPosition(new Vector3f(0,4,0));
-        return new ExecutionFlight.Start(head,facing,roll,new Vector3f(aim),all[VICTIM+HEAD].getNormalizedRotation(new Quaternionf()),port,eject,
-                all[GUN].getNormalizedRotation(new Quaternionf()),this,seed);
+        return new ExecutionFlight.Start(head,facing,roll,new Vector3f(aim),all[VICTIM+HEAD].getUnnormalizedRotation(new Quaternionf()).normalize(),port,eject,
+                all[GUN].getUnnormalizedRotation(new Quaternionf()).normalize(),this,seed);
     }
 
     // ---- The camera ----

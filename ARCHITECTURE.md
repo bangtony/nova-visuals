@@ -35,10 +35,10 @@ Use `Panel` (handles window layout, height, search, saving, Reset automatically)
 
 | Page (`Menu.*`) | `Panels` array | Used / 15 | Free |
 |---|---|---|---|
-| `VISUALS` | `WORLD` (`8` manual + `6` panels) | `14 / 15` | `1` |
+| `VISUALS` | `WORLD` (`8` manual + `7` panels) | `15 / 15` | `0` (full) |
 | `HUD` | `HUD` (`9` manual + `6` panels) | `15 / 15` | `0` (full) |
 | `PLAYERS` | `PLAYERS` (`1` manual + `1` panels) | `2 / 15` | `13` |
-| `FIRST_PERSON` | `FIRST` (`5` manual + `7` panels) | `12 / 15` | `3` |
+| `FIRST_PERSON` | `FIRST` (`5` manual + `8` panels) | `13 / 15` | `2` |
 | `COMBAT` | `COMBAT` (`5` manual + `3` panels) | `8 / 15` | `7` |
 | `HELPER` | `HELPER` (`0` manual + `15` panels) | `15 / 15` | `0` (full) |
 | `AUCTION` | `TRADE` (`0` manual + `4` panels) | `4 / 15` | `11` |

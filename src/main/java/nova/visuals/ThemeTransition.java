@@ -4,6 +4,7 @@ package nova.visuals;
 final class ThemeTransition {
     static final long DURATION_NS=550_000_000L;
     final boolean startedLight;
+    private final long born=System.nanoTime();
     private long last;
     private double progress;
 
@@ -17,6 +18,11 @@ final class ThemeTransition {
         return progress!=(forward?1:0);
     }
 
+    /** The first frame has asked for the pictures of both themes, and the circle waits for them, but never for long. */
+    boolean waits(long now) { return last!=0 && progress==0 && now-born<400_000_000L; }
+    void hold(long now) { last=now; }
+    long born() { return born; }
+    boolean begun() { return progress>0; }
     double icon() { return startedLight ? 1-progress : progress; }
 
     double radius() {

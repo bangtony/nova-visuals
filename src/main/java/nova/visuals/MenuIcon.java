@@ -23,8 +23,8 @@ enum MenuIcon {
     UPLOAD, FILL, FIT, STRETCH, TURN, TRASH, POWER, COMET, NIGHT, FIR, SNOWFLAKE, GARLAND, PALM, SUNSET, PLANET,
     ALERT, SIDE_LEFT, SIDE_RIGHT, BEHIND, FRONT, DURABILITY,
     FIRE, VIGNETTE, BLIND, BOSS_BAR, SHADOW, BUBBLES, TOTEM, SLOT_TIMER, AUCTION, PRICE_TAG, FILTER, KIT, XP_ORB, AIR_METER, LANGUAGE, SHADER, PISTOL, BLOOD, EMOTE,
-    EVENTS, WAYPOINT, MARKER, ACCOUNTS, ASPECT, PICKAXE, SLOT_LOCK, REFILL, PENCIL, EYE_OFF, SHIELD,
-    CHEST, VOLCANO, AIRDROP, SKULL, ALTAR, GEYSER, THUMB, CIGAR, GLASSES;
+    VIEW_MODEL, EVENTS, WAYPOINT, MARKER, ACCOUNTS, ASPECT, PICKAXE, SLOT_LOCK, REFILL, PENCIL, EYE_OFF, SHIELD,
+    CHEST, VOLCANO, AIRDROP, SKULL, ALTAR, GEYSER, THUMB, CIGAR, GLASSES, DOMAIN, RASENGAN, CHIDORI;
 
     private volatile Sketch sketch;
     /** The parts of the symbol. IconMotion moves them in this order. */
@@ -973,6 +973,28 @@ enum MenuIcon {
                 g.drawLine(6.8,14.2,4.9,17.4);
                 g.drawLine(17.2,14.2,19.1,17.4);
             }
+            // A held block, and an arrow that leads around it.
+            case VIEW_MODEL -> {
+                g.moveTo(12,6.6);
+                g.lineTo(17,9.3);
+                g.lineTo(17,14.7);
+                g.lineTo(12,17.4);
+                g.lineTo(7,14.7);
+                g.lineTo(7,9.3);
+                g.closePath();
+                g.moveTo(7,9.3);
+                g.lineTo(12,12);
+                g.lineTo(17,9.3);
+                g.moveTo(12,12);
+                g.lineTo(12,17.4);
+                g.part();
+                for (int i=0;i<2;i++) {
+                    g.arc(12,12,9.4,90,-125);
+                    g.drawLine(19.7,17.39,22.6,16.62);
+                    g.drawLine(19.7,17.39,19.44,14.4);
+                    g.rotate(Math.PI,12,12);
+                }
+            }
             // A skull over a bar.
             case BOSS_BAR -> {
                 g.moveTo(8.4,12.6);
@@ -1063,6 +1085,55 @@ enum MenuIcon {
                 g.lineTo(15,10.2);
                 g.part();
                 g.drawLine(12,10.4,11.4,12.6);
+            }
+            case RASENGAN -> {
+                // A ball of turning threads, and the wind around it.
+                g.drawOval(5.4,5.4,13.2,13.2);
+                g.part();
+                g.moveTo(12,8.6);
+                g.curveTo(15.4,8.6,16.2,12.6,13.4,14.2);
+                g.part();
+                g.moveTo(12,15.4);
+                g.curveTo(8.6,15.4,7.8,11.4,10.6,9.8);
+                g.part();
+                g.moveTo(2.2,13.8);
+                g.quadTo(1.4,7.2,6.6,3.6);
+                g.moveTo(21.8,10.2);
+                g.quadTo(22.6,16.8,17.4,20.4);
+            }
+            case CHIDORI -> {
+                // The eye with its three commas, and lightning on both sides of it.
+                g.drawOval(5.6,5.6,12.8,12.8);
+                g.part();
+                for (int i=0;i<3;i++) {
+                    double a=i*2*Math.PI/3-Math.PI/2,x=12+3.5*Math.cos(a),y=12+3.5*Math.sin(a),b=a+1.05;
+                    g.fillOval(x-1.35,y-1.35,2.7);
+                    g.moveTo(x+.9*Math.cos(a),y+.9*Math.sin(a));
+                    g.quadTo(12+4.9*Math.cos(a+.5),12+4.9*Math.sin(a+.5),12+4.0*Math.cos(b),12+4.0*Math.sin(b));
+                }
+                g.part();
+                g.moveTo(4.6,2.4);
+                g.lineTo(1.8,8.4);
+                g.lineTo(4.2,9.4);
+                g.lineTo(1.6,15.4);
+                g.part();
+                g.moveTo(19.4,21.6);
+                g.lineTo(22.2,15.6);
+                g.lineTo(19.8,14.6);
+                g.lineTo(22.4,8.6);
+            }
+            case DOMAIN -> {
+                // A dome above still water, and the cuts that go through it.
+                g.moveTo(3.4,17.4);
+                g.curveTo(3.4,5.6,20.6,5.6,20.6,17.4);
+                g.part();
+                g.drawLine(1.8,17.4,22.2,17.4);
+                g.part();
+                g.drawLine(7.6,21.2,16.4,21.2);
+                g.part();
+                g.drawLine(4.6,11.6,19.8,2.8);
+                g.part();
+                g.drawLine(8.2,14.2,20.2,9);
             }
             case BLOOD -> {
                 g.moveTo(12,2.6);

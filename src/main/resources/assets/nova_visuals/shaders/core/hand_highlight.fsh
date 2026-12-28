@@ -4,7 +4,7 @@
 // Puts the hands onto the picture, with light behind them. See HandHighlight.
 layout(std140) uniform DynamicTransforms {
     mat4 ModelViewMat;
-    mat4 TextureMat; // [0] the color and the strength, [1] width of the outline in pixels of the layer, glow, fill, only the light
+    mat4 TextureMat; // [0] the color and the strength, [1] width of the outline in pixels of the layer, glow, fill, only the light, [2] middle and direction of the box with light, [3] half of its sides, shape of the screen
     vec4 Pixel;      // one pixel of the picture, one of the layer
     vec3 ModelOffset;
 };
@@ -39,6 +39,10 @@ void main() {
             behind=max(behind,line*(0.35+0.65*strength));
         }
     }
+    // One hand of two: the light ends a little beside it.
+    vec2 at=(uv*2.0-1.0)*vec2(TextureMat[3].z,1.0)-TextureMat[2].xy,to=TextureMat[2].zw;
+    vec2 inside=1.0-smoothstep(TextureMat[3].xy+0.04,TextureMat[3].xy+0.08,abs(vec2(dot(at,to),at.y*to.x-at.x*to.y)));
+    behind*=inside.x*inside.y;
     float shape=hand.a,veil=0.0;
     if (TextureMat[1].z>0.0 && shape>0.0) {
         // A veil that gets brighter towards the edges.

@@ -113,7 +113,7 @@ final class IconStage {
     private final ArrayList<IconLayer.Run> runs=new ArrayList<>();
     private long last;
     private double now=1,dt,px,py;
-    private float circle;
+    private float circle,circleX=Menu.THEME_X,circleY=Menu.THEME_Y;
     private int warm;
 
     IconStage() {
@@ -145,7 +145,19 @@ final class IconStage {
     /** Without a cursor, for example under a window. */
     void still() { cursor(Double.NEGATIVE_INFINITY,Double.NEGATIVE_INFINITY); }
     /** The next icons are only inside this circle around the button of the theme. */
-    void circle(double radius) { circle=(float)Math.max(1e-3,radius); }
+    void circle(double radius) { circle(radius,Menu.THEME_X,Menu.THEME_Y); }
+    /** The same on a surface with a pose of its own. */
+    void circle(double radius,float x,float y) {
+        circle=(float)Math.max(1e-3,radius);
+        circleX=x;
+        circleY=y;
+    }
+
+    /** The next icons are only outside of it. */
+    void outside(double radius,float x,float y) {
+        circle(radius,x,y);
+        circle=-circle;
+    }
 
     /** How far the sun or the moon is turned. */
     double theme(double moon) {
@@ -197,7 +209,7 @@ final class IconStage {
         if (runs.isEmpty()) return;
         var matrix=new Matrix3x2f(pose);
         Minecraft.getInstance().gameRenderer.gameRenderState().guiRenderState.addGuiElement(new IconLayer.Layer(runs.toArray(IconLayer.Run[]::new),
-                matrix,new ScreenRectangle(left,top,width,height).transformMaxBounds(matrix),warm,circle,IconLayer.setup()));
+                matrix,new ScreenRectangle(left,top,width,height).transformMaxBounds(matrix),warm,circle,circleX,circleY,IconLayer.setup()));
         runs.clear();
         circle=0;
     }

@@ -136,6 +136,14 @@ final class HandStage {
         }
         part(pass,new Matrix4f(camera).mul(pose).translate(1.13f/16,3.2f/16,1.13f/16).rotateY(rad(-90)).rotateZ(rad(25)).scale(.68f).translate(-.5f,-.5f,-.5f),ITEM,lit);
     }
+    /** The sword at rest in the right hand, or with -1 in the left one. */
+    void sword(RenderPass pass,GpuBufferSlice projection,Matrix4f camera,int side,float lit) {
+        if (buffer==null) return;
+        pass.setPipeline(RenderSystem.getCompiledPipeline(PIPELINE));
+        pass.setUniform("Projection",projection);
+        pass.setVertexBuffer(0,buffer.slice());
+        part(pass,camera.translate(side*(.56f+1.13f/16),-.52f+3.2f/16,-.72f+1.13f/16).rotateY(rad(-90)).rotateZ(rad(25)).scale(.68f).translate(-.5f,-.5f,-.5f),ITEM,lit);
+    }
     /** A drawn bow somewhere in the scene, with the arrow in the direction. */
     void bow(RenderPass pass,GpuBufferSlice projection,Matrix4f camera,Vector3f place,Vector3f ahead,float lit) {
         if (buffer==null) return;

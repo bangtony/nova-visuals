@@ -12,7 +12,7 @@ final class MenuSearch {
     static final int LEFT=10, ROW_X=15;
     private static final int ROW_W=Menu.LINK_W;
     /** The second page of the Studio and its effects, then the third page. */
-    static final int KILLS=Studio.CAPES+2,KILL=KILLS+1,EMOTES=KILL+3;
+    static final int KILLS=Studio.CAPES+2,KILL=KILLS+1,EMOTES=KILL+4;
     /** In the Studio 0 is the Studio itself, and a cosmetic has its number there plus one. */
     record Hit(int page,int index,String name,String keywords) {
         Hit { keywords=normalize(keywords); }
@@ -93,6 +93,9 @@ final class MenuSearch {
         index.add(new Hit(Menu.STUDIO,KILL,KillStudio.NAMES[0],"studio kill effects combat pvp visuals stars lines hit kill fight astral nebula zodiac сузір'я сузір’я зірки зорі удар бій перемога созвездия звезды"));
         index.add(new Hit(Menu.STUDIO,KILL+1,KillStudio.NAMES[1],"studio kill effects combat pvp visuals glass broken cracks shards hit kill fight crystal prism molten скло розбите тріщина тріщини уламки друзки осколки удар вбивство стекло разбитое трещина трещины"));
         index.add(new Hit(Menu.STUDIO,KILL+2,KillStudio.NAMES[2],"studio kill effects combat pvp "+Panels.EXECUTION.words));
+        index.add(new Hit(Menu.STUDIO,KILL+3,KillStudio.NAMES[3],"studio kill effects combat pvp "+Panels.SUKUNA.words));
+        index.add(new Hit(Menu.STUDIO,KILL+5,KillStudio.NAMES[5],"studio kill effects combat pvp "+Panels.CHIDORI.words));
+        index.add(new Hit(Menu.STUDIO,KILL+4,KillStudio.NAMES[4],"studio kill effects combat pvp "+Panels.RASENGAN.words));
         index.add(new Hit(Menu.STUDIO,EMOTES,Panels.EMOTES.title,"studio "+Panels.EMOTES.words));
         index.add(new Hit(Menu.HUD,1,Menu.hudName(1),"hud player armor armour equipment durability helmet boots leggings chestplate броня броні міцність прочность"));
         index.add(new Hit(Menu.HUD,2,Menu.hudName(2),"hud player potions potion effects timers buffs зілля ефекти таймер зелья эффекты"));

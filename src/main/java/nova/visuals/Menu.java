@@ -1850,8 +1850,8 @@ final class Menu {
                 m.box(x,y,w,h,24,hot?m.hotTile():m.tile());
                 if (chosen) m.outline(x,y,w,h,24);
                 m.zone(x,y,w,h);
-                KillStudio.ICONS[i].draw(m.g,x+41,y+37,38,chosen || on?m.gearColor(hot):m.secondary);
-                m.label(KillStudio.NAMES[i],x+72,y+37,25,SEMIBOLD,m.text,KillStudio.GEAR_X-KillStudio.GEAR/2-78);
+                KillStudio.ICONS[i].draw(m.g,x+37,y+37,36,chosen || on?m.gearColor(hot):m.secondary);
+                m.label(KillStudio.NAMES[i],x+64,y+37,25,SEMIBOLD,m.text,KillStudio.GEAR_X-KillStudio.GEAR/2-66);
                 m.label(KillStudio.HINTS[i],x+24,y+KillStudio.SWITCH_Y,18,MEDIUM,m.secondary,KillStudio.SWITCH_X-40-30);
                 int gear=KillStudio.GEAR,left=x+KillStudio.GEAR_X-gear/2,top=y+KillStudio.GEAR_Y-gear/2;
                 boolean aimed=over==KillStudio.SETUP+i,opened=look.open==i;

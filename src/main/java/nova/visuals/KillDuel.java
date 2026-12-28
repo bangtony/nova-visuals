@@ -13,7 +13,28 @@ import org.joml.Vector3f;
  * KillStage draws it, and closes it as well.
  */
 final class KillDuel {
-    static final int STARS=0,GLASS=1,SHOT=2;
+    /** Whether the camera of the game belongs to a film now. */
+    static boolean films() { return Panels.EXECUTION.films() || alone(); }
+    /** Whether that film is one in which nobody has a name over them. */
+    static boolean alone() { return Panels.SUKUNA.films() || Panels.RASENGAN.films() || Panels.CHIDORI.films(); }
+    static final int STARS=0,GLASS=1,SHOT=2,CUTS=3,BALL=4,BIRDS=5;
+    /** The effects that are films. Null for the others. */
+    static KillFilm film(int effect) { return effect==SHOT?Panels.EXECUTION:effect==CUTS?Panels.SUKUNA:effect==BALL?Panels.RASENGAN:effect==BIRDS?Panels.CHIDORI:null; }
+    /** A kill can only be one film, so the one that is switched on takes the place of the others. */
+    static void only(Panel film) {
+        for (var other:new Panel[]{Panels.EXECUTION,Panels.SUKUNA,Panels.RASENGAN,Panels.CHIDORI}) if (other!=film && other.enabled) {
+            other.enabled=false;
+            other.switched();
+        }
+    }
+    /** The settings may come from a version or a hand that had several films on. The first one stays. Nothing of the others runs yet. */
+    static void loaded() {
+        boolean taken=false;
+        for (var film:new Panel[]{Panels.SUKUNA,Panels.RASENGAN,Panels.CHIDORI,Panels.EXECUTION}) {
+            if (taken) film.enabled=false;
+            taken|=film.enabled;
+        }
+    }
     /** One of both. */
     static final class Fighter {
         final StudioRenderer.Pose limbs=new StudioRenderer.Pose();
@@ -37,6 +58,7 @@ final class KillDuel {
     final ConstellationRenderer.Arena stars=new ConstellationRenderer.Arena();
     final ShatterRenderer.Arena glass=new ShatterRenderer.Arena();
     int effect=-1;
+    private KillFilm film;
     /** How much of the arena is charged by the blows, and how long ago somebody died, below 0 while nobody has. */
     float charge;
     double dead=-1;
@@ -57,7 +79,9 @@ final class KillDuel {
         foe.turn=-.75f;
     }
     double time() { return time; }
-    boolean acting() { return effect==SHOT && dead>=0; }
+    boolean acting() { return film!=null && dead>=0; }
+    /** The film of the chosen effect, or null. */
+    KillFilm film() { return film; }
 
     /** The next one comes. */
     private void begin() {
@@ -76,10 +100,12 @@ final class KillDuel {
         foe.skin=DefaultPlayerSkin.get(new UUID(0,next));
         if (effect==STARS) stars.begin(Math.atan2(eye.x,eye.z));
         else if (effect==GLASS) glass.begin();
-        if (effect==SHOT) {
-            Panels.EXECUTION.arenaBegin(own.place,foe.turn,foe.skin);
-            shooter=this;
-        } else leave();
+        leave();
+        film=film(effect);
+        if (film==null) return;
+        film.arenaBegin(own.place,foe.turn,foe.skin);
+        shooter=this;
+        playing=film;
     }
     /** Shows another effect, or this one from the start. */
     void play(int effect) {
@@ -129,12 +155,12 @@ final class KillDuel {
     void advance(double dt,Vector3f eye) {
         this.eye.set(eye);
         time+=dt;
-        if (effect==SHOT && Panels.EXECUTION.arenaStale()) begin();
+        if (film!=null && film.arenaStale()) begin();
         here=Math.min(1,here+dt/.65);
         flash=(float)follow(flash,0,dt,7);
         kick=follow(kick,0,dt,6.5);
         foe.hurt=(float)follow(foe.hurt,0,dt,6);
-        if (effect!=SHOT || dead<0) wait-=dt;
+        if (film==null || dead<0) wait-=dt;
         if (dead<0) {
             foe.gone=(float)(1-smooth(0,1,here));
             if (swing<0 && wait<=0 && here>=1) {
@@ -159,19 +185,19 @@ final class KillDuel {
                 }
             }
         }
-        charge=(float)follow(charge,dead>=0?0:effect==SHOT?.18*here:hits/(double)HITS,dt,dead>=0?2.2:7);
-        if (effect==SHOT) Panels.EXECUTION.arenaAdvance(dt,dead>=0);
+        charge=(float)follow(charge,dead>=0?0:film!=null?.18*here:hits/(double)HITS,dt,dead>=0?2.2:7);
+        if (film!=null) film.arenaAdvance(dt,dead>=0);
         if (dead>=0) die(dt);
         pose(dt);
     }
     private void land() {
-        boolean last=effect==SHOT || hits+1>=HITS;
+        boolean last=film!=null || hits+1>=HITS;
         // The pieces are still being cut on a worker.
         if (last && effect==GLASS && !glass.ready()) last=false;
         else hits++;
         var blow=now;
         if (blow==null) {
-            var aim=AIMS[(effect==SHOT?0:last?HITS-1:hits-1)%AIMS.length];
+            var aim=AIMS[(film!=null?0:last?HITS-1:hits-1)%AIMS.length];
             var at=new Vector3f(aim).rotateY(foe.turn);
             var from=new Vector3f(own.place).add(0,1.62f,0);
             var way=new Vector3f(at).sub(from).normalize();
@@ -199,19 +225,15 @@ final class KillDuel {
             foe.gone=(float)Math.max(foe.gone,smooth(.02,.62,dead));
             over=stars.over();
         } else if (effect==GLASS) over=glass.over();
-        else {
-            double t=Panels.EXECUTION.arenaTime();
-            // The copy of the player takes over, and at the end it gives the place back.
-            over=t>ExecutionScene.SHOT+3.6;
-        }
+        // The copy of the player takes over, and at the end it gives the place back.
+        else over=film.arenaOver();
         if (over && (rest+=dt)>.45) begin();
     }
     /** Seconds since the death as the arena shows it: the shot falls later than the blow. */
-    double age() { return dead<0?-1:effect==SHOT?Panels.EXECUTION.arenaTime()-ExecutionScene.SHOT:dead; }
+    double age() { return dead<0?-1:film!=null?film.arenaAge():dead; }
 
     private void pose(double dt) {
-        double t=Panels.EXECUTION.arenaTime();
-        double taken=acting()?smooth(0,.08,t)*(1-smooth(ExecutionScene.BACK+.10,ExecutionScene.END+.10,t)):0;
+        double taken=acting()?film.arenaTaken():0;
         // At the very beginning the player comes as well.
         own.gone=(float)Math.max(taken,1-smooth(0,.7,time-40));
         double breath=Math.sin(time*1.9),s=swing<0?SWING:swing;
@@ -249,12 +271,14 @@ final class KillDuel {
         glass.close();
         leave();
     }
-    /** There is only one scene of the execution on an arena, and it may belong to a newer duel already. */
+    /** There is only one film on an arena, and it may belong to a newer duel already. */
     private static KillDuel shooter;
+    private static KillFilm playing;
     private void leave() {
         if (shooter!=this) return;
         shooter=null;
-        Panels.EXECUTION.arenaClose();
+        playing.arenaClose();
+        playing=null;
     }
     boolean closed() { return closed; }
 }

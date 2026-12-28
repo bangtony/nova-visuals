@@ -77,6 +77,9 @@ This is mandatory for every scene of blocks: the beach, the new year, the lobby 
 - Only things that one sees throw a shadow into the picture. A shadow from something outside looks like a mistake.
 - One can tell from a shadow what throws it. It is sharp where it begins and softer further away, leaves and branches leave holes in it. No gray spots without a shape, and no long hard lines across the ground.
 - Shadows and bounced light have no grain, neither in the shade nor on lit surfaces. `sunlight.glsl` and `scene_light.glsl` do this: smooth comparisons of four texels (`textureGather`), a fixed pattern of 4 x 4 pixels that `scene_calm.fsh` removes exactly, and a comparison that follows the slope of the surface, so that nothing shadows itself. Never turn the points by a random angle per pixel. A shader that includes `sunlight.glsl` needs `#extension GL_ARB_gpu_shader5 : require`. Check a face and trousers three times enlarged.
+- Light that comes back from a surface is spread wide before it lights anything (`WIDE`, `WIDER`, `WIDEST` in `SceneLight`), and only between points of the same plane. Otherwise the boards or the wool of the ground lie as blotches and bands on trousers and walls. Corners (alpha) stay sharp. A gap finer than one pixel of the picture throws no shadow, it would become a row of dashes.
+- A surface under colored light keeps the brightness of its grain but not spots of another hue. Painted edges are never cut by a random number per pixel.
+- After every change of the light look at all places from far and close: `Run-NovaMenuBench.ps1 -Scenes grain`.
 - A shadow is never black and never gray. It keeps the color of the ground and takes a little of the sky.
 - Corners and gaps are darker (SSAO), and light bounces from bright things to what is next to them.
 - Things that stand in the light have a bright side and a dark side. A scene in which everything is equally bright is flat.
@@ -142,6 +145,30 @@ These rules come from the kill effect `Execution`.
 - The camera returns at once when somebody hits the player, and nothing of the scene stays in front of the eyes.
 - Sounds are recordings under CC0, read by the mod itself. Their sources are in `sounds/execution/SOURCES.txt`. What the game already has a sound for, such as armor, keeps the sound of the game. A sound comes from the place where it happens, and in slow motion it gets slower and deeper with the picture.
 - A thing that one sees up close is a real model with its own metal and scratches. Its license has to allow it, and its author stands in a `CREDITS.txt` beside it and in the README.
+
+### Ryoiki Tenkai
+
+`Sukuna` holds the settings and the clock, `SukunaScene` the plan (times, poses, cameras), `SukunaCut` the cut body, `SukunaStorm` the cuts in the air, `SukunaStage` draws all of it.
+
+- There is no shrine in it, by the wish of the user.
+- Four views: cinematic, first person with the own hands in sight, the own camera, from behind. The first, second and last one replace the whole world with the domain, and then no name, crosshair or attack bar floats in it. The own camera keeps the world, because one still walks and fights there.
+- Pieces come out of the body: at the moment they part, every piece has exactly the place, turn and size it had in the body. A turn taken from a matrix with a scale in it needs `getUnnormalizedRotation(..).normalize()`; `getNormalizedRotation` makes the piece shrink there. Look at the pictures right before and after `apart`.
+- Fire is a volume, never a flat picture: `sukuna_fuel.fsh` says what burns, `sukuna_fire.fsh` walks through it with rays at half size, and `sukuna_flame.fsh` puts whole groups of four rays together, so no grid is left. It covers everything that remains, and what burns gets black, breaks into flakes and disappears.
+- The words, the bell and the storm come from recordings of the anime and are not free, see `sounds/sukuna/SOURCES.txt`.
+- The arms are the plain square arms of Minecraft. They bend as one piece, and no hand has fingers. That is the wish of the user, for every scene.
+
+### Rasengan and Chidori
+
+`Rasengan` and `Chidori` hold the settings, the clock and the sounds, `…Scene` the plan (times, places, cameras), `…Stage` draws. Both use `RasenganPose`: twelve bones for each body, where an arm is given by its wrist and the side of its elbow.
+
+- `KillFilm` is what a film has to do on the arena, `KillWatch` finds the deaths. Only one film is on at a time (`KillDuel.only`). While one has the camera, no name floats in the picture (`KillDuel.alone`).
+- Arms and legs are tubes (`BodyBox.tube`) that `bend.glsl` bends in the vertex shader, so there is no gap in an elbow. Out of the own eyes an arm begins below the picture. Look at it from there: an open end of a sleeve must never be seen.
+- The Sharingan is drawn in pixels over the eyes of the skin (`chidori_body.fsh`), seven to a pixel of the skin: a red iris, a black pupil, three commas. No lids and no smooth outlines, by the wish of the user. Hair and helmets leave the eyes free.
+- Lightning is made of straight pieces that find a new way 12 to 25 times in a second, with a hard white core. Right before the camera they get thinner, or one of them would fill the picture.
+- A cut of the camera is hidden in a white picture or in the two ink drawings of a blow. "Bright flashes" switches both off.
+- The victim is not drawn while the runner comes into the lens (`ChidoriScene.unseen`).
+- A sound goes along with what makes it (`ExecutionSounds.move`): the wind with the flying victim, the birds with the hand. A sound that belongs to no place, such as the opening of the eyes, plays in both ears alike (`Kind.near`).
+- Most of their recordings are not free, see the `SOURCES.txt` beside them.
 
 ## Under a shader pack
 

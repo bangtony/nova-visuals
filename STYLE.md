@@ -97,6 +97,7 @@ Every page has its icon in front of its name, the same one as in the sidebar (`M
 - One line in the list of the page in `Menu.java`: icon, name, description. The card, the grid and the panel around it follow from the list.
 - A card has its name and one control. A live preview belongs into the window behind it, not onto the card.
 - Look at the page after adding a card. The last row must be fully visible, also during the change of a page.
+- What the Studio shows has its card only there, never a second one in a tab. The cards of the kill effects come from one list, `KillStudio.CARDS`. A new one makes all of them narrower, so look at the longest name in every language.
 
 ## Long lists
 
@@ -176,6 +177,11 @@ For **Studio**, **Shader Editor**, **Friends**, **Title screen**, **Atmosphere**
 - Short and soft: 150 to 350 ms, `ThemeTransition.radiusFraction` or exponential smoothing by time. No bouncing, no blinking.
 - Appear with opacity and a small shift. Disappear the same way back.
 - Move with the matrix. Do not redraw the picture for it.
+- **The theme never changes at once.** It comes in the growing circle of `ThemeTransition` (550 ms) from its button, and everything on the screen takes part: the page, the tabs, docks, cards and wheels over a scene, windows of settings, the search, dots and lines. Nothing flips, vanishes or comes back during it, also when the button is pressed again, a window opens or another page is chosen halfway. How to do it in `NovaScreen`:
+  - A painting over a page: one `Canvas` for each theme (`MenuTextures.themed`), asked for with `both(look->...)` and drawn with `drawBoth` and `drawBothIcons`. Add it to `MenuTextures.studioIn`, so that the circle waits for it.
+  - Something with living parts that know only one theme (a window with previews): draw it in `overlayStyle()`, and `ThemeShot` lays the last old frame over it outside of the circle.
+  - Small things like a dot ask `dotStyle`. The light of a scene follows in about the same time.
+  - Look at it in the middle of the change, in both directions and with an open window: `Run-NovaMenuBench.ps1 -Scenes reveal`. A new page or window is added to this scene.
 - Something that moves all the time, like an icon, has a round without a seam and uses the time of the frame, not the number of frames.
 
 ## Effects in the world
@@ -183,6 +189,11 @@ For **Studio**, **Shader Editor**, **Friends**, **Title screen**, **Atmosphere**
 - What a player wears takes the light of the world, and glows only when the player asks for it. A glow never washes out the shape: the lines of a white feather stay visible.
 - The crosshair inverts what is behind it, like the one of the game (`GUI_INVERT`). Its pixels lie exactly on the pixels of the screen.
 - They use the accent or the chosen color and a soft light. They do not hide the opponent, the crosshair or the blocks one is building on.
+- People and their parts stay Minecraft: square arms without fingers, faces in the pixels of the skin. An idea from an anime or a video is taken over in its motion, light and rhythm, not in realistic anatomy.
+- Fire, smoke and energy have a volume. A flat picture that turns to the camera looks cheap from the side.
+- What belongs to a body starts in the body: pieces, sparks and sounds begin at the place where they are made and go along with it.
+- A sound ends softly, with a tail like in a room, and is never cut off. A sound without a place in the world plays in both ears alike.
+- Text over the world needs a ground of its own. White letters on the sky or on snow cannot be read, see `BossBars`.
 - Added light only makes a bright place white. A glowing thing also covers what is behind it a little (premultiplied colors, `shatter_air.fsh`). Look at every effect on snow at noon and in the dark.
 - A pack of shaders puts its own picture over the whole world at the end of a frame. Draw through `solid`, `translucent`, `surfaces` and `effects` of `Core`: under a pack they come after that picture. Look at a new effect with a pack as well, and do not read poses while `WorldShader.shadows()` is true.
 

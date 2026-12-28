@@ -72,7 +72,8 @@ final class IconMotion {
             case CLOCK -> 8;
             case GEAR,SUN,SPIRAL,HEXAGRAM -> 4.4;
             case EMOTE,AIRDROP -> 2.6;
-            case EVENTS,ACCOUNTS,REFILL,ASPECT,EYE_OFF,SHIELD,CHEST,SKULL,SLOT_LOCK -> 3.3;
+            case RASENGAN,CHIDORI -> 2.6;
+            case VIEW_MODEL,EVENTS,ACCOUNTS,REFILL,ASPECT,EYE_OFF,SHIELD,CHEST,SKULL,SLOT_LOCK -> 3.3;
             case ALTAR,GEYSER,WAYPOINT -> 2.2;
             case RESET,KNIFE,MAP_ROTATE,FOG,CONSTELLATIONS,HOTBAR,EYE,PEARL,WEATHER,MINIMAP,SLIDERS,FREELOOK,FAKE_PLAYER,SPAWNER,BEACON,HOURGLASS,RADIUS -> 3.8;
             case AURAS,NEBULA,POTION,STUDIO,TRAILS,SHATTER,TARGET,CROSSHAIR,TURNTABLE,LOGO,SMOOTH,CHAT,BLOCK,ARMOR,BLOCKED,GEM,FULLBRIGHT,MOTION_BLUR,TARGET_ESP,ZOOM,MACE,ENCHANT,CHUNKS,RISE,DROP,GLIDE,BOW,TRIDENT,MOB,THROW,ANGLE,ARC,HELPER,COIN,REGION,LOCK,HAMMER -> 3.3;
@@ -157,9 +158,21 @@ final class IconMotion {
             case FIRE -> { if (part==0) p.turn(.05*sway(t),12,22).grow(1-.04*arch(t),1+.05*arch(t),12,22); else p.grow(1+.10*arch(2*t%1),1+.24*arch(2*t%1),12,22); }
             // The slide goes back and the gun jumps.
             case PISTOL -> { p.turn(-.20*arch(t,.10,.60),5,19); if (part==0) p.move(-1.9*arch(t,.08,.34),0); }
+            // The dome swells, its picture in the water trembles, and one cut follows the other.
+            case DOMAIN -> {
+                if (part==0) p.grow(1+.05*arch(t),1+.13*arch(t),12,17.4);
+                else if (part==2) p.grow(1-.45*arch(t),1,12,21.2);
+                else if (part>2) p.stream((t-.22*(part-3))/.78,.30);
+            }
             case BLOOD -> { if (part==0) p.grow(1-.12*arch(t),1+.10*arch(t),12,21.4); else p.move(.5*arch(t),1.1*arch(t)).show(1-.6*arch(t)); }
             case VIGNETTE -> { if (part==1) p.grow(1-.42*arch(t),12,12); }
             case BLIND -> p.move(0,(part==0?1.4:2.4)*arch(t));
+            // The threads race around, and the wind goes the other way.
+            case RASENGAN -> { if (part==0) p.grow(1+.05*arch(2*t%1),12,12); else if (part<3) p.turn(2*Math.PI*glide(t),12,12); else p.turn(-Math.PI*glide(t),12,12); }
+            // The commas race around, and the lightning beside the eye jumps.
+            case CHIDORI -> { if (part==0) p.grow(1+.06*arch(t),12,12); else if (part==1) p.turn(2*Math.PI*glide(t),12,12); else p.move((part==2?-.7:.7)*arch(3*t%1),0).show(1-.65*arch((2*t+.5*part)%1)); }
+            // The block swells and the ring around it turns.
+            case VIEW_MODEL -> { if (part==0) p.grow(1+.13*arch(t),12,12); else p.turn(Math.PI*roll(t),12,12); }
             case BOSS_BAR -> { if (part==0) p.move(0,-1.4*arch(2*t%1)); else if (part==2) p.grow(1-.7*arch(t),1,5,19); }
             case SHADOW -> { if (part==0) p.move(0,-1.4*arch(t)); else p.grow(1-.26*arch(t),12,18.7); }
             case BUBBLES -> p.move(.7*sway(t+.2*part),-2*arch(t,.14*part,.14*part+.62));

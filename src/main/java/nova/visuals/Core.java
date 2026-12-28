@@ -125,12 +125,15 @@ public final class Core implements Hooks {
                 EffectPreviews.AVATAR,Hands.PIPELINE,HandLayer.RESOLVE,
                 TrackerPipelines.capture,TrackerPipelines.blur,TrackerPipelines.glass,TrackerPipelines.merged,TrackerPipelines.arrows,
                 TrackerPipelines.menuGlass,TrackerPipelines.window,Minimap.TERRAIN,Minimap.MARKER,TrackerPipelines.minimap,
-                TrackerPipelines.grid,TrackerPipelines.tile,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,SkyTile.PIPELINE,IconLayer.PIPELINE,TitleMark.PIPELINE,HomePage.Pipeline.CARDS,FriendsPage.Pipeline.CARDS,LobbyStage.BODY,LobbyScene.SOLID,LobbyScene.GLOW,LobbyScene.SNOW,GlassAbove.PIPELINE,TitleStage.CLOUDS,TitleStage.SKY,WinterScene.SOLID,WinterScene.GLOW,WinterScene.AIR,WinterScene.CRACKS,WinterScene.FRAME,BeachScene.CLOUDS,WinterScene.CAST,LobbyScene.CAST,SceneLight.FAR,SceneLight.BOUNCE,SceneLight.RAYS,SceneLight.CALM,SceneLight.STILL,SceneLight.MIST,SceneLight.FLARE,SceneLight.LESS,SceneLight.MORE,SceneLight.POUR,LobbyStage.SUNNY,LobbyStage.SUNSET,
+                TrackerPipelines.grid,TrackerPipelines.tile,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,SkyTile.PIPELINE,IconLayer.PIPELINE,TitleMark.PIPELINE,HomePage.Pipeline.CARDS,FriendsPage.Pipeline.CARDS,LobbyStage.BODY,LobbyScene.SOLID,LobbyScene.GLOW,LobbyScene.SNOW,GlassAbove.PIPELINE,TitleStage.CLOUDS,TitleStage.SKY,WinterScene.SOLID,WinterScene.GLOW,WinterScene.AIR,WinterScene.CRACKS,WinterScene.FRAME,BeachScene.CLOUDS,WinterScene.CAST,LobbyScene.CAST,SceneLight.FAR,SceneLight.BOUNCE,SceneLight.RAYS,SceneLight.CALM,SceneLight.STILL,SceneLight.WIDE,SceneLight.WIDER,SceneLight.WIDEST,SceneLight.MIST,SceneLight.FLARE,SceneLight.LESS,SceneLight.MORE,SceneLight.POUR,LobbyStage.SUNNY,LobbyStage.SUNSET,
                 TrackerPipelines.face,TrackerPipelines.health,TrackerPipelines.gear));
         for (var p:List.of(BeachScene.TITLE,BeachScene.BAY)) all.addAll(List.of(p.solid,p.glow,p.air,p.cast));
         for (var p:List.of(SpaceScene.TITLE,SpaceScene.CAMP,SpaceScene.MIRAGE)) all.addAll(List.of(p.solid,p.glow,p.air,p.galaxy,p.deep,p.cast));
         all.addAll(WeatherStage.ALL);
         all.addAll(ExecutionStage.ALL);
+        all.addAll(SukunaStage.ALL);
+        all.addAll(RasenganStage.ALL);
+        all.addAll(ChidoriStage.ALL);
         all.addAll(KillStage.ALL);
         all.addAll(EmoteStage.ALL);
         all.addAll(ChunkAnimator.Pipelines.OURS.values());
@@ -174,7 +177,10 @@ public final class Core implements Hooks {
         }
         surfaces(seen,target);
         effects(seen,target);
-        if (Minecraft.getInstance().gameRenderer.useImprovedTransparency()) TargetRenderer.draw(target);
+        if (Minecraft.getInstance().gameRenderer.useImprovedTransparency()) {
+            TargetRenderer.draw(target);
+            films(target);
+        }
         if (ended) frameEnd();
     }
     /** The game is through with the world, but its depth is still there. Before that it does not lend its buffers for the lines. */
@@ -203,6 +209,9 @@ public final class Core implements Hooks {
         world.auras.prepare(state);
         CombatTarget.frame();
         if (Panels.EXECUTION.alive()) Panels.EXECUTION.frame(state);
+        if (Panels.SUKUNA.alive()) Panels.SUKUNA.frame(state);
+        if (Panels.RASENGAN.alive()) Panels.RASENGAN.frame(state);
+        if (Panels.CHIDORI.alive()) Panels.CHIDORI.frame(state);
         ConstellationRenderer.prepare(state);
         ShatterRenderer.prepare(state);
         PearlRenderer.prepare(state);
@@ -268,7 +277,14 @@ public final class Core implements Hooks {
         if (Panels.ATMOSPHERE.alive()) Panels.ATMOSPHERE.falling(state,target);
         Panels.draw(state,target);
         Emotes.drawWorldFx(state,target);
-        if (!Minecraft.getInstance().gameRenderer.useImprovedTransparency()) TargetRenderer.draw(target);
+        if (Minecraft.getInstance().gameRenderer.useImprovedTransparency()) return;
+        TargetRenderer.draw(target);
+        films(target);
+    }
+    private static void films(RenderTarget target) {
+        if (Panels.SUKUNA.enabled) Panels.SUKUNA.paint(target);
+        if (Panels.RASENGAN.enabled) Panels.RASENGAN.paint(target);
+        if (Panels.CHIDORI.enabled) Panels.CHIDORI.paint(target);
     }
     @Override public void afterOit(LevelRenderState state,RenderTarget target) {
         if (after) return;
@@ -279,6 +295,7 @@ public final class Core implements Hooks {
         ConstellationRenderer.drawAfterOit(state,target);
         PearlRenderer.drawAfterOit(state,target);
         TargetRenderer.draw(target);
+        films(target);
     }
     @Override public void frameEnd() {
         ended=true;
@@ -336,7 +353,7 @@ public final class Core implements Hooks {
         Emotes.extracted(entity,state);
         FriendLooks.extracted(entity,state);
     }
-    @Override public boolean hides(Entity entity) { return ShatterRenderer.hides(entity) || Panels.EXECUTION.enabled && Panels.EXECUTION.hides(entity); }
+    @Override public boolean hides(Entity entity) { return ShatterRenderer.hides(entity) || Panels.EXECUTION.enabled && Panels.EXECUTION.hides(entity) || Panels.SUKUNA.enabled && Panels.SUKUNA.hides(entity) || Panels.RASENGAN.enabled && Panels.RASENGAN.hides(entity) || Panels.CHIDORI.enabled && Panels.CHIDORI.hides(entity); }
     @Override public void model(LivingEntityRenderState state,EntityModel<?> model,PoseStack poses) {
         // A pack draws everything a second time for the shadows, seen from the sun.
         if (after && WorldShader.shadows()) return;
@@ -412,7 +429,7 @@ public final class Core implements Hooks {
         if (!(Minecraft.getInstance().gui.screen() instanceof NovaScreen)) NotificationsHud.render(graphics);
     }
     @Override public boolean crosshair(GuiGraphicsExtractor graphics) {
-        if (Panels.EXECUTION.films()) return true;
+        if (KillDuel.films()) return true;
         if (Emotes.front()) return true;
         if (!CrosshairHud.enabled) return false;
         CrosshairHud.render(graphics);
@@ -505,7 +522,7 @@ public final class Core implements Hooks {
         UpdateCard.release();
         KnockHud.release();
         UiSounds.release();
-        ExecutionSounds.close();
+        ExecutionSounds.close(ExecutionSounds.ALL);
         Deagle.close();
         Seasons.close();
         EmoteAudio.release();

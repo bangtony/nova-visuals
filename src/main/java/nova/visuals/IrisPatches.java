@@ -44,10 +44,10 @@ final class IrisPatches {
     /** Iris has already drawn the hands in the world. Hand Highlight needs their shape once more. */
     @Patch(in="net.irisshaders.iris.Iris",method="isPackInUseQuick")
     static Object quick() { return HandLayer.shape()?(Object)false:null; }
-    /** With a pack Iris draws the hands by itself. In a scene of Execution the camera is somewhere else. */
+    /** With a pack Iris draws the hands by itself. In the film after a kill the camera is somewhere else. */
     @Patch(in="net.irisshaders.iris.pathways.HandRenderer",method="canRender")
     static Object hands(net.irisshaders.iris.pathways.HandRenderer self,net.minecraft.client.Camera camera,net.minecraft.client.renderer.GameRenderer renderer) {
-        return Panels.EXECUTION.films()?(Object)false:null;
+        return KillDuel.films()?(Object)false:null;
     }
     /** The players of an Execution cast shadows like any others. */
     @Patch(in="net.irisshaders.iris.shadows.ShadowRenderer",method="renderEntities")

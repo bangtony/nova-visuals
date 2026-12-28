@@ -227,11 +227,11 @@ final class KillStage {
             if (mc.getEntityRenderDispatcher().getRenderer(state).getModel() instanceof net.minecraft.client.model.HumanoidModel<?> model)
                 duel.glass.prepare(model,duel.foe.stand(base.identity()).translate(0,1.5f,0).scale(1,-1,-1),duel.foe.limbs,step);
         } else sun.lens(shade).translate(-eye.x,-eye.y,-eye.z).mul(turned);
-        var victim=effect==KillDuel.SHOT;
-        if (victim) Panels.EXECUTION.arenaPrepare(clip,camera,shot.eye,shade,LIGHT[place],place,(float)shot.taken,1-duel.foe.gone,W/(float)H);
+        var film=duel.film();
+        if (film!=null) film.arenaPrepare(clip,camera,shot.eye,shade,LIGHT[place],place,(float)shot.taken,1-duel.foe.gone,W/(float)H);
 
         var arena=uniforms.writeTransform(numbers,color,offset,more);
-        boolean mine=duel.own.gone<1,theirs=!victim && duel.foe.gone<1 && !(effect==KillDuel.GLASS && duel.glass.broken());
+        boolean mine=duel.own.gone<1,theirs=film==null && duel.foe.gone<1 && !(effect==KillDuel.GLASS && duel.glass.broken());
         duel.own.skin=Lobby.mine(mc);
         if (mine) body(own,duel.own,studio,0);
         if (theirs) body(foe,duel.foe,studio,(float)studio.closeness);
@@ -254,7 +254,7 @@ final class KillStage {
             if (sword_!=null) sword(pass,HELD_CAST,arena,sword_);
             if (mine && duel.own.gone<.6f) shadow(pass,own);
             if (theirs && duel.foe.gone<.6f) shadow(pass,foe);
-            if (victim) Panels.EXECUTION.arenaCast(pass);
+            if (film!=null) film.arenaCast(pass);
         });
         var encoder=RenderSystem.getDevice().createCommandEncoder();
         var picture=target.getColorTextureView();
@@ -266,10 +266,7 @@ final class KillStage {
             if (sword_!=null) sword(pass,HELD[place],arena,sword_);
             stones(pass,SOLID[place],arena,0,mesh.solid);
         }
-        if (victim) {
-            if (Panels.EXECUTION.arenaFlashes()) try (var pass=encoder.createRenderPass(()->"Nova arena shot",picture,Optional.empty())) { Panels.EXECUTION.arenaFlash(pass,depth); }
-            try (var pass=encoder.createRenderPass(()->"Nova arena execution",picture,Optional.empty(),depth,OptionalDouble.empty())) { Panels.EXECUTION.arenaDraw(pass); }
-        }
+        if (film!=null) film.arenaDraw(picture,depth);
         boolean broken=false;
         if (effect==KillDuel.GLASS) {
             duel.glass.write(target,clip,turned,shot.eye,LIGHT[place]);
@@ -292,7 +289,7 @@ final class KillStage {
             pass.draw(6*GRAINS,1,0,0);
         }
         sun.shine(target);
-        if (victim) try (var pass=encoder.createRenderPass(()->"Nova arena splash",picture,Optional.empty(),depth,OptionalDouble.empty())) { Panels.EXECUTION.arenaSplash(pass); }
+        if (film!=null) film.arenaCover(picture,depth,width,height);
     }
     /** Another place was chosen: its blocks are built first, then the picture becomes dark, and the new one comes out of it. */
     private boolean change() {
@@ -319,7 +316,7 @@ final class KillStage {
         return switch (effect) {
             case KillDuel.STARS -> Constellations.color(stop);
             case KillDuel.GLASS -> Shatter.color(stop);
-            default -> stop==0?0xff4a30:0xffa052;
+            default -> KillDuel.film(effect).arenaColor(stop);
         };
     }
     /** The numbers of arena.glsl, and the light of the eclipse. */
@@ -334,7 +331,7 @@ final class KillStage {
         float death=age<0 || age>4?0:(float)Math.exp(-age*.55)*(duel.effect==KillDuel.STARS?1:-1);
         numbers.zero().m00((float)(duel.time()%4096)).m01((float)Math.cos(yaw)).m02((float)-Math.sin(yaw)).m03(1);
         turned.transformPosition(way.set(0,1.1f,0));
-        float shine=duel.effect==KillDuel.SHOT?0:.30f*duel.charge+.75f*duel.flash+(age<0?0:1.6f*(float)Math.exp(-age*4.5));
+        float shine=duel.film()!=null?0:.30f*duel.charge+.75f*duel.flash+(age<0?0:1.6f*(float)Math.exp(-age*4.5));
         // On the bright floor of the test room less of it is enough.
         if (place==1) shine*=.38f;
         more.zero().m00(width).m01(height).m02(death).m03((float)Math.max(0,age)).m10(way.x).m11(way.y).m12(way.z).m13(shine)

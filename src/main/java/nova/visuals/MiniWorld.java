@@ -71,7 +71,7 @@ final class MiniWorld {
             .withCull(false).build();
 
     enum Scene {
-        LIGHT, BLUR, ZOOM, FREELOOK, PLAYER, SPAWNER, BEACON, FALL, RUN, HIT, TNT, CART, RADIUS, REGION, CHUNKS, ANGLE, GLOW, ARMS, SHOT, BOXES, CHORUS, NAME, RIVAL, CLUTTER, FOG, WEATHER, EXECUTION, ASPECT;
+        LIGHT, BLUR, ZOOM, FREELOOK, PLAYER, SPAWNER, BEACON, FALL, RUN, HIT, TNT, CART, RADIUS, REGION, CHUNKS, ANGLE, GLOW, VIEW, ARMS, SHOT, BOXES, CHORUS, NAME, RIVAL, CLUTTER, FOG, WEATHER, EXECUTION, DOMAIN, CLONES, CHIDORI, ASPECT;
         private int land() {
             return switch(this) {
                 case SPAWNER -> DUNGEON;
@@ -235,6 +235,9 @@ final class MiniWorld {
         world=null;
         Panels.PREDICTION.previewClosed();
         Panels.EXECUTION.previewClosed();
+        Panels.SUKUNA.previewClosed();
+        Panels.RASENGAN.previewClosed();
+        Panels.CHIDORI.previewClosed();
         Panels.CUSTOM_HITBOX.previewClosed();
     }
 
@@ -428,7 +431,11 @@ final class MiniWorld {
                 fov=Panels.EXECUTION.stageFov();
                 look(20.5f+stageEye.x,GROUND+stageEye.y,17.6f+stageEye.z,20.5f+stageGoal.x,GROUND+stageGoal.y,17.6f+stageGoal.z);
             }
-            case GLOW, ARMS -> look(17.2f,GROUND+EYES+.2f,27.5f,.40+.05*Math.sin(time*.5),.34);
+            case DOMAIN, CLONES, CHIDORI -> {
+                fov=scene==Scene.CHIDORI?Panels.CHIDORI.stage(dt,stageEye,stageGoal):scene==Scene.CLONES?Panels.RASENGAN.stage(dt,stageEye,stageGoal):Panels.SUKUNA.stage(dt,stageEye,stageGoal);
+                look(20.5f+stageEye.x,GROUND+stageEye.y,17.6f+stageEye.z,20.5f+stageGoal.x,GROUND+stageGoal.y,17.6f+stageGoal.z);
+            }
+            case GLOW, VIEW, ARMS -> look(17.2f,GROUND+EYES+.2f,27.5f,.40+.05*Math.sin(time*.5),.34);
             case REGION -> {
                 around(22.5f,GROUND+2.3f,11.5f,.48+.24*Math.sin(time*.30),.34,24);
                 if (!light) sky=DUSK;
@@ -441,7 +448,7 @@ final class MiniWorld {
         view=new Matrix4f().rotationX(pitch).rotateY(yaw);
         var offset=new Vector3f(-eye.x,-eye.y,-eye.z);
         if (scene.marked()) mark(scene);
-        boolean held=(scene==Scene.ANGLE || scene==Scene.GLOW || scene==Scene.ARMS || scene==Scene.SHOT) && hands.prepare();
+        boolean held=(scene==Scene.ANGLE || scene==Scene.GLOW || scene==Scene.VIEW || scene==Scene.ARMS || scene==Scene.SHOT) && hands.prepare();
         if (scene==Scene.SHOT) Panels.PREDICTION.stage(time,eye.x,eye.y,eye.z);
         if (scene==Scene.BOXES) Panels.CUSTOM_HITBOX.stage(time,eye.x,eye.y,eye.z);
         zone.prepare();
@@ -450,6 +457,9 @@ final class MiniWorld {
         boolean weather=scene==Scene.WEATHER && land.open!=null && Panels.ATMOSPHERE.stage(land,land.open,SIDE,dt,new Matrix4f(projection).mul(view),eye.x,eye.y,eye.z,
                 target.width,target.height,light?.9f:-.09f,sky[2]);
         if (scene==Scene.EXECUTION) Panels.EXECUTION.stagePrepare(new Matrix4f(projection).mul(view),view,stageEye,light?1:.80f,aspect);
+        if (scene==Scene.DOMAIN) Panels.SUKUNA.stagePrepare(new Matrix4f(projection).mul(view),view,stageEye,light?1:.80f,aspect);
+        if (scene==Scene.CLONES) Panels.RASENGAN.stagePrepare(new Matrix4f(projection).mul(view),view,stageEye,light?1:.80f,aspect);
+        if (scene==Scene.CHIDORI) Panels.CHIDORI.stagePrepare(new Matrix4f(projection).mul(view),view,stageEye,light?1:.80f,aspect);
         var uniforms=RenderSystem.getDynamicUniforms();
         var written=uniforms.writeTransform(projection).slice(0,64);
         var numbers=new Matrix4f().m00(sky[0][0]).m01(sky[0][1]).m02(sky[0][2]).m03(before)
@@ -531,8 +541,11 @@ final class MiniWorld {
                 player(pass,at[0],at[1],at[2],at[3],0,at[5],at[4],lit);
                 ChorusZone.draw(pass,written,view,new Vector3f(-eye.x,SPOTS_Y-eye.y,-eye.z),zone,Panels.CHORUS_PREVIEW,chorus,at[0],at[1]-SPOTS_Y,at[2],time);
             } else if (scene.marked()) zone.draw(pass,written,view,offset);
-            if (held && scene!=Scene.GLOW && scene!=Scene.SHOT) hands(pass,scene,aspect,lit);
+            if (held && scene!=Scene.GLOW && scene!=Scene.VIEW && scene!=Scene.SHOT) hands(pass,scene,aspect,lit);
         }
+        if (scene==Scene.DOMAIN) Panels.SUKUNA.stageDraw(target);
+        if (scene==Scene.CLONES) Panels.RASENGAN.stageDraw(target);
+        if (scene==Scene.CHIDORI) Panels.CHIDORI.stageDraw(target);
         if (scene==Scene.WEATHER) {
             // The snow lies on the ground, and only then somebody walks there.
             if (weather) Panels.ATMOSPHERE.sampleGround(target);
@@ -551,6 +564,19 @@ final class MiniWorld {
             try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova preview hands",layer.getColorTextureView(),EMPTY,
                     layer.getDepthTextureView(),OptionalDouble.of(0.))) { hands(pass,scene,aspect,light?1:.80f); }
             glow.draw(Panels.HAND_HIGHLIGHT,layer.getColorTextureView(),target.getColorTextureView(),target.width,target.height,target.height/(float)H*1.15f,false);
+        }
+        if (held && scene==Scene.VIEW) {
+            var own=Panels.VIEW_MODEL;
+            own.stage();
+            var projection=lens(1,0,0,70,aspect);
+            // The chosen hand comes last and has a line around it.
+            for (int i=0;i<2;i++) {
+                int which=i==0?1-own.chosen():own.chosen();
+                layer();
+                try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova preview hand",layer.getColorTextureView(),EMPTY,
+                        layer.getDepthTextureView(),OptionalDouble.of(0.))) { hands.sword(pass,projection,own.stage(which,sway()),which==0?1:-1,light?1:.80f); }
+                glow.draw(i==0?ViewModel.PLAIN:own.edge(),layer.getColorTextureView(),target.getColorTextureView(),target.width,target.height,target.height/(float)H*1.15f,false);
+            }
         }
         fronted=scene==Scene.RIVAL && TargetCard.anchored && TargetCard.behind;
         if (fronted) {
@@ -603,13 +629,18 @@ final class MiniWorld {
 
     // ---- The hands of the first person ----
     private void hands(RenderPass pass,Scene scene,float aspect,float lit) {
-        float angle=scene==Scene.ANGLE?Panels.CUSTOM_FOV.hands.value:70,f=(float)(1/Math.tan(Math.toRadians(angle)*.5));
+        float angle=scene==Scene.ANGLE?Panels.CUSTOM_FOV.hands.value:70;
         float near=scene==Scene.ANGLE?1:1.55f,right=scene==Scene.ANGLE?0:-.24f,up=scene==Scene.ANGLE?0:.66f;
-        var lens=new Matrix4f().zero().m00(f*near/aspect).m11(-f*near).m20(-right).m21(up).m23(-1).m32(.05f);
         double blow=(time%3.5-1.9)/.42;
         float swing=blow>0 && blow<1?(float)blow:0;
-        var sway=new Matrix4f().translate(.010f*(float)Math.sin(time*1.5),.012f*(float)Math.sin(time*2.1),0).rotateZ(.012f*(float)Math.sin(time*1.1));
-        hands.draw(pass,RenderSystem.getDynamicUniforms().writeTransform(lens).slice(0,64),sway,false,swing,lit);
+        hands.draw(pass,lens(near,right,up,angle,aspect),sway(),false,swing,lit);
+    }
+    private static com.mojang.renderpearl.api.buffers.GpuBufferSlice lens(float near,float right,float up,float angle,float aspect) {
+        float f=(float)(1/Math.tan(Math.toRadians(angle)*.5));
+        return RenderSystem.getDynamicUniforms().writeTransform(new Matrix4f().zero().m00(f*near/aspect).m11(-f*near).m20(-right).m21(up).m23(-1).m32(.05f)).slice(0,64);
+    }
+    private Matrix4f sway() {
+        return new Matrix4f().translate(.010f*(float)Math.sin(time*1.5),.012f*(float)Math.sin(time*2.1),0).rotateZ(.012f*(float)Math.sin(time*1.1));
     }
 
     // ---- The land comes in piece by piece ----

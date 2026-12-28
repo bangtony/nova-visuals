@@ -36,8 +36,8 @@ public final class HandLayer {
     private static TextureTarget layer;
     private static GpuTextureView output;
     private static long lastUse;
-    /** Hand Highlight draws the finished layer. */
-    private static boolean light;
+    /** Hand Highlight draws the finished layer, or View Model has light around a hand. */
+    private static boolean light,hot;
     /** A pack has drawn the hands, and only the light comes from here. */
     private static boolean over;
     private static boolean hands;
@@ -45,19 +45,22 @@ public final class HandLayer {
 
     /** The hands of the game are about to be put together, see Patches. */
     static void hands(boolean now) { hands=now; }
-    static boolean shape() { return hands && Panels.HAND_HIGHLIGHT.enabled; }
+    static boolean shape() { return hands && (Panels.HAND_HIGHLIGHT.enabled || Panels.VIEW_MODEL.glows()); }
 
     public static RenderPass begin(CommandEncoder encoder,Supplier<String> name,GpuTextureView color,
             Optional<Vector4fc> clear,GpuTextureView depth,OptionalDouble depthClear) {
         output=null;
         light=Panels.HAND_HIGHLIGHT.enabled;
-        over=light && WorldShader.paints() && !Hands.pending();
-        if (!Hands.pending() && !light) return encoder.createRenderPass(name,color,clear,depth,depthClear);
+        hot=Panels.VIEW_MODEL.glows();
+        over=(light || hot) && WorldShader.paints() && !Hands.pending();
+        if (!Hands.pending() && !light && !hot) return encoder.createRenderPass(name,color,clear,depth,depthClear);
         int w=color.getWidth(0), h=color.getHeight(0);
         // Limit the combined temporary color/depth surfaces to 128 MiB on large displays.
         int limit=RenderSystem.getDevice().getDeviceInfo().limits().maxTextureSize();
         double scale=Math.min(2.0,Math.min((double)limit/Math.max(w,h),Math.sqrt(16777216.0/w/h)));
-        if (light) scale=Math.max(1,scale);
+        // For the light alone the hands stay as the game draws them.
+        if (!light && !Hands.pending()) scale=1;
+        else if (light || hot) scale=Math.max(1,scale);
         else if (scale<=1) return encoder.createRenderPass(name,color,clear,depth,depthClear);
         int sw=(int)(w*scale),sh=(int)(h*scale);
         if (layer==null || layer.getColorTextureView().getWidth(0)!=sw || layer.getColorTextureView().getHeight(0)!=sh) {
@@ -75,10 +78,11 @@ public final class HandLayer {
         if (output==null) return;
         var destination=output;
         output=null;
-        if (light) {
-            Panels.HAND_HIGHLIGHT.finish(layer.getColorTextureView(),destination,over);
-            return;
-        }
+        if (light) Panels.HAND_HIGHLIGHT.finish(layer.getColorTextureView(),destination,over);
+        else if (!over) smooth(destination);
+        if (hot) Panels.VIEW_MODEL.finish(layer.getColorTextureView(),destination);
+    }
+    private static void smooth(GpuTextureView destination) {
         var transform=RenderSystem.getDynamicUniforms().writeTransform(identity,pixel,zero,identity);
         try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(
                 ()->"Nova hand antialiasing",destination,Optional.empty())) {
