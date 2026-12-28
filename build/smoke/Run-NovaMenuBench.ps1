@@ -429,6 +429,9 @@ public final class StandaloneSmoke {
                             then(way.equals("throw")?.01:.2,()->call("TotemStudio",get(menu,"totems"),"release",1290+by*8,330.)); }
                         for(int i=0;i<40;i++) then(.025,()->{ var t=get(menu,"totems"); System.out.printf(java.util.Locale.ROOT,"NOVA_TURN %.3f %.4f%n",num(get(t,"pos")),num(get(t,"pan"))); }); }
                     snap(.3,"totemturn"); }
+                // "All" lines all totems up: from the ring, back to it, and from another group.
+                case "totemall" -> { then(0,()->call("NovaScreen",menu,"select",value("Menu","TOTEMS"))); then(2,()->{}); totemClick(.1,10); for(int i=0;i<6;i++) snap(.13,"open-"+i); snap(.6,"open"); totemClick(.1,10); for(int i=0;i<4;i++) snap(.16,"close-"+i); snap(.6,"close");
+                    totemClick(.1,12); snap(1.3,"mobs"); totemClick(.1,10); for(int i=0;i<8;i++) snap(.12,"from-"+i); snap(.7,"from"); totemClick(.1,11); snap(1.2,"rows-memes"); totemClick(.1,10); snap(1.2,"rows-all"); then(.1,()->totem(104)); then(.02,this::down); then(.05,this::up); snap(1.4,"totemall"); }
                 // The cards and the page of the totems in all languages.
                 case "hubwords" -> { for(int i=0;i<6;i++) { int l=i; then(.1,()->{ call("Lang",null,"use",l,call("Lang",null,"read",l)); call("NovaScreen",menu,"select",value("Menu","HUB")); }); snap(1.6,"words-"+i); then(.1,()->call("NovaScreen",menu,"select",value("Menu","TOTEMS"))); snap(1.8,"totemwords-"+i); } then(.1,()->call("Lang",null,"use",0,java.util.Map.of())); snap(.3,"hubwords"); }
                 case "hubstage" -> { then(0,()->call("NovaScreen",menu,"select",value("Menu","HUB"))); then(.1,()->at(682,700)); then(9,()->{}); snap(.1,"hubstage"); }

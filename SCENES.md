@@ -26,6 +26,7 @@ Read this only when working on block scenes, Title Screen, Studio, Friends lobby
 
 - `TotemStudio` holds the page, `TotemStage` draws it in a grove (`TotemGrove`), `TotemPaint` the cards, `TotemCanvas` the drawing. A totem is a picture of 32 x 32 pixels that are there or not. The ready ones are in `totems/totems.png`, whose second row marks the pixels that take another color.
 - The ring runs on a spring that never passes its place, and stops on the way it was pushed. The camera follows only the pointer. A camera that leans along with the ring has to come back afterwards, and that looks like a jerk. Check with `totemturn`, which prints both.
+- A click on All lines all totems up in rows, and a second one goes back to the ring, like the button in the lower bar. The other groups keep what is open. Check with `totemall`.
 - `TotemItem` puts the chosen one into the game: hands, slots, ground, item frames and the moment it saves the player, with particles in its colors. A totem with its own name or model data from a server keeps its look.
 
 ### The page of the kill effects

@@ -519,7 +519,14 @@ final class TotemStudio {
             return PREV;
         }
         if (action>=GROUP && action<=GROUP+Totems.GROUPS.length) {
-            if (nextGroup==action-GROUP-1) return -1;
+            if (action==GROUP) {
+                // All of them: in rows, and a second click goes back to the ring.
+                wall=nextGroup>=0 || !wall;
+                if (nextGroup<0) {
+                    ring();
+                    return WALL;
+                }
+            } else if (nextGroup==action-GROUP-1) return -1;
             nextGroup=action-GROUP-1;
             return GROUP;
         }
