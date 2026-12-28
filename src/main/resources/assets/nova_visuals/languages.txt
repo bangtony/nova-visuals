@@ -1477,3 +1477,18 @@ Spare worn tools|Берегти зношене|Беречь изношенное
 {0} accounts|{0} акаунт~{0} акаунти~{0} акаунтів|{0} аккаунт~{0} аккаунта~{0} аккаунтов|{0} cuenta~{0} cuentas|{0} conta~{0} contas|{0} konto~{0} konta~{0} kont
 {0} after you join again|{0} – після перезаходу|{0} – после перезахода|{0} al volver a entrar|{0} ao entrar de novo|{0} po ponownym wejściu
 {0} events|{0} подія~{0} події~{0} подій|{0} ивент~{0} ивента~{0} ивентов|{0} evento~{0} eventos|{0} evento~{0} eventos|{0} wydarzenie~{0} wydarzenia~{0} wydarzeń
+
+=Chat Enhancer|Покращення чату|Улучшение чата|Mejoras del chat|Melhorias do chat|Ulepszenia czatu
+Open chat and press Ctrl+F to search. Right-click a line to copy the whole message.|Відкрийте чат і натисніть Ctrl+F для пошуку. Правий клік копіює повідомлення цілком.|Откройте чат и нажмите Ctrl+F для поиска. ПКМ по строке копирует всё сообщение.|Usa Ctrl+F en el chat para buscar. Clic derecho para copiar el mensaje completo.|Use Ctrl+F no chat para pesquisar. Clique com o botão direito para copiar a mensagem inteira.|W czacie naciśnij Ctrl+F, aby szukać. Prawy przycisk kopiuje całą wiadomość.
+Letter fade|Поява літер|Анимация букв|Animar letras|Animar letras|Animacja liter
+Timestamps|Час|Время|Hora|Horário|Czas
+Mentions|Згадки|Упоминания|Menciones|Menções|Wzmianki
+Right-click copy|Копія ПКМ|Копия по ПКМ|Clic derecho|Botão direito|Kopiuj PPM
+Reveal time|Час появи|Время появления|Duración|Duração|Czas animacji
+Message copied|Повідомлення скопійовано|Сообщение скопировано|Mensaje copiado|Mensagem copiada|Skopiowano wiadomość
+Search chat|Пошук у чаті|Поиск по чату|Buscar en el chat|Pesquisar no chat|Szukaj na czacie
+No matching messages|Нічого не знайдено|Ничего не найдено|Sin resultados|Nenhum resultado|Brak wyników
+Click to copy|Натисніть, щоб скопіювати|Нажмите, чтобы скопировать|Clic para copiar|Clique para copiar|Kliknij, aby skopiować
+Meet me at spawn!|Зустрінемось на спавні!|Встретимся на спавне!|¡Nos vemos en el spawn!|Nos vemos no spawn!|Spotkajmy się na spawnie!
+Ready to play?|Зіграємо?|Сыграем?|¿Jugamos?|Vamos jogar?|Gramy?
+Message tiles|Плитки повідомлень|Плашки сообщений|Tarjetas de mensajes|Blocos de mensagens|Kafelki wiadomości

@@ -29,6 +29,7 @@ final class ChatLayouts {
         HudGuides.draw(g,x,y,null);
     }
     boolean click(MouseButtonEvent e) {
+        if (Panels.CHAT_ENHANCER.effective() && Panels.CHAT_ENHANCER.copy(e)) return true;
         return e.button()==InputConstants.MOUSE_BUTTON_LEFT && (HudGuides.click(e.x(),e.y()) || MediaHud.press(e.x(),e.y())) || cooldowns.click(e) || media.click(e) || watermark.click(e) || map.click(e) || potions.click(e) || armor.click(e) || inventory.click(e) || enemy.click(e) || Panels.VIEW_MODEL.click(chat,e);
     }
     boolean drag(MouseButtonEvent e) {

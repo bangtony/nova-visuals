@@ -185,7 +185,7 @@ final class NameProtect extends Panel {
         for (var pair:all) if (pair.from().equalsIgnoreCase(name)) return;
         all.add(new NameMask.Pair(name,other));
     }
-    private static void refreshChat() {
+    static void refreshChat() {
         var game=Minecraft.getInstance();
         if (game.gui==null || game.gui.hud==null || game.gui.hud.getChat()==null) return;
         try { REFRESH_CHAT.invokeExact(game.gui.hud.getChat()); }

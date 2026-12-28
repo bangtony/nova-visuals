@@ -661,9 +661,56 @@ final class Patches {
     static Display.TextDisplay.CachedInfo displayText(Object renderer,Display.TextDisplay display,Display.TextDisplay.LineSplitter splitter) {
         return Panels.NAME_PROTECT.enabled?Panels.NAME_PROTECT.label(display,splitter):display.cacheDisplay(splitter);
     }
+    private static final String CHAT_DRAW="extractRenderState(Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/gui/components/ChatComponent$DisplayMode;Z)V";
+    @Patch(in="net.minecraft.client.gui.components.ChatComponent",method=CHAT_DRAW)
+    static void beginChat(ChatComponent chat,GuiGraphicsExtractor g) {
+        if (Panels.CHAT_ENHANCER.glassEnabled()) Panels.CHAT_ENHANCER.glass.begin(g);
+    }
+
+    @Patch(in="net.minecraft.client.gui.components.ChatComponent",method="lambda$extractRenderState$1")
+    static boolean messageBackground(int base,int height,Object access,int width,float opacity,GuiMessage.Line line,int row,float fade) {
+        return Panels.CHAT_ENHANCER.glassEnabled() && Panels.CHAT_ENHANCER.glass.line(base,height,width,opacity,line,row,fade);
+    }
+
+    @Patch(in="net.minecraft.client.gui.components.ChatComponent",method="extractRenderState",at=Patch.At.AFTER,
+           call="net.minecraft.client.gui.components.ChatComponent.forEachLine",index=0)
+    static void messageSheet() {
+        if (Panels.CHAT_ENHANCER.glassEnabled()) Panels.CHAT_ENHANCER.glass.finish();
+    }
+
+    @Patch(in="net.minecraft.client.gui.components.ChatComponent",method=CHAT_DRAW,at=Patch.At.RETURN)
+    static void endChat() { Panels.CHAT_ENHANCER.glass.clear(); }
+
+    @Patch(in="net.minecraft.client.gui.screens.ChatScreen",method="extractRenderState",at=Patch.At.REPLACE,
+           call="net.minecraft.client.gui.GuiGraphicsExtractor.fill(IIIII)V")
+    static void chatInput(net.minecraft.client.gui.screens.ChatScreen screen,GuiGraphicsExtractor g,int left,int top,int right,int bottom,int color) {
+        var panel=Panels.CHAT_ENHANCER;
+        if (!panel.glassEnabled()) { g.fill(left,top,right,bottom,color); return; }
+        ChatGlass.sheet(g,left,top-3,right-left,bottom-top+4,panel.radius(),Math.min(1,(color>>>24)/127.));
+    }
+
+    @Patch(in="net.minecraft.client.gui.components.ChatComponent",method="logChatMessage")
+    static void chatArrival(ChatComponent chat,GuiMessage message) {
+        if (Panels.CHAT_ENHANCER.effective()) Panels.CHAT_ENHANCER.arrived(message);
+    }
+
+    @Patch(in="net.minecraft.client.multiplayer.chat.GuiMessage$Line",method="content",at=Patch.At.RETURN)
+    static FormattedCharSequence chatLetters(GuiMessage.Line line,FormattedCharSequence content) {
+        return Panels.CHAT_ENHANCER.effective()?Panels.CHAT_ENHANCER.reveal(content):content;
+    }
+
+    @Patch(in="net.minecraft.client.gui.screens.ChatScreen",method="keyPressed")
+    static Object searchChat(net.minecraft.client.gui.screens.ChatScreen screen,net.minecraft.client.input.KeyEvent key) {
+        if (!Panels.CHAT_ENHANCER.effective() || key.key()!=com.mojang.blaze3d.platform.InputConstants.KEY_F
+                || !key.hasControlDownWithQuirk()) return null;
+        Minecraft.getInstance().gui.setScreen(new ChatHistory(screen));
+        return Boolean.TRUE;
+    }
+
     @Patch(in="net.minecraft.client.gui.components.ChatComponent",method="addMessageToDisplayQueue",at=Patch.At.REPLACE,
            call="net.minecraft.client.multiplayer.chat.GuiMessage.splitLines")
     static List<FormattedCharSequence> chatLines(ChatComponent chat,GuiMessage message,Font font,int width) {
+        if (Panels.CHAT_ENHANCER.effective()) return Panels.CHAT_ENHANCER.split(message,font,width);
         return Panels.NAME_PROTECT.enabled?Panels.NAME_PROTECT.chatLines(message,font,width):message.splitLines(font,width);
     }
 
