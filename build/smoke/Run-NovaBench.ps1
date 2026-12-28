@@ -306,7 +306,7 @@ public final class StandaloneSmoke {
             mc.player.setYRot(180); mc.player.setXRot(scene.endsWith("down")?60:15);
             // Builds before 0.3.0 do not have these. "target" is the same view without the light.
             for(var c:new String[]{"TargetEsp","FakePlayer","MotionBlur","SpawnerZone","BeaconRange"}) try { put(c,"enabled",false); } catch(ClassNotFoundException old) {}
-            if(scene.startsWith("target") || scene.startsWith("esp") || scene.startsWith("zone") || scene.startsWith("enemy") || scene.startsWith("exec") || scene.startsWith("dom") || scene.startsWith("chi") || scene.startsWith("ras")) {
+            if(scene.startsWith("target") || scene.startsWith("esp") || scene.startsWith("zone") || scene.startsWith("enemy") || scene.startsWith("exec") || scene.startsWith("dom") || scene.startsWith("chi") || scene.startsWith("hol") || scene.startsWith("ras")) {
                 mc.player.setPos(327.5,120,300.5); mc.player.setXRot(8);
                 command(mc,"tp @a 327.5 120 300.5 180 8",scene.startsWith("zone")?"setblock 327 120 292 spawner":"setblock 327 120 292 air");
                 if(!scene.startsWith("zone")) put("FakePlayer","enabled",true);
@@ -377,6 +377,11 @@ public final class StandaloneSmoke {
                 var e=((java.lang.reflect.Field)field("Panels","CHIDORI")).get(null); var off=ours("nova.visuals.Chidori").getDeclaredMethod("closed"); off.setAccessible(true); off.invoke(e);
                 member(e,"enabled",scene.startsWith("chi") && !scene.equals("chioff")); member(member(e,"sound"),"value",0);
             } catch(ReflectiveOperationException old) { System.out.println("NOVA_SMOKE no chidori: "+old); }
+            // Hollow Purple: "holoff", "holidle", "holorbs", "holdrop", "holwait", "holfly", "holwound" and "hollive" in the same way.
+            try {
+                var e=((java.lang.reflect.Field)field("Panels","HOLLOW")).get(null); var off=ours("nova.visuals.Hollow").getDeclaredMethod("closed"); off.setAccessible(true); off.invoke(e);
+                member(e,"enabled",scene.startsWith("hol") && !scene.equals("holoff")); member(member(e,"sound"),"value",0);
+            } catch(ReflectiveOperationException old) { System.out.println("NOVA_SMOKE no hollow: "+old); }
             if(scene.startsWith("land")) { mc.player.setPos(400.5,88,300.5); mc.player.setYRot(215); mc.player.setXRot(20); command(mc,"tp @a 400.5 88 300.5 215 20"); }
         }
         // Share of render thread time spent under each method of the mod.
@@ -492,6 +497,14 @@ public final class StandaloneSmoke {
                     if(show==null) { if(dummy!=null) { var m=ours("nova.visuals.Chidori").getDeclaredMethod("struck",net.minecraft.world.entity.player.Player.class); m.setAccessible(true); m.invoke(e,dummy);
                         var foe=((java.util.List<?>)member(member(e,"watch"),"foes")).getLast(); m=ours("nova.visuals.Chidori").getDeclaredMethod("begin",foe.getClass()); m.setAccessible(true); m.invoke(e,foe); } }
                     else if(!now0.equals("chilive")) { var plan0=member(show,"scene"); double held=now0.equals("chieye")?.7:now0.equals("chirun")?((Number)member(plan0,"hit")).doubleValue()-.3:((Number)member(plan0,"burst")).doubleValue()+(now0.equals("chibody")?-.3:.2);
+                        if(((Number)member(show,"t")).doubleValue()>.3) member(show,"t",held); }
+                }
+                if(now0.startsWith("hol") && !now0.equals("holoff") && !now0.equals("holidle") && t>.4) {
+                    var e=((java.lang.reflect.Field)field("Panels","HOLLOW")).get(null); var show=member(e,"show"); var dummy=((java.lang.reflect.Field)field("FakePlayer","dummy")).get(null);
+                    if(show==null) { if(dummy!=null) { var m=ours("nova.visuals.Hollow").getDeclaredMethod("struck",net.minecraft.world.entity.player.Player.class); m.setAccessible(true); m.invoke(e,dummy);
+                        var foe=((java.util.List<?>)member(member(e,"watch"),"foes")).getLast(); m=ours("nova.visuals.Hollow").getDeclaredMethod("begin",foe.getClass()); m.setAccessible(true); m.invoke(e,foe); } }
+                    else if(!now0.equals("hollive")) { if(dummy!=null) ((net.minecraft.world.entity.LivingEntity)dummy).deathTime=1; var plan0=member(show,"scene"); double shot0=((Number)member(plan0,"shot")).doubleValue(),blast0=((Number)member(plan0,"blast")).doubleValue();
+                        double held=now0.equals("holorbs")?.8:now0.equals("holdrop")?3.3:now0.equals("holwait")?shot0-.5:now0.equals("holfly")?shot0+.45:blast0+1.6;
                         if(((Number)member(show,"t")).doubleValue()>.3) member(show,"t",held); }
                 }
                 if(now0.endsWith("hit") && t-blow>.6) { blow=t; var h=(java.lang.reflect.Field)field("TargetEsp","hit"); var m=h.getType().getDeclaredMethod("hit",boolean.class); m.setAccessible(true); m.invoke(h.get(null),true); }

@@ -484,6 +484,7 @@ final class Patches {
         if (Panels.EXECUTION.enabled) value=Panels.EXECUTION.fov(value);
         if (Panels.RASENGAN.enabled) value=Panels.RASENGAN.fov(value);
         if (Panels.CHIDORI.enabled) value=Panels.CHIDORI.fov(value);
+        if (Panels.HOLLOW.enabled) value=Panels.HOLLOW.fov(value);
         return Panels.SUKUNA.enabled?Panels.SUKUNA.fov(value):value;
     }
     /** The scene after a kill has a camera of its own. */
@@ -493,6 +494,7 @@ final class Patches {
         if (Panels.SUKUNA.enabled) Panels.SUKUNA.view(camera);
         if (Panels.RASENGAN.enabled) Panels.RASENGAN.view(camera);
         if (Panels.CHIDORI.enabled) Panels.CHIDORI.view(camera);
+        if (Panels.HOLLOW.enabled) Panels.HOLLOW.view(camera);
     }
     static void place(Camera camera,double x,double y,double z,float yaw,float pitch) {
         try {

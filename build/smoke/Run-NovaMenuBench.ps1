@@ -205,6 +205,7 @@ public final class StandaloneSmoke {
         private static String moments(String usual) { var given=System.getProperty("nova.moments",""); return given.isEmpty()?usual:given; }
         private static final double[] RASEN=java.util.Arrays.stream(moments("0.1,0.28,0.44,0.5,0.6,0.8,1.0,1.2,1.35,1.6,1.9,2.2,2.36,2.4,2.5,2.65,2.78,2.85,2.95,3.1,3.2,3.28,3.36,3.44,3.5,3.55,3.62,3.7,3.9,4.1,4.3,4.5,4.56,4.6,4.66,4.75,4.9,5.05,5.2,5.4,5.7,6.0,6.3,6.6,6.9").split(",")).mapToDouble(Double::parseDouble).toArray();
         private static final double[] CHIDORI=java.util.Arrays.stream(moments("0.05,0.14,0.2,0.28,0.36,0.4,0.45,0.52,0.62,0.75,0.95,1.2,1.45,1.55,1.64,1.7,1.85,2.0,2.1,2.25,2.4,2.55,2.7,2.85,2.95,3.0,3.04,3.09,3.15,3.3,3.5,3.7,3.9,4.1,4.3,4.36,4.4,4.45,4.52,4.6,4.7,4.8,4.95,5.1,5.3,5.6,6.0,6.4,6.8,7.1").split(",")).mapToDouble(Double::parseDouble).toArray();
+        private static final double[] HOLLOW=java.util.Arrays.stream(moments("0.4,0.8,1.3,1.8,2.1,2.2,2.35,2.5,2.7,2.9,3.1,3.3,3.5,3.7,3.9,4.1,4.3,4.5,4.7,4.9,5.05,5.2,5.6,6.2,6.8,7.12,7.2,7.35,7.5,7.6,7.7,7.8,7.95,8.1,8.3,8.6,8.8,9.0,9.4,9.8,10.2,10.6,11.0,11.4,11.8,12.2,12.6,13.0,13.4,13.8").split(",")).mapToDouble(Double::parseDouble).toArray();
         private static final double[] DOMAIN=java.util.Arrays.stream(moments("0.1,0.3,0.6,1.0,1.5,1.9,2.0,2.1,2.3,2.6,3.0,3.5,4.45,4.6,4.8,5.1,5.5,6,6.5,7,7.5,7.85,8.1,8.5,8.8,9.1,9.38,9.45,9.55,9.7,9.9,10.1,10.3,10.6,11,11.22,11.3,11.37,11.44,11.5,11.58,11.7,11.9,12.2,12.5,12.8,13.1,13.25,13.4,13.55,13.75,14.1").split(",")).mapToDouble(Double::parseDouble).toArray();
         private void page(double wait,int page) { then(wait,()->{ var q=linkPoint(link(page)); at(q[0],q[1]); }); then(.012,this::down); then(.05,this::up); }
         private double[] gear(int i) { return new double[]{menuInt("actionX",i)+num(value("Menu","GEARS_W"))/2,menuInt("cellY",i)+num(value("Menu","ACTION_Y"))}; }
@@ -261,7 +262,7 @@ public final class StandaloneSmoke {
             then(.05,this::esc); then(.2,()->{});
         }
         private void killOn(String film,boolean on) throws Exception { var p=value("Panels",film); for(Class<?> c=p.getClass();c!=null;c=c.getSuperclass()) try { var f=c.getDeclaredField("enabled"); f.setAccessible(true); f.setBoolean(p,on); return; } catch(NoSuchFieldException e) {} }
-        private void killsOn(String when) throws Exception { var b=new StringBuilder("NOVA_SMOKE kills "+when+":"); int on=0; for(int i=0;i<6;i++) if((Boolean)call("KillStudio",null,"enabled",i)) { b.append(' ').append(new String[]{"Constellations","Shatter","Execution","Ryoiki","Rasengan","Chidori"}[i]); on++; }
+        private void killsOn(String when) throws Exception { var b=new StringBuilder("NOVA_SMOKE kills "+when+":"); int on=0; for(int i=0;i<7;i++) if((Boolean)call("KillStudio",null,"enabled",i)) { b.append(' ').append(new String[]{"Constellations","Shatter","Execution","Ryoiki","Rasengan","Chidori","Hollow"}[i]); on++; }
             System.out.println(b+(on>1?" TWO ON":"")); if(on>1) throw new IllegalStateException("two kill effects"); }
         private void snap(double wait,String label) { then(wait,()->shot(Minecraft.getInstance(),label)); }
         private void esc() throws Exception { boolean open=false;
@@ -458,7 +459,7 @@ public final class StandaloneSmoke {
                     snap(.4,"bossbars");
                 }
                 // One whole scene in the Studio after a click on "again", not muted, and the sounds in it.
-                case "domainsound","rasensound","chisound" -> { int card=name.equals("chisound")?5:name.equals("rasensound")?4:3; if(card>3) film=card==4?"RASENGAN":"CHIDORI"; then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",card); call("KillStudio",null,"choose",0); }); then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(3,()->{ ears(Minecraft.getInstance(),"arena"); });
+                case "domainsound","rasensound","chisound","holsound" -> { int card=name.equals("holsound")?6:name.equals("chisound")?5:name.equals("rasensound")?4:3; if(card>3) film=card==4?"RASENGAN":card==6?"HOLLOW":"CHIDORI"; then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",card); call("KillStudio",null,"choose",0); }); then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(3,()->{ ears(Minecraft.getInstance(),"arena"); });
                     then(1,()->{ call("KillStudio",get(menu,"kills"),"again"); System.out.println("NOVA_SMOKE sound again"); }); for(int i=0;i<1700;i++) then(.02,()->ears(Minecraft.getInstance(),"arena")); }
                 // Every moment of the Domain Expansion: in the film, through the own eyes and with a free camera. "domainlook" shows its card and its window.
                 case "domain","domainback","domainfirst","domainfree","domainshort" -> {
@@ -479,13 +480,20 @@ public final class StandaloneSmoke {
                     then(.02,()->{ var s=get(get(value("Panels","CHIDORI"),"arena"),"scene"); var b=new StringBuilder("NOVA_SMOKE chidori"); for(String n:new String[]{"cut","lit","go","hit","burst","leaves","lands","end"}) b.append(' ').append(n).append(' ').append(String.format("%.2f",num(get(s,n)))); System.out.println(b); });
                     double[] when=CHIDORI; for(double t:when) { then(.02,()->{ var show=get(value("Panels","CHIDORI"),"arena"); var f=show.getClass().getDeclaredField("t"); f.setAccessible(true); f.setDouble(show,t); }); snap(.05,"r"+(int)Math.round(1000+t*100)); }
                 }
+                // The same of Hollow Purple. The first picture says when everything happens.
+                case "hol","holback","holfirst","holfree","holshort","holroom","holdojo" -> {
+                    then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",6); put("KillStudio","scene",name.equals("holroom")?1:name.equals("holdojo")?2:0); call("KillStudio",null,"choose",name.equals("holback")?3:name.equals("holfirst")?1:name.equals("holfree")?2:0); var way=get(value("Panels","HOLLOW"),"length"); var f0=way.getClass().getDeclaredField("value"); f0.setAccessible(true); f0.setInt(way,name.equals("holshort")?1:0); });
+                    then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(.1,()->at(1330,1390)); snap(2.4,"rstand"); then(.05,()->call("KillStudio",get(menu,"kills"),"again")); then(1,()->{});
+                    then(.02,()->{ var s=get(get(value("Panels","HOLLOW"),"arena"),"scene"); var b=new StringBuilder("NOVA_SMOKE hollow"); for(String n:new String[]{"touch","born","says","shot","reach","past","blast","end"}) b.append(' ').append(n).append(' ').append(String.format("%.2f",num(get(s,n)))); System.out.println(b); });
+                    double[] when=HOLLOW; for(double t:when) { then(.02,()->{ var show=get(value("Panels","HOLLOW"),"arena"); var f=show.getClass().getDeclaredField("t"); f.setAccessible(true); f.setDouble(show,t); }); snap(.05,"r"+(int)Math.round(1000+t*100)); }
+                }
                 // Clicks on the real switch of every kill effect, there and back, then settings with all of them on.
-                case "killonly" -> { then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",0); for(var f:new String[]{"EXECUTION","SUKUNA","RASENGAN","CHIDORI"}) killOn(f,false); put("Shatter","enabled",false); put("Constellations","enabled",false); });
+                case "killonly" -> { then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",0); for(var f:new String[]{"EXECUTION","SUKUNA","RASENGAN","CHIDORI","HOLLOW"}) killOn(f,false); put("Shatter","enabled",false); put("Constellations","enabled",false); });
                     then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(2,()->killsOn("start"));
-                    for(int i:new int[]{0,1,2,3,4,5,2,5,3,2,2}) { kill(.4,i,10); then(.4,()->killsOn("clicked "+i)); } snap(1,"cards");
-                    then(.1,()->{ var p=new java.util.Properties(); for(var k:new String[]{"execution","sukuna","rasengan","chidori"}) p.setProperty(k,"true"); put("Shatter","enabled",true); put("Constellations","enabled",true); call("Panels",null,"load",p); killsOn("loaded with all six"); });
+                    for(int i:new int[]{0,1,2,3,4,5,6,2,6,5,3,2,2}) { kill(.4,i,10); then(.4,()->killsOn("clicked "+i)); } snap(1,"cards");
+                    then(.1,()->{ var p=new java.util.Properties(); for(var k:new String[]{"execution","sukuna","rasengan","chidori","hollow"}) p.setProperty(k,"true"); put("Shatter","enabled",true); put("Constellations","enabled",true); call("Panels",null,"load",p); killsOn("loaded with all seven"); });
                     then(.1,()->{ put("Shatter","enabled",true); put("Constellations","enabled",true); call("Panels",null,"load",new java.util.Properties()); killsOn("loaded with the first two"); }); then(.5,()->{}); }
-                case "rasenlook","chilook" -> { int card=name.equals("chilook")?5:4; then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",0); }); then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(.1,()->at(1330,1390)); snap(1.5,"cards");
+                case "rasenlook","chilook","hollook" -> { int card=name.equals("hollook")?6:name.equals("chilook")?5:4; then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",0); }); then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(.1,()->at(1330,1390)); snap(1.5,"cards");
                     kill(.1,card,0); then(.1,()->at(1330,1390)); snap(1.0,"chosen"); kill(.1,card,20); for(int i=0;i<9;i++) snap(1,"window-"+(10+i)); click(.1,new double[]{value0("THEME_X"),value0("THEME_Y")}); snap(1.6,"light"); }
                 case "domainlook" -> { then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",0); }); then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(.1,()->at(1330,1390)); snap(1.5,"cards");
                     kill(.1,3,0); then(.1,()->at(1330,1390)); snap(1.0,"chosen"); kill(.1,3,20); for(int i=0;i<12;i++) snap(1,"window-"+(10+i)); click(.1,new double[]{value0("THEME_X"),value0("THEME_Y")}); snap(1.6,"light"); }

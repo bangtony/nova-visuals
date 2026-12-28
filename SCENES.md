@@ -161,7 +161,7 @@ These rules come from the kill effect `Execution`.
 
 `Rasengan` and `Chidori` hold the settings, the clock and the sounds, `…Scene` the plan (times, places, cameras), `…Stage` draws. Both use `RasenganPose`: twelve bones for each body, where an arm is given by its wrist and the side of its elbow.
 
-- `KillFilm` is what a film has to do on the arena, `KillWatch` finds the deaths. Only one of all six kill effects is on at a time, by the wish of the user (`KillDuel.only`, and `KillDuel.loaded` for older settings). While one has the camera, no name floats in the picture (`KillDuel.alone`).
+- `KillFilm` is what a film has to do on the arena, `KillWatch` finds the deaths. Only one of all seven kill effects is on at a time, by the wish of the user (`KillDuel.only`, and `KillDuel.loaded` for older settings). While one has the camera, no name floats in the picture (`KillDuel.alone`).
 - Arms and legs are tubes (`BodyBox.tube`) that `bend.glsl` bends in the vertex shader, so there is no gap in an elbow.
 - Out of the own eyes the arms do not hang on the body. `RasenganPose.own` puts a straight arm of the game, without armor, from a shoulder below the corner of the picture to the hand, and `carry` in the scene holds the hand where one sees it. An open end of a sleeve, a bent stump or a slab across the picture is a mistake. Look at all of it: `Run-NovaCheck.ps1 -Scenes raseneyes` and `chieyes`, a picture every 0.18 s.
 - The Sharingan is drawn in pixels over the eyes of the skin (`chidori_body.fsh`), seven to a pixel of the skin: a red iris, a black pupil, three commas. No lids and no smooth outlines, by the wish of the user. Hair and helmets leave the eyes free.
@@ -170,6 +170,17 @@ These rules come from the kill effect `Execution`.
 - The victim is not drawn while the runner comes into the lens (`ChidoriScene.unseen`).
 - A sound goes along with what makes it (`ExecutionSounds.move`): the wind with the flying victim, the birds with the hand. A sound that belongs to no place, such as the opening of the eyes, plays in both ears alike (`Kind.near`).
 - Most of their recordings are not free, see the `SOURCES.txt` beside them.
+
+### Hollow Purple
+
+`Hollow` holds the settings, the clock and the sounds, `HollowScene` the plan, `HollowStage` draws, with the poses of `RasenganPose`. It follows a video of the film picture by picture, by the wish of the user: before you change it, put the same moment of both side by side.
+
+- The drop (`hollow_drop`) is a scene of its own, about 1.4 times as fast as in the film. It is the same in Cinematic, First person and From behind, and covers the whole picture. The camera goes to the chosen view in the light at its end. In My camera the drop hangs in the world.
+- Before the shot there is no ball, only a small star at the end of the raised hand (`HollowScene.ready` follows the arm, so change the pose and not the place). It flares with every ring, once strongly, then it is quiet with a few splinters. The ball grows only after it has left the hand.
+- In a film violet smoke hides the world behind the one who holds the star (`smoked` in `hollow.glsl`). It is painted in `hollow_screen.fsh`, so the star and the rings are drawn once more after it (`HollowStage.smoky`).
+- The shot belongs to the recording: `WORD` and `BLOW` in `HollowScene` are the times of the word and of the shot in phrase.wav. The recording always plays to its end.
+- The ball bends the picture behind it, so it has to be opaque. While it let a little through, the bars of a window were wound up to a sign that nobody wants to see.
+- The bite in the body and the blood are made in `hollow_body.fsh`, "Blood" switches the blood off.
 
 ## Under a shader pack
 

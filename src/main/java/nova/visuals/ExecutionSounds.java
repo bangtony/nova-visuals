@@ -6,17 +6,19 @@ import java.util.concurrent.Future;
 import net.minecraft.client.Minecraft;
 import net.minecraft.sounds.SoundSource;
 import org.lwjgl.openal.AL10;
+import org.lwjgl.openal.AL11;
 import org.lwjgl.openal.ALC10;
 
 /** The recorded sounds of the kill effect. They come from the own files, so that they also work after an update of a running game. */
 final class ExecutionSounds {
-    /** Who needs a sound: Execution, the Domain Expansion, the Rasengan, or the Chidori. */
-    static final int GUN=1,DOMAIN=2,CHAKRA=4,BIRDS=8,ALL=GUN|DOMAIN|CHAKRA|BIRDS;
+    /** Who needs a sound: Execution, the Domain Expansion, the Rasengan, the Chidori, or Hollow Purple. */
+    static final int GUN=1,DOMAIN=2,CHAKRA=4,BIRDS=8,VOID=16,ALL=GUN|DOMAIN|CHAKRA|BIRDS|VOID;
     /** The files and how many of each there are. One of them is chosen at random. */
     enum Kind {
         DRAW(1,GUN),COCK(1,GUN),SHOT(1,GUN),GORE(3,GUN),CASING(1,GUN),BODY(1,GUN),SHEATH(1,GUN),VOICE(1,DOMAIN),WORDS(1,DOMAIN),BELL(1,DOMAIN),STORM(1,DOMAIN),ECHO(1,DOMAIN),
         TEAR(1,DOMAIN),SPRAY(1,DOMAIN),SLAP(3,DOMAIN),DRIPS(1,DOMAIN),POOF(1,CHAKRA),BALL(1,CHAKRA),GONE(1,CHAKRA),BLOW(1,CHAKRA),BLAST(1,CHAKRA),FLY(1,CHAKRA),
-        EYE(1,BIRDS),CHIRP(1,BIRDS),PIERCE(1,BIRDS),STRIKE(1,BIRDS);
+        EYE(1,BIRDS),CHIRP(1,BIRDS),PIERCE(1,BIRDS),STRIKE(1,BIRDS),
+        ORBS(1,VOID),DROP(1,VOID),PHRASE(1,VOID),CHARGE(1,VOID),BOOM(1,VOID);
         final int count,users;
         Kind(int count,int users) {
             this.count=count;
@@ -25,8 +27,8 @@ final class ExecutionSounds {
         /** An echo dies away evenly, and the tearing is recorded as slow as the picture is then. */
         private boolean steady() { return this==ECHO || this==TEAR; }
         /** It sounds in the head of the player, in both ears alike, and not from a place in the world. */
-        private boolean near() { return this==EYE; }
-        private String folder() { return users==DOMAIN?"sukuna":users==CHAKRA?"rasengan":users==BIRDS?"chidori":"execution"; }
+        private boolean near() { return this==EYE || this==DROP || this==PHRASE; }
+        private String folder() { return users==DOMAIN?"sukuna":users==CHAKRA?"rasengan":users==BIRDS?"chidori":users==VOID?"hollow":"execution"; }
     }
     private record Wave(ByteBuffer pcm,int rate) {}
 
@@ -127,7 +129,9 @@ final class ExecutionSounds {
         for (int i=0;i<SOURCES;i++) if (highs[i]>0 && plays[i]!=null && !plays[i].steady()) AL10.alSourcef(sources[i],AL10.AL_PITCH,highs[i]*tempo);
     }
 
-    static void play(Kind kind,double x,double y,double z,float loud,float high) {
+    static void play(Kind kind,double x,double y,double z,float loud,float high) { play(kind,x,y,z,loud,high,0); }
+    /** The first seconds of it may be left out. */
+    static void play(Kind kind,double x,double y,double z,float loud,float high,double from) {
         if (sources==null || context!=ALC10.alcGetCurrentContext()) return;
         int id=buffers[kind.ordinal()*EACH+java.util.concurrent.ThreadLocalRandom.current().nextInt(kind.count)];
         if (id==0) return;
@@ -153,6 +157,7 @@ final class ExecutionSounds {
         AL10.alSourcef(source,AL10.AL_ROLLOFF_FACTOR,0);
         if (kind.near()) AL10.alSource3f(source,AL10.AL_POSITION,0,0,0);
         else AL10.alSource3f(source,AL10.AL_POSITION,(float)x,(float)y,(float)z);
+        if (from>0) AL10.alSourcef(source,AL11.AL_SEC_OFFSET,(float)from);
         AL10.alSourcePlay(source);
     }
 

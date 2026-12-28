@@ -308,7 +308,7 @@ public final class StandaloneSmoke {
             later(.1,()->command(mc,"item replace entity @a weapon.mainhand with filled_map[map_id=0]")); later(1,()->overHand(mc,0)); later(.5,()->shot(mc,"vm-map"));
             later(.1,()->{ mc.gui.setScreen(null); find(type,"enabled").set(e,false); }); later(.5,()->shot(mc,"vm-switched-off")); later(.1,()->System.out.println("NOVA_SMOKE effects done"));
         }
-        /** "domainsound", "rasensound", "chisound": one whole scene in its own time, not muted, and the sounds in it. */
+        /** "domainsound", "rasensound", "chisound", "holsound": one whole scene in its own time, not muted, and the sounds in it. */
         private void domainSound(Minecraft mc) throws Exception {
             plan.clear(); at=0; command(mc,"fill 312 120 280 344 128 308 air","kill @e[type=villager]","tp @a 327.5 120 300.5 180 8");
             var e=((java.lang.reflect.Field)field("Panels",film)).get(null); var type=e.getClass();
@@ -318,20 +318,21 @@ public final class StandaloneSmoke {
             for(int i=0;i<760;i++) later(.02,()->ears(mc,"show")); }
             later(.1,()->System.out.println("NOVA_SMOKE effects done"));
         }
-        /** "domain", "rasen", "chi": the Domain Expansion, the Rasengan or the Chidori in the world, seen in its four ways, and then stopped by a hit. */
+        /** "domain", "rasen", "chi", "hol": the Domain Expansion, the Rasengan, the Chidori or Hollow Purple in the world, seen in its four ways, and then stopped by a hit. */
         private void domain(Minecraft mc) throws Exception {
             plan.clear(); at=0; command(mc,"fill 312 120 280 344 128 308 air","kill @e[type=villager]","tp @a 327.5 120 300.5 180 8");
             var e=((java.lang.reflect.Field)field("Panels",film)).get(null); var type=e.getClass();
             later(4,()->{ mc.player.getAbilities().flying=false; set("FakePlayer","enabled",true); find(type,"enabled").set(e,true); var sw=type.getDeclaredMethod("switched"); sw.setAccessible(true); sw.invoke(e); });
             double[][] when={{.1,1.2,2.1,3.0,7.1,9.1,9.7,10.7,11.8,12.7,13.25,13.6,13.85,14.3},{.3,1.2,2.1,3.0,7.1,9.7,11.8},{.6,2.1,3.0,7.1,9.7,11.8,12.9,13.9},{.6,1.7,3.0,7.1,9.7,11.8,12.9}}; if(film.equals("RASENGAN")) when=new double[][]{{.3,.55,1.0,1.6,2.1,2.4,2.6,2.85,3.2,3.35,3.5,3.65,4.0,4.4,4.56,4.65,4.8,5.0,5.3,5.8,6.2,6.6},{.3,1.0,1.6,2.4,3.4,3.6,4.2,4.6,4.8,5.3,6.2},{.6,1.6,2.4,2.9,3.4,4.0,4.6,5.0,5.8},{.6,1.6,2.4,2.9,3.4,4.0,4.6,5.0,5.8,6.7}};
             if(film.equals("CHIDORI")) when=new double[][]{{.05,.2,.35,.6,1.0,1.55,1.8,2.2,2.5,2.8,3.0,3.1,3.2,3.4,3.7,4.0,4.3,4.45,4.55,4.7,4.9,5.3,5.8,6.5,6.9},{.2,.4,1.0,1.6,1.9,2.3,2.7,3.0,3.3,3.8,4.3,4.5,4.7,5.0,5.6,6.5},{.3,.8,1.7,2.3,2.8,3.4,4.0,4.5,4.8,5.3,6.3},{.4,1.6,2.0,2.4,2.8,3.4,4.1,4.5,4.7,5.0,5.8,6.8}};
-            // "raseneyes", "chieyes": only out of the own eyes, from the beginning to the end.
-            if(eyesOnly) { when[1]=new double[36]; for(int i=0;i<36;i++) when[1][i]=.2+.18*i; }
+            if(film.equals("HOLLOW")) when=new double[][]{{.3,.7,1.2,1.7,2.1,2.4,2.8,3.3,3.9,4.5,5.0,5.2,5.6,6.4,7.0,7.12,7.3,7.5,7.7,7.9,8.2,8.7,9.1,9.8,10.6,11.4,12.2,13.0,13.6},{.3,.7,1.3,2.5,4.5,5.2,5.6,6.4,7.0,7.12,7.3,7.5,7.8,8.2,8.8,9.6,10.8,13.0},{.4,.8,1.4,2.2,2.6,3.4,4.6,5.3,6.4,7.2,7.6,8.2,8.8,10.0,12.0,13.6},{.4,.8,1.4,2.6,5.2,5.6,6.4,7.12,7.4,7.8,8.3,8.9,10.0,12.0}};
+            // "raseneyes", "chieyes", "holeyes": only out of the own eyes, from the beginning to the end.
+            if(eyesOnly) { when[1]=new double[36]; for(int i=0;i<36;i++) when[1][i]=film.equals("HOLLOW")?.3+.38*i:.2+.18*i; }
             for(int v:eyesOnly?new int[]{1}:new int[]{0,1,3,2}) { int w=v; later(v==0 || eyesOnly?5:2.4,()->{ var view=member(e,"view"); find(view.getClass(),"value").setInt(view,w); mc.options.setCameraType(w==2?net.minecraft.client.CameraType.THIRD_PERSON_BACK:net.minecraft.client.CameraType.FIRST_PERSON);
                     var dummy=((java.lang.reflect.Field)field("FakePlayer","dummy")).get(null); var m=type.getDeclaredMethod("struck",net.minecraft.world.entity.player.Player.class); m.setAccessible(true); m.invoke(e,dummy);
                     var foe=((java.util.List<?>)member(member(e,"watch"),"foes")).getLast(); m=type.getDeclaredMethod("begin",foe.getClass()); m.setAccessible(true); m.invoke(e,foe); if(!film.equals("SUKUNA")) ((net.minecraft.world.entity.LivingEntity)dummy).deathTime=1; }); later(.6,()->{});
-                double[] row=when[v==3?2:v==2?3:v]; for(double t:row) { later(.05,()->{ var show=member(e,"show"); find(show.getClass(),"t").setDouble(show,t); }); later(.12,()->shot(mc,(film.equals("RASENGAN")?"ras":film.equals("CHIDORI")?"chi":"dom")+w+"-"+(int)Math.round(1000+100*t))); }
-                later(.1,()->{ var m=type.getDeclaredMethod("finish"); m.setAccessible(true); m.invoke(e); }); }
+                double[] row=when[v==3?2:v==2?3:v]; for(double t:row) { later(.05,()->{ var show=member(e,"show"); find(show.getClass(),"t").setDouble(show,t); }); later(.12,()->shot(mc,(film.equals("RASENGAN")?"ras":film.equals("CHIDORI")?"chi":film.equals("HOLLOW")?"hol":"dom")+w+"-"+(int)Math.round(1000+100*t))); }
+                later(.1,()->{ if(film.equals("HOLLOW")) { var m=type.getDeclaredMethod("finish",boolean.class); m.setAccessible(true); m.invoke(e,true); } else { var m=type.getDeclaredMethod("finish"); m.setAccessible(true); m.invoke(e); } }); }
             later(1,()->{ mc.options.setCameraType(net.minecraft.client.CameraType.FIRST_PERSON); shot(mc,"dom-after"); });
             // A hit gives the camera back at once.
             later(2,()->{ var view=member(e,"view"); find(view.getClass(),"value").setInt(view,0);
@@ -445,9 +446,9 @@ public final class StandaloneSmoke {
             if(scene.equals("pulse")) put("JumpPulse","enabled",true);
             acted=0; plan.clear();
             if(scene.equals("swing")) swings(mc);
-            eyesOnly=scene.endsWith("eyes"); if(eyesOnly) { film=scene.equals("raseneyes")?"RASENGAN":"CHIDORI"; domain(mc); }
-            if(scene.equals("domain") || scene.equals("rasen") || scene.equals("chi")) { film=scene.equals("rasen")?"RASENGAN":scene.equals("chi")?"CHIDORI":"SUKUNA"; domain(mc); }
-            if(scene.equals("domainsound") || scene.equals("rasensound") || scene.equals("chisound")) { film=scene.equals("rasensound")?"RASENGAN":scene.equals("chisound")?"CHIDORI":"SUKUNA"; domainSound(mc); }
+            eyesOnly=scene.endsWith("eyes"); if(eyesOnly) { film=scene.equals("raseneyes")?"RASENGAN":scene.equals("holeyes")?"HOLLOW":"CHIDORI"; domain(mc); }
+            if(scene.equals("domain") || scene.equals("rasen") || scene.equals("chi") || scene.equals("hol")) { film=scene.equals("hol")?"HOLLOW":scene.equals("rasen")?"RASENGAN":scene.equals("chi")?"CHIDORI":"SUKUNA"; domain(mc); }
+            if(scene.equals("domainsound") || scene.equals("rasensound") || scene.equals("chisound") || scene.equals("holsound")) { film=scene.equals("holsound")?"HOLLOW":scene.equals("rasensound")?"RASENGAN":scene.equals("chisound")?"CHIDORI":"SUKUNA"; domainSound(mc); }
             if(scene.equals("bossbars")) bossBars(mc);
             if(scene.equals("viewmodel")) viewModel(mc);
             if(java.util.Set.of("effects","emotes","kills","tags","beasts","quantum").contains(scene)) effects(mc,scene);

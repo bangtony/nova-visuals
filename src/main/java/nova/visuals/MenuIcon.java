@@ -24,7 +24,7 @@ enum MenuIcon {
     ALERT, SIDE_LEFT, SIDE_RIGHT, BEHIND, FRONT, DURABILITY,
     FIRE, VIGNETTE, BLIND, BOSS_BAR, SHADOW, BUBBLES, TOTEM, SLOT_TIMER, AUCTION, PRICE_TAG, FILTER, KIT, XP_ORB, AIR_METER, LANGUAGE, SHADER, PISTOL, BLOOD, EMOTE,
     VIEW_MODEL, EVENTS, WAYPOINT, MARKER, ACCOUNTS, ASPECT, PICKAXE, SLOT_LOCK, REFILL, PENCIL, EYE_OFF, SHIELD,
-    CHEST, VOLCANO, AIRDROP, SKULL, ALTAR, GEYSER, THUMB, CIGAR, GLASSES, DOMAIN, RASENGAN, CHIDORI;
+    CHEST, VOLCANO, AIRDROP, SKULL, ALTAR, GEYSER, THUMB, CIGAR, GLASSES, DOMAIN, RASENGAN, CHIDORI, HOLLOW;
 
     private volatile Sketch sketch;
     /** The parts of the symbol. IconMotion moves them in this order. */
@@ -1100,6 +1100,19 @@ enum MenuIcon {
                 g.quadTo(1.4,7.2,6.6,3.6);
                 g.moveTo(21.8,10.2);
                 g.quadTo(22.6,16.8,17.4,20.4);
+            }
+            case HOLLOW -> {
+                // Two drops that melt into each other, and the waves around them.
+                g.drawOval(4.6,7.6,8.8,8.8);
+                g.part();
+                g.drawOval(10.6,7.6,8.8,8.8);
+                g.part();
+                g.fillOval(10.7,10.7,2.6);
+                g.part();
+                g.moveTo(5.6,4.4);
+                g.quadTo(12,-.4,18.4,4.4);
+                g.moveTo(18.4,19.6);
+                g.quadTo(12,24.4,5.6,19.6);
             }
             case CHIDORI -> {
                 // The eye with its three commas, and lightning on both sides of it.

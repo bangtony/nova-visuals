@@ -1,0 +1,16 @@
+Sounds of the kill effect Hollow Purple.
+
+These are NOT free recordings. phrase.wav comes from the anime Jujutsu Kaisen (MAPPA / TOHO, Gege Akutami / Shueisha) and was supplied by the
+owner of Nova Visuals as an audio clip, drop.wav too. The rights belong to their owners.
+
+phrase.wav  "Kyoshiki: Murasaki" and the shot after it, one recording, mono and a little louder, nothing cut out and nothing filtered
+drop.wav    both balls touch, the whole clip
+
+charge.wav  the purple ball gathers before the shot
+boom.wav    it bursts far away
+
+charge.wav and boom.wav are made from clips that visitors of https://www.myinstants.com uploaded. Nobody there names a licence, so they are not free either:
+  magic-charge-up.mp3, with a deep hum and sparks that a program has worked out (charge.wav)
+  dragon-ball-z-explosion-2.mp3, with the echo of a large hall (boom.wav)
+
+orbs.wav    the hum of the blue and the red ball, worked out by a program, free

@@ -72,7 +72,7 @@ final class IconMotion {
             case CLOCK -> 8;
             case GEAR,SUN,SPIRAL,HEXAGRAM -> 4.4;
             case EMOTE,AIRDROP -> 2.6;
-            case RASENGAN,CHIDORI -> 2.6;
+            case RASENGAN,CHIDORI,HOLLOW -> 2.6;
             case VIEW_MODEL,EVENTS,ACCOUNTS,REFILL,ASPECT,EYE_OFF,SHIELD,CHEST,SKULL,SLOT_LOCK -> 3.3;
             case ALTAR,GEYSER,WAYPOINT -> 2.2;
             case RESET,KNIFE,MAP_ROTATE,FOG,CONSTELLATIONS,HOTBAR,EYE,PEARL,WEATHER,MINIMAP,SLIDERS,FREELOOK,FAKE_PLAYER,SPAWNER,BEACON,HOURGLASS,RADIUS -> 3.8;
@@ -171,6 +171,8 @@ final class IconMotion {
             case RASENGAN -> { if (part==0) p.grow(1+.05*arch(2*t%1),12,12); else if (part<3) p.turn(2*Math.PI*glide(t),12,12); else p.turn(-Math.PI*glide(t),12,12); }
             // The commas race around, and the lightning beside the eye jumps.
             case CHIDORI -> { if (part==0) p.grow(1+.06*arch(t),12,12); else if (part==1) p.turn(2*Math.PI*glide(t),12,12); else p.move((part==2?-.7:.7)*arch(3*t%1),0).show(1-.65*arch((2*t+.5*part)%1)); }
+            // Both drops meet, the light between them flares up, and the waves go out.
+            case HOLLOW -> { if (part<2) p.move((part==0?2.6:-2.6)*arch(t),0); else if (part==2) p.grow(1+1.5*arch(2*t%1),12,12); else p.grow(1+.10*arch(t),12,12).show(1-.55*arch(t)); }
             // The block swells and the ring around it turns.
             case VIEW_MODEL -> { if (part==0) p.grow(1+.13*arch(t),12,12); else p.turn(Math.PI*roll(t),12,12); }
             case BOSS_BAR -> { if (part==0) p.move(0,-1.4*arch(2*t%1)); else if (part==2) p.grow(1-.7*arch(t),1,5,19); }

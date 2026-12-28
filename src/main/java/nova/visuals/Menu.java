@@ -1850,9 +1850,9 @@ final class Menu {
                 m.box(x,y,w,h,24,hot?m.hotTile():m.tile());
                 if (chosen) m.outline(x,y,w,h,24);
                 m.zone(x,y,w,h);
-                KillStudio.ICONS[i].draw(m.g,x+37,y+37,36,chosen || on?m.gearColor(hot):m.secondary);
-                m.label(KillStudio.NAMES[i],x+64,y+37,25,SEMIBOLD,m.text,KillStudio.GEAR_X-KillStudio.GEAR/2-66);
-                m.label(KillStudio.HINTS[i],x+24,y+KillStudio.SWITCH_Y,18,MEDIUM,m.secondary,KillStudio.SWITCH_X-40-30);
+                KillStudio.ICONS[i].draw(m.g,x+36,y+KillStudio.NAME_Y,32,chosen || on?m.gearColor(hot):m.secondary);
+                m.label(KillStudio.NAMES[i],x+62,y+KillStudio.NAME_Y,20,SEMIBOLD,m.text,w-62-14);
+                m.note(KillStudio.HINTS[i],x+20,y+KillStudio.HINT_Y,16,MEDIUM,m.secondary,w-38);
                 int gear=KillStudio.GEAR,left=x+KillStudio.GEAR_X-gear/2,top=y+KillStudio.GEAR_Y-gear/2;
                 boolean aimed=over==KillStudio.SETUP+i,opened=look.open==i;
                 if (aimed || opened) m.box(left,top,gear,gear,15,m.light?0xcfd5e6:0x414149);
@@ -3273,6 +3273,19 @@ final class Menu {
     void label(String s,int x,int cy,int size,Font face,int rgb) { label(s,x,cy,size,face,rgb,0); }
     /** With so much room it gets smaller or takes two lines when it is longer in this language. 0 is any length. */
     void label(String s,int x,int cy,int size,Font face,int rgb,int room) { words(s,x,cy,size,face,rgb,room,false); }
+    /** Two even lines of this size when it does not fit into one, so that notes side by side look the same. */
+    void note(String s,int x,int cy,int size,Font face,int rgb,int room) {
+        String shown=Lang.of(s);
+        int cut=measure(shown,size,face)>room?middle(shown,size,face):-1;
+        if (cut<0) {
+            label(s,x,cy,size,face,rgb,room);
+            return;
+        }
+        String first=shown.substring(0,cut),second=shown.substring(cut+1);
+        int small=(int)Math.floor(size*Math.min(1,(double)room/Math.max(measure(first,size,face),measure(second,size,face))));
+        plain(first,x,cy-small*.60,small,face,rgb);
+        plain(second,x,cy+small*.60,small,face,rgb);
+    }
     /** Names, numbers and what the player has written stay as they are. */
     void plain(String s,double x,double cy,int size,Font face,int rgb) {
         g.setColor(new Color(rgb));

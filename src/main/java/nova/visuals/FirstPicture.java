@@ -27,7 +27,7 @@ final class FirstPicture {
     FirstPicture(List<RenderPipeline> all) { this.all=all; }
 
     /** Every frame. Behind the loading screen nobody sees it. */
-    static void frame() { if (Minecraft.getInstance().gui.overlay()!=null && WeatherStage.FIRST.next() && Execution.FIRST.next() && Sukuna.FIRST.next() && Rasengan.FIRST.next()) Chidori.FIRST.next(); }
+    static void frame() { if (Minecraft.getInstance().gui.overlay()!=null && WeatherStage.FIRST.next() && Execution.FIRST.next() && Sukuna.FIRST.next() && Rasengan.FIRST.next() && Chidori.FIRST.next()) Hollow.FIRST.next(); }
     /** Render thread, outside of a render pass. One program in a frame. True when the driver knows all of them. */
     boolean next() {
         if (done==all.size()) return true;

@@ -110,7 +110,7 @@ final class FakePlayer {
             fallen=place;
             gone=35;
         }
-        if (gone>0 && (--gone>0 || Panels.EXECUTION.busy() || Panels.SUKUNA.busy() || Panels.RASENGAN.busy() || Panels.CHIDORI.busy())) {
+        if (gone>0 && (--gone>0 || Panels.EXECUTION.busy() || Panels.SUKUNA.busy() || Panels.RASENGAN.busy() || Panels.CHIDORI.busy() || Panels.HOLLOW.busy())) {
             gone=Math.max(gone,1);
             return;
         }
@@ -197,6 +197,7 @@ final class FakePlayer {
         Panels.SUKUNA.struck(bot);
         Panels.RASENGAN.struck(bot);
         Panels.CHIDORI.struck(bot);
+        Panels.HOLLOW.struck(bot);
         bot.setHealth(Math.max(options[1]?2:0,bot.getHealth()-4));
         attacker.resetAttackStrengthTicker();
         if (owner!=null) owner.playLocalSound(bot,SoundEvents.PLAYER_ATTACK_STRONG,SoundSource.PLAYERS,.65f,1f);

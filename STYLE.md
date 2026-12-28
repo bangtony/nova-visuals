@@ -192,6 +192,8 @@ For **Studio**, **Shader Editor**, **Friends**, **Title screen**, **Atmosphere**
 - People and their parts stay Minecraft: square arms without fingers, faces in the pixels of the skin. An idea from an anime or a video is taken over in its motion, light and rhythm, not in realistic anatomy.
 - Fire, smoke and energy have a volume. A flat picture that turns to the camera looks cheap from the side.
 - What belongs to a body starts in the body: pieces, sparks and sounds begin at the place where they are made and go along with it.
+- A camera of a film never moves evenly. Every way has a curve that starts and ends softly (`HollowScene.ease`), and it shakes a little only when something hits.
+- When there is a video to follow, take a picture of it every 0.1 s and compare each step: where the light is, how large it is, what is behind it, and when it changes.
 - A sound ends softly, with a tail like in a room, and is never cut off. A sound without a place in the world plays in both ears alike.
 - Text over the world needs a ground of its own. White letters on the sky or on snow cannot be read, see `BossBars`.
 - Added light only makes a bright place white. A glowing thing also covers what is behind it a little (premultiplied colors, `shatter_air.fsh`). Look at every effect on snow at noon and in the dark.

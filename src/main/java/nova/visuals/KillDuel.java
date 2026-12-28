@@ -16,15 +16,15 @@ final class KillDuel {
     /** Whether the camera of the game belongs to a film now. */
     static boolean films() { return Panels.EXECUTION.films() || alone(); }
     /** Whether that film is one in which nobody has a name over them. */
-    static boolean alone() { return Panels.SUKUNA.films() || Panels.RASENGAN.films() || Panels.CHIDORI.films(); }
-    static final int STARS=0,GLASS=1,SHOT=2,CUTS=3,BALL=4,BIRDS=5;
+    static boolean alone() { return Panels.SUKUNA.films() || Panels.RASENGAN.films() || Panels.CHIDORI.films() || Panels.HOLLOW.films(); }
+    static final int STARS=0,GLASS=1,SHOT=2,CUTS=3,BALL=4,BIRDS=5,PURPLE=6;
     /** The effects that are films. Null for the others. */
-    static KillFilm film(int effect) { return effect==SHOT?Panels.EXECUTION:effect==CUTS?Panels.SUKUNA:effect==BALL?Panels.RASENGAN:effect==BIRDS?Panels.CHIDORI:null; }
+    static KillFilm film(int effect) { return effect==SHOT?Panels.EXECUTION:effect==CUTS?Panels.SUKUNA:effect==BALL?Panels.RASENGAN:effect==BIRDS?Panels.CHIDORI:effect==PURPLE?Panels.HOLLOW:null; }
     /** Only one effect of a kill is on at a time. The one that is switched on takes the place of the others. */
     static void only(int effect) {
         if (effect!=STARS) Constellations.enabled=false;
         if (effect!=GLASS) Shatter.enabled=false;
-        for (int i=SHOT;i<=BIRDS;i++) {
+        for (int i=SHOT;i<=PURPLE;i++) {
             var other=(Panel)film(i);
             if (i==effect || !other.enabled) continue;
             other.enabled=false;
@@ -34,7 +34,7 @@ final class KillDuel {
     /** The settings may come from a version that allowed several effects. A film stays rather than Shatter, and that rather than Constellations. Nothing of the others runs yet. */
     static void loaded() {
         boolean taken=false;
-        for (var film:new Panel[]{Panels.SUKUNA,Panels.RASENGAN,Panels.CHIDORI,Panels.EXECUTION}) {
+        for (var film:new Panel[]{Panels.SUKUNA,Panels.RASENGAN,Panels.CHIDORI,Panels.HOLLOW,Panels.EXECUTION}) {
             if (taken) film.enabled=false;
             taken|=film.enabled;
         }

@@ -95,6 +95,7 @@ final class MenuSearch {
         index.add(new Hit(Menu.STUDIO,KILL+2,KillStudio.NAMES[2],"studio kill effects combat pvp "+Panels.EXECUTION.words));
         index.add(new Hit(Menu.STUDIO,KILL+3,KillStudio.NAMES[3],"studio kill effects combat pvp "+Panels.SUKUNA.words));
         index.add(new Hit(Menu.STUDIO,KILL+5,KillStudio.NAMES[5],"studio kill effects combat pvp "+Panels.CHIDORI.words));
+        index.add(new Hit(Menu.STUDIO,KILL+6,KillStudio.NAMES[6],"studio kill effects combat pvp "+Panels.HOLLOW.words));
         index.add(new Hit(Menu.STUDIO,KILL+4,KillStudio.NAMES[4],"studio kill effects combat pvp "+Panels.RASENGAN.words));
         index.add(new Hit(Menu.STUDIO,GRAFFITI,Panels.GRAFFITI.title,"studio "+Panels.GRAFFITI.words));
         index.add(new Hit(Menu.STUDIO,EMOTES,Panels.EMOTES.title,"studio "+Panels.EMOTES.words));

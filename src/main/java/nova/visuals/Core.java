@@ -134,6 +134,7 @@ public final class Core implements Hooks {
         all.addAll(SukunaStage.ALL);
         all.addAll(RasenganStage.ALL);
         all.addAll(ChidoriStage.ALL);
+        all.addAll(HollowStage.ALL);
         all.addAll(KillStage.ALL);
         all.addAll(EmoteStage.ALL);
         all.addAll(ChunkAnimator.Pipelines.OURS.values());
@@ -212,6 +213,7 @@ public final class Core implements Hooks {
         if (Panels.SUKUNA.alive()) Panels.SUKUNA.frame(state);
         if (Panels.RASENGAN.alive()) Panels.RASENGAN.frame(state);
         if (Panels.CHIDORI.alive()) Panels.CHIDORI.frame(state);
+        if (Panels.HOLLOW.alive()) Panels.HOLLOW.frame(state);
         ConstellationRenderer.prepare(state);
         ShatterRenderer.prepare(state);
         PearlRenderer.prepare(state);
@@ -285,6 +287,7 @@ public final class Core implements Hooks {
         if (Panels.SUKUNA.enabled) Panels.SUKUNA.paint(target);
         if (Panels.RASENGAN.enabled) Panels.RASENGAN.paint(target);
         if (Panels.CHIDORI.enabled) Panels.CHIDORI.paint(target);
+        if (Panels.HOLLOW.enabled) Panels.HOLLOW.paint(target);
     }
     @Override public void afterOit(LevelRenderState state,RenderTarget target) {
         if (after) return;
@@ -353,7 +356,7 @@ public final class Core implements Hooks {
         Emotes.extracted(entity,state);
         FriendLooks.extracted(entity,state);
     }
-    @Override public boolean hides(Entity entity) { return ShatterRenderer.hides(entity) || Panels.EXECUTION.enabled && Panels.EXECUTION.hides(entity) || Panels.SUKUNA.enabled && Panels.SUKUNA.hides(entity) || Panels.RASENGAN.enabled && Panels.RASENGAN.hides(entity) || Panels.CHIDORI.enabled && Panels.CHIDORI.hides(entity); }
+    @Override public boolean hides(Entity entity) { return ShatterRenderer.hides(entity) || Panels.EXECUTION.enabled && Panels.EXECUTION.hides(entity) || Panels.SUKUNA.enabled && Panels.SUKUNA.hides(entity) || Panels.RASENGAN.enabled && Panels.RASENGAN.hides(entity) || Panels.CHIDORI.enabled && Panels.CHIDORI.hides(entity) || Panels.HOLLOW.enabled && Panels.HOLLOW.hides(entity); }
     @Override public void model(LivingEntityRenderState state,EntityModel<?> model,PoseStack poses) {
         // A pack draws everything a second time for the shadows, seen from the sun.
         if (after && WorldShader.shadows()) return;

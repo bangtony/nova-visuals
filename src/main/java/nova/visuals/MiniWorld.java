@@ -71,7 +71,7 @@ final class MiniWorld {
             .withCull(false).build();
 
     enum Scene {
-        LIGHT, BLUR, ZOOM, FREELOOK, PLAYER, SPAWNER, BEACON, FALL, RUN, HIT, TNT, CART, RADIUS, REGION, CHUNKS, ANGLE, GLOW, VIEW, ARMS, SHOT, BOXES, CHORUS, NAME, RIVAL, CLUTTER, FOG, WEATHER, EXECUTION, DOMAIN, CLONES, CHIDORI, ASPECT;
+        LIGHT, BLUR, ZOOM, FREELOOK, PLAYER, SPAWNER, BEACON, FALL, RUN, HIT, TNT, CART, RADIUS, REGION, CHUNKS, ANGLE, GLOW, VIEW, ARMS, SHOT, BOXES, CHORUS, NAME, RIVAL, CLUTTER, FOG, WEATHER, EXECUTION, DOMAIN, CLONES, CHIDORI, HOLLOW, ASPECT;
         private int land() {
             return switch(this) {
                 case SPAWNER -> DUNGEON;
@@ -238,6 +238,7 @@ final class MiniWorld {
         Panels.SUKUNA.previewClosed();
         Panels.RASENGAN.previewClosed();
         Panels.CHIDORI.previewClosed();
+        Panels.HOLLOW.previewClosed();
         Panels.CUSTOM_HITBOX.previewClosed();
     }
 
@@ -431,8 +432,8 @@ final class MiniWorld {
                 fov=Panels.EXECUTION.stageFov();
                 look(20.5f+stageEye.x,GROUND+stageEye.y,17.6f+stageEye.z,20.5f+stageGoal.x,GROUND+stageGoal.y,17.6f+stageGoal.z);
             }
-            case DOMAIN, CLONES, CHIDORI -> {
-                fov=scene==Scene.CHIDORI?Panels.CHIDORI.stage(dt,stageEye,stageGoal):scene==Scene.CLONES?Panels.RASENGAN.stage(dt,stageEye,stageGoal):Panels.SUKUNA.stage(dt,stageEye,stageGoal);
+            case DOMAIN, CLONES, CHIDORI, HOLLOW -> {
+                fov=scene==Scene.HOLLOW?Panels.HOLLOW.stage(dt,stageEye,stageGoal):scene==Scene.CHIDORI?Panels.CHIDORI.stage(dt,stageEye,stageGoal):scene==Scene.CLONES?Panels.RASENGAN.stage(dt,stageEye,stageGoal):Panels.SUKUNA.stage(dt,stageEye,stageGoal);
                 look(20.5f+stageEye.x,GROUND+stageEye.y,17.6f+stageEye.z,20.5f+stageGoal.x,GROUND+stageGoal.y,17.6f+stageGoal.z);
             }
             case GLOW, VIEW, ARMS -> look(17.2f,GROUND+EYES+.2f,27.5f,.40+.05*Math.sin(time*.5),.34);
@@ -460,6 +461,7 @@ final class MiniWorld {
         if (scene==Scene.DOMAIN) Panels.SUKUNA.stagePrepare(new Matrix4f(projection).mul(view),view,stageEye,light?1:.80f,aspect);
         if (scene==Scene.CLONES) Panels.RASENGAN.stagePrepare(new Matrix4f(projection).mul(view),view,stageEye,light?1:.80f,aspect);
         if (scene==Scene.CHIDORI) Panels.CHIDORI.stagePrepare(new Matrix4f(projection).mul(view),view,stageEye,light?1:.80f,aspect);
+        if (scene==Scene.HOLLOW) Panels.HOLLOW.stagePrepare(new Matrix4f(projection).mul(view),view,stageEye,light?1:.80f,aspect);
         var uniforms=RenderSystem.getDynamicUniforms();
         var written=uniforms.writeTransform(projection).slice(0,64);
         var numbers=new Matrix4f().m00(sky[0][0]).m01(sky[0][1]).m02(sky[0][2]).m03(before)
@@ -546,6 +548,7 @@ final class MiniWorld {
         if (scene==Scene.DOMAIN) Panels.SUKUNA.stageDraw(target);
         if (scene==Scene.CLONES) Panels.RASENGAN.stageDraw(target);
         if (scene==Scene.CHIDORI) Panels.CHIDORI.stageDraw(target);
+        if (scene==Scene.HOLLOW) Panels.HOLLOW.stageDraw(target);
         if (scene==Scene.WEATHER) {
             // The snow lies on the ground, and only then somebody walks there.
             if (weather) Panels.ATMOSPHERE.sampleGround(target);

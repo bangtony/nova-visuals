@@ -134,7 +134,7 @@ final class Execution extends Panel implements KillFilm {
         if (self==null || !self.isAlive() || self.isSpectator()) return;
         for (var show:shows) if (show.acts()) return;
         // Only one of these films can have the camera.
-        if (Panels.SUKUNA.enabled || Panels.RASENGAN.enabled || Panels.CHIDORI.enabled) return;
+        if (Panels.SUKUNA.enabled || Panels.RASENGAN.enabled || Panels.CHIDORI.enabled || Panels.HOLLOW.enabled) return;
         double dx=self.getX()-foe.x,dz=self.getZ()-foe.z,far=Math.hypot(dx,dz);
         if (far>48) return;
         // Whoever dies in a jump is met on the ground.

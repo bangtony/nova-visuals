@@ -272,15 +272,16 @@ When you kill a player, your character steps up, holds a Desert Eagle to the tem
 
 The model of the gun is [Desert Eagle](https://sketchfab.com/3d-models/desert-eagle-cabde59f5cf24effaf80536e35d04e95) by [ELIZION](https://sketchfab.com/ELIZION), [CC BY 4.0](http://creativecommons.org/licenses/by/4.0/), adapted for the mod. The recordings are CC0, and their sources are in [SOURCES.txt](src/main/resources/assets/nova_visuals/sounds/execution/SOURCES.txt).
 
-## Studio → Kill Effects → Ryoiki Tenkai, Rasengan and Chidori
+## Studio → Kill Effects → Ryoiki Tenkai, Rasengan, Chidori and Hollow Purple
 
-Three short anime films after a kill. Only one kill effect can be on, and switching one on switches the others off, Constellations and Shatter as well. Only you see and hear them.
+Four short anime films after a kill. Only one kill effect can be on, and switching one on switches the others off, Constellations and Shatter as well. Only you see and hear them.
 
 - **Ryoiki Tenkai**: you fold your hands and open the domain of Sukuna. A red night, a storm of cuts, and your enemy falls apart and burns.
 - **Rasengan**: a shadow clone helps you to wind up the ball. You run and drive it into your enemy, who flies away.
 - **Chidori**: you look up, your eyes turn into the Sharingan, and you run with a hand full of lightning and drive it through your enemy.
+- **Hollow Purple**: a blue and a red ball melt together like two drops. A purple star burns at your hand, and you shoot it through your enemy.
 
-Each one has the views **Cinematic**, **First person**, **My camera** and **From behind**, a full and a short length, and its own size and volume. With **Stop when hit** the camera comes back at once when somebody hits you. Chidori has very bright flashes, and **Bright flashes** switches them off.
+Each one has the views **Cinematic**, **First person**, **My camera** and **From behind**, a full and a short length, and its own size and volume. With **Stop when hit** the camera comes back at once when somebody hits you. Chidori and Hollow Purple have very bright flashes, and **Bright flashes** switches them off. **Blood** switches off the blood of Hollow Purple.
 
 Most of their sounds are clips of the anime Jujutsu Kaisen and Naruto or clips without a licence. They are not free, and the rights belong to their owners. The list is in the SOURCES.txt of each folder in [sounds](src/main/resources/assets/nova_visuals/sounds).
 

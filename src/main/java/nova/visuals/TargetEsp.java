@@ -98,8 +98,8 @@ final class TargetEsp {
         float dt=last==0?0:Math.clamp((now-last)*1e-9f,0f,.1f);
         last=now;
         float partial=mc.getDeltaTracker().getGameTimeDeltaPartialTick(false);
-        // Who is blind does not see the light either.
-        var found=state.cameraRenderState.entityRenderState.doesMobEffectBlockSky?null:target(mc,now);
+        // Who is blind does not see the light either, and it has no place in the film of a kill.
+        var found=state.cameraRenderState.entityRenderState.doesMobEffectBlockSky || KillDuel.films()?null:target(mc,now);
         if (found!=null && found!=current) {
             // The light flies over to the next target when it is near. Otherwise it comes anew.
             var to=found.getPosition(partial);

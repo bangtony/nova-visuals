@@ -45,6 +45,7 @@ final class Panels {
     static final Sukuna SUKUNA=new Sukuna();
     static final Rasengan RASENGAN=new Rasengan();
     static final Chidori CHIDORI=new Chidori();
+    static final Hollow HOLLOW=new Hollow();
     static final ChorusPreview CHORUS_PREVIEW=new ChorusPreview();
     static final InventoryHelper.Tool AUTO_TOOL=new InventoryHelper.Tool();
     static final InventoryHelper.Locks LOCK_SLOTS=new InventoryHelper.Locks();
@@ -71,7 +72,7 @@ final class Panels {
                     CART_FINDER,new HitCounter(),ITEM_RADIUS,TNT_TIMER,PVP_SAVE,QUICK_REPORT,REGION_HELPER},
             POINTS={LOCAL,SHARED},TRADE={AUCTION_HELPER,AUCTION_FILTER,AUCTION_SELL,KIT_COLLECTOR};
     /** These have no card. The Studio shows them on a page of its own. */
-    private static final Panel[] STUDIO={EXECUTION,SUKUNA,RASENGAN,CHIDORI,EMOTES,GRAFFITI};
+    private static final Panel[] STUDIO={EXECUTION,SUKUNA,RASENGAN,CHIDORI,HOLLOW,EMOTES,GRAFFITI};
     private static final Panel[][] PAGES={HUD,WORLD,PLAYERS,FIRST,COMBAT,HELPER,TRADE,POINTS,STUDIO};
     private static final EnumMap<Widget,Panel> WINDOWS=new EnumMap<>(Widget.class);
     static {
