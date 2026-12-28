@@ -396,7 +396,7 @@ final class Execution extends Panel implements KillFilm {
     }
     @Override void switched() {
         if (enabled) {
-            KillDuel.only(this);
+            KillDuel.only(KillDuel.SHOT);
             return;
         }
         closed();

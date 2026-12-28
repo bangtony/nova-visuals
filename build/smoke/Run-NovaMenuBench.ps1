@@ -261,8 +261,8 @@ public final class StandaloneSmoke {
             then(.05,this::esc); then(.2,()->{});
         }
         private void killOn(String film,boolean on) throws Exception { var p=value("Panels",film); for(Class<?> c=p.getClass();c!=null;c=c.getSuperclass()) try { var f=c.getDeclaredField("enabled"); f.setAccessible(true); f.setBoolean(p,on); return; } catch(NoSuchFieldException e) {} }
-        private void killsOn(String when) throws Exception { var b=new StringBuilder("NOVA_SMOKE kills "+when+":"); int films=0; for(int i=0;i<6;i++) if((Boolean)call("KillStudio",null,"enabled",i)) { b.append(' ').append(new String[]{"Constellations","Shatter","Execution","Ryoiki","Rasengan","Chidori"}[i]); if(i>1) films++; }
-            System.out.println(b+(films>1?" TWO FILMS":"")); if(films>1) throw new IllegalStateException("two films"); }
+        private void killsOn(String when) throws Exception { var b=new StringBuilder("NOVA_SMOKE kills "+when+":"); int on=0; for(int i=0;i<6;i++) if((Boolean)call("KillStudio",null,"enabled",i)) { b.append(' ').append(new String[]{"Constellations","Shatter","Execution","Ryoiki","Rasengan","Chidori"}[i]); on++; }
+            System.out.println(b+(on>1?" TWO ON":"")); if(on>1) throw new IllegalStateException("two kill effects"); }
         private void snap(double wait,String label) { then(wait,()->shot(Minecraft.getInstance(),label)); }
         private void esc() throws Exception { boolean open=false;
             for(var d:new String[]{"tracker","keyboard","picker"}) open|=(Boolean)get(get(menu,d),"open");
@@ -483,7 +483,8 @@ public final class StandaloneSmoke {
                 case "killonly" -> { then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",0); for(var f:new String[]{"EXECUTION","SUKUNA","RASENGAN","CHIDORI"}) killOn(f,false); put("Shatter","enabled",false); put("Constellations","enabled",false); });
                     then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(2,()->killsOn("start"));
                     for(int i:new int[]{0,1,2,3,4,5,2,5,3,2,2}) { kill(.4,i,10); then(.4,()->killsOn("clicked "+i)); } snap(1,"cards");
-                    then(.1,()->{ var p=new java.util.Properties(); for(var k:new String[]{"execution","sukuna","rasengan","chidori"}) p.setProperty(k,"true"); call("Panels",null,"load",p); killsOn("loaded with all four"); }); then(.5,()->{}); }
+                    then(.1,()->{ var p=new java.util.Properties(); for(var k:new String[]{"execution","sukuna","rasengan","chidori"}) p.setProperty(k,"true"); put("Shatter","enabled",true); put("Constellations","enabled",true); call("Panels",null,"load",p); killsOn("loaded with all six"); });
+                    then(.1,()->{ put("Shatter","enabled",true); put("Constellations","enabled",true); call("Panels",null,"load",new java.util.Properties()); killsOn("loaded with the first two"); }); then(.5,()->{}); }
                 case "rasenlook","chilook" -> { int card=name.equals("chilook")?5:4; then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",0); }); then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(.1,()->at(1330,1390)); snap(1.5,"cards");
                     kill(.1,card,0); then(.1,()->at(1330,1390)); snap(1.0,"chosen"); kill(.1,card,20); for(int i=0;i<9;i++) snap(1,"window-"+(10+i)); click(.1,new double[]{value0("THEME_X"),value0("THEME_Y")}); snap(1.6,"light"); }
                 case "domainlook" -> { then(0,()->{ put("KillStudio","page",1); put("KillStudio","chosen",0); }); then(.05,()->call("NovaScreen",menu,"select",value("Menu","STUDIO"))); then(.1,()->at(1330,1390)); snap(1.5,"cards");

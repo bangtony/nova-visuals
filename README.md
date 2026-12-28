@@ -264,7 +264,7 @@ Turn on **Constellations** and hit an enemy. A strong hit can light several star
 
 Turn on **Shatter** and hit an enemy. Each hit cracks them like glass, right where it lands. The less health they have left, the denser the cracks, and when they heal, the cracks close again. A kill freezes the body for a moment and breaks it into glass shards that keep its colors, fall, bounce off blocks and fade away. The cracks and the shards glow softly and light the blocks around them.
 
-The settings have three styles, **Crystal**, **Prism** and **Molten**, each with its own two colors. You can choose between all enemies and players only, and set the number of shards, the burst force, the speed, how long cracks and shards last, the glow, the light on blocks and the volume of the kill sound. The effect is visible only to you and works together with Constellations.
+The settings have three styles, **Crystal**, **Prism** and **Molten**, each with its own two colors. You can choose between all enemies and players only, and set the number of shards, the burst force, the speed, how long cracks and shards last, the glow, the light on blocks and the volume of the kill sound. The effect is visible only to you.
 
 ## Combat → Execution
 
@@ -274,7 +274,7 @@ The model of the gun is [Desert Eagle](https://sketchfab.com/3d-models/desert-ea
 
 ## Studio → Kill Effects → Ryoiki Tenkai, Rasengan and Chidori
 
-Three short anime films after a kill. Only one film can be on, and switching one on switches the others off. Only you see and hear them.
+Three short anime films after a kill. Only one kill effect can be on, and switching one on switches the others off, Constellations and Shatter as well. Only you see and hear them.
 
 - **Ryoiki Tenkai**: you fold your hands and open the domain of Sukuna. A red night, a storm of cuts, and your enemy falls apart and burns.
 - **Rasengan**: a shadow clone helps you to wind up the ball. You run and drive it into your enemy, who flies away.

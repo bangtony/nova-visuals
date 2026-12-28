@@ -355,7 +355,7 @@ final class Rasengan extends Panel implements KillFilm {
     }
     @Override void switched() {
         if (enabled) {
-            KillDuel.only(this);
+            KillDuel.only(KillDuel.BALL);
             return;
         }
         closed();

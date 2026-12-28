@@ -327,7 +327,7 @@ final class Sukuna extends Panel implements KillFilm {
     }
     @Override void switched() {
         if (enabled) {
-            KillDuel.only(this);
+            KillDuel.only(KillDuel.CUTS);
             return;
         }
         closed();

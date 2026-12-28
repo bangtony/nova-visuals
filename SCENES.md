@@ -161,7 +161,7 @@ These rules come from the kill effect `Execution`.
 
 `Rasengan` and `Chidori` hold the settings, the clock and the sounds, `…Scene` the plan (times, places, cameras), `…Stage` draws. Both use `RasenganPose`: twelve bones for each body, where an arm is given by its wrist and the side of its elbow.
 
-- `KillFilm` is what a film has to do on the arena, `KillWatch` finds the deaths. Only one film is on at a time (`KillDuel.only`). While one has the camera, no name floats in the picture (`KillDuel.alone`).
+- `KillFilm` is what a film has to do on the arena, `KillWatch` finds the deaths. Only one of all six kill effects is on at a time, by the wish of the user (`KillDuel.only`, and `KillDuel.loaded` for older settings). While one has the camera, no name floats in the picture (`KillDuel.alone`).
 - Arms and legs are tubes (`BodyBox.tube`) that `bend.glsl` bends in the vertex shader, so there is no gap in an elbow. Out of the own eyes an arm begins below the picture. Look at it from there: an open end of a sleeve must never be seen.
 - The Sharingan is drawn in pixels over the eyes of the skin (`chidori_body.fsh`), seven to a pixel of the skin: a red iris, a black pupil, three commas. No lids and no smooth outlines, by the wish of the user. Hair and helmets leave the eyes free.
 - Lightning is made of straight pieces that find a new way 12 to 25 times in a second, with a hard white core. Right before the camera they get thinner, or one of them would fill the picture.

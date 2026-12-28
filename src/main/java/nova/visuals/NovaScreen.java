@@ -835,6 +835,7 @@ public final class NovaScreen extends Screen {
     private void switchKill(int effect) {
         killToggles[effect].flip();
         boolean on=killToggles[effect].isOn();
+        if (on) KillDuel.only(effect);
         switch(effect) {
             case 0 -> Constellations.enabled=on;
             case 1 -> Shatter.enabled=on;
@@ -844,7 +845,7 @@ public final class NovaScreen extends Screen {
                 panel.switched();
             }
         }
-        // Another film may have been switched off by this one.
+        // Another effect may have been switched off by this one.
         for (int i=0;i<killToggles.length;i++) if (killToggles[i].isOn()!=KillStudio.enabled(i)) killToggles[i].flip();
         switched(KillStudio.NAMES[effect],on);
     }
