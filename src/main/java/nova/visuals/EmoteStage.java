@@ -188,7 +188,7 @@ final class EmoteStage {
             if (acts) stage.glow(pass,view.set(turned).translate(feet));
         }
         sun.shine(target);
-        if (own) try (var pass=encoder.createRenderPass(()->"Nova theatre hands",picture,Optional.empty())) { stage.hands(pass,skinView,slim,(float)H/W); }
+        if (own) try (var pass=encoder.createRenderPass(()->"Nova theatre hands",picture,Optional.empty(),depth,OptionalDouble.of(0.))) { stage.hands(pass,skinView,slim,(float)H/W); }
     }
     /** The numbers of STAGE in arena.glsl, and the light of the lamp. */
     private void light(EmoteStudio s,boolean own) {
