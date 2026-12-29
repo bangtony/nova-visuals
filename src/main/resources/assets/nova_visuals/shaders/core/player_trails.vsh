@@ -26,7 +26,7 @@ layout(location=3) flat out float kind;
 
 const float rails[7]=float[7](-1.,-.49,-.30,0.,.30,.49,1.);
 const float PI=3.14159265;
-const float VOLT=4., SAKURA=5., ECHO=6., PRISM=7., LUNA=8., RIFT=14., RIFT_SHARD=15.;
+const float VOLT=4., SAKURA=5., ECHO=6., PRISM=7., LUNA=8., RIFT=14., BUBBLES=15., FERROFLUID=16., RIFT_SHARD=17.;
 mat2 rotate2(float angle) {
     float c=cos(angle),s=sin(angle);
     return mat2(c,s,-s,c);
@@ -93,6 +93,24 @@ void main() {
     int corner=gl_VertexIndex%4;
     vec2 signXY=vec2(corner==1||corner==2 ? 1. : -1.,
                      corner>=2 ? 1. : -1.);
+    if (Motion.x==BUBBLES || Motion.x==FERROFLUID) {
+        // Conservative projection of the volume. Render at a common plane
+        // so overlapping quads produce identical eye rays.
+        vec4 ball=Knots[quad];
+        vec3 c=mat3(ModelViewMat)*ball.xyz;
+        float r=(Motion.x==FERROFLUID?1.77:1.22)*ball.w+.19*Motion.y;
+        kind=Motion.x;
+        light=vec2(Tail.w,TextureMat[3].y);
+        tint=vec4(0.,0.,0.,float(quad));
+        if (ProjMat[3].w==1.) uv=vec3(c.xy+signXY*r,0.);
+        else {
+            vec2 cornerXY=c.xy+signXY*r;
+            vec2 depth=max(vec2(.001),-c.z-signXY*sign(cornerXY)*r);
+            uv=vec3(cornerXY/depth,-1.);
+        }
+        gl_Position=c.z>r || ball.w<=0.?vec4(2.,2.,2.,1.):ProjMat*vec4(uv,1.);
+        return;
+    }
     float age;
     vec3 view;
     float strength=1.,part=1.;
@@ -179,7 +197,8 @@ void main() {
         float tip=smoothstep(0.,.075,Frames[int(Counts.x)-1].z-basis.z);
         strength=tail*tip*(strand==0?1.:.84)*share(knot,k-float(knot));
     } else {
-        float id=Glints.x+float(quad-int(Counts.z));
+        int sampleQuad=quad-int(Counts.z);
+        float id=Glints.x+float(sampleQuad);
         float arc=id*Glints.y;
         int lo=0,hi=int(Counts.x)-1;
         for (int j=0;j<8;j++) {

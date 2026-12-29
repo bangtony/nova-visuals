@@ -71,12 +71,13 @@ final class MiniWorld {
             .withCull(false).build();
 
     enum Scene {
-        LIGHT, BLUR, ZOOM, FREELOOK, PLAYER, SPAWNER, BEACON, FALL, RUN, HIT, TNT, CART, RADIUS, REGION, CHUNKS, ANGLE, GLOW, VIEW, ARMS, SHOT, BOXES, CHORUS, NAME, RIVAL, CLUTTER, FOG, WEATHER, EXECUTION, DOMAIN, CLONES, CHIDORI, HOLLOW, ASPECT, CONFIG;
+        LIGHT, BLUR, ZOOM, FREELOOK, PLAYER, SPAWNER, BEACON, FALL, RUN, HIT, TNT, CART, RADIUS, REGION, CHUNKS, ANGLE, GLOW, VIEW, ARMS, SHOT, BOXES, CHORUS, NAME, RIVAL, CLUTTER, FOG, WEATHER, EXECUTION, DOMAIN, CLONES, CHIDORI, HOLLOW, ASPECT, CONFIG, ACOUSTICS;
         private int land() {
             return switch(this) {
                 case SPAWNER -> DUNGEON;
                 case BEACON -> ISLAND_BEACON;
                 case TNT -> ISLAND_TNT;
+                case ACOUSTICS -> ISLAND_SOUND;
                 case CART -> ISLAND_CART;
                 case CHUNKS -> ISLAND_CHUNKS;
                 case FOG, CONFIG -> VALLEY;
@@ -88,7 +89,7 @@ final class MiniWorld {
 
     /** The stage of these windows. */
     static final int W=696,H=200;
-    private static final int ISLAND=0,ISLAND_BEACON=1,DUNGEON=2,ISLAND_TNT=3,ISLAND_CART=4,ISLAND_CHUNKS=5,VALLEY=6;
+    private static final int ISLAND=0,ISLAND_BEACON=1,DUNGEON=2,ISLAND_TNT=3,ISLAND_CART=4,ISLAND_CHUNKS=5,VALLEY=6,ISLAND_SOUND=7;
     private static final long KEEP=6_000_000_000L;
     private static final float FOV=70;
     private static final Optional<Vector4fc> EMPTY=Optional.of(new Vector4f(0,0,0,0)),SOLID=Optional.of(new Vector4f(0,0,0,1));
@@ -98,7 +99,7 @@ final class MiniWorld {
     private static double fallen;
     private static float drop;
 
-    private final Land[] lands=new Land[7];
+    private final Land[] lands=new Land[8];
     private TextureTarget target;
     /** The large picture of the valley at half its size: 16 points for a pixel of the screen, so that no edge has steps. */
     private TextureTarget half;
@@ -382,6 +383,12 @@ final class MiniWorld {
                 look(20.5f,GROUND+EYES+.4f,24.2f,1.2*Math.sin(time*.55),.16);
                 fov=46;
             }
+            case ACOUSTICS -> {
+                around(21.5f,GROUND+1.06f,20.5f,.14+.105*Math.sin(time*.42),.30,7.6);
+                fov=29;
+                haze=18;
+                if (!light) sky=DUSK;
+            }
             case RADIUS -> {
                 around(20.5f,GROUND+.4f,20.5f,-.12+.26*Math.sin(time*.34),.44,12.5);
                 if (!light) sky=DUSK;
@@ -496,7 +503,7 @@ final class MiniWorld {
         var middle=new Vector4f(cx,cz,wide,day);
         // A texture may only be loaded while nothing is being drawn.
         if (scene==Scene.PLAYER) dress(FakePlayer.options[2],FakePlayer.armorMode);
-        else if (scene==Scene.ASPECT || scene==Scene.FALL || scene==Scene.FREELOOK || scene==Scene.RUN || scene==Scene.RADIUS || scene==Scene.CHORUS || scene==Scene.NAME || scene==Scene.WEATHER) dress(true,0);
+        else if (scene==Scene.ASPECT || scene==Scene.FALL || scene==Scene.FREELOOK || scene==Scene.RUN || scene==Scene.RADIUS || scene==Scene.ACOUSTICS || scene==Scene.CHORUS || scene==Scene.NAME || scene==Scene.WEATHER) dress(true,0);
         else if (scene==Scene.CLUTTER) dress(false,0);
         else if (scene==Scene.HIT) dress(false,0);
         else if (scene==Scene.RIVAL) dress(false,1);
@@ -541,6 +548,8 @@ final class MiniWorld {
             }
             if (scene==Scene.RIVAL) rival(pass,lit);
             if (scene==Scene.EXECUTION) Panels.EXECUTION.stageDraw(pass);
+            if (scene==Scene.ACOUSTICS)
+                player(pass,17.5f,GROUND,20.5f,1.22f,.09f*(float)Math.sin(time*1.6),.14f,.03f*(float)Math.sin(time*2),lit);
             if (scene==Scene.RADIUS) {
                 player(pass,20.5f,GROUND,20.5f,.9f+.2f*(float)Math.sin(time*.5),0,.05f,.04f*(float)Math.sin(time*1.7),lit);
                 offset=new Vector3f(20.5f-eye.x,GROUND+.03f-eye.y,20.5f-eye.z);
@@ -947,13 +956,13 @@ final class MiniWorld {
         GRASS_BLOCK_TOP, GRASS_BLOCK_SIDE, DIRT, STONE, COBBLESTONE, MOSSY_COBBLESTONE, STONE_BRICKS, OAK_PLANKS, SPRUCE_PLANKS, OAK_LOG, OAK_LOG_TOP,
         OAK_LEAVES, WATER_STILL, GLASS, DIRT_PATH_TOP, DIRT_PATH_SIDE, SAND, LANTERN, REDSTONE_TORCH, SHORT_GRASS, POPPY, DANDELION, SPAWNER, IRON_BLOCK,
         TNT_TOP, TNT_SIDE, TNT_BOTTOM, RAIL, HOPPER_OUTSIDE, HOPPER_INSIDE,
-        BEACON, OBSIDIAN, DIAMOND_ORE, GOLD_ORE, OAK_DOOR_BOTTOM, OAK_DOOR_TOP, WHITE_CONCRETE
+        BEACON, OBSIDIAN, DIAMOND_ORE, GOLD_ORE, OAK_DOOR_BOTTOM, OAK_DOOR_TOP, WHITE_CONCRETE, NOTE_BLOCK
     }
     private enum Block {
         AIR, GRASS(Sprite.GRASS_BLOCK_TOP,Sprite.GRASS_BLOCK_SIDE,Sprite.DIRT), DIRT(Sprite.DIRT), STONE(Sprite.STONE), COBBLE(Sprite.COBBLESTONE),
         MOSSY(Sprite.MOSSY_COBBLESTONE), BRICKS(Sprite.STONE_BRICKS), PLANKS(Sprite.OAK_PLANKS), ROOF(Sprite.SPRUCE_PLANKS),
         LOG(Sprite.OAK_LOG_TOP,Sprite.OAK_LOG,Sprite.OAK_LOG_TOP), LEAVES(Sprite.OAK_LEAVES), WATER(Sprite.WATER_STILL), GLASS(Sprite.GLASS),
-        PATH(Sprite.DIRT_PATH_TOP,Sprite.DIRT_PATH_SIDE,Sprite.DIRT), SAND(Sprite.SAND), TNT(Sprite.TNT_TOP,Sprite.TNT_SIDE,Sprite.TNT_BOTTOM), IRON(Sprite.IRON_BLOCK), DIAMOND(Sprite.DIAMOND_ORE), GOLD(Sprite.GOLD_ORE),
+        PATH(Sprite.DIRT_PATH_TOP,Sprite.DIRT_PATH_SIDE,Sprite.DIRT), SAND(Sprite.SAND), TNT(Sprite.TNT_TOP,Sprite.TNT_SIDE,Sprite.TNT_BOTTOM), IRON(Sprite.IRON_BLOCK), DIAMOND(Sprite.DIAMOND_ORE), NOTE(Sprite.NOTE_BLOCK), GOLD(Sprite.GOLD_ORE),
         LANTERN, POST, TORCH, PLANT(Sprite.SHORT_GRASS), POPPY(Sprite.POPPY), DANDELION(Sprite.DANDELION), SPAWNER(Sprite.SPAWNER), BEACON, DOOR, DOOR_TOP, RAIL, CART;
 
         final Sprite top,side,bottom;
@@ -1112,6 +1121,17 @@ final class MiniWorld {
                 }
             // Nothing grows where a player stands.
             if (kind!=ISLAND_BEACON) for (int z=15;z<=25;z++) for (int x=17;x<=23;x++) if (get(x,7,z).cross()) set(x,7,z,Block.AIR);
+            if (kind==ISLAND_SOUND) {
+                for (int x=16;x<=27;x++) for (int z=18;z<=23;z++) {
+                    set(x,6,z,Block.GRASS);
+                    for (int y=7;y<=10;y++) set(x,y,z,Block.AIR);
+                }
+                for (int z=18;z<=20;z++) for (int y=7;y<=8;y++) set(21,y,z,Block.BRICKS);
+                set(21,9,18,Block.LANTERN);
+                set(25,7,20,Block.NOTE);
+                set(26,7,19,Block.POPPY);
+                set(16,7,21,Block.DANDELION);
+            }
             if (kind==ISLAND_TNT) set((int)TNT_X,(int)TNT_Y,(int)TNT_Z,Block.TNT);
             if (kind==ISLAND_CART) for (int z=15;z<=24;z++) set((int)CART_X,(int)CART_Y,z,z==(int)CART_Z?Block.CART:Block.RAIL);
         }

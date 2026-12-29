@@ -133,6 +133,7 @@ final class Lean {
     }
     static void placed(RenderPass pass) {
         if(places==0) return;
+        if(pass instanceof SplitPass split) pass=split.current();
         try { sent=((TransientMemory)FRONT.invokeExact((Object)BACK.invokeExact(pass))).uploadGpu(place.limit(places*step).position(0),step,GpuBuffer.USAGE_UNIFORM); }
         catch(RuntimeException | Error e) { throw e; }
         catch(Throwable e) { throw new IllegalStateException(e); }
@@ -143,6 +144,7 @@ final class Lean {
         if(places==0) return false;
         int at=(known.get(own.getInt(own.position()+16))-1)*step,from=own.position();
         if(at<0 || own.getInt(from)!=place.getInt(at) || own.getInt(from+4)!=place.getInt(at+4) || own.getInt(from+8)!=place.getInt(at+8)) return false;
+        if(pass instanceof SplitPass split) pass=split.current();
         try {
             Object inner=(Object)BACK.invokeExact(pass);
             TOLD.invokeExact(pass,true);

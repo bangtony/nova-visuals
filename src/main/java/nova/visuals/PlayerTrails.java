@@ -190,6 +190,7 @@ public final class PlayerTrails implements AutoCloseable {
 
     private void upload(ByteBuffer data,Vec3 eye,double now,double lifetime,Outfit.Trail look) {
         int style=look.style();
+        boolean liquid=style==Trails.BUBBLES || style==Trails.FERROFLUID;
         int strands=switch(style) { case 0,Trails.VOLT,Trails.RIFT -> 1; case 1 -> 2; case 3 -> 3; default -> 0; };
         // Each model is assembled by trail_models.vsh in the local frame of
         // the path. One draw call covers all its instances.
@@ -235,6 +236,8 @@ public final class PlayerTrails implements AutoCloseable {
             case Trails.BLADES -> .44;
             case Trails.PLANES -> .68*Math.max(1.,look.width()*.009);
             case Trails.RIFT -> .30;
+            case Trails.FERROFLUID -> .79*Math.max(.45,look.width()*.01);
+            case Trails.BUBBLES -> .86*Math.max(.45,look.width()*.01);
             default -> .24;
         };
         // Leave room for enlarged models along the path. Chain and Planes
@@ -246,13 +249,17 @@ public final class PlayerTrails implements AutoCloseable {
         spacing*=style==Trails.CHAIN?Math.pow(100./look.density(),.20):100./look.density();
         int lastSpark=(int)Math.floor(point(count-1).distance/spacing);
         // Bound work on long, high-speed paths at maximum density.
-        int limit=modelQuads>0?Math.min(256,32768/modelQuads):512;
+        int limit=liquid?64:modelQuads>0?Math.min(256,32768/modelQuads):512;
         int firstSpark=Math.max(lastSpark-limit+1,(int)Math.ceil(point(0).distance/spacing));
         int sprites=style==Trails.VOLT?0:Math.max(0,lastSpark-firstSpark+1);
         vertices=6*(ribbonQuads+sprites*Math.max(1,modelQuads));
         color(data,look.start(),look.opacity()*.01f);
         color(data,look.end(),look.glow()*.01f);
         data.putFloat(style).putFloat(look.width()*.01f).putFloat(look.twist()*.01f).putFloat((float)phase);
+        if (liquid) {
+            liquidPath(data,eye,now,lifetime,look,firstSpark,sprites,spacing,end);
+            return;
+        }
         data.putFloat(count).putFloat(segments).putFloat(modelQuads>0?lights:ribbonQuads).putFloat(look.rainbow()?1:0);
         double cameraRange=Math.sqrt(eye.distanceToSqr(px,py+1.6,pz));
         data.putFloat(firstSpark).putFloat((float)spacing).putFloat((float)Math.clamp(cameraRange*.42,.36,1.9))
@@ -313,6 +320,67 @@ public final class PlayerTrails implements AutoCloseable {
         }
     }
 
+    // Reuse the two path arrays for sphere centres/radii and their material.
+    // The shader draws one continuous surface, even where the path doubles back.
+    private void liquidPath(ByteBuffer data,Vec3 eye,double now,double lifetime,Outfit.Trail look,
+                         int firstId,int groups,double spacing,double end) {
+        float width=look.width()*.01f;
+        boolean iron=look.style()==Trails.FERROFLUID;
+        data.putFloat(groups*3).putFloat(0).putFloat(0).putFloat(look.rainbow()?1:0);
+        data.putFloat(RenderSystem.getDevice().getDeviceInfo().isZZeroToOne()?1:2);
+        vertices=groups*3*6;
+        int i=0;
+        for (int g=0;g<groups;g++) {
+            int id=firstId+g;
+            double arc=id*spacing;
+            while (i<count-2 && point(i+1).distance<arc) i++;
+            Sample a=point(i),b=point(i+1);
+            double u=Math.clamp((arc-a.distance)/Math.max(1e-8,b.distance-a.distance),0.,1.);
+            double age=Math.clamp((now-a.time-u*(b.time-a.time))/lifetime,0.,1.);
+            double wet=(a.wet?1-u:0)+(b.wet?u:0);
+            double grow=Math.clamp((end-arc)/(.32*width),0.,1.);
+            double fade=Math.clamp((1.-age)*3.,0.,1.);
+            double size=width*Math.sqrt(grow)*Math.sqrt(fade);
+            double seed=id*2.39996323,t=phase*2.8+seed;
+            double turn=seed+look.twist()*.01*(age*2.5+.55*Math.sin(t));
+            double sy=Math.sin(turn),sx=Math.cos(turn);
+            double x=a.x-eye.x+u*(b.x-a.x),y=a.y-eye.y+u*(b.y-a.y)+look.height()*.01,z=a.z-eye.z+u*(b.z-a.z);
+            Sample left=point(Math.max(0,i-1)),right=point(Math.min(count-1,i+2));
+            double dx=right.x-left.x,dy=right.y-left.y,dz=right.z-left.z;
+            double len=Math.max(.00001,Math.sqrt(dx*dx+dy*dy+dz*dz)),flat=Math.max(.00001,Math.hypot(dx,dz));
+            double sideX=dz/flat,sideZ=-dx/flat;
+            double sway=size*(.045+.14*age);
+            x+=sideX*sx*sway;
+            y+=sy*sway+width*.14*age*age;
+            z+=sideZ*sx*sway;
+            for (int j=0;j<3;j++) {
+                // Two lobes breathe along the tangent. The drop crosses the
+                // joining distance twice before it drifts away.
+                double along=j==2?.09:(j==0?-1:1)*(.175+.04*Math.cos(t));
+                double drift=j==2?.25+.17*(1.+Math.sin(t+age*7.))+.16*age:(j==0?-.048:.048);
+                double r=j==2?.097+.024*Math.sin(seed):.289+.047*Math.sin(t+j*1.7)+.028*Math.cos(seed+j);
+                if (iron) {
+                    // A dense core follows the path. Smaller beads orbit the
+                    // core and are pulled back into it on alternating pulses.
+                    along=j==2?0:(j==0?-.165:.165);
+                    drift=j==2?.31+.15*Math.sin(t+age*5.):drift;
+                    r=j==2?.086:.256+.024*Math.cos(t+j);
+                }
+                int offset=HEADER+(3*g+j)*16;
+                data.putFloat(offset,(float)(x+size*(along*dx/len-sideX*sy*drift)));
+                data.putFloat(offset+4,(float)(y+size*(along*dy/len+sx*drift)));
+                data.putFloat(offset+8,(float)(z+size*(along*dz/len-sideZ*sy*drift)));
+                data.putFloat(offset+12,(float)(r*size));
+                offset+=CAPACITY*16;
+                data.putFloat(offset,(float)age);
+                data.putFloat(offset+4,(float)wet);
+                data.putFloat(offset+8,(float)(grow*fade));
+                // Stable phase across history eviction and camera movement.
+                data.putFloat(offset+12,(float)Math.IEEEremainder(seed+j*1.83,Math.PI*2));
+            }
+        }
+    }
+
     /** A separate history for the gallery. The live path and saved style stay untouched. */
     static final class Gallery implements AutoCloseable {
         private static final int STRIDE=(SIZE+255)&~255;
@@ -327,7 +395,7 @@ public final class PlayerTrails implements AutoCloseable {
             // drifting above and below the visible centreline.
             float spread=switch(style) {
                 case Trails.CHAIN, Trails.VOLT, 0 -> 1.9f;
-                case Trails.ATOM, Trails.RIFT, 1, 3 -> 2.8f;
+                case Trails.ATOM, Trails.RIFT, Trails.BUBBLES, Trails.FERROFLUID, 1, 3 -> 2.8f;
                 case Trails.LUNA, Trails.BLADES, Trails.CUBES, 2 -> 3.85f;
                 default -> 3.35f;
             };

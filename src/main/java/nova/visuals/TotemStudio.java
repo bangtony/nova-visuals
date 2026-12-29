@@ -586,7 +586,9 @@ final class TotemStudio {
         return action;
     }
     private int use(Totems.Totem t) {
-        if (Totems.enabled && Totems.chosen()==t) return -1;
+        // Reuse the Replace totems switch so the menu saves the change
+        // and keeps the selected artwork for the next time it is enabled.
+        if (Totems.enabled && Totems.chosen()==t) return SWITCH;
         Totems.choose(t);
         Totems.enabled=true;
         popped=0;

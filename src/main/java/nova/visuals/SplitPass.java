@@ -27,6 +27,9 @@ final class SplitPass implements RenderPass {
         own=first;
         this.next=next;
     }
+    /** The frontend pass changes after the ground overlay. Never cache it across between(). */
+    RenderPass current() { return own; }
+
     /** Nothing may be set in the pass that the game still needs afterwards. */
     void between(Runnable work) {
         own.close();

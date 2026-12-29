@@ -89,7 +89,7 @@ final class TotemPaint {
         arrow(10,y,false,f.hover()==TotemStudio.PREV);
         arrow(TotemStudio.nextX(),y,true,f.hover()==TotemStudio.NEXT);
         boolean hot=f.hover()==TotemStudio.USE;
-        main(TotemStudio.useX(),y,TotemStudio.USE_W,f.blank()?MenuIcon.PENCIL:f.used()?MenuIcon.CHECK:MenuIcon.TOTEM,f.blank()?"Draw a new one":f.used()?"In use":"Use this totem",!f.used(),hot);
+        main(TotemStudio.useX(),y,TotemStudio.USE_W,f.blank()?MenuIcon.PENCIL:f.used()?MenuIcon.RESET:MenuIcon.TOTEM,f.blank()?"Draw a new one":f.used()?"Restore default":"Use this totem",!f.used(),hot);
         g.setColor(new Color(m.light?0xcdd3e2:0x38383f));
         g.fillRoundRect(TotemStudio.nextX()+side+10,cy-15,3,30,3,3);
         main(TotemStudio.drawX(),y,TotemStudio.DRAW_W,f.blank()?MenuIcon.UPLOAD:MenuIcon.PENCIL,f.blank()?"Picture":f.own()?"Edit":"Redraw",false,f.hover()==TotemStudio.DRAW);

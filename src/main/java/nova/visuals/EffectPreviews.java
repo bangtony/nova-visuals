@@ -38,7 +38,7 @@ public final class EffectPreviews {
             .withColorTargetState(new ColorTargetState(BlendFunction.TRANSLUCENT))
             .withCull(false).build();
 
-    private static final int W=972,H=600,CELL=W/3;
+    private static final int W=972,H=720,CELL=W/3;
     private static final int CARD_W=216,AURA_H=200,TRAIL_H=70,HERO_W=684;
     private static final float HERO_BLOCKS=3.2f,HERO_DISTANCE=5.5f; // the height of the view and its camera
     private static final long TURN=220_000_000L;
@@ -121,7 +121,7 @@ public final class EffectPreviews {
             return;
         }
         pose.translate(slide,paged?AuraPanel.SHIFT:0);
-        int rows=tall?2:5;
+        int rows=tall?2:6;
         int count=atlas.count();
         int height=tall?AURA_H:TRAIL_H;
         for(int i=0;i<count;i++) {
@@ -281,7 +281,7 @@ public final class EffectPreviews {
         }
         if(tall) EffectQuads.prepare(showPearls?PearlRenderer.INDICES:showStars?ConstellationRenderer.INDICES:showAuras?6*2048:6);
         boolean hero=hero();
-        int columns=showGlass?Shatter.STYLES.length:3,cell=hero?W/count():W/columns,height=hero?H:tall?H/2:H/5;
+        int columns=showGlass?Shatter.STYLES.length:3,cell=hero?W/count():W/columns,height=hero?H:tall?H/2:H/6;
         int count=count(),first=showAuras?AuraPanel.first(auraPage):showTargetEsp?TargetEsp.first(auraPage):0;
         var uniforms=RenderSystem.getDynamicUniforms();
         for(int i=0;i<count;i++) focus[i]+=((hover==first+i?1f:0f)-focus[i])*(float)(1.-Math.exp(-dt*10.));

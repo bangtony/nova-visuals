@@ -9,7 +9,7 @@ layout(location=0) out vec4 fragColor;
 void main() {
     // Preserve subpixel lines as the atlas shrinks to a small card. All
     // samples stay inside this cell and use premultiplied alpha.
-    vec2 grid=vec2(3.,5.);
+    vec2 grid=vec2(3.,6.);
     vec2 uv=texCoord0*grid;
     vec2 margin=.5*grid/vec2(textureSize(Sampler0,0));
     vec2 stepUV=fwidth(uv)*.31;

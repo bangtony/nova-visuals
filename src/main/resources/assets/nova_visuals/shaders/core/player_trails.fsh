@@ -1,5 +1,23 @@
 #version 330
 #extension GL_ARB_separate_shader_objects : require
+layout(std140) uniform Projection { mat4 ProjMat; };
+layout(std140) uniform DynamicTransforms {
+    mat4 ModelViewMat;
+    mat4 TextureMat;      // [3].x is 1 where the trail flies around a standing player in the Studio, otherwise 0, [3].y see share()
+    vec4 ColorModulator;
+    vec3 ModelOffset;
+};
+layout(std140) uniform TrailPath {
+    vec4 Head;     // RGB and opacity
+    vec4 Tail;     // RGB and glow
+    vec4 Motion;   // style, width, twist, animation phase
+    vec4 Counts;   // knots, segments per strand, ribbon quads, rainbow
+    vec4 Glints;   // first index, spacing, camera fade distance, divisions per knot
+    uvec4 Wet[2];  // one bit for each knot
+    vec4 Knots[256]; // camera-relative positions and normalized age
+    vec4 Frames[256]; // XY: right or tangent XZ, Z: arc length, W: tangent Y
+};
+
 layout(location=0) in vec3 uv;
 layout(location=1) in vec4 tint;
 layout(location=2) in vec2 light;
@@ -13,7 +31,7 @@ float coverage(float distanceToAxis,float radius,float pixel) {
          - clamp(.5-(radius+distanceToAxis)/pixel,0.,1.);
 }
 
-const float VOLT=4., SAKURA=5., ECHO=6., PRISM=7., LUNA=8., RIFT=14., RIFT_SHARD=15.;
+const float VOLT=4., SAKURA=5., ECHO=6., PRISM=7., LUNA=8., RIFT=14., BUBBLES=15., FERROFLUID=16., RIFT_SHARD=17.;
 float edge(float sd) {
     return clamp(.5-sd/max(fwidth(sd),.00001),0.,1.);
 }
@@ -148,7 +166,167 @@ vec4 riftShard() {
     color=mix(color,mix(tint.rgb,vec3(1.),.6+.3*flash),max(line,ridge*.6));
     return vec4(color,tint.a*max(max(body*.88,line),halo));
 }
+vec3 colorAt(float age) {
+    if (Counts.w<.5) return mix(Head.rgb,Tail.rgb,smoothstep(.0,.84,age));
+    vec3 rgb=clamp(abs(fract(Motion.w*.145+age*.82+vec3(0.,.667,.333))*6.-3.)-1.,0.,1.);
+    return mix(vec3(.18),vec3(1.),rgb*rgb*(3.-2.*rgb));
+}
+
+// A rotating field raises tapered peaks along the twelve vertices of an
+// icosahedron. Fold into one octant to find the nearest pole in three dots.
+vec4 magneticShell(vec3 diff,float r,float seed) {
+    float len=max(length(diff),.00001);
+    vec3 n=diff/len;
+    float t=Motion.w*1.9+seed;
+    float angle=seed+.34*sin(t)*Motion.z;
+    float c=cos(angle),s=sin(angle);
+    mat2 spin=mat2(c,s,-s,c);
+    vec3 local=n;
+    local.xz=spin*n.xz;
+    const vec3 pole=vec3(0.,.5257311,.8506508);
+    vec3 a=abs(local),axis=pole;
+    if (dot(a,pole.yzx)>dot(a,axis)) axis=pole.yzx;
+    if (dot(a,pole.zxy)>dot(a,axis)) axis=pole.zxy;
+    axis*=sign(local);
+    float h=max(.001,dot(local,axis));
+    axis.xz=transpose(spin)*axis.xz;
+    float pulse=.5+.5*sin(t*1.7+dot(axis,vec3(2.,3.,1.)));
+    float height=.25+.49*pulse;
+    float peak=height*pow(h,32.);
+    vec3 grad=n-(axis-h*n)*(32.*peak*r/(h*len));
+    return vec4(grad,len-r*(1.+peak));
+}
+
+// Travelling lobes in each drop's local space. The three orthogonal
+// waves displace the shell by at most 21% of its radius. Their analytic
+// gradient carries the reflection continuously over the changing shape.
+vec4 shell(vec3 diff,float r,float seed) {
+    if (kind==FERROFLUID) return magneticShell(diff,r,seed);
+    const mat3 basis=mat3(vec3(.8,.6,0.),vec3(-.48,.64,.6),vec3(.36,-.48,.8));
+    const vec3 freq=vec3(3.2,4.4,6.1),amp=vec3(.098,.071,.041);
+    vec3 phase=vec3(seed,-seed,seed)+Motion.w*vec3(3.6,-2.8,4.3);
+    vec3 q=(diff*basis)*(freq/max(.0001,r))+phase;
+    float len=length(diff);
+    vec3 grad=diff/max(len,.00001)-basis*(amp*freq*cos(q));
+    return vec4(grad,len-r*(1.+dot(amp,sin(q))));
+}
+
+// Trace the smooth union once per ray, not once per overlapping shell.
+// Work in units of the width slider so a narrow trail still forms necks.
+vec4 liquidSurface() {
+    bool iron=kind==FERROFLUID;
+    float extent=iron?1.75:1.21;
+    bool ortho=ProjMat[3].w==1.;
+    mat3 camera=mat3(ModelViewMat);
+    vec3 origin=ortho?transpose(camera)*uv:vec3(0.);
+    vec3 ray=normalize(transpose(camera)*(ortho?vec3(0.,0.,-1.):uv));
+    float scale=Motion.y;
+    const int MAX_NEAR=12;
+    vec4 balls[MAX_NEAR];
+    int ids[MAX_NEAR];
+    int count=0,owner=-1;
+    float start=1.e7,finish=0.;
+    int own=int(tint.a+.5);
+    // Reject empty corners of the proxy before looking up the rest of the trail.
+    vec3 delta=(Knots[own].xyz-origin)/scale;
+    float bound=extent*Knots[own].w/scale+.18;
+    vec3 lateral=delta-ray*dot(ray,delta);
+    float ownH=bound*bound-dot(lateral,lateral);
+    if (ownH<=0.) discard;
+    float ownStart=dot(ray,delta)-sqrt(ownH);
+    for (int i=0;i<int(Counts.x);i++) {
+        vec4 b=Knots[i];
+        if (b.w<=0.) continue;
+        b.xyz=(b.xyz-origin)/scale;
+        b.w/=scale;
+        float mid=dot(ray,b.xyz),r=extent*b.w+.18;
+        vec3 side=b.xyz-ray*mid;
+        float h=r*r-dot(side,side);
+        if (h<=0. || mid+r<=0.) continue;
+        float entry=mid-sqrt(h);
+        if (entry<ownStart-.0001) discard;
+        if (entry<start) { start=entry; owner=i; }
+        finish=max(finish,mid+sqrt(h));
+        // Keep the nearest contributors when looking down a long, dense trail.
+        int slot=count;
+        if (count==MAX_NEAR) {
+            slot=0;
+            for (int j=1;j<MAX_NEAR;j++)
+                if (dot(ray,balls[j].xyz)>dot(ray,balls[slot].xyz)) slot=j;
+            if (mid>=dot(ray,balls[slot].xyz)) continue;
+        } else count++;
+        balls[slot]=b;
+        ids[slot]=i;
+    }
+    if (owner!=own || count==0) discard;
+    float travel=max(start,.01),d=0.;
+    vec3 normal=vec3(0.),material=vec3(0.);
+    // The polynomial smooth minimum has compact support. Its derivative
+    // blends both surface normals with the same weights as the material.
+    for (int stepIndex=0;stepIndex<(iron?76:44);stepIndex++) {
+        vec3 p=ray*travel;
+        // Start on a real sphere. Mixing from a large sentinel loses the
+        // small distance to the surface on drivers that fuse mix into an FMA.
+        vec4 first=shell(p-balls[0].xyz,balls[0].w,Frames[ids[0]].w);
+        d=first.w;
+        normal=first.xyz;
+        material=Frames[ids[0]].xyz;
+        float softness=min(.18,balls[0].w*1.6);
+        for (int j=1;j<count;j++) {
+            vec4 ball=balls[j];
+            vec3 diff=p-ball.xyz;
+            float k=min(softness,ball.w*1.6);
+            if (length(diff)-extent*ball.w>d+k) continue;
+            vec4 field=shell(diff,ball.w,Frames[ids[j]].w);
+            float sd=field.w;
+            float w=clamp(.5+.5*(d-sd)/k,0.,1.);
+            if (w<=0.) continue;
+            d=mix(d,sd,w)-k*w*(1.-w);
+            softness=mix(softness,min(.18,ball.w*1.6),w);
+            normal=mix(normal,field.xyz,w);
+            material=mix(material,Frames[ids[j]].xyz,w);
+        }
+        if (d<.0008) break;
+        // Narrow magnetic peaks have steeper sides than the liquid waves.
+        travel+=d*(iron?.34:.66);
+        if (travel>finish) discard;
+    }
+    if (d>=.0008 || travel<.01) discard;
+    vec3 hit=camera*(origin+ray*(scale*travel));
+    vec4 clip=ProjMat*vec4(hit,1.);
+    float depth=clip.z/clip.w;
+    gl_FragDepth=clamp(Glints.x>1.5?.5*depth+.5:depth,0.,1.);
+    vec3 n=normalize(camera*normal);
+    float z=clamp(-dot(normalize(normal),ray),0.,1.);
+    float part=light.y==0.?1.:light.y>0.?material.y:1.-material.y;
+    float alpha=Head.a*part*material.z*smoothstep(.12,.52,-hit.z);
+    if (iron) {
+        vec3 dye=colorAt(material.x);
+        vec3 ref=reflect(normalize(camera*ray),n);
+        float fresnel=pow(1.-z,3.);
+        // Broad sky reflection and two narrow light strips on black metal.
+        float sky=smoothstep(.02,.85,ref.y);
+        float key=dot(ref,vec3(.36,.8,-.48))-.54;
+        float strip=exp2(-170.*key*key);
+        float band=exp2(-95.*(ref.y+.44)*(ref.y+.44));
+        float highlight=pow(max(0.,dot(ref,normalize(vec3(-.6,.7,.42)))),24.);
+        vec3 metal=vec3(.012,.013,.024)+dye*(.045+.15*sky);
+        metal+=mix(dye,vec3(1.),.67)*(.62*strip+.85*highlight);
+        metal+=dye*(.15+.72*light.x)*(band*.64+fresnel*1.28);
+        return vec4(metal,alpha);
+    }
+    float rim=pow(1.-z,2.4);
+    float sky=smoothstep(-.35,.96,n.y-.36*n.x);
+    float glint=pow(max(0.,dot(n,normalize(vec3(-.44,.78,.39)))),18.);
+    float film=.045+.105*sky+.24*pow(1.-z,1.4);
+    float edge=1.-smoothstep(.08,.455,z);
+    float shine=min(1.,edge*.78+light.x*(.68*glint+rim*.48+.28*sky*sky));
+    vec3 color=mix(colorAt(material.x),vec3(1.),.14+.79*shine);
+    return vec4(color,alpha*min(1.,film+shine));
+}
 void main() {
+    gl_FragDepth=gl_FragCoord.z;
+    if (kind==BUBBLES || kind==FERROFLUID) { fragColor=liquidSurface(); return; }
     if (kind==VOLT) { fragColor=bolt(); return; }
     if (kind==RIFT) { fragColor=rift(); return; }
     if (kind==RIFT_SHARD) { fragColor=riftShard(); return; }

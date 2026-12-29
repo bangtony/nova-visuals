@@ -129,6 +129,8 @@ Brightness|Яскравість|Яркость|Brillo|Brilho|Jasność
 Saturation|Насиченість|Насыщенность|Saturación|Saturação|Nasycenie
 Softness|М'якість|Мягкость|Suavidad|Suavidade|Miękkość
 Glow|Світіння|Свечение|Resplandor|Brilho|Poświata
+Sword trail|Слід меча|След меча|Estela de espada|Rastro da espada|Smuga miecza
+Flare|Відблиск|Блик|Destello|Reflexo|Błysk
 Glow size|Розмір світіння|Размер свечения|Tamaño del brillo|Tamanho do brilho|Rozmiar poświaty
 Glow radius|Радіус світіння|Радиус свечения|Radio del brillo|Raio do brilho|Promień poświaty
 Exposure|Експозиція|Экспозиция|Exposición|Exposição|Ekspozycja
@@ -920,6 +922,7 @@ Chain|Ланцюг|Цепь|Cadena|Corrente|Łańcuch
 Atom|Атом|Атом|Átomo|Átomo|Atom
 Blades|Леза|Лезвия|Cuchillas|Lâminas|Ostrza
 Planes|Літачки|Самолётики|Aviones|Aviões|Samoloty
+Ferrofluid|Ферорідина|Феррожидкость|Ferrofluido|Ferrofluido|Ferrociecz
 Rift|Розлом|Разлом|Grieta|Fenda|Rozpadlina
 Twist|Скручування|Скручивание|Giro|Torção|Skręt
 
@@ -1516,6 +1519,7 @@ Colored sparks|Кольорові іскри|Цветные искры|Chispas d
 Server totems|Тотеми сервера|Тотемы сервера|Tótems del servidor|Totens do servidor|Totemy serwera
 Memes|Меми|Мемы|Memes|Memes|Memy
 My totems|Мої тотеми|Мои тотемы|Mis tótems|Meus totens|Moje totemy
+Restore default|Повернути стандартний|Вернуть стандартный|Volver al original|Restaurar padrão|Przywróć domyślny
 Use this totem|Вибрати цей тотем|Выбрать этот тотем|Usar este tótem|Usar este totem|Użyj tego totemu
 In use|Вибрано|Выбран|En uso|Em uso|W użyciu
 Draw a new one|Намалювати новий|Нарисовать новый|Dibujar uno nuevo|Desenhar um novo|Narysuj nowy
@@ -1583,3 +1587,20 @@ Added|Додано|Добавлено|Añadida|Adicionada|Dodano
 Config · {0}|Конфіг · {0}|Конфиг · {0}|Configuración · {0}|Configuração · {0}|Konfiguracja · {0}
 Config too large|Завеликий конфіг|Слишком большой конфиг|Configuración demasiado grande|Configuração muito grande|Zbyt duża konfiguracja
 Config sharing limit reached|Досягнуто ліміту кодів|Достигнут лимит кодов|Límite de códigos alcanzado|Limite de códigos atingido|Osiągnięto limit kodów
+
+=RTX Sounds|RTX Sounds|RTX Sounds|RTX Sounds|RTX Sounds|RTX Sounds
+Ray-traced occlusion, room reflections, cave reverb and diffraction for every world sound.|Трасування оклюзії, відбиттів, печерної реверберації та дифракції для кожного звуку світу.|Трассировка окклюзии, отражений, пещерной реверберации и дифракции для каждого звука мира.|Oclusión, reflejos, reverberación en cuevas y difracción por trazado de rayos para cada sonido del mundo.|Oclusão, reflexões, reverberação em cavernas e difração por traçado de raios para cada som do mundo.|Okluzja, odbicia, pogłos w jaskiniach i dyfrakcja śledzenia promieni dla każdego dźwięku w świecie.
+Reverb|Реверб|Реверб|Reverberación|Reverberação|Pogłos
+Occlusion|Оклюзія|Окклюзия|Oclusión|Oclusão|Okluzja
+Redirect|Перенаправлення|Перенаправление|Redirección|Redirecionar|Przekierowanie
+HRTF|HRTF|HRTF|HRTF|HRTF|HRTF
+Air filter|Повітряний фільтр|Воздушный фильтр|Filtro de aire|Filtro de ar|Filtr powietrza
+Fluids|Рідини|Жидкости|Fluidos|Fluidos|Płyny
+Materials|Матеріали|Материалы|Materiales|Materiais|Materiały
+Show rays|Показати промені|Показать лучи|Mostrar rayos|Mostrar raios|Pokaż promienie
+Reflectivity|Відбиття|Отражение|Reflectividad|Refletividade|Odbicie
+Test sound|Тест звуку|Тест звука|Probar sonido|Testar som|Test dźwięku
+Play test|Відтворити|Проиграть|Reproducir|Reproduzir|Odtwórz
+Low|Низька|Низкое|Baja|Baixa|Niska
+High|Висока|Высокое|Alta|Alta|Wysoka
+Ultra|Ультра|Ультра|Ultra|Ultra|Ultra

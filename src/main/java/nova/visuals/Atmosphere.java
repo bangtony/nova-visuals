@@ -14,6 +14,9 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.state.level.LevelRenderState;
 import net.minecraft.client.resources.sounds.SoundInstance;
+import net.minecraft.client.resources.sounds.SimpleSoundInstance;
+import net.minecraft.client.sounds.SoundEngine;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.particles.ParticleTypes;
@@ -46,6 +49,7 @@ final class Atmosphere extends Panel {
             leaf=add(only(this::autumnal,new Slider("leaf","Leaf size","%",50,200,100,10))),
             fall=add(new Slider("fall","Fall speed","%",25,200,100,5)),wind=add(new Slider("wind","Wind","%",0,100,35,5)),
             restless=add(new Slider("restless","Changing wind","%",0,100,60,5)),fog=add(new Slider("fog","Fog","%",0,100,50,5)),
+            volume=add(new Slider("volume","Volume","%",0,100,65,5)),
             settle=add(only(this::snows,new Slider("settle","Snow covers the ground in"," s",10,300,90,10))),
             turn=add(only(this::autumnal,new Slider("turn","Trees change color in"," s",10,300,60,10))),
             stay=add(only(()->autumnal() && autumn.on(FALLEN),new Slider("stay","Leaves lie for"," s",10,300,60,10)));
@@ -100,6 +104,7 @@ final class Atmosphere extends Panel {
     }
 
     // ---- The world ----
+    private final WeatherSounds sounds=new WeatherSounds();
     private WeatherAir air=new WeatherAir();
     private WeatherStage stage;
     private Future<WeatherStage> making;
@@ -220,9 +225,34 @@ final class Atmosphere extends Panel {
         return particle.getType()==ParticleTypes.RAIN || mode.value==WeatherAir.AUTUMN && particle.getType()==ParticleTypes.TINTED_LEAVES;
     }
     boolean hides(SoundInstance sound) {
-        if (mode.value==WeatherAir.DRIZZLE) return false;
+        // Our rain has its own event id. Suppress duplicate vanilla rain even in drizzle mode.
         var id=sound.getIdentifier();
-        return id.equals(SoundEvents.WEATHER_RAIN.location()) || id.equals(SoundEvents.WEATHER_RAIN_ABOVE.location());
+        if (id.equals(SoundEvents.WEATHER_RAIN.location()) || id.equals(SoundEvents.WEATHER_RAIN_ABOVE.location())) return true;
+        // Follow actual step events, including remote players. Footprint rendering is an independent option.
+        if (stage==null || air.snow<.08 || volume.value==0 || !lies.on(GROUND) || !effective()
+                || sound.getSource()!=SoundSource.PLAYERS || sound.isRelative() || sound.isLooping()
+                || !id.getNamespace().equals("minecraft") || !id.getPath().startsWith("block.") || !id.getPath().endsWith(".step")
+                || id.equals(SoundEvents.SNOW_STEP.location()) || id.equals(SoundEvents.POWDER_SNOW_STEP.location())) return false;
+        var game=Minecraft.getInstance();
+        if (!game.isSameThread() || game.level==null || !hidesWeather(game.level)) return false;
+        double x=sound.getX(), y=sound.getY(), z=sound.getZ();
+        int top=surface(game.level,x,y,z);
+        if (top==Integer.MIN_VALUE) return false;
+        var floor=game.level.getBlockState(spot.set(x,top-1,z));
+        if (floor.isAir() || !floor.getFluidState().isEmpty() || floor.getLightEmission()>=12) return false;
+        float cover=(float)MiniWorld.smooth(Math.min(1,air.snow*2));
+        float strength=volume.value*.01f;
+        float pitch=(float)(1.08-.18*cover+.14*(chance()-.5));
+        var snow=new SimpleSoundInstance(SoundEvents.SNOW_STEP,SoundSource.PLAYERS,
+                (.09f+.25f*cover)*strength,pitch,SoundInstance.createUnseededRandom(),x,y,z);
+        // Keep the underlying step audible through thin snow. Never swallow a step if playback failed.
+        var played=game.getSoundManager().play(snow);
+        return played==SoundEngine.PlayResult.STARTED && cover>.55f && strength>=.25f;
+    }
+
+    private int surface(ClientLevel level,double x,double y,double z) {
+        int top=level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,(int)Math.floor(x),(int)Math.floor(z));
+        return Math.abs(y-top)<=1.05 && level.getBrightness(LightLayer.BLOCK,spot.set(x,y,z))<13?top:Integer.MIN_VALUE;
     }
 
     // ---- Footprints ----
@@ -238,6 +268,8 @@ final class Atmosphere extends Panel {
 
     @Override void tick(Minecraft game) {
         var level=game.level;
+        if (level!=null && stage!=null) sounds.tick(game,air,density.value,volume.value,indoors);
+        else sounds.close();
         if (level==null || stage==null || air.snow<.08 || !lies.on(STEPS) || !lies.on(GROUND)) {
             if (!walkers.isEmpty()) walkers.clear();
             return;
@@ -295,8 +327,7 @@ final class Atmosphere extends Panel {
     private void print(ClientLevel level,Entity entity,double x,double z,float turn,int side,float big,float deep,float rim,float smear) {
         // Only where snow can lie: under the open sky and on the ground, not in a cave below it.
         double y=entity.getY();
-        int top=level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,(int)Math.floor(x),(int)Math.floor(z));
-        if (y<top-1.05 || y>top+1.05 || level.getBrightness(LightLayer.BLOCK,spot.set(x,y,z))>=13) return;
+        if (surface(level,x,y,z)==Integer.MIN_VALUE) return;
         step(stage,x,z,turn,side,big,deep*(float)Math.min(1,.35+air.snow),rim,smear);
     }
     /** One foot. Every one of them is a little different from all others. */
@@ -308,7 +339,12 @@ final class Atmosphere extends Panel {
                 Math.min(1,deep*(float)(.80+.28*chance())),rim*(float)(.45+.8*chance()),smear*(float)(.2+1.5*chance()*chance()));
     }
 
+    @Override void switched() {
+        if (!effective()) sounds.close();
+    }
+
     private void release() {
+        sounds.close();
         if (stage!=null) stage.close();
         stage=null;
         ready=splits=false;

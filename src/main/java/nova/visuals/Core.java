@@ -612,6 +612,7 @@ public final class Core implements Hooks {
         worldClosed();
         skyClosed();
         guiClosed();
+        RtxAudio.shutdown();
         jumps.clear();
         TimeWeather.release();
         Zoom.release();

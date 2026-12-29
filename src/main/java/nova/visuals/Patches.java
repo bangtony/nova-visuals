@@ -449,6 +449,48 @@ final class Patches {
         EmoteAudio.release();
         UiSounds.release();
         ExecutionSounds.release();
+        RtxAudio.destroy();
+    }
+
+    /** RTX Sounds: OpenAL EFX auxiliary sends, HRTF init, source tracking, and async acoustic ray tracing. */
+    @Patch(in="com.mojang.blaze3d.audio.Library",method="createAttributes",at=Patch.At.RETURN)
+    static java.nio.IntBuffer rtxAttributes(com.mojang.blaze3d.audio.Library library,java.nio.IntBuffer attrs) {
+        return RtxAudio.ensureAuxSends(attrs);
+    }
+    @Patch(in="net.minecraft.client.sounds.SoundEngine",method="loadLibrary",at=Patch.At.REPLACE,
+           call="com.mojang.blaze3d.audio.Library.init")
+    static void rtxInit(SoundEngine engine,com.mojang.blaze3d.audio.Library library,String device,
+                        com.mojang.blaze3d.audio.DeviceList devices,boolean hrtf) {
+        RtxAudio.initLibrary(library,device,devices,hrtf);
+    }
+    @Patch(in="net.minecraft.client.sounds.SoundEngine",method="updateSource")
+    static void rtxListener(SoundEngine engine,Camera camera) {
+        RtxAudio.listenerUpdated(engine,camera);
+    }
+    @Patch(in="net.minecraft.client.sounds.SoundEngine",method="tick")
+    static void rtxTick(SoundEngine engine,boolean paused) {
+        RtxAudio.tick(engine,paused);
+    }
+    @Patch(in="net.minecraft.client.sounds.SoundEngine",method="lambda$updateSource$0",at=Patch.At.RETURN)
+    static void rtxFrame(SoundEngine engine) {
+        RtxAudio.audioFrame();
+    }
+    @Patch(in="net.minecraft.client.sounds.SoundEngine",method="lambda$play$0")
+    static void rtxPlay(float pitch,float volume,SoundInstance sound,float range,boolean looping,boolean streaming,
+                        net.minecraft.world.phys.Vec3 pos,com.mojang.blaze3d.audio.Channel channel) {
+        RtxAudio.sourceStarted(sound,pos,channel);
+    }
+    @Patch(in="com.mojang.blaze3d.audio.Channel",method="setSelfPosition")
+    static boolean rtxMove(com.mojang.blaze3d.audio.Channel channel,net.minecraft.world.phys.Vec3 pos) {
+        return RtxAudio.sourceMoved(channel,pos);
+    }
+    @Patch(in="com.mojang.blaze3d.audio.Channel",method="stop")
+    static void rtxStop(com.mojang.blaze3d.audio.Channel channel) {
+        RtxAudio.sourceStopped(channel,false);
+    }
+    @Patch(in="com.mojang.blaze3d.audio.Channel",method="destroy")
+    static void rtxDestroy(com.mojang.blaze3d.audio.Channel channel) {
+        RtxAudio.sourceStopped(channel,true);
     }
 
     // ---- No Render ----

@@ -5,7 +5,7 @@ import java.awt.*;
 
 /** Shared geometry for the trail editor and its controls. */
 final class TrailPanel {
-    static final int HEIGHT=1356, MODE_Y=744, COLOR_Y=826, RESET_X=601;
+    static final int HEIGHT=1474, MODE_Y=862, COLOR_Y=944, RESET_X=601;
     static final int TILE_W=224, TILE_H=108;
     static final int STYLE=2000, MODE=2020, COLOR=2030, SWAP=2032, RESET=2033,
             TRACK=2040, LESS=2050, MORE=2060;
@@ -13,7 +13,7 @@ final class TrailPanel {
     static int styleY(int i) { return 168+118*(i/3); }
     static int modeX(int i) { return 148+232*i; }
     static int colorX(int i) { return Trails.solid?380:182+396*i; }
-    static int rowY(int i) { return 914+57*i; }
+    static int rowY(int i) { return 1032+57*i; }
     private TrailPanel() {}
 
     static int hit(double x,double y) {

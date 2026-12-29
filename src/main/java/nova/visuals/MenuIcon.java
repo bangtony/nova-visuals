@@ -24,7 +24,7 @@ enum MenuIcon {
     ALERT, SIDE_LEFT, SIDE_RIGHT, BEHIND, FRONT, DURABILITY,
     FIRE, VIGNETTE, BLIND, BOSS_BAR, SHADOW, BUBBLES, TOTEM, SLOT_TIMER, AUCTION, PRICE_TAG, FILTER, KIT, XP_ORB, AIR_METER, LANGUAGE, SHADER, PISTOL, BLOOD, EMOTE,
     VIEW_MODEL, EVENTS, WAYPOINT, MARKER, ACCOUNTS, ASPECT, PICKAXE, SLOT_LOCK, REFILL, PENCIL, EYE_OFF, SHIELD,
-    CHEST, VOLCANO, AIRDROP, SKULL, ALTAR, GEYSER, THUMB, CIGAR, GLASSES, DOMAIN, RASENGAN, CHIDORI, HOLLOW, CONFIGS;
+    CHEST, VOLCANO, AIRDROP, SKULL, ALTAR, GEYSER, THUMB, CIGAR, GLASSES, DOMAIN, RASENGAN, CHIDORI, HOLLOW, CONFIGS, ACOUSTICS;
 
     private volatile Sketch sketch;
     /** The parts of the symbol. IconMotion moves them in this order. */
@@ -2551,6 +2551,19 @@ enum MenuIcon {
                     g.drawOval(x-3.6,7.5,7.2,7.2);
                     g.drawLine(x-1,10.1,x+1,12.1);
                 }
+            }
+            case ACOUSTICS -> {
+                // Sound source point, angled room bounce ray, and concentric acoustic wavefront arcs.
+                g.fillOval(3.8,10.2,3.6);
+                g.part();
+                g.drawLine(7.6,12,13.6,5.8);
+                g.drawLine(13.6,5.8,20.2,12);
+                g.part();
+                g.moveTo(11.4,8.6);
+                g.quadTo(14.8,12,11.4,15.4);
+                g.part();
+                g.moveTo(15.2,6.4);
+                g.quadTo(20.6,12,15.2,17.6);
             }
         }
     }
