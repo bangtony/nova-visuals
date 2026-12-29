@@ -417,6 +417,7 @@ Bars|Смуги|Полосы|Barras|Barras|Paski
 Any video|Будь-яке відео|Любое видео|Cualquier vídeo|Qualquer vídeo|Każde wideo
 Top notch|Угорі екрана|Вверху экрана|Arriba en el centro|No topo|U góry ekranu
 Online · LRCLIB|Онлайн · LRCLIB|Онлайн · LRCLIB|En línea · LRCLIB|Online · LRCLIB|Online · LRCLIB
+In world|У світі|В мире|En el mundo|No mundo|W świecie
 Lyrics|Текст пісні|Текст песни|Letra|Letra|Tekst utworu
 Lyrics delay|Затримка тексту|Задержка текста|Retraso de la letra|Atraso da letra|Opóźnienie tekstu
 Logo|Логотип|Логотип|Logo|Logotipo|Logo

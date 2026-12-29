@@ -128,7 +128,7 @@ public final class Core implements Hooks {
                 EffectPreviews.AVATAR,Hands.PIPELINE,HandLayer.RESOLVE,
                 TrackerPipelines.capture,TrackerPipelines.blur,TrackerPipelines.glass,TrackerPipelines.merged,TrackerPipelines.arrows,
                 TrackerPipelines.menuGlass,TrackerPipelines.window,Minimap.TERRAIN,Minimap.MARKER,TrackerPipelines.minimap,
-                TrackerPipelines.grid,TrackerPipelines.tile,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,SkyTile.PIPELINE,IconLayer.PIPELINE,TitleMark.PIPELINE,Loading.PIPELINE,HomePage.Pipeline.CARDS,FriendsPage.Pipeline.CARDS,LobbyStage.BODY,LobbyScene.SOLID,LobbyScene.GLOW,LobbyScene.SNOW,GlassAbove.PIPELINE,TitleStage.CLOUDS,TitleStage.SKY,WinterScene.SOLID,WinterScene.GLOW,WinterScene.AIR,WinterScene.CRACKS,WinterScene.FRAME,BeachScene.CLOUDS,WinterScene.CAST,LobbyScene.CAST,SceneLight.FAR,SceneLight.BOUNCE,SceneLight.BOUNCE_LIGHT,SceneLight.BOUNCE_AIR,SceneLight.TILES,SceneLight.BESIDE,SceneLight.ABOVE,SceneLight.CORNERS,SceneLight.JOIN,SceneLight.CALM,SceneLight.WIDE,SceneLight.WIDER,SceneLight.WIDEST,SceneLight.MIST,SceneLight.FLARE,SceneLight.FROST,SceneLight.FROST_SIDE,SceneLight.LESS,SceneLight.MORE,SceneLight.POUR,LobbyStage.SUNNY,LobbyStage.SUNSET,
+                TrackerPipelines.grid,TrackerPipelines.tile,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,WorldLyrics.PIPELINE,SkyTile.PIPELINE,IconLayer.PIPELINE,TitleMark.PIPELINE,Loading.PIPELINE,HomePage.Pipeline.CARDS,FriendsPage.Pipeline.CARDS,LobbyStage.BODY,LobbyScene.SOLID,LobbyScene.GLOW,LobbyScene.SNOW,GlassAbove.PIPELINE,TitleStage.CLOUDS,TitleStage.SKY,WinterScene.SOLID,WinterScene.GLOW,WinterScene.AIR,WinterScene.CRACKS,WinterScene.FRAME,BeachScene.CLOUDS,WinterScene.CAST,LobbyScene.CAST,SceneLight.FAR,SceneLight.BOUNCE,SceneLight.BOUNCE_LIGHT,SceneLight.BOUNCE_AIR,SceneLight.TILES,SceneLight.BESIDE,SceneLight.ABOVE,SceneLight.CORNERS,SceneLight.JOIN,SceneLight.CALM,SceneLight.WIDE,SceneLight.WIDER,SceneLight.WIDEST,SceneLight.MIST,SceneLight.FLARE,SceneLight.FROST,SceneLight.FROST_SIDE,SceneLight.LESS,SceneLight.MORE,SceneLight.POUR,LobbyStage.SUNNY,LobbyStage.SUNSET,
                 TrackerPipelines.face,TrackerPipelines.health,TrackerPipelines.gear));
         for (var p:List.of(BeachScene.TITLE,BeachScene.BAY)) all.addAll(List.of(p.solid,p.glow,p.air,p.cast));
         for (var p:List.of(SpaceScene.TITLE,SpaceScene.CAMP,SpaceScene.MIRAGE)) all.addAll(List.of(p.solid,p.glow,p.air,p.galaxy,p.deep,p.cast));
@@ -285,6 +285,7 @@ public final class Core implements Hooks {
         if (Panels.ATMOSPHERE.alive()) Panels.ATMOSPHERE.falling(state,target);
         Panels.draw(state,target);
         Emotes.drawWorldFx(state,target);
+        WorldLyrics.draw(state,target);
         if (Minecraft.getInstance().gameRenderer.useImprovedTransparency()) return;
         TargetRenderer.draw(target);
         films(target);
@@ -333,6 +334,7 @@ public final class Core implements Hooks {
         ShaderLab.worldClosed();
         SpawnerZone.close();
         BeaconRange.close();
+        WorldLyrics.close();
         Panels.closed();
         Zoom.release();
         Freelook.release();

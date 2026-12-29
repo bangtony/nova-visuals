@@ -23,9 +23,9 @@ import org.joml.Matrix3x2f;
  */
 final class MediaHud {
     static final double DEFAULT_X=.5,DEFAULT_Y=.045;
-    static final String[] CHIPS={"Cover","Artist","Bars","Any video","Top notch","Online · LRCLIB","Compact"};
-    static final MenuIcon[] ICONS={MenuIcon.COVER,MenuIcon.PERSON,MenuIcon.BARS,MenuIcon.VIDEO,MenuIcon.PIN,MenuIcon.MUSIC,MenuIcon.CORNER};
-    static final int COVER=0,ARTIST=1,BARS=2,ANY=3,NOTCH=4,ONLINE=5,COMPACT=6;
+    static final String[] CHIPS={"Cover","Artist","Bars","Any video","Top notch","Online · LRCLIB","Compact","In world"};
+    static final MenuIcon[] ICONS={MenuIcon.COVER,MenuIcon.PERSON,MenuIcon.BARS,MenuIcon.VIDEO,MenuIcon.PIN,MenuIcon.MUSIC,MenuIcon.CORNER,MenuIcon.WORLD};
+    static final int COVER=0,ARTIST=1,BARS=2,ANY=3,NOTCH=4,ONLINE=5,COMPACT=6,WORLD=7;
     static final int STAGE_H=176,TILE_Y=350,NOTCH_Y=446,DELAY_Y=558,SIZE_Y=662,DIALOG_H=844,CHIP=7600;
 
     static final int DELAY=7670,EARLIER=7671,LATER=7672,LIMIT=100;
@@ -40,7 +40,7 @@ final class MediaHud {
     static double lyricTime(double seconds) { return seconds-delay/20.; }
 
     static volatile boolean enabled;
-    static final boolean[] chips={true,true,true,false,true,false,false};
+    static final boolean[] chips={true,true,true,false,true,false,false,false};
     static volatile int size=100;
     static volatile double x=DEFAULT_X,y=DEFAULT_Y;
 
@@ -60,7 +60,7 @@ final class MediaHud {
         if (index==NOTCH && !chips[NOTCH]) chips[COMPACT]=false;
     }
     static void reset() {
-        for (int i=0;i<chips.length;i++) chips[i]=i!=ANY && i!=ONLINE && i!=COMPACT;
+        for (int i=0;i<chips.length;i++) chips[i]=i!=ANY && i!=ONLINE && i!=COMPACT && i!=WORLD;
         size=100;
         delay=0;
         home();
@@ -79,7 +79,7 @@ final class MediaHud {
     }
     static void load(Properties p) {
         enabled=Boolean.parseBoolean(p.getProperty("mediaPlayer","false"));
-        for (int i=0;i<chips.length;i++) chips[i]=Boolean.parseBoolean(p.getProperty("mediaPlayer.chip"+i,Boolean.toString(i!=ANY && i!=ONLINE && i!=COMPACT)));
+        for (int i=0;i<chips.length;i++) chips[i]=Boolean.parseBoolean(p.getProperty("mediaPlayer.chip"+i,Boolean.toString(i!=ANY && i!=ONLINE && i!=COMPACT && i!=WORLD)));
         if (!chips[NOTCH]) chips[COMPACT]=false;
         try { setDelay(Integer.parseInt(p.getProperty("mediaPlayer.lyricsDelayMs","0"))/50); }
         catch (NumberFormatException ignored) { delay=0; }
@@ -141,6 +141,7 @@ final class MediaHud {
         if (sample!=null && !(screen instanceof NovaScreen || screen instanceof EnemyEditor)) releasePreview();
         if (!enabled) {
             if (live!=null) resetRender();
+            else WorldLyrics.close();
             return;
         }
         chat=screen instanceof ChatScreen;
@@ -279,6 +280,7 @@ final class MediaHud {
     static void resetRender() {
         if (live!=null) live.release();
         live=null;
+        WorldLyrics.close();
         TimedLyrics.clear();
         MediaFeed.stop();
     }
@@ -510,10 +512,18 @@ final class MediaHud {
             wide.go(wanted,dt,14);
             width=mix((float)(textAt(e)+wide.at+(chips[BARS]?14:16)+rightRoom(e)),WIDE,e);
             height=mix(LOW,HIGH,e);
-            if (expanded && track!=null) lyrics=!front.shows(track)?null:track==example?DEMO:TimedLyrics.get(track,chips[ONLINE]);
-            else if (!expanded) lyrics=null;
             // Sample once. Layout, highlighting and the displayed time must agree even after a short seek.
             if (track!=null) position=position(now);
+            boolean wantWorld=screen!=0 && chips[WORLD];
+            if (track!=null && (expanded && front.shows(track) || wantWorld)) {
+                var song=track==example?DEMO:TimedLyrics.get(track,chips[ONLINE]);
+                lyrics=expanded && front.shows(track)?song:null;
+                if (wantWorld) WorldLyrics.sync(song,lyricTime(position),playing(now));
+                else WorldLyrics.close();
+            } else {
+                lyrics=null;
+                if (screen!=0) WorldLyrics.sync(null,0,false);
+            }
             if (lyrics!=null) {
                 if (strip==null) strip=new LyricStrip();
                 lyricPosition=lyricTime(position);
