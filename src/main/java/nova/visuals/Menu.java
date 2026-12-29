@@ -175,7 +175,7 @@ final class Menu {
     static final Font REGULAR = poppins("Regular");
     static final Font MEDIUM = poppins("Medium");
     static final Font SEMIBOLD = poppins("SemiBold");
-    private static final Font BOLD = poppins("Bold");
+    static final Font BOLD = poppins("Bold");
 
     private static Font poppins(String weight) {
         String resource = "fonts/Poppins-" + weight + ".ttf";
@@ -657,7 +657,7 @@ final class Menu {
         } else if (page!=STUDIO && page!=FRIENDS && page!=SHADERS && page!=TOTEMS && page!=HUB) emptyPage(page);
     }
 
-    private static final String NAME="Nova Visuals";
+    static final String NAME="Nova Visuals";
     /** In white: the logo, the name, and the digits on the line of the name, right after it. Returns the end of the name. */
     static int paintTitle(BufferedImage image,String version) {
         var end=new int[1];

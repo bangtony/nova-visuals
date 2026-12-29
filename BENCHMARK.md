@@ -30,6 +30,8 @@ All tracked harnesses live in `build/smoke/`:
 | `build/smoke/Run-NovaMenuBench.ps1` | Menu FPS, `frames>3ms`, `max`, UI screenshots, theme switches | `-Scenes <csv>`, `-Tag <name>`, `-Jar <jar>`, `-Light`, `-Profile`, `-Seconds <n>`, `-Jdk <dir>`, `-Width 1920`, `-Height 1009`, `-GuiScale 2` |
 | `build/smoke/Run-NovaBench.ps1` | World `FPS`, `cpu50`, `cpu99`, `gpu` ms | `-Scenes <csv>`, `-Seconds 8`, `-View 32`, `-Load 30000`, `-Freeze`, `-Profile`, `-Jar <jar>`, `-Tag <name>`, `-Jdk <dir>` |
 | `build/smoke/Run-NovaCheck.ps1` | World screenshots (`map,churn,fog,pulse,card,outline`) | `-Scenes <csv>`, `-Tag <name>`, `-Jar <jar>`, `-Light`, `-Profile` |
+| `build/smoke/Run-NovaStart.ps1` | Start of the game: maximized window, loading screen in small steps, title screen, one more reload | `-Tag <name>`, `-Accent '#C989FA'`, `-Light`, `-Measure` (no pictures: `NOVA_GAP` = every pause over 25 ms and its code), `-Jar <jar>` |
+| `build/smoke/Run-NovaStart.ps1 -World` | Three joins: time from the click to the world | `-New` (new worlds), `-Look 4` (seconds in the menu before the click), `-Quick` (only times), `-Chunks 12` (with `-Quick`: when all chunks are there and drawn), `-Measure` (`NOVA_JOIN` stacks, `NOVA_PIPELINE` compiled after the click, `NOVA_PAUSE` in the menu, loaded classes for `join.txt` in `pauses.log`), `-Changes` (the player changes their mind) |
 | `build/smoke/Run-NovaUpdate.ps1` | In-game hot update via **U** against local server (`tools/update_server.py`) | `-Jar <published.jar>`, `-New <build.jar>`, `-Port 8791` — must print `NOVA_SMOKE PASS` |
 | `build/smoke/NovaShotDiff.java` | Pixel diff (skips bottom-left FPS counter) | `java build/smoke/NovaShotDiff.java <dir> <oldTag> <newTag> x y w h <tolerance>` |
 

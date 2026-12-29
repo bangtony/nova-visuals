@@ -37,6 +37,13 @@ final class NovaMark {
         return path;
     }
 
+    /** The first line begins at the tip of the ring. */
+    static Shape outline(double cx,double cy,double width) {
+        var place=java.awt.geom.AffineTransform.getTranslateInstance(cx,cy);
+        place.scale(width/3200,width/3200);
+        return place.createTransformedShape(SHAPE);
+    }
+
     static void draw(Graphics2D parent, double cx, double cy, double width, boolean light) {
         fill(parent,cx,cy,width,new LinearGradientPaint(-500,-900,500,900,new float[]{0,.45f,1},light
                 ?new Color[]{new Color(0xa45ff2),new Color(0x7c3cd8),new Color(0x5225ad)}

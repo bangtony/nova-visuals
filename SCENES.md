@@ -140,6 +140,22 @@ This is mandatory for every scene of blocks: the beach, the new year, the lobby 
 - The player stands on a dark mirror. The reflection is always darker than what it shows.
 - Trails and jump waves are not shown there.
 
+## Loading screen
+
+- `Loading` replaces the red screen at the start and at every reload of the resources. It is dark in both themes, and its color is the accent.
+- The user has chosen exactly this motion, keep it: two lights draw the outline of the logo, its color rises like in a glass, the letters of the name come up one by one, a thin bar opens from the middle, two comets fly around the logo. Then everything fades, and the menu opens softly from the middle. No stars that rush past, no large stars, no rings, no flight through the logo.
+- It never stands still. `LoadingSteps` cuts the work of the game into parts of 6 ms and draws in between. A new long part gets a `Loading.pulse()` of its own; `Run-NovaStart.ps1 -Measure` finds it.
+- The window of the game starts maximized (`Loading.begin`), except in full screen.
+
+## Joining a world
+
+- The loading screen of a world (`LevelLoadingScreen`) keeps the scene of the title screen to its end. The world behind it is only half there and never shows.
+- A world starts before the click (`Ahead`): in the list the one under the mouse, else the selected or the first one, in the menu of a new world the new one. The server is ours, stands still without a player, has already greeted the player and loads the land as far as the player sees (16 chunks at most). Order matters: place of the player, animals there, then the rest.
+- Nobody may notice a world that was not chosen: while it is in `Ahead.nobodys`, nothing of it is written (`aheadSaves`, `aheadChunks`, `aheadEntities`, `aheadSections`, `aheadData`). A folder of a new world has the mark `nova-ahead.txt` until the click; only folders with it and without `level.dat` are deleted.
+- Worlds with a question before them (backup, experiments, other version, symlinks) go the way of the game. So does everything when `Ahead` fails.
+- `Joining` shortens the rest: classes, registries and recipes once in the menu, terrain programs behind the loading screen, packets between two ticks, the save after the join and not before. The last picture of the menu stays up to 0.5 s, then the loading screen comes.
+- After a change here: `Run-NovaStart.ps1 -World -Changes` (cancel, other seed, last changes, delete, saved blocks, exit), then the times below in BENCHMARK.md.
+
 ## Weather in the world
 
 - `Atmosphere` draws its own snow, blizzard, light rain and autumn. The blocks stay as they are, so nothing of it may look like a block that one can take.

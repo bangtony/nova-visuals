@@ -1,5 +1,44 @@
 package nova.visuals;
 
+import net.minecraft.world.level.storage.SavedDataStorage;
+import net.minecraft.world.level.chunk.storage.SectionStorage;
+import net.minecraft.world.level.entity.ChunkEntities;
+import net.minecraft.world.level.chunk.storage.EntityStorage;
+import net.minecraft.world.level.chunk.ChunkAccess;
+import net.minecraft.server.level.ChunkMap;
+import net.minecraft.server.packs.resources.ResourceProvider;
+import net.minecraft.network.protocol.configuration.ClientboundFinishConfigurationPacket;
+import net.minecraft.client.multiplayer.ClientConfigurationPacketListenerImpl;
+import net.minecraft.client.multiplayer.ClientHandshakePacketListenerImpl;
+import net.minecraft.network.protocol.login.ClientLoginPacketListener;
+import net.minecraft.network.protocol.Packet;
+import net.minecraft.network.Connection;
+import net.minecraft.server.network.ServerConnectionListener;
+import java.net.SocketAddress;
+import net.minecraft.world.level.gamerules.GameRules;
+import net.minecraft.world.level.storage.LevelStorageSource;
+import net.minecraft.world.level.storage.LevelDataAndDimensions;
+import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
+import net.minecraft.core.LayeredRegistryAccess;
+import net.minecraft.util.DirectoryLock;
+import net.minecraft.CrashReport;
+import java.io.IOException;
+import java.nio.file.Path;
+import java.util.function.Function;
+import java.util.Optional;
+import net.minecraft.client.gui.screens.worldselection.WorldOpenFlows;
+import net.minecraft.server.level.progress.LevelLoadListener;
+import net.minecraft.world.level.storage.ServerLevelData;
+import net.minecraft.server.level.ServerLevel;
+import java.util.function.BooleanSupplier;
+import java.util.concurrent.CompletableFuture;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.server.level.TicketType;
+import net.minecraft.server.level.ServerChunkCache;
+import net.minecraft.client.server.IntegratedServer;
+import net.minecraft.client.multiplayer.LevelLoadTracker;
+import net.minecraft.util.CryptException;
+import java.security.KeyPair;
 import net.minecraft.client.model.HumanoidModel;
 import net.minecraft.client.renderer.entity.state.HumanoidRenderState;
 import net.minecraft.world.item.ItemStack;
@@ -29,6 +68,7 @@ import net.minecraft.client.multiplayer.PlayerInfo;
 import net.minecraft.client.multiplayer.MultiPlayerGameMode;
 import net.minecraft.client.multiplayer.chat.GuiMessage;
 import net.minecraft.client.gui.screens.DeathScreen;
+import net.minecraft.client.gui.screens.LevelLoadingScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
@@ -73,6 +113,7 @@ import net.minecraft.network.protocol.game.ClientboundEntityEventPacket;
 import net.minecraft.network.protocol.login.ServerboundHelloPacket;
 import net.minecraft.network.protocol.ping.ClientboundPongResponsePacket;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.progress.ChunkLoadStatusView;
 import net.minecraft.server.network.ServerLoginPacketListenerImpl;
 import net.minecraft.world.entity.Display;
 import net.minecraft.world.scores.Objective;
@@ -122,13 +163,106 @@ final class Patches {
         return true;
     }
 
-    /** The galaxy instead of the panorama, behind every menu outside of a world. */
+    /**
+     * The galaxy instead of the panorama, behind every menu outside of a world. While one joins, the world is already there
+     * behind the loading screen, but only half of it, so the galaxy stays until that screen is gone.
+     */
     @Patch(in="net.minecraft.client.gui.screens.Screen",method="extractPanorama")
     static boolean panorama(Screen screen,GuiGraphicsExtractor graphics,float delta) {
-        if (!Panels.TITLE_SCREEN.enabled || Minecraft.getInstance().level!=null) return false;
+        if (!Panels.TITLE_SCREEN.enabled || Minecraft.getInstance().level!=null && !(screen instanceof LevelLoadingScreen)) return false;
         TitleStage.show(false);
         return true;
     }
+    /** The way into a world, see Joining. The map of chunks drew thousands of squares in every frame and held up everything else. */
+    @Patch(in="net.minecraft.client.gui.screens.LevelLoadingScreen",method="extractRenderState",at=Patch.At.REPLACE,
+            call="net.minecraft.client.gui.screens.LevelLoadingScreen.extractChunksForRendering")
+    static void joinChunks(LevelLoadingScreen screen,GuiGraphicsExtractor g,int x,int y,int size,int gap,ChunkLoadStatusView view) {
+        if (!Panels.TITLE_SCREEN.enabled) LevelLoadingScreen.extractChunksForRendering(g,x,y,size,gap,view);
+    }
+    @Patch(in="net.minecraft.client.gui.screens.LevelLoadingScreen",method="extractRenderState",at=Patch.At.REPLACE,
+            call="net.minecraft.client.gui.GuiGraphicsExtractor.centeredText")
+    static void joinWords(LevelLoadingScreen screen,GuiGraphicsExtractor g,Font font,Component text,int x,int y,int color) {
+        if (Panels.TITLE_SCREEN.enabled) Joining.words(g,font,text); else g.centeredText(font,text,x,y,color);
+    }
+    @Patch(in="net.minecraft.client.gui.screens.LevelLoadingScreen",method="drawProgressBar")
+    static boolean joinBar(LevelLoadingScreen screen,GuiGraphicsExtractor g,int x,int y,int w,int h,float progress) {
+        if (!Panels.TITLE_SCREEN.enabled) return false;
+        Joining.bar(g,progress);
+        return true;
+    }
+    @Patch(in="net.minecraft.client.Minecraft",method="renderFrame")
+    static boolean joinFrame(Minecraft game,boolean advance) { return Joining.frame(game); }
+    @Patch(in="net.minecraft.server.network.config.PrepareSpawnTask$Preparing",method="lambda$tick$0",at=Patch.At.REPLACE,
+            call="net.minecraft.server.level.ServerChunkCache.addTicketAndLoadWithRadius")
+    static CompletableFuture<?> joinNear(Object task,ServerChunkCache chunks,TicketType type,ChunkPos middle,int radius) { return Joining.near(chunks,type,middle,radius); }
+    /** A world that starts before the player asks for it, see Ahead. */
+    @Patch(in="net.minecraft.client.gui.screens.worldselection.WorldOpenFlows",method="openWorld")
+    static boolean aheadOpens(WorldOpenFlows flows,String id,Runnable cancel) { return Ahead.opens(Minecraft.getInstance(),id); }
+    @Patch(in="net.minecraft.client.gui.screens.worldselection.CreateWorldScreen",method="createNewWorld")
+    static Object aheadCreates(CreateWorldScreen screen,LayeredRegistryAccess<?> registries,LevelDataAndDimensions.WorldDataAndGenSettings data,Optional<GameRules> rules) {
+        return Ahead.creates(screen,data,rules)?Boolean.TRUE:null;
+    }
+    @Patch(in="net.minecraft.client.Minecraft",method="doWorldLoad",at=Patch.At.REPLACE,call="net.minecraft.server.MinecraftServer.spin")
+    static MinecraftServer aheadServer(Minecraft game,Function<Thread,IntegratedServer> start) {
+        var ready=Ahead.server();
+        return ready!=null?ready:MinecraftServer.spin(start);
+    }
+    @Patch(in="net.minecraft.client.Minecraft",method="doWorldLoad",at=Patch.At.REPLACE,call="net.minecraft.server.network.ServerConnectionListener.startMemoryChannel")
+    static SocketAddress aheadChannel(Minecraft game,ServerConnectionListener server) { return Ahead.linked()!=null?Ahead.linked().getRemoteAddress():server.startMemoryChannel(); }
+    @Patch(in="net.minecraft.client.Minecraft",method="doWorldLoad",at=Patch.At.REPLACE,call="net.minecraft.network.Connection.connectToLocalServer")
+    static Connection aheadLink(Minecraft game,SocketAddress address) { return Ahead.linked()!=null?Ahead.linked():Connection.connectToLocalServer(address); }
+    @Patch(in="net.minecraft.client.Minecraft",method="doWorldLoad",at=Patch.At.REPLACE,call="net.minecraft.network.Connection.initiateServerboundPlayConnection")
+    static void aheadGreets(Minecraft game,Connection link,String host,int port,ClientLoginPacketListener listener) {
+        if (Ahead.linked()!=null) Ahead.follow((ClientHandshakePacketListenerImpl)listener); else link.initiateServerboundPlayConnection(host,port,listener);
+    }
+    @Patch(in="net.minecraft.client.Minecraft",method="doWorldLoad",at=Patch.At.REPLACE,call="net.minecraft.network.Connection.send")
+    static void aheadEnters(Minecraft game,Connection link,Packet<?> packet) { if (Ahead.linked()!=null) Ahead.enters(); else link.send(packet); }
+    @Patch(in="net.minecraft.client.multiplayer.ClientConfigurationPacketListenerImpl",method="handleConfigurationFinished")
+    static boolean aheadHolds(ClientConfigurationPacketListenerImpl listener,ClientboundFinishConfigurationPacket packet) { return Ahead.holds(listener,packet); }
+    @Patch(in="net.minecraft.client.multiplayer.ClientConfigurationPacketListenerImpl",method="handleConfigurationFinished",at=Patch.At.REPLACE,
+            call="net.minecraft.client.multiplayer.ClientConfigurationPacketListenerImpl.runWithResources")
+    static Object aheadRegistries(ClientConfigurationPacketListenerImpl own,ClientConfigurationPacketListenerImpl listener,Function<ResourceProvider,?> work) { return Ahead.registries(listener,work); }
+    @Patch(in="net.minecraft.server.MinecraftServer",method="saveAllChunks")
+    static Object aheadSaves(MinecraftServer server,boolean silent,boolean flush,boolean force) { return Ahead.unwanted(server)?Boolean.TRUE:null; }
+    @Patch(in="net.minecraft.server.level.ChunkMap",method="save")
+    static Object aheadChunks(ChunkMap map,ChunkAccess chunk) { return Ahead.unwanted()?Boolean.FALSE:null; }
+    @Patch(in="net.minecraft.world.level.chunk.storage.EntityStorage",method="storeEntities")
+    static boolean aheadEntities(EntityStorage storage,ChunkEntities<?> entities) { return Ahead.unwanted(); }
+    @Patch(in="net.minecraft.world.level.chunk.storage.SectionStorage",method="writeChunk(Lnet/minecraft/world/level/ChunkPos;)V")
+    static boolean aheadSections(SectionStorage<?,?> storage,ChunkPos at) { return Ahead.unwanted(); }
+    @Patch(in="net.minecraft.world.level.storage.SavedDataStorage",method="scheduleSave")
+    static Object aheadData(SavedDataStorage storage) { return Ahead.unwanted()?CompletableFuture.completedFuture(null):null; }
+    @Patch(in="net.minecraft.client.server.IntegratedServer",method="onServerCrash")
+    static boolean aheadCrash(IntegratedServer server,CrashReport report) {
+        if (!Ahead.unwanted(server)) return false;
+        System.err.println("[Nova Visuals] A world could not start ahead: "+report.getExceptionMessage());
+        return true;
+    }
+    @Patch(in="net.minecraft.world.level.storage.LevelStorageSource",method="validateAndCreateAccess")
+    static void aheadFiles(LevelStorageSource source,String id) { Ahead.wants(id); }
+    @Patch(in="net.minecraft.world.level.storage.LevelStorageSource",method="createAccess")
+    static void aheadFolder(LevelStorageSource source,String id) { Ahead.wants(id); }
+    @Patch(in="net.minecraft.world.level.storage.LevelStorageSource",method="lambda$loadLevelSummaries$0",at=Patch.At.REPLACE,call="net.minecraft.util.DirectoryLock.isLocked")
+    static boolean aheadLock(LevelStorageSource source,Path folder) throws IOException { return !Ahead.ours(folder) && DirectoryLock.isLocked(folder); }
+    @Patch(in="net.minecraft.client.Minecraft",method="exitWorldAndClose")
+    static void aheadEnds(Minecraft game) { Ahead.close(); }
+    @Patch(in="net.minecraft.server.MinecraftServer",method="setInitialSpawn")
+    static void joinSpawn(ServerLevel level,ServerLevelData data,boolean chest,boolean debug,LevelLoadListener listener) { Joining.spawn(level); }
+    @Patch(in="net.minecraft.client.server.IntegratedServer",method="initServer",at=Patch.At.REPLACE,call="net.minecraft.client.server.IntegratedServer.saveEverything")
+    static boolean joinSaves(IntegratedServer own,IntegratedServer server,boolean silent,boolean flush,boolean force) { return Joining.saves(server); }
+    @Patch(in="net.minecraft.client.gui.screens.worldselection.WorldOpenFlows",method="loadWorldDataBlocking",at=Patch.At.REPLACE,call="net.minecraft.client.Minecraft.managedBlock")
+    static void joinData(WorldOpenFlows flows,Minecraft game,BooleanSupplier done) { Joining.waits(game,done); }
+    @Patch(in="net.minecraft.client.gui.screens.worldselection.CreateWorldScreen",method="openCreateWorldScreen",at=Patch.At.REPLACE,call="net.minecraft.client.Minecraft.managedBlock")
+    static void joinNew(Minecraft game,BooleanSupplier done) { Joining.waits(game,done); }
+    @Patch(in="net.minecraft.client.server.IntegratedServer",method="initServer",at=Patch.At.RETURN)
+    static void joinLand(IntegratedServer server,boolean started) { if (started) Joining.ahead(server); }
+    @Patch(in="net.minecraft.client.multiplayer.LevelLoadTracker",method="isLevelReady")
+    static Object joinReady(LevelLoadTracker tracker) { return Joining.ready(tracker); }
+    @Patch(in="net.minecraft.server.MinecraftServer",method="waitForTasks")
+    static boolean joinServer(MinecraftServer server) { return Joining.greets(server); }
+    @Patch(in="net.minecraft.server.MinecraftServer",method="initializeKeyPair",at=Patch.At.REPLACE,call="net.minecraft.util.Crypt.generateKeyPair")
+    static KeyPair joinKeys(MinecraftServer server) throws CryptException { return Joining.keys(); }
+
     @Patch(in="net.minecraft.client.gui.screens.TitleScreen",method="extractRenderState")
     static boolean title(TitleScreen screen,GuiGraphicsExtractor graphics,int x,int y,float delta) { return TitleMenu.draw(screen,graphics,x,y,delta); }
 
@@ -361,8 +495,9 @@ final class Patches {
     }
     @Patch(in="net.minecraft.client.gui.Hud",method="extractScoreboardSidebar")
     static boolean noScoreboard() { return hides(NoRender.SCOREBOARD); }
+    /** Our widget shows the same effects, so the icons in the corner go with it. */
     @Patch(in="net.minecraft.client.gui.Hud",method="extractEffects")
-    static boolean noEffects() { return hides(NoRender.EFFECTS); }
+    static boolean noEffects() { return PotionHud.enabled || hides(NoRender.EFFECTS); }
     @Patch(in="net.minecraft.client.gui.Hud",method="extractCrosshair",at=Patch.At.REPLACE,call="net.minecraft.client.OptionInstance.get")
     static Object noCrosshairCharge(net.minecraft.client.gui.Hud hud,net.minecraft.client.OptionInstance<?> option) { return charge(option); }
     @Patch(in="net.minecraft.client.gui.Hud",method="extractItemHotbar",at=Patch.At.REPLACE,call="net.minecraft.client.OptionInstance.get")

@@ -87,4 +87,5 @@ Use `Panel` (handles window layout, height, search, saving, Reset automatically)
 - **Multiple contributors push to `main`**: always `git fetch` before commit/push/release; keep history, never force-push.
 - **Ignore untracked local artifacts** when staging (e.g. `Recording (*.mp3)`, `tools/release/`) — stage `src/` or explicit files, never blind `git add .`.
 - **Item in the hand**: after a hit that misses, Minecraft resets the swap timer and lowers the item. A swing of `Hands3d` that has to stay in view takes this back (`missed`/`raised`), the real change of an item keeps its motion. The keyframes of the Combo are in `ComboSwing`.
+- **Maximized window**: the game maximizes its window at the start. Every test script passes `-Dnova.window=keep`, so that pictures and FPS have a fixed size; a new script has to do the same.
 - **Zero-cost disabled check**: every `Patches.*` hook and `Panels.*` callback checks `enabled` on line 1.

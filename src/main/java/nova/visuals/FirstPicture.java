@@ -2,6 +2,7 @@ package nova.visuals;
 
 import com.mojang.blaze3d.pipeline.PipelineCache;
 import com.mojang.blaze3d.systems.RenderSystem;
+import com.mojang.renderpearl.api.pipeline.CompiledRenderPipeline;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.backend.opengl.GlRenderPipeline;
 import com.mojang.renderpearl.frontend.FrontendRenderPipeline;
@@ -27,14 +28,18 @@ final class FirstPicture {
     FirstPicture(List<RenderPipeline> all) { this.all=all; }
 
     /** Every frame. Behind the loading screen nobody sees it. */
-    static void frame() { if (Minecraft.getInstance().gui.overlay()!=null && WeatherStage.FIRST.next() && Execution.FIRST.next() && Sukuna.FIRST.next() && Rasengan.FIRST.next() && Chidori.FIRST.next()) Hollow.FIRST.next(); }
+    static void frame() { if (Minecraft.getInstance().gui.overlay()!=null && WeatherStage.FIRST.next() && Execution.FIRST.next() && Sukuna.FIRST.next() && Rasengan.FIRST.next() && Chidori.FIRST.next() && Hollow.FIRST.next()) Joining.paint(); }
     /** Render thread, outside of a render pass. One program in a frame. True when the driver knows all of them. */
     boolean next() {
         if (done==all.size()) return true;
         if ((PipelineCache)CACHE.get()==null) return false;
         // Another graphics backend makes the whole program in advance.
-        if (RenderSystem.getCompiledPipeline(all.get(done)) instanceof FrontendRenderPipeline made && made.backendRenderPipeline() instanceof GlRenderPipeline gl) GlHands.draw(gl.program().getProgramId());
-        else done=all.size()-1;
+        if (!show(RenderSystem.getCompiledPipeline(all.get(done)))) done=all.size()-1;
         return ++done==all.size();
+    }
+    static boolean show(CompiledRenderPipeline ready) {
+        if (!(ready instanceof FrontendRenderPipeline made) || !(made.backendRenderPipeline() instanceof GlRenderPipeline gl)) return false;
+        GlHands.draw(gl.program().getProgramId());
+        return true;
     }
 }

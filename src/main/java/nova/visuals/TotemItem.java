@@ -2,6 +2,7 @@ package nova.visuals;
 
 import com.mojang.blaze3d.systems.RenderSystem;
 import com.mojang.renderpearl.api.GpuFormat;
+import com.mojang.renderpearl.api.textures.AddressMode;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import java.nio.ByteBuffer;
@@ -148,7 +149,8 @@ final class TotemItem extends AbstractTexture {
         var device=RenderSystem.getDevice();
         texture=device.createTexture("Nova totem",GpuTexture.USAGE_COPY_DST|GpuTexture.USAGE_TEXTURE_BINDING,GpuFormat.RGBA8_UNORM,WIDE,WIDE,1,LEVELS);
         textureView=device.createTextureView(texture);
-        sampler=RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR,true);
+        // In the hand a pixel is as large as a fingertip and ends exactly at its edge. Far away the smaller sizes keep it calm.
+        sampler=RenderSystem.getSamplerCache().getSampler(AddressMode.CLAMP_TO_EDGE,AddressMode.CLAMP_TO_EDGE,FilterMode.LINEAR,FilterMode.NEAREST,true);
         var encoder=device.createCommandEncoder();
         for (int i=0;i<LEVELS;i++) encoder.writeToTexture(texture,made.levels[i],i,0,0,0,WIDE>>i,WIDE>>i);
         made.free();

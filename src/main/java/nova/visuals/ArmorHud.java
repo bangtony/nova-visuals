@@ -130,7 +130,11 @@ public final class ArmorHud {
 
     private static final HudItems items=new HudItems(SLOTS.length);
     /** Background thread. */
-    static void warmUp() { Labels.ready.set(Labels.paint()); }
+    static void warmUp() {
+        if (Labels.ready.get()!=null) return;
+        var before=Labels.ready.getAndSet(Labels.paint());
+        if (before!=null) before.close();
+    }
     public static void reset() {
         items.clear();
         if (labels!=null) Minecraft.getInstance().getTextureManager().release(ID);

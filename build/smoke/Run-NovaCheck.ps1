@@ -36,6 +36,8 @@ $mixin = "$lib\net\fabricmc\sponge-mixin\0.17.5+mixin.0.8.7\sponge-mixin-0.17.5+
 $paths = @($loader,$mixin,$client)
 $paths += Get-ChildItem "$lib\org\ow2\asm" -Recurse -Filter '*-9.10.1.jar' | ForEach-Object FullName
 [IO.Directory]::CreateDirectory("$game/mods") | Out-Null
+# What Run-NovaUpdate has downloaded would take the place of this build.
+if (Test-Path "$game/config/nova-visuals-update") { Remove-Item "$game/config/nova-visuals-update" -Recurse }
 Copy-Item -LiteralPath $mod -Destination "$game/mods/nova-visuals-0.1.0.jar" -Force
 if (@(Get-ChildItem "$game/mods" -File).Count -ne 1) {throw "Expected exactly one mod"}
 foreach ($item in $version.libraries) {
@@ -288,6 +290,12 @@ public final class StandaloneSmoke {
             later(.15,()->shot(mc,picture)); later(.1,()->mc.gui.screen().mouseReleased(press(button,keys))); }
         private void values(String what) { later(.02,()->{ var e=((java.lang.reflect.Field)field("Panels","VIEW_MODEL")).get(null); var goal=e.getClass().getDeclaredMethod("goal",int.class); goal.setAccessible(true);
             System.out.println("NOVA_SMOKE place "+what+" "+java.util.Arrays.toString((float[])member(goal.invoke(e,0),"v"))+" "+java.util.Arrays.toString((float[])member(goal.invoke(e,1),"v"))); }); }
+        /** "potions": two effects with the widget and without it. Only without it the icons of the game are in the corner. */
+        private void potions(Minecraft mc) throws Exception {
+            plan.clear(); at=0; put("PotionHud","enabled",true);
+            command(mc,"effect give @a speed 300 1","effect give @a strength 300 0");
+            later(2,()->shot(mc,"potions-widget")); later(.1,()->put("PotionHud","enabled",false)); later(.6,()->shot(mc,"potions-game")); later(.1,()->{ command(mc,"effect clear @a"); System.out.println("NOVA_SMOKE potions done"); });
+        }
         /** "totem": the own totem in both hands, from outside, in the inventory, on the ground, in a frame, with a name and as a talisman, and when it saves somebody. */
         private void totem(Minecraft mc) throws Exception {
             plan.clear(); at=0; put("WatermarkHud","enabled",false); put("MediaHud","enabled",false); put("Totems","enabled",true); put("Totems","particles",true); put("Totems","glint",false); put("Totems","special",false);
@@ -462,7 +470,7 @@ public final class StandaloneSmoke {
             if(scene.equals("domainsound") || scene.equals("rasensound") || scene.equals("chisound") || scene.equals("holsound")) { film=scene.equals("holsound")?"HOLLOW":scene.equals("rasensound")?"RASENGAN":scene.equals("chisound")?"CHIDORI":"SUKUNA"; domainSound(mc); }
             if(scene.equals("bossbars")) bossBars(mc);
             if(scene.equals("viewmodel")) viewModel(mc);
-            if(scene.equals("totem")) totem(mc);
+            if(scene.equals("totem")) totem(mc); if(scene.equals("potions")) potions(mc);
             if(java.util.Set.of("effects","emotes","kills","tags","beasts","quantum").contains(scene)) effects(mc,scene);
             if(scene.equals("swap")) put("HudSettings","inventory",true);
             if(scene.equals("churn")) command(mc,"fill 318 140 270 330 140 276 gold_block","fill 300 120 300 303 135 303 red_wool");
@@ -618,7 +626,7 @@ if (!(Test-Path -LiteralPath $mod -PathType Leaf)) { throw "Missing local UI jar
 '127.0.0.1 localhost' | Set-Content "$game\hosts.local" -Encoding ascii
 $variant = $Tag
 $arguments = @(
-    "-Dnova.smoke.theme=$variant",
+    "-Dnova.smoke.theme=$variant", "-Dnova.window=keep",
     "-Dnova.smoke.short=$($ShortView.IsPresent.ToString().ToLowerInvariant())",
     "-Xmx$Heap", "-Dnova.scenes=$Scenes", "-Dnova.seconds=$Seconds", "-Dnova.load=$Load", "-Dnova.w=$Width", "-Dnova.h=$Height", '-Xss1M', '-XX:StackShadowPages=32', '--enable-native-access=ALL-UNNAMED',
     '--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED', '-Djava.awt.headless=true',

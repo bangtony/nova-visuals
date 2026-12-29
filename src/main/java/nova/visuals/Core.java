@@ -76,6 +76,7 @@ public final class Core implements Hooks {
         });
     }
     @Override public void tick(Minecraft game) {
+        if (Loading.holds()) return;
         PracticeArena.tick(game);
         PvpArena.tick(game);
         FakePlayer.tick(game);
@@ -91,6 +92,7 @@ public final class Core implements Hooks {
         WatermarkPing.tick(game);
         HomePage.Speed.sample(game.getFps());
         Panels.tick(game);
+        Joining.tick(game);
     }
     @Override public void stop(Minecraft game) {
         Friends.close();
@@ -110,6 +112,7 @@ public final class Core implements Hooks {
     }
 
     @Override public List<RenderPipeline> pipelines(RenderPipeline.Snippet gui) {
+        Loading.begin();
         TrackerPipelines.init(gui);
         var all=new ArrayList<>(List.of(NebulaSky.PIPELINE,NebulaSky.POLAR,NebulaSky.FIELD,NebulaSky.PIPELINE_BEHIND,NebulaSky.POLAR_BEHIND,
                 AmbientParticles.PIPELINE,AtmosphericFog.PIPELINE,PlayerTrails.PIPELINE,PlayerTrails.MODELS,
@@ -125,7 +128,7 @@ public final class Core implements Hooks {
                 EffectPreviews.AVATAR,Hands.PIPELINE,HandLayer.RESOLVE,
                 TrackerPipelines.capture,TrackerPipelines.blur,TrackerPipelines.glass,TrackerPipelines.merged,TrackerPipelines.arrows,
                 TrackerPipelines.menuGlass,TrackerPipelines.window,Minimap.TERRAIN,Minimap.MARKER,TrackerPipelines.minimap,
-                TrackerPipelines.grid,TrackerPipelines.tile,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,SkyTile.PIPELINE,IconLayer.PIPELINE,TitleMark.PIPELINE,HomePage.Pipeline.CARDS,FriendsPage.Pipeline.CARDS,LobbyStage.BODY,LobbyScene.SOLID,LobbyScene.GLOW,LobbyScene.SNOW,GlassAbove.PIPELINE,TitleStage.CLOUDS,TitleStage.SKY,WinterScene.SOLID,WinterScene.GLOW,WinterScene.AIR,WinterScene.CRACKS,WinterScene.FRAME,BeachScene.CLOUDS,WinterScene.CAST,LobbyScene.CAST,SceneLight.FAR,SceneLight.BOUNCE,SceneLight.BOUNCE_LIGHT,SceneLight.BOUNCE_AIR,SceneLight.TILES,SceneLight.BESIDE,SceneLight.ABOVE,SceneLight.CORNERS,SceneLight.JOIN,SceneLight.CALM,SceneLight.WIDE,SceneLight.WIDER,SceneLight.WIDEST,SceneLight.MIST,SceneLight.FLARE,SceneLight.FROST,SceneLight.FROST_SIDE,SceneLight.LESS,SceneLight.MORE,SceneLight.POUR,LobbyStage.SUNNY,LobbyStage.SUNSET,
+                TrackerPipelines.grid,TrackerPipelines.tile,TrackerPipelines.potion,TrackerPipelines.text,TrackerPipelines.trailPreview,SkyTile.PIPELINE,IconLayer.PIPELINE,TitleMark.PIPELINE,Loading.PIPELINE,HomePage.Pipeline.CARDS,FriendsPage.Pipeline.CARDS,LobbyStage.BODY,LobbyScene.SOLID,LobbyScene.GLOW,LobbyScene.SNOW,GlassAbove.PIPELINE,TitleStage.CLOUDS,TitleStage.SKY,WinterScene.SOLID,WinterScene.GLOW,WinterScene.AIR,WinterScene.CRACKS,WinterScene.FRAME,BeachScene.CLOUDS,WinterScene.CAST,LobbyScene.CAST,SceneLight.FAR,SceneLight.BOUNCE,SceneLight.BOUNCE_LIGHT,SceneLight.BOUNCE_AIR,SceneLight.TILES,SceneLight.BESIDE,SceneLight.ABOVE,SceneLight.CORNERS,SceneLight.JOIN,SceneLight.CALM,SceneLight.WIDE,SceneLight.WIDER,SceneLight.WIDEST,SceneLight.MIST,SceneLight.FLARE,SceneLight.FROST,SceneLight.FROST_SIDE,SceneLight.LESS,SceneLight.MORE,SceneLight.POUR,LobbyStage.SUNNY,LobbyStage.SUNSET,
                 TrackerPipelines.face,TrackerPipelines.health,TrackerPipelines.gear));
         for (var p:List.of(BeachScene.TITLE,BeachScene.BAY)) all.addAll(List.of(p.solid,p.glow,p.air,p.cast));
         for (var p:List.of(SpaceScene.TITLE,SpaceScene.CAMP,SpaceScene.MIRAGE)) all.addAll(List.of(p.solid,p.glow,p.air,p.galaxy,p.deep,p.cast));
@@ -561,6 +564,8 @@ public final class Core implements Hooks {
         layouts=null;
     }
     @Override public void overlay(Minecraft game,GuiRenderState gui) {
+        Loading.replace(game,gui);
+        if (Loading.pulsing()) return;
         if (NotificationsHud.busy() && game.gui.screen() instanceof NovaScreen) {
             var graphics=new GuiGraphicsExtractor(game,gui,0,0);
             graphics.nextStratum();
@@ -617,6 +622,7 @@ public final class Core implements Hooks {
         SpawnerZone.close();
         BeaconRange.close();
         FakePlayer.remove();
+        Ahead.close();
         CapeArt.leave();
         Totems.leave();
         SettingsFile.close();

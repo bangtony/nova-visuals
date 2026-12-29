@@ -44,9 +44,10 @@ final class Weaver {
             var places=new HashMap<Class<?>,List<Place>>();
             var found=new HashMap<String,MethodHandle>();
             var methods=new ArrayList<>(List.of(source.getDeclaredMethods()));
+            if(source==Patches.class) Collections.addAll(methods,LoadingSteps.class.getDeclaredMethods());
             // A game that has got this version without a restart has no Iris and no Sodium yet.
-            if(WorldShader.present()) Collections.addAll(methods,IrisPatches.class.getDeclaredMethods());
-            if(Guests.sodium()) Collections.addAll(methods,SodiumPatches.class.getDeclaredMethods());
+            if(source==Patches.class && WorldShader.present()) Collections.addAll(methods,IrisPatches.class.getDeclaredMethods());
+            if(source==Patches.class && Guests.sodium()) Collections.addAll(methods,SodiumPatches.class.getDeclaredMethods());
             for(var method:methods) {
                 var patch=method.getAnnotation(Patch.class);
                 if(patch==null) continue;

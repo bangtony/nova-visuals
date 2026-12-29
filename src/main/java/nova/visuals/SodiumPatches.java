@@ -1,10 +1,24 @@
 package nova.visuals;
 
+import com.mojang.renderpearl.api.buffers.GpuBuffer;
+import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
+import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+import com.mojang.renderpearl.api.textures.GpuSampler;
+import java.util.ArrayList;
+import java.util.List;
+import net.caffeinemc.mods.sodium.client.render.chunk.ChunkRenderMatrices;
+import net.caffeinemc.mods.sodium.client.render.chunk.lists.ChunkRenderListIterable;
+import net.caffeinemc.mods.sodium.client.render.chunk.terrain.DefaultTerrainRenderPasses;
+import net.caffeinemc.mods.sodium.client.render.chunk.terrain.TerrainRenderPass;
+import net.caffeinemc.mods.sodium.client.render.chunk.vertex.format.ChunkMeshFormats;
+import net.caffeinemc.mods.sodium.client.render.viewport.CameraTransform;
+import net.caffeinemc.mods.sodium.client.util.FogParameters;
 import net.caffeinemc.mods.sodium.client.render.chunk.RenderSection;
 import net.caffeinemc.mods.sodium.client.render.chunk.ShaderChunkRenderer;
 import net.caffeinemc.mods.sodium.client.render.chunk.UniformBufferManager;
 import net.minecraft.client.OptionInstance;
+import net.minecraft.client.renderer.oit.OitStage;
 
 /** Places in Sodium, only for a game that has it. It draws the ground instead of the game, so ChunkAnimator needs its own way there. */
 final class SodiumPatches {
@@ -25,4 +39,31 @@ final class SodiumPatches {
     static Object fade(UniformBufferManager self,OptionInstance<?> option) { return WorldShader.fills()?(Object)0.0:ChunkAnimator.moves()?(Object)ChunkAnimator.code():option.get(); }
     @Patch(in=AT+"ShaderChunkRenderer",method="compileProgram",at=Patch.At.RETURN)
     static RenderPipeline ground(ShaderChunkRenderer self,RenderPipeline own) { return own!=null && ChunkAnimator.moves()?ChunkAnimator.sodium(own):own; }
+
+    /** What the first picture of a world needs from the graphics card. Sodium asks for it only then, and the picture has to wait. */
+    static List<RenderPipeline> ahead() {
+        if (IrisBridge.runs()) return List.of();
+        var ground=new Ground();
+        var all=new ArrayList<RenderPipeline>();
+        for (var pass:DefaultTerrainRenderPasses.ALL) {
+            var own=ground.of(pass);
+            if (Panels.CHUNK_ANIMATOR.enabled) all.add(ChunkAnimator.sodium(own));
+            all.add(own);
+        }
+        return all;
+    }
+    /** Only for its programs, it draws nothing. */
+    private static final class Ground extends ShaderChunkRenderer {
+        Ground() { super(ChunkMeshFormats.getCurrent()); }
+        RenderPipeline of(TerrainRenderPass pass) {
+            begin(pass,null);
+            var made=activeProgram;
+            end();
+            return made;
+        }
+        @Override public void prepare(ChunkRenderListIterable lists,CameraTransform camera,boolean sorted) {}
+        @Override public void render(ChunkRenderMatrices matrices,ChunkRenderListIterable lists,TerrainRenderPass pass,CameraTransform camera,FogParameters fog,boolean sorted,
+                RenderPass to,GpuSampler sampler,GpuBufferSlice slice,GpuBuffer buffer,OitStage stage) {}
+        @Override public void rotate() {}
+    }
 }

@@ -167,6 +167,8 @@ For **Studio**, **Shader Editor**, **Friends**, **Title screen**, **Atmosphere**
 - Attached widgets become one piece of glass with round inner corners (`HudMerge`). The content of a widget must still be easy to read there: on light glass the text is dark and has no dark outline.
 - A new widget is a `HudPiece`, so that it has the lines, the snapping and the attaching of the others.
 - A widget has a size, can be moved in the layout editor and stays on the screen.
+- An item in a widget looks like in the inventory of the game: square pixels with hard edges, never smoothed or blurred. Draw it with `HudItems`; `GearItems` puts it on whole pixels of the screen once it rests.
+- A widget that shows the same as a part of the game takes its place: while the potion widget is on, the effect icons in the corner are off.
 - The hotbar, the player list and the scoreboard are parts of the game: they stay where Minecraft has them and keep its font. They use `TrackerGlass.sheet` for the glass and `TrackerGlass.tile` for rounded slots and rows.
 - Notifications have an icon tile, a title, one short line, and the state on the right (a switch or a number). The same event updates the card that is already shown, it does not add another one.
 - Inside the menu of the mod all notifications stand in one stack in its lower right corner, above the card of a lobby. Only a window with a question (an update, an invitation, a friend at the door) stands in the middle, larger, and dims the menu, one at a time. In the game they stay in their corners.

@@ -233,7 +233,7 @@ if (!(Test-Path -LiteralPath $mod -PathType Leaf)) { throw "Missing local UI jar
 '127.0.0.1 localhost' | Set-Content "$game\hosts.local" -Encoding ascii
 $variant = $Tag
 $arguments = @(
-    "-Dnova.smoke.theme=$variant",
+    "-Dnova.smoke.theme=$variant", "-Dnova.window=keep",
     "-Dnova.updates.site=http://127.0.0.1:$Port/site", "-Dnova.updates.api=http://127.0.0.1:$Port/api",
     "-Xmx$Heap", '-Xss1M', '-XX:StackShadowPages=32', '--enable-native-access=ALL-UNNAMED',
     '--add-exports=java.base/jdk.internal.misc=ALL-UNNAMED', '-Djava.awt.headless=true',

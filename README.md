@@ -356,8 +356,8 @@ The room follows the **Accent** of the menu. **Palette** has eight pairs of colo
 - Menu scale changes the scale of the menu within 70–100%. Press a mark or drag the handle. The size changes when the mouse button is released. The − and + buttons or the ← and → arrows change the scale by one percentage point.
 - Accent color opens the palette. The lower strip sets the hue. In the rectangle, moving right increases saturation, and moving up increases brightness.
 - For an exact choice, enter six HEX digits or R, G, B values from 0 to 255. Tab switches fields. The copy button near HEX copies the color. Ctrl+V pastes a code with or without #.
-- Done, Enter or a click outside the palette saves the changes. Esc or × cancels them. Reset restores the default accent #C989FA.
-- The choice is stored in the profile's `game/config/nova-visuals.properties`. The initial values are 94%, #C989FA and the dark theme.
+- Done, Enter or a click outside the palette saves the changes. Esc or × cancels them. Reset restores the default accent #A054FF.
+- The choice is stored in the profile's `game/config/nova-visuals.properties`. The initial values are 94%, #A054FF and the dark theme. A file that still has the first color of the versions up to 0.5.9, #C989FA, gets the new one once; every other color stays.
 
 ### Shortcuts → Menu shortcut
 

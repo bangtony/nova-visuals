@@ -368,7 +368,7 @@ if (!(Test-Path -LiteralPath $mod -PathType Leaf)) { throw "Missing local UI jar
 '127.0.0.1 localhost' | Set-Content "$game\hosts.local" -Encoding ascii
 $variant = if ($Light) { 'light' } else { 'dark' }
 $arguments = @(
-    "-Dnova.smoke.theme=$variant", "-Dnova.mode=$Mode", "-Dnova.world=$World", "-Dnova.length=$Length",
+    "-Dnova.smoke.theme=$variant", "-Dnova.window=keep", "-Dnova.mode=$Mode", "-Dnova.world=$World", "-Dnova.length=$Length",
     "-Dnova.probeOnly=$($ProbeOnly.IsPresent.ToString().ToLowerInvariant())",
     "-Dnova.waitExpiry=$($WaitExpiry.IsPresent.ToString().ToLowerInvariant())",
     '-Xmx3G', '-Xss1M', '-XX:StackShadowPages=32', '--enable-native-access=ALL-UNNAMED',

@@ -94,7 +94,7 @@ final class TitleMark {
         }
     }
     /** Three passes of a box are close to a Gaussian. The brightest place becomes 1. */
-    private static float[] light(float[] from,int w,int h,float sigma) {
+    static float[] light(float[] from,int w,int h,float sigma) {
         int radius=Math.max(1,Math.round((float)(Math.sqrt(4*sigma*sigma+1)-1)/2));
         for (int pass=0;pass<3;pass++) {
             from=blur(from,w,h,radius,1,w);
