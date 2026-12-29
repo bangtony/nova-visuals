@@ -371,6 +371,15 @@ final class Patches {
             Panels.GLASS_INVENTORY.effect(g,x,y,w,h,sprite.getPath().endsWith("_ambient"));
         } else g.blitSprite(pipeline,sprite,x,y,w,h);
     }
+    @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="extractTooltip",at=Patch.At.REPLACE,
+            call="net.minecraft.client.gui.GuiGraphicsExtractor.setTooltipForNextFrame")
+    static void slotTooltip(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,GuiGraphicsExtractor g,
+                            Font font,List<Component> lines,Optional<net.minecraft.world.inventory.tooltip.TooltipComponent> image,
+                            int x,int y,Identifier style,boolean spacing) {
+        if (Panels.SHULKER_PREVIEW.enabled && image.isEmpty()
+                && Panels.SHULKER_PREVIEW.show(Slots.hovered(screen),g,font,lines,x,y,style,spacing)) return;
+        g.setTooltipForNextFrame(font,lines,image,x,y,style,spacing);
+    }
     @Patch(in="net.minecraft.client.gui.screens.inventory.AbstractContainerScreen",method="extractSlot",at=Patch.At.REPLACE,
             call="net.minecraft.client.gui.GuiGraphicsExtractor.itemDecorations")
     static void inventoryCount(net.minecraft.client.gui.screens.inventory.AbstractContainerScreen<?> screen,GuiGraphicsExtractor g,

@@ -1322,6 +1322,10 @@ Effects|Ефекти|Эффекты|Efectos|Efeitos|Efekty
 Simple|Прості|Простые|Simples|Simples|Proste
 =Auto Tool|Автоінструмент|Автоинструмент|Herramienta automática|Ferramenta automática|Auto narzędzie
 Use the fastest tool and switch back after mining.|Вибирає найшвидший інструмент і повертає попередній предмет після добування.|Берёт самый быстрый инструмент и возвращает прежний предмет после добычи.|Usa la herramienta más rápida y vuelve al objeto anterior al terminar.|Usa a ferramenta mais rápida e volta ao item anterior ao terminar.|Wybiera najszybsze narzędzie i przywraca poprzedni przedmiot po kopaniu.
+=Shulker Preview|Перегляд шалкера|Предпросмотр шалкера|Vista de shulker|Prévia de shulker|Podgląd shulkera
+Hover over a shulker box to see the slots shared by the server.|Наведіть курсор на шалкер, щоб побачити вміст, надісланий сервером.|Наведи курсор на шалкер, чтобы увидеть содержимое, которое передал сервер.|Pasa el cursor sobre una caja de shulker para ver el contenido enviado por el servidor.|Passe o cursor sobre uma caixa de shulker para ver o conteúdo enviado pelo servidor.|Najedź na skrzynię shulkera, aby zobaczyć zawartość przesłaną przez serwer.
+Only with Shift|Лише з Shift|Только с Shift|Solo con Shift|Só com Shift|Tylko z Shift
+Item counts|Кількість предметів|Количество предметов|Cantidades|Quantidades|Liczba przedmiotów
 =Lock Slots|Захист слотів|Защита слотов|Bloquear ranuras|Bloquear espaços|Blokada slotów
 Alt + click a slot to protect it from Q and Ctrl + Q.|Alt + ЛКМ захищає слот від викидання через Q та Ctrl + Q.|Alt + ЛКМ защищает слот от выбрасывания через Q и Ctrl + Q.|Alt + clic protege la ranura de Q y Ctrl + Q.|Alt + clique protege o espaço contra Q e Ctrl + Q.|Alt + klik chroni slot przed Q i Ctrl + Q.
 =Auto Refill|Автопоповнення|Автопополнение|Reposición automática|Reposição automática|Autouzupełnianie
