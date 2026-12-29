@@ -14,16 +14,23 @@ final class RowList {
     }
     /** Without a color the icon is quiet, and has the accent on a chosen row. Null leaves the value or the button away. */
     record Row(MenuIcon icon,int color,String title,String note,String value,String button,boolean chosen,boolean pale,List<Tool> tools) {}
-    record View(String title,MenuIcon buttonIcon,String button,boolean on,List<Row> rows,MenuIcon emptyIcon,String empty,String hint) {}
+    /** With an alert the title tells about a problem. */
+    record View(String title,MenuIcon buttonIcon,String button,boolean on,List<Row> rows,MenuIcon emptyIcon,String empty,String hint,boolean alert) {
+        View(String title,MenuIcon buttonIcon,String button,boolean on,List<Row> rows,MenuIcon emptyIcon,String empty,String hint) {
+            this(title,buttonIcon,button,on,rows,emptyIcon,empty,hint,false);
+        }
+    }
+    /** The number that Panel.picked gets for the button of a row. */
+    static final int BUTTON=5;
 
     static final int HEAD=62,ROW=60,STEP=66,X=32,W=696;
-    private static final int TOOL=46,BUTTON=112,TOP=Menu.STAGE_Y+HEAD,CHOICE=236,PARTS=6;
+    private static final int TOOL=46,BUTTON_W=132,TOP=Menu.STAGE_Y+HEAD,CHOICE=236,PARTS=6;
     /** The place of the button above the list. The rows follow, each with its own buttons. */
     private static final int CHANGE=0,ROWS=1;
     private static final long PAUSE=100_000_000L;
 
     /** The window has room for the rows that are there, within these limits. */
-    private final int least,limit;
+    private int least,limit;
     private int most;
     private int from;
     private View shown;
@@ -35,6 +42,8 @@ final class RowList {
         this.limit=limit;
     }
 
+    /** Always this many rows, so that the window keeps its height. */
+    void rows(int count) { least=limit=most=count; }
     int height() { return HEAD+most*STEP-(STEP-ROW); }
     private int count() { return shown==null?0:shown.rows.size(); }
     private int left() { return Math.max(0,count()-most); }
@@ -70,19 +79,21 @@ final class RowList {
     }
 
     // ---- The mouse, in the coordinates of the window ----
-    static boolean over(double y,int height) { return y>=Menu.STAGE_Y && y<=Menu.STAGE_Y+height; }
+    boolean over(double x,double y) { return x<=X+W+X && y>=Menu.STAGE_Y && y<=Menu.STAGE_Y+height(); }
     private int right() { return X+W-(left()>0?18:0); }
     int hit(double x,double y) {
         if (shown==null || x<X || x>right()) return -1;
         if (shown.button!=null && Math.abs(y-(Menu.STAGE_Y+24))<=24 && x>=X+W-CHOICE) return CHANGE;
         int i=(int)Math.floor((y-TOP)/STEP);
         if (i<0 || i>=most || from+i>=count() || y-TOP-i*STEP>ROW) return -1;
-        int tools=shown.rows.get(from+i).tools.size(),tool=(int)Math.floor((x-(right()-10-tools*TOOL))/TOOL);
-        return ROWS+i*PARTS+(tool>=0 && tool<tools?1+tool:0);
+        var row=shown.rows.get(from+i);
+        int tools=row.tools.size(),edge=right()-10-tools*TOOL,tool=(int)Math.floor((x-edge)/TOOL);
+        boolean button=row.button!=null && x>=edge-BUTTON_W && x<edge-4;
+        return ROWS+i*PARTS+(tool>=0 && tool<tools?1+tool:button?BUTTON:0);
     }
     /** The row in the whole list, or -1 for the button above it. */
     int row(int place) { return place==CHANGE?-1:from+(place-ROWS)/PARTS; }
-    /** 0 for the row itself, then its buttons from 1. */
+    /** 0 for the row itself, then its small buttons from 1, and BUTTON. */
     int tool(int place) { return place==CHANGE?0:(place-ROWS)%PARTS; }
 
     // ---- The picture ----
@@ -90,7 +101,7 @@ final class RowList {
         if (shown==null) return;
         int line=Menu.STAGE_Y+24,wide=right()-X;
         boolean choice=shown.button!=null;
-        write(m,shown.title,X+4,line,23,Menu.SEMIBOLD,m.secondary,W-8-(choice?CHOICE+20:0));
+        write(m,shown.title,X+4,line,23,Menu.SEMIBOLD,shown.alert?HudPaint.warning(m.light):m.secondary,W-8-(choice?CHOICE+20:0));
         if (choice) {
             int x=X+W-CHOICE;
             boolean over=hover==CHANGE;
@@ -131,9 +142,11 @@ final class RowList {
             tool.icon.draw(m.g,end+TOOL/2,cy,25,tool.warning?HudPaint.warning(m.light):tool.on?m.gearColor(aimed):aimed?m.text:m.secondary);
         }
         if (r.button!=null) {
-            end-=BUTTON;
-            m.chosen(end,cy-19,BUTTON-4,38,14);
-            m.centeredControl(r.button,end+BUTTON/2-2,cy,20,m.gearColor(over),BUTTON-20);
+            boolean aimed=part==BUTTON;
+            end-=BUTTON_W;
+            m.chosen(end,cy-20,BUTTON_W-4,40,14);
+            if (aimed) m.chosen(end,cy-20,BUTTON_W-4,40,14);
+            write(m,r.button,end+BUTTON_W/2-2,cy,20,Menu.SEMIBOLD,aimed?m.text:m.gearColor(over),BUTTON_W-24,true);
             end-=8;
         }
         int quiet=r.pale?m.muted:m.secondary;
@@ -147,8 +160,9 @@ final class RowList {
         write(m,r.title,left,cy-(r.note==null?0:12),23,Menu.SEMIBOLD,r.pale?m.secondary:m.text,room);
         if (r.note!=null) write(m,r.note,left,cy+15,17,Menu.MEDIUM,quiet,room);
     }
+    static void write(Menu m,String words,int x,int cy,int size,java.awt.Font face,int ink,int room) { write(m,words,x,cy,size,face,ink,room,false); }
     /** A little smaller when it is too long, and only then with dots at its end. */
-    private static void write(Menu m,String words,int x,int cy,int size,java.awt.Font face,int ink,int room) {
+    private static void write(Menu m,String words,int x,int cy,int size,java.awt.Font face,int ink,int room,boolean middle) {
         var font=HudPaint.font(face,size,words);
         float wide=width(m,font,words);
         if (wide>room) {
@@ -157,7 +171,7 @@ final class RowList {
             while (n>1 && width(m,font,n<words.length()?words.substring(0,n)+"…":words)>room) n=words.offsetByCodePoints(n,-1);
             if (n<words.length()) words=words.substring(0,n).stripTrailing()+"…";
         }
-        m.plain(words,x,cy,(int)font.getSize2D(),font,ink);
+        m.plain(words,middle?x-width(m,font,words)/2:x,cy,(int)font.getSize2D(),font,ink);
     }
     /** Unlike the numbers that run, these words do not need digits of one width. */
     private static float width(Menu m,java.awt.Font font,String words) { return (float)font.getStringBounds(words,m.g.getFontRenderContext()).getWidth(); }

@@ -190,14 +190,18 @@ Bring it to a side or a corner of another widget and let go, and it stays attach
 
 ## Configs
 
-Click the animated teal layers beside the sun or moon at the top of the menu to open **Configs** from any page. Enter a name and press **Save** to take a snapshot of your visual effects and HUD layout. Select a row and press **Apply** to use it. Save your current look first if you want to switch back. The trash icon asks for a second click. Up to 64 snapshots live in `config/nova-visuals-configs.properties`.
+Click the animated teal layers beside the sun or moon at the top of the menu to open **Configs** from any page. A config is a snapshot of your visual effects, the accent color and the HUD layout, with the media player, the totem and the swing animation. Enter a name below and press **Save**. Up to 64 configs live in `config/nova-visuals-configs.properties`.
 
-You can save and apply locally while signed out. Sign in to **Friends** for either way of sharing.
+Click a config on the left to look at it. The large preview on the right is a valley of blocks with the time, the weather, the fog and the nebula sky of that config. The widgets stand where they will be, drawn in simple shapes and in the accent of the config. Below are the icons of all features that it turns on; wings, kill effects and shaders are only shown there. The buttons belong to the chosen config and change with what they have done:
 
-- **Create code** copies a code to the clipboard. In **Add by code**, paste the code and press **Add**.
-- **Share** opens a searchable list of friends. Choose a friend and press **Send**. From a conversation, press **Share**, choose a saved config and press **Send**.
+- **Apply** uses the config. It then becomes **Undo**, which brings back the settings from before, until you change something else.
+- **Create code** makes a code for other players and becomes **Copy code**.
+- **Share** opens your friends, with a **Send** beside each name. In a conversation, press **Share**, choose a config and press **Send**.
+- **Update** replaces the config with your current settings, after a second click.
 
-**Add** on a chat card or in the code window only saves a copy. To use it, select it in **My configs** and press **Apply**.
+The pencil in a row gives the config another name, the trash icon removes it after a second click. To get a config from a code, put it into the field at the bottom and press **Add**. The whole message with the code works too. Adding only saves a copy, it does not change how your game looks.
+
+Saving and applying work while signed out. Sign in to **Friends** to create, add or send a config.
 
 The Friends service stores the name and visual settings. Anyone signed in with the code can retrieve them for 90 days after the last share. Removing a local copy leaves existing codes and other players' copies intact. Accounts, key bindings, commands, private markers, language, custom image files and menu preferences stay local.
 

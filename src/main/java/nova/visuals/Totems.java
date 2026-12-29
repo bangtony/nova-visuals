@@ -124,14 +124,18 @@ final class Totems {
     static int revision;
 
     static void load(Properties p) {
+        look(p);
+        own=p.getProperty("totem.own","");
+        hues=p.getProperty("totem.hues","");
+        all=null;
+    }
+    /** Without the pictures: they stay as they are, also while the page with them is open. */
+    static void look(Properties p) {
         enabled=Boolean.parseBoolean(p.getProperty("totem.enabled","false"));
         glint=Boolean.parseBoolean(p.getProperty("totem.glint","false"));
         particles=Boolean.parseBoolean(p.getProperty("totem.particles","true"));
         special=Boolean.parseBoolean(p.getProperty("totem.special","false"));
         chosen=p.getProperty("totem.chosen","trollface");
-        own=p.getProperty("totem.own","");
-        hues=p.getProperty("totem.hues","");
-        all=null;
         revision++;
     }
     static void save(Properties p) {

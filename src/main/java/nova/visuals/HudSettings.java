@@ -3,8 +3,10 @@ package nova.visuals;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
+import java.util.List;
 import java.util.Properties;
+import java.util.function.Consumer;
+import java.util.regex.Pattern;
 import net.minecraft.client.Minecraft;
 
 /** The position is the normalized centre of the card, independent of GUI scale. */
@@ -32,34 +34,80 @@ final class HudSettings {
     private static Appearance style;
     private static int language=Lang.ENGLISH;
 
+    /** One group of settings. */
+    private record Section(String name,Consumer<Properties> load,Consumer<Properties> save) {}
+    private static final Section MENU=new Section("menu",menu::load,menu::save);
+    /** What a config takes along, together with the panels of Panels.visuals and the totem. Each one is loaded on its own. */
+    private static final List<Section> VISUALS=List.of(
+            new Section("target card",TargetCard::load,TargetCard::save),
+            new Section("sky and particles",p->{ for (var effect:WorldEffect.values()) effect.load(p); },p->{ for (var effect:WorldEffect.values()) effect.save(p); }),
+            new Section("aurora",Aurora::load,Aurora::save),
+            new Section("fog",FogPanel::load,FogPanel::save),
+            new Section("trails",Trails::load,Trails::save),
+            new Section("auras",Auras::load,Auras::save),
+            new Section("jump pulse",JumpPulse::load,JumpPulse::save),
+            new Section("constellations",Constellations::load,Constellations::save),
+            new Section("shatter",Shatter::load,Shatter::save),
+            new Section("pearl helper",PearlHelper::load,PearlHelper::save),
+            new Section("wings",Wings::load,Wings::save),
+            new Section("capes",Capes::load,Capes::save),
+            new Section("cosmetic colors",StudioPanel::load,StudioPanel::save),
+            new Section("hands",Hands::load,Hands::save),
+            new Section("block outline",BlockOutline::load,BlockOutline::save),
+            new Section("player arrows",ArrowPanel::load,ArrowPanel::save),
+            new Section("potions",PotionHud::load,PotionHud::save),
+            new Section("minimap",Minimap::load,Minimap::save),
+            new Section("watermark",WatermarkHud::load,WatermarkHud::save),
+            new Section("media player",MediaHud::load,MediaHud::save),
+            new Section("attached widgets",HudLinks::load,HudLinks::save),
+            new Section("time and weather",TimeWeather::load,TimeWeather::save),
+            new Section("crosshair",CrosshairHud::load,CrosshairHud::save),
+            new Section("smooth UI",SmoothUi::load,SmoothUi::save),
+            new Section("notifications",NotificationsHud::load,NotificationsHud::save),
+            new Section("name tag",NameTagHud::load,NameTagHud::save),
+            new Section("fullbright",Fullbright::load,Fullbright::save),
+            new Section("motion blur",MotionBlur::load,MotionBlur::save),
+            new Section("target ESP",TargetEsp::load,TargetEsp::save),
+            new Section("zoom",Zoom::load,Zoom::save),
+            new Section("freelook",Freelook::load,Freelook::save),
+            new Section("spawner zone",SpawnerZone::load,SpawnerZone::save),
+            new Section("beacon range",BeaconRange::load,BeaconRange::save),
+            new Section("enchants",EnchantHelper::load,EnchantHelper::save),
+            new Section("HUD layout",HudSettings::readLayout,HudSettings::writeLayout));
+    /** What belongs to this player alone. */
+    private static final List<Section> OWN=List.of(
+            new Section("studio",Studio::load,Studio::save),
+            new Section("kill effects",KillStudio::load,KillStudio::save),
+            new Section("emotes",EmoteStudio::load,EmoteStudio::save),
+            new Section("totems",Totems::load,Totems::save),
+            new Section("fake player",FakePlayer::load,FakePlayer::save),
+            new Section("mace helper",MaceHelper::load,MaceHelper::save),
+            new Section("panels",Panels::load,Panels::save),
+            new Section("sounds",UiSounds::load,UiSounds::save),
+            new Section("preferences",HudSettings::readPreferences,HudSettings::writePreferences));
+    /** Keys, pictures and lists of this player among the visual settings. They never go into a config, and no config changes them. */
+    private static final Pattern PRIVATE=Pattern.compile("capes\\.art|zoom\\.key|freelook\\.key|totem\\.(?:own|hues)|mediaPlayer\\.lyricsDelayMs|hands_3d\\.editor\\.\\d+\\..+");
+    private static final String ACCENT="style.accent";
+
     static { load(); }
 
     static void load() {
         style=Appearance.load(CONFIG.resolve("nova-visuals.properties"));
         if (Files.isRegularFile(FILE)) {
             var values=new Properties();
-            try (var in=Files.newInputStream(FILE)) {
-                values.load(in);
-                menu.load(values);
-                readVisuals(values);
-                Studio.load(values);
-                KillStudio.load(values);
-                EmoteStudio.load(values);
-                Totems.load(values);
-                MediaHud.load(values);
-                FakePlayer.load(values);
-                MaceHelper.load(values);
-                Panels.load(values);
-                UiSounds.load(values);
-                language=Lang.find(values.getProperty("language","en"));
-                titleAccent=Boolean.parseBoolean(values.getProperty("menuTitleAccent","false"));
-                if (values.containsKey("menuOpacity")) menuOpacity(Integer.parseInt(values.getProperty("menuOpacity")));
-                lobby(Integer.parseInt(values.getProperty("lobbyScene","0")));
-            } catch (IOException | IllegalArgumentException e) {
-                System.err.println("[Nova Visuals] Invalid HUD settings: "+e);
-            }
+            try (var in=Files.newInputStream(FILE)) { values.load(in); }
+            catch (IOException | IllegalArgumentException e) { System.err.println("[Nova Visuals] Cannot read the HUD settings: "+e); }
+            read(MENU,values);
+            for (var section:VISUALS) read(section,values);
+            for (var section:OWN) read(section,values);
         }
         if (language!=Lang.now()) Lang.use(language,Lang.read(language));
+    }
+
+    /** A wrong value costs its own group and not all that would have come after it. */
+    private static void read(Section section,Properties values) {
+        try { section.load.accept(values); }
+        catch (RuntimeException e) { System.err.println("[Nova Visuals] Invalid settings of "+section.name+": "+e); }
     }
 
     static boolean playerArrows() { return ArrowPanel.effective(); }
@@ -129,59 +177,26 @@ final class HudSettings {
 
     static void save() {
         var values=new Properties();
-        menu.save(values);
-        writeVisuals(values);
-        Studio.save(values);
-        KillStudio.save(values);
-        EmoteStudio.save(values);
-        Totems.save(values);
-        MediaHud.save(values);
-        FakePlayer.save(values);
-        MaceHelper.save(values);
-        Panels.save(values);
-        UiSounds.save(values);
+        MENU.save.accept(values);
+        for (var section:VISUALS) section.save.accept(values);
+        for (var section:OWN) section.save.accept(values);
+        SettingsFile.save(FILE,values,"Nova Visuals HUD","[Nova Visuals] Cannot save HUD layout: ");
+    }
+
+    private static void readPreferences(Properties values) {
+        language=Lang.find(values.getProperty("language","en"));
+        titleAccent=Boolean.parseBoolean(values.getProperty("menuTitleAccent","false"));
+        menuOpacity(Integer.parseInt(values.getProperty("menuOpacity",Integer.toString(menuOpacity))));
+        lobby(Integer.parseInt(values.getProperty("lobbyScene","0")));
+    }
+    private static void writePreferences(Properties values) {
         values.setProperty("language",Lang.CODES[language]);
         values.setProperty("menuTitleAccent",Boolean.toString(titleAccent));
         values.setProperty("menuOpacity",Integer.toString(menuOpacity));
         values.setProperty("lobbyScene",Integer.toString(lobby));
-        SettingsFile.save(FILE,values,"Nova Visuals HUD","[Nova Visuals] Cannot save HUD layout: ");
     }
 
-    // The visual controls are separate from identity, commands and menu state.
-    private static void readVisuals(Properties values) {
-        TargetCard.load(values);
-        for (var effect:WorldEffect.values()) effect.load(values);
-        Aurora.load(values);
-        FogPanel.load(values);
-        Trails.load(values);
-        Auras.load(values);
-        JumpPulse.load(values);
-        Constellations.load(values);
-        Shatter.load(values);
-        PearlHelper.load(values);
-        Wings.load(values);
-        Capes.load(values);
-        StudioPanel.load(values);
-        Hands.load(values);
-        BlockOutline.load(values);
-        ArrowPanel.load(values);
-        PotionHud.load(values);
-        Minimap.load(values);
-        WatermarkHud.load(values);
-        HudLinks.load(values);
-        TimeWeather.load(values);
-        CrosshairHud.load(values);
-        SmoothUi.load(values);
-        NotificationsHud.load(values);
-        NameTagHud.load(values);
-        Fullbright.load(values);
-        MotionBlur.load(values);
-        TargetEsp.load(values);
-        Zoom.load(values);
-        Freelook.load(values);
-        SpawnerZone.load(values);
-        BeaconRange.load(values);
-        EnchantHelper.load(values);
+    private static void readLayout(Properties values) {
         inventory=Boolean.parseBoolean(values.getProperty("inventory","false"));
         inventoryScale(Integer.parseInt(values.getProperty("inventoryScale","100")));
         inventoryPosition(Double.parseDouble(values.getProperty("inventoryX",Double.toString(INVENTORY_X))),
@@ -205,40 +220,7 @@ final class HudSettings {
                  Double.parseDouble(values.getProperty("y","0.68")));
     }
 
-    private static void writeVisuals(Properties values) {
-        TargetCard.save(values);
-        for (var effect:WorldEffect.values()) effect.save(values);
-        Aurora.save(values);
-        FogPanel.save(values);
-        Trails.save(values);
-        Auras.save(values);
-        JumpPulse.save(values);
-        Constellations.save(values);
-        Shatter.save(values);
-        PearlHelper.save(values);
-        Wings.save(values);
-        Capes.save(values);
-        StudioPanel.save(values);
-        Hands.save(values);
-        BlockOutline.save(values);
-        ArrowPanel.save(values);
-        PotionHud.save(values);
-        Minimap.save(values);
-        WatermarkHud.save(values);
-        HudLinks.save(values);
-        TimeWeather.save(values);
-        CrosshairHud.save(values);
-        SmoothUi.save(values);
-        NotificationsHud.save(values);
-        NameTagHud.save(values);
-        Fullbright.save(values);
-        MotionBlur.save(values);
-        TargetEsp.save(values);
-        Zoom.save(values);
-        Freelook.save(values);
-        SpawnerZone.save(values);
-        BeaconRange.save(values);
-        EnchantHelper.save(values);
+    private static void writeLayout(Properties values) {
         values.setProperty("enemyTracker",Boolean.toString(tracking));
         values.setProperty("inventory",Boolean.toString(inventory));
         values.setProperty("inventoryScale",Integer.toString(inventoryScale));
@@ -257,22 +239,38 @@ final class HudSettings {
         values.setProperty("y",Double.toString(y));
     }
 
-    static Properties visuals() {
+    // ---- Configs ----
+    private static Properties snapshot() {
         var values=new Properties();
-        writeVisuals(values);
+        for (var section:VISUALS) section.save.accept(values);
+        Totems.save(values);
         Panels.visuals(values,false);
-        values.remove("capes.art");
-        values.remove("zoom.key");
-        values.remove("freelook.key");
+        values.setProperty(ACCENT,Integer.toString(style.accent()));
         return values;
     }
-
-    static void applyVisuals(Properties values) {
-        values.setProperty("capes.art",Long.toHexString(Capes.art));
-        values.setProperty("zoom.key",Integer.toString(Zoom.keyCode));
-        values.setProperty("freelook.key",Integer.toString(Freelook.keyCode));
-        readVisuals(values);
+    /** The settings of this moment, as a config holds them. */
+    static Properties visuals() {
+        var values=snapshot();
+        values.keySet().removeIf(key->PRIVATE.matcher((String)key).matches());
+        return values;
+    }
+    /** All or nothing: with a wrong value it throws, and the settings are as before. */
+    static void applyVisuals(Properties next) {
+        var before=snapshot();
+        var values=new Properties();
+        before.forEach((key,value)->{ if (PRIVATE.matcher((String)key).matches()) values.put(key,value); });
+        next.forEach((key,value)->{ if (!PRIVATE.matcher((String)key).matches()) values.put(key,value); });
+        try { loadVisuals(values); }
+        catch (RuntimeException e) {
+            loadVisuals(before);
+            throw e;
+        }
+    }
+    private static void loadVisuals(Properties values) {
+        for (var section:VISUALS) section.load.accept(values);
+        Totems.look(values);
         Panels.visuals(values,true);
+        style=style.withAccent(Integer.parseInt(values.getProperty(ACCENT,Integer.toString(style.accent()))));
         if (!tracking) EnemyTracker.reset();
     }
 }

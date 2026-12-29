@@ -2091,9 +2091,11 @@ final class Menu {
     /** A window that is put together from parts, see Panel. */
     private void panelControls(TrackerDialog dialog,Panel panel) {
         int hover=dialog.hover;
-        effectReset(hover,hotTile(),tile());
-        if (panel.list!=null) panel.list.paint(this,hover-Panel.STAGE_FIRST);
-        else stage(STAGE_Y,panel.stageHeight());
+        if (panel.resets()) effectReset(hover,hotTile(),tile());
+        if (panel.list!=null) {
+            panel.beside(this);
+            panel.list.paint(this,hover-Panel.STAGE_FIRST);
+        } else stage(STAGE_Y,panel.stageHeight());
         for (var part:panel.parts) {
             if (!panel.shown(part)) continue;
             boolean active=part.active();
@@ -2109,6 +2111,7 @@ final class Menu {
                         option(j,names.length,cy,locked?MenuIcon.LOCK:o.icons[j],names[j],o.on(j),!locked && over==j);
                     }
                 }
+                case Panel.Commands c -> commands(c,over);
                 case Panel.Marks m -> marks(m,over);
                 case Panel.Choice c -> {
                     if (c.split()<c.names.length) {
@@ -2127,6 +2130,21 @@ final class Menu {
                 default -> {}
             }
             if (!active) g.setComposite(solid);
+        }
+    }
+    /** The tiles of an option, but each one does something now. */
+    private void commands(Panel.Commands part,int over) {
+        var faces=part.faces;
+        for (int i=0;i<faces.size();i++) {
+            var face=faces.get(i);
+            int w=part.width(),left=part.left(i),cx=left+w/2,top=part.cy-OPTION_H/2;
+            boolean hot=over==i && face.works();
+            box(left,top,w,OPTION_H,19,hot?hotTile():tile());
+            if (face.main() && face.works()) outline(left,top,w,OPTION_H,19);
+            zone(left,top,w,OPTION_H);
+            int tone=face.warning()?HudPaint.warning(light):face.main()?gearColor(hot):hot?text:secondary;
+            face.icon().draw(g,cx,part.cy-14,29,tone);
+            centeredControl(face.label(),cx,part.cy+23,21,face.warning()?tone:face.works()?text:secondary,w-24);
         }
     }
     /** The names of the filter: needed with a check, not wanted with a cross. */
@@ -2165,15 +2183,20 @@ final class Menu {
         }
         box(left,cy-32,width,64,18,active || over==Panel.Text.FIELD?hotTile():tile());
         if (active) outline(left,cy-32,width,64,18);
+        int inset=row.inset();
+        if (row.button!=null) {
+            zone(left,cy-32,width,64);
+            row.icon.draw(g,left+34,cy,28,active?gearColor(false):secondary);
+        }
         String value=row.value;
         var clip=g.getClip();
-        g.clipRect(left+14,cy-32,width-28,64);
-        if (value.isEmpty() && !active) label(row.hint.isEmpty()?"Nothing":row.hint,left+22,cy,24,MEDIUM,muted,width-40);
-        else {
+        g.clipRect(left+inset-8,cy-32,width-inset-6,64);
+        if (value.isEmpty() && (!active || row.button!=null)) label(row.hint.isEmpty()?"Nothing":row.hint,left+inset,cy,24,MEDIUM,muted,width-inset-18);
+        if (active || !value.isEmpty()) {
             Font font=MEDIUM.canDisplayUpTo(value)<0?MEDIUM:new Font("Dialog",Font.PLAIN,24);
             var measure=font.deriveFont(24f);
             int caret=active?(int)Math.round(measure.getStringBounds(value,0,Math.clamp(Panel.caret,0,value.length()),g.getFontRenderContext()).getWidth()):0;
-            int from=left+22-Math.max(0,caret-(width-48));
+            int from=left+inset-Math.max(0,caret-(width-inset-26));
             if (active && Panel.all && !value.isEmpty()) {
                 g.setColor(new Color(0x52000000|style.accent()&0xffffff,true));
                 g.fillRoundRect(from-3,cy-19,(int)Math.round(measure.getStringBounds(value,g.getFontRenderContext()).getWidth())+6,38,10,10);
@@ -2182,9 +2205,17 @@ final class Menu {
             if (active) box(from+caret,cy-17,3,34,1,light?0x474c68:text);
         }
         g.setClip(clip);
-        if (row.hot==null) return;
         int key=728-Panel.Text.KEY_W;
         boolean hot=over==Panel.Text.KEY;
+        if (row.button!=null) {
+            var face=row.button.get();
+            box(key,cy-32,Panel.Text.KEY_W,64,18,hot && face.works()?hotTile():tile());
+            zone(key,cy-32,Panel.Text.KEY_W,64);
+            face.icon().draw(g,key+33,cy,28,face.works() || face.main()?gearColor(hot):secondary);
+            fitted(face.label(),key+57,cy,22,Panel.Text.KEY_W-70,face.works()?text:secondary);
+            return;
+        }
+        if (row.hot==null) return;
         box(key,cy-32,Panel.Text.KEY_W,64,18,hot?hotTile():tile());
         if (Panel.listening==row.hot) outline(key,cy-32,Panel.Text.KEY_W,64,18);
         zone(key,cy-32,Panel.Text.KEY_W,64);
@@ -3354,7 +3385,7 @@ final class Menu {
     /** How far an icon has to move away from the middle for a word that is longer than in English. */
     private int spread(String s,int size) { return Math.max(0,measure(Lang.of(s),size,SEMIBOLD)-126)/2; }
 
-    private void stroke(float weight, int rgb) {
+    void stroke(float weight, int rgb) {
         g.setColor(new Color(rgb));
         g.setStroke(new BasicStroke(weight,BasicStroke.CAP_ROUND,BasicStroke.JOIN_ROUND));
     }

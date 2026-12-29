@@ -56,6 +56,12 @@ abstract class Panel {
     /** Stands in the place of the stage. Set before the first part is added. */
     RowList list;
     int stageHeight() { return list==null?STAGE_H:list.height(); }
+    /** The parts and the list always take the usual width on the left. What a wider window has on its right is painted by itself. */
+    int width() { return TrackerDialog.W; }
+    int least() { return 0; }
+    void beside(Menu m) {}
+    /** Whether the header has the button Reset. */
+    boolean resets() { return true; }
     /** What the list shows now. */
     RowList.View view() { return null; }
     /** A click on a row of the list, or on its button from 1. The row -1 is the button above the list. */
@@ -151,6 +157,35 @@ abstract class Panel {
             if (row<0 || row>=rows || Math.abs(y-(cy-half()+HIGH/2.+row*STEP))>HIGH/2.) return -1;
             int column=Menu.optionAt(x,cy,cy,4),i=column<0?-1:row*4+column;
             return i<names.length?i:-1;
+        }
+    }
+
+    /** Up to four commands for the chosen thing, at a place of their own. Each one says what it would do now. */
+    static final class Commands extends Part {
+        /** The main one has the accent. One that is over has a pale name and does not answer. */
+        record Face(MenuIcon icon,String label,boolean main,boolean works,boolean warning) {
+            static Face of(MenuIcon icon,String label) { return new Face(icon,label,false,true,false); }
+            static Face main(MenuIcon icon,String label) { return new Face(icon,label,true,true,false); }
+            static Face over(MenuIcon icon,String label,boolean main) { return new Face(icon,label,main,false,false); }
+        }
+        volatile List<Face> faces=List.of();
+        private final Runnable[] run;
+        private final int x,wide;
+        Commands(int x,int wide,int cy,Runnable... run) {
+            super("");
+            this.x=x;
+            this.wide=wide;
+            this.cy=cy;
+            this.run=run;
+        }
+        int width() { return (wide-(run.length-1)*Menu.OPTION_GAP)/run.length; }
+        int left(int i) { return x+i*(width()+Menu.OPTION_GAP); }
+        void run(int i) { if (i<faces.size() && faces.get(i).works) run[i].run(); }
+        @Override int half() { return Menu.OPTION_H/2; }
+        @Override int at(double x,double y) {
+            if (Math.abs(y-cy)>half()) return -1;
+            for (int i=0;i<faces.size();i++) if (x>=left(i) && x<=left(i)+width()) return faces.get(i).works?i:-1;
+            return -1;
         }
     }
 
@@ -265,6 +300,9 @@ abstract class Panel {
         final MenuIcon icon;
         final int max;
         final Key hot;
+        /** With a button beside the field instead of a key. Enter does the same. */
+        final java.util.function.Supplier<Commands.Face> button;
+        final Runnable run;
         volatile String value;
         Text(String key,String label,MenuIcon icon,String initial,int max) { this(key,label,icon,initial,"",max,null); }
         Text(String key,String label,MenuIcon icon,String initial,String hint,int max) { this(key,label,icon,initial,hint,max,null); }
@@ -277,13 +315,28 @@ abstract class Panel {
             this.hint=hint;
             this.max=max;
             this.hot=hot;
+            button=null;
+            run=null;
         }
-        int left() { return hot==null?LEFT:32; }
-        int right() { return hot==null?728:728-KEY_W-12; }
+        Text(String key,MenuIcon icon,String hint,int max,java.util.function.Supplier<Commands.Face> button,Runnable run) {
+            super(key);
+            label=null;
+            initial=value="";
+            hot=null;
+            this.icon=icon;
+            this.hint=hint;
+            this.max=max;
+            this.button=button;
+            this.run=run;
+        }
+        int left() { return label!=null?LEFT:32; }
+        int right() { return hot==null && button==null?728:728-KEY_W-12; }
+        /** Where the words begin, counted from the left edge of the field. */
+        int inset() { return button==null?22:62; }
         @Override int half() { return 32; }
         @Override int at(double x,double y) {
             if (Math.abs(y-cy)>32) return -1;
-            return x>=left() && x<=right()?FIELD:hot!=null && x>=728-KEY_W && x<=728?KEY:-1;
+            return x>=left() && x<=right()?FIELD:(hot!=null || button!=null) && x>=728-KEY_W && x<=728?KEY:-1;
         }
         @Override void reset() {
             value=initial;
@@ -350,10 +403,11 @@ abstract class Panel {
         for (var part:parts) {
             if (!shown(part)) continue;
             place(part,last);
-            last=part;
+            if (!(part instanceof Commands)) last=part;
         }
     }
     private void place(Part part,Part last) {
+        if (part instanceof Commands) return;
         int end=last==null?Menu.STAGE_Y+stageHeight():last.cy+last.half();
         if (line(part)) {
             if (last!=null && line(last)) part.cy=last.cy+82;
@@ -363,7 +417,7 @@ abstract class Panel {
             }
         } else if (part instanceof Slider) part.cy=last instanceof Slider?last.cy+64:end+(last!=null && line(last)?56:46);
         else part.cy=end+(last instanceof Slider?28:last==null?24:20)+part.half();
-        height=part.cy+(line(part)?60:part instanceof Slider?56:part.half()+32);
+        height=Math.max(least(),part.cy+(line(part)?60:part instanceof Slider?56:part.half()+32));
     }
     final Tint tint() { return tint; }
     /** A part that only does something together with certain other settings. Otherwise it is pale and does not answer. */
@@ -409,8 +463,16 @@ abstract class Panel {
             case Marks marks -> { if (at<marks.states.length) marks.states[at]=(byte)((marks.states[at]+1)%3); }
             case Key key -> listen(key);
             case Text text -> {
-                if (at==Text.KEY) listen(text.hot);
-                else focus(text);
+                if (at==Text.FIELD) focus(text);
+                else if (text.hot!=null) listen(text.hot);
+                else {
+                    UiSounds.play(UiSounds.Kind.CLICK);
+                    text.run.run();
+                }
+            }
+            case Commands commands -> {
+                UiSounds.play(UiSounds.Kind.CLICK);
+                commands.run(at);
             }
             case Action action -> {
                 if (action.run==null) return true;
@@ -437,7 +499,7 @@ abstract class Panel {
         blur();
         listening=next;
     }
-    private static void focus(Text text) {
+    static void focus(Text text) {
         listening=null;
         if (focused!=text) all=true;
         else all=false;
@@ -476,7 +538,10 @@ abstract class Panel {
         if (text==null) return;
         String value=text.value;
         caret=Math.clamp(caret,0,value.length());
-        if (key.isConfirmation() || key.key()==InputConstants.KEY_ESCAPE) blur();
+        if (key.isConfirmation() || key.key()==InputConstants.KEY_ESCAPE) {
+            blur();
+            if (key.isConfirmation() && text.run!=null) text.run.run();
+        }
         else if (key.isSelectAll()) all=true;
         else if (key.isCopy() || key.isCut()) {
             Minecraft.getInstance().keyboardHandler.setClipboard(value);

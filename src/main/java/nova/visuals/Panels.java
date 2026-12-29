@@ -110,8 +110,10 @@ final class Panels {
     // Never load helper, account, auction or social panels from another player's properties.
     private static final Panel[] VISUAL_CONFIG={COOLDOWNS,SLOT_TIMER,HOTBAR,PLAYER_LIST,SCOREBOARD,
             ATMOSPHERE,TITLE_SCREEN,CHUNK_ANIMATOR,NO_RENDER,GLASS_INVENTORY,BOSS_BARS,
-            CUSTOM_FOV,ASPECT_RATIO,HAND_HIGHLIGHT,VIEW_MODEL,PREDICTION,CUSTOM_HITBOX,CHORUS_PREVIEW,
+            CUSTOM_FOV,ASPECT_RATIO,HAND_HIGHLIGHT,HANDS_3D,VIEW_MODEL,PREDICTION,CUSTOM_HITBOX,CHORUS_PREVIEW,
             EXECUTION,SUKUNA,RASENGAN,CHIDORI,HOLLOW};
+    /** The panel of a config with this id. Null for a setting that has none. */
+    static Panel visual(int i) { return i<VISUAL_CONFIG.length?VISUAL_CONFIG[i]:null; }
     static void visuals(Properties p,boolean apply) {
         for (var panel:VISUAL_CONFIG) {
             if (!apply) panel.save(p);

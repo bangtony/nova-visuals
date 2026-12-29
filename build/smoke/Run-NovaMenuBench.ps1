@@ -267,6 +267,17 @@ public final class StandaloneSmoke {
             var d=get(menu,"tracker"); double z=num(call("TrackerDialog",d,"zoom"));
             at(num(call("TrackerDialog",d,"left"))+u*num(call("TrackerDialog",d,"width"))*z,num(call("TrackerDialog",d,"top"))+v*num(call("TrackerDialog",d,"height"))*z);
         }
+        private void put2(String part,String text) throws Exception { var p=value("Panels","CONFIGS"); var f=p.getClass().getDeclaredField(part); f.setAccessible(true); var t=f.get(p); var v=t.getClass().getDeclaredField("value"); v.setAccessible(true); v.set(t,text); }
+        private void back() throws Exception { var p=value("Panels","CONFIGS"); inDialog(610./1700,(112.+24)/num(get(p,"height"))); down(); up(); }
+        /** A click on a part of the window Configs. */
+        private void config(String part,double x) { then(.25,()->{ var p=value("Panels","CONFIGS"); inDialog(x/1700,num(get(get(p,part),"cy"))/num(get(p,"height"))); }); then(.03,this::down); then(.05,this::up); }
+        /** A click on a row, with a tool on its pencil (1) or its bin (2). */
+        private void row(int i,int tool) { then(.35,()->{ var p=value("Panels","CONFIGS"); inDialog((tool==0?300:tool==1?649:695)/1700.,(112.+62+i*66+30)/num(get(p,"height"))); }); then(.03,this::down); then(.05,this::up); }
+        private void config(String when) { then(.15,()->{ var p=value("Panels","CONFIGS"); var b=new StringBuilder("NOVA_SMOKE configs "+when+": page "+get(p,"page"));
+            for(var e:(java.util.List<?>)get(p,"entries")) b.append(" [").append(call("ConfigBook$Entry",e,"name")).append(e==get(p,"used")?" used":"").append(e==get(p,"chosen")?" chosen":"").append("]");
+            b.append(" undo ").append(get(p,"before")!=null).append(" notice '").append(get(p,"notice")).append("' media ").append(((java.lang.reflect.Field)field("MediaHud","enabled")).get(null)).append(" faces");
+            for(var f:(java.util.List<?>)get(get(p,"commands"),"faces")) { var l=f.getClass().getDeclaredMethod("label"); l.setAccessible(true); b.append(" ").append(l.invoke(f)).append(";"); }
+            System.out.println(b); }); }
         private void dialog(int page,int row) {
             click(.1,gear(row));
             then(.35,()->{});
@@ -634,6 +645,24 @@ public final class StandaloneSmoke {
                     for(int i=0;i<menuInt("rowCount",HUD);i++) click(.12,toggle(i)); then(.8,()->compare("restored"));
                     page(.1,SETTINGS); then(.8,()->{}); double[] q=gear(3); then(.05,()->at(q[0],q[1])); then(.01,this::down);
                     for(int i=0;i<=100;i++) { double u=60*Math.sin(i*.05); then(.004,()->{ at(q[0]+u,q[1]); drag(); }); } then(.01,this::up); then(.8,()->compare("slider")); }
+                case "cfgopen" -> { page(0,VISUAL); then(1.5,()->{}); double[] open={num(value("Menu","CONFIG_X")),num(value("Menu","THEME_Y"))}; for(int i=0;i<4;i++) { click(.6,open); then(.8,this::esc); } snap(.8,"cfgopen"); }
+                // The window Configs: save, apply, undo, update, rename and remove, all with the mouse. The service is not asked.
+                case "configs" -> {
+                    page(0,VISUAL); then(.8,()->{}); double[] open={num(value("Menu","CONFIG_X")),num(value("Menu","THEME_Y"))},theme={num(value("Menu","THEME_X")),num(value("Menu","THEME_Y"))};
+                    click(.2,open); snap(1.4,"cfg-empty");
+                    then(.1,()->put2("name","Evening")); config("name",675); config("saved"); snap(.3,"cfg-saved"); snap(1.6,"cfg-one");
+                    then(.1,()->{ put("MediaHud","enabled",!(Boolean)((java.lang.reflect.Field)field("MediaHud","enabled")).get(null)); put("Minimap","enabled",!(Boolean)((java.lang.reflect.Field)field("Minimap","enabled")).get(null)); put("TimeWeather","enabled",true); put("TimeWeather","timeMode",3); effect("SKY",true,0); });
+                    then(.1,this::esc); click(.6,open); then(.6,()->put2("name","")); config("name",675); config("second"); snap(2,"cfg-two");
+                    row(1,0); config("chosen first"); snap(.6,"cfg-chosen");
+                    config("commands",883); config("applied"); snap(.3,"cfg-applied"); snap(1.8,"cfg-undo");
+                    config("commands",883); config("undone"); snap(.6,"cfg-undone");
+                    row(1,0); config("commands",1561); config("asked"); snap(.3,"cfg-ask"); config("commands",1561); config("updated"); snap(.4,"cfg-updated");
+                    row(0,1); then(.2,()->put2("rename","Night")); config("rename",675); config("renamed"); snap(.8,"cfg-renamed");
+                    config("commands",1335); config("friends"); snap(.12,"cfg-moves"); snap(.9,"cfg-friends"); then(.1,this::back); config("back"); 
+                    then(.1,()->put2("code","hello")); snap(.5,"cfg-code");
+                    row(0,2); snap(.3,"cfg-remove"); row(0,2); config("removed"); then(.1,()->{ put("TimeWeather","timeMode",1); put("TimeWeather","weatherMode",2); }); config("name",675); snap(2.4,"cfg-rain"); then(.1,()->{ put("TimeWeather","weatherMode",1); put("TimeWeather","timeMode",2); put("FogPanel","enabled",true); }); config("name",675); snap(2.4,"cfg-fog");
+                    then(.1,this::esc); click(.6,theme); then(1.2,()->{}); click(.1,open); snap(1.6,"cfg-light"); then(.1,this::esc); snap(.8,"configs");
+                }
                 case "open" -> { for(int k=0;k<4;k++) { then(.4,()->menu.onClose()); then(.6,()->Minecraft.getInstance().gui.setScreen(menu=create())); } then(.6,()->{}); }
             }
             then(.4,()->{});

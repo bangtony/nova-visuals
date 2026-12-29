@@ -126,7 +126,8 @@ public final class NovaScreen extends Screen {
         }
     }
     void configs(String friend) {
-        transition=null;
+        finishPicker();
+        picker.progress=0;
         following=null;
         if (tracker.isOpen()) tracker.hide();
         Panels.CONFIGS.open(friend);
@@ -141,6 +142,11 @@ public final class NovaScreen extends Screen {
         for (int i=0;i<values.length;i++) if (switches[i].isOn()!=values[i]) switches[i].flip();
     }
     void configApplied() {
+        if (!style.equals(HudSettings.style())) {
+            style=HudSettings.style();
+            style.save(preferences);
+        }
+        syncToggles(totemToggles,Totems.enabled,Totems.glint,Totems.particles,Totems.special);
         syncToggles(toggles,HudSettings.active(WorldEffect.PARTICLES),HudSettings.active(WorldEffect.SKY),
                 HudSettings.fog(),TimeWeather.enabled,Fullbright.enabled,MotionBlur.enabled,SpawnerZone.enabled,BeaconRange.enabled);
         syncToggles(hudToggles,HudSettings.inventory(),HudSettings.armor(),PotionHud.enabled,Minimap.enabled,
@@ -613,6 +619,13 @@ public final class NovaScreen extends Screen {
         // A new height takes effect together with its painting.
         if (height==tracker.height() || Double.isNaN(trackerTop)) trackerTop=tracker.top();
         pose.translate((float)tracker.left(),(float)trackerTop).scale((float)tracker.zoom());
+        var scene=tracker.scene();
+        // The window of the configs has a hole for its valley.
+        boolean below=scene==MiniWorld.Scene.CONFIG;
+        if (below) {
+            g.fill(ConfigPreview.X+2,Menu.STAGE_Y+2,ConfigPreview.X+ConfigPreview.W-2,Menu.STAGE_Y+ConfigPreview.H-2,(int)Math.round(255*t)<<24|(style.light()?0x8d9bb1:0x1b1b1e));
+            MiniWorld.preview(g,scene,t,style);
+        }
         WindowFrame.draw(textures.tracker(),pose,0,width,height,tracker.textureWidth(),tracker.textureHeight(),30,(int)Math.round(255*t));
         aim(pose,!picker.open && tracker.isOpen());
         drawIcons(pose,icons.window,textures.trackerIcons(),width,height,(int)Math.round(255*t));
@@ -636,12 +649,11 @@ public final class NovaScreen extends Screen {
             EffectPreviews.person(g,380,Menu.STAGE_Y+NameTagHud.STAGE_H,(int)Math.round(255*t));
             NameTagHud.preview(g,t);
         }
-        var scene=tracker.scene();
         if (tracker.fog()) FogStage.point(tracker,picker.open);
         if (tracker.swings()) {
             SwingArt.live(g,t,style,tracker.hover);
         }
-        if (scene!=null) MiniWorld.preview(g,scene,t,style);
+        if (scene!=null && !below) MiniWorld.preview(g,scene,t,style);
         if (tracker.panel()!=null) tracker.panel().preview(g,t,style);
         if (tracker.maceHelper()) MaceHelper.preview(g,t,style);
         if (tracker.enchantHelper()) EnchantHelper.preview(g,tracker.hover,t);

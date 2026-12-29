@@ -71,7 +71,7 @@ final class MiniWorld {
             .withCull(false).build();
 
     enum Scene {
-        LIGHT, BLUR, ZOOM, FREELOOK, PLAYER, SPAWNER, BEACON, FALL, RUN, HIT, TNT, CART, RADIUS, REGION, CHUNKS, ANGLE, GLOW, VIEW, ARMS, SHOT, BOXES, CHORUS, NAME, RIVAL, CLUTTER, FOG, WEATHER, EXECUTION, DOMAIN, CLONES, CHIDORI, HOLLOW, ASPECT;
+        LIGHT, BLUR, ZOOM, FREELOOK, PLAYER, SPAWNER, BEACON, FALL, RUN, HIT, TNT, CART, RADIUS, REGION, CHUNKS, ANGLE, GLOW, VIEW, ARMS, SHOT, BOXES, CHORUS, NAME, RIVAL, CLUTTER, FOG, WEATHER, EXECUTION, DOMAIN, CLONES, CHIDORI, HOLLOW, ASPECT, CONFIG;
         private int land() {
             return switch(this) {
                 case SPAWNER -> DUNGEON;
@@ -79,7 +79,7 @@ final class MiniWorld {
                 case TNT -> ISLAND_TNT;
                 case CART -> ISLAND_CART;
                 case CHUNKS -> ISLAND_CHUNKS;
-                case FOG -> VALLEY;
+                case FOG, CONFIG -> VALLEY;
                 default -> ISLAND;
             };
         }
@@ -91,7 +91,7 @@ final class MiniWorld {
     private static final int ISLAND=0,ISLAND_BEACON=1,DUNGEON=2,ISLAND_TNT=3,ISLAND_CART=4,ISLAND_CHUNKS=5,VALLEY=6;
     private static final long KEEP=6_000_000_000L;
     private static final float FOV=70;
-    private static final Optional<Vector4fc> EMPTY=Optional.of(new Vector4f(0,0,0,0));
+    private static final Optional<Vector4fc> EMPTY=Optional.of(new Vector4f(0,0,0,0)),SOLID=Optional.of(new Vector4f(0,0,0,1));
 
     private static MiniWorld world;
     /** The seconds of the falling player and the height from which the drop began. */
@@ -100,8 +100,12 @@ final class MiniWorld {
 
     private final Land[] lands=new Land[7];
     private TextureTarget target;
+    /** The large picture of the valley at half its size: 16 points for a pixel of the screen, so that no edge has steps. */
+    private TextureTarget half;
     private Scene scene,wanted;
     private boolean light;
+    /** The config whose valley is shown, see Scene.CONFIG. */
+    static ConfigScene config;
     private int accent;
     private final HandStage hands=new HandStage();
     private TextureTarget layer;
@@ -160,12 +164,15 @@ final class MiniWorld {
         var pose=new Matrix3x2f(g.pose());
         double unit=pose.m00*game.getWindow().getGuiScale();
         // The picture is averaged down, that keeps the edges of the blocks smooth.
-        int pw=scene==Scene.ARMS?SwingEditor.PW:W,ph=scene==Scene.ARMS?SwingEditor.PH:H;
-        int w=Math.clamp((int)Math.round(2*pw*unit),64,2784),h=Math.max(16,w*ph/pw);
+        int pw=scene==Scene.ARMS?SwingEditor.PW:scene==Scene.CONFIG?ConfigPreview.W:W,ph=scene==Scene.ARMS?SwingEditor.PH:scene==Scene.CONFIG?ConfigPreview.H:H;
+        boolean fine=scene==Scene.CONFIG;
+        int w=fine?Math.clamp(2*(int)Math.round(2*pw*unit),64,3840):Math.clamp((int)Math.round(2*pw*unit),64,2784),h=Math.max(16,w*ph/pw);
+        if (fine) h&=~1;
         if (m.target!=null && (m.target.width!=w || m.target.height!=h)) {
             m.target.destroyBuffers();
             m.target=null;
             m.passes.close();
+            m.dropHalf();
         }
         if (m.target==null) {
             m.target=new TextureTarget("Nova preview world",w,h,GpuFormat.RGBA8_UNORM,GpuFormat.D32_FLOAT);
@@ -174,8 +181,8 @@ final class MiniWorld {
         m.wanted=scene;
         if (scene!=Scene.ARMS && !m.land(scene).ready()) return;
         m.shown=Math.min(1,m.shown+.05f+(float)Math.clamp((now-m.previous)*1e-9/.22,0.,.2));
-        var setup=TextureSetup.singleTexture(m.target.getColorTextureView(),RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-        WindowFrame.draw(setup,pose.translate(scene==Scene.ARMS?SwingEditor.PX:32,scene==Scene.ARMS?SwingEditor.PY:Menu.STAGE_Y),0,pw,ph,pw,ph,22,(int)Math.round(255*opacity*m.shown*m.shown*(3-2*m.shown)));
+        var setup=TextureSetup.singleTexture((fine && m.half!=null?m.half:m.target).getColorTextureView(),RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+        WindowFrame.draw(setup,pose.translate(scene==Scene.ARMS?SwingEditor.PX:scene==Scene.CONFIG?ConfigPreview.X:32,scene==Scene.ARMS?SwingEditor.PY:Menu.STAGE_Y),0,pw,ph,pw,ph,22,(int)Math.round(255*opacity*m.shown*m.shown*(3-2*m.shown)));
     }
     /** How far the player of the last scene has fallen, in blocks. Zero while standing. */
     static float drop() { return drop; }
@@ -222,8 +229,24 @@ final class MiniWorld {
         world.wanted=null;
         world.render(scene);
     }
+    private void dropHalf() {
+        if (half!=null) half.destroyBuffers();
+        half=null;
+    }
+    private void halve() {
+        var copy=RenderSystem.getCompiledPipelineNullable(MotionBlur.CAPTURE);
+        if (copy==null) return;
+        if (half==null) half=new TextureTarget("Nova preview half",target.width/2,target.height/2,GpuFormat.RGBA8_UNORM,null);
+        // The copy leaves the alpha alone.
+        try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova preview half",half.getColorTextureView(),SOLID)) {
+            pass.setPipeline(copy);
+            pass.setUniform("InSampler",target.getColorTextureView(),RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            pass.draw(3,1,0,0);
+        }
+    }
     static void release() {
         if (world==null) return;
+        world.dropHalf();
         if (world.target!=null) world.target.destroyBuffers();
         world.passes.close();
         world.zone.close();
@@ -407,10 +430,12 @@ final class MiniWorld {
                 float far=(float)(H/(2*Math.tan(Math.toRadians(fov)*.5)*190));
                 look(EnemyPanel.RIVAL_X-(stand-W*.5f)/190+.05f*(float)Math.sin(time*.8),GROUND+1.42f+.02f*(float)Math.sin(time*1.1),EnemyPanel.RIVAL_Z+far,0,0);
             }
-            case FOG -> {
+            case FOG, CONFIG -> {
+                boolean own=scene==Scene.CONFIG;
+                air.hold(own?config:null);
                 air.step(dt);
                 look(FogValley.X,FogValley.Y,FogValley.Z,-Math.PI/2+.10*Math.sin(time*.21),.035+.012*Math.sin(time*.33));
-                fov=41;
+                fov=own?58:41;
                 sky=air.sky;
                 cx=FogValley.X;
                 cz=FogValley.Z;
@@ -443,13 +468,13 @@ final class MiniWorld {
                 fov=40;
             }
         }
-        float aspect=(float)W/H,f=(float)(1/Math.tan(Math.toRadians(fov)*.5));
+        float aspect=scene==Scene.CONFIG?(float)ConfigPreview.W/ConfigPreview.H:(float)W/H,f=(float)(1/Math.tan(Math.toRadians(fov)*.5));
         // Upside down, as a picture of the menu.
         projection=new Matrix4f().zero().m00(f/aspect*(scene==Scene.ASPECT?across:1)).m11(-f).m23(-1).m32(.05f);
         view=new Matrix4f().rotationX(pitch).rotateY(yaw);
         var offset=new Vector3f(-eye.x,-eye.y,-eye.z);
         if (scene.marked()) mark(scene);
-        boolean held=(scene==Scene.ANGLE || scene==Scene.GLOW || scene==Scene.VIEW || scene==Scene.ARMS || scene==Scene.SHOT) && hands.prepare();
+        boolean held=(scene==Scene.ANGLE || scene==Scene.GLOW || scene==Scene.VIEW || scene==Scene.ARMS || scene==Scene.SHOT || scene==Scene.CONFIG) && hands.prepare();
         if (scene==Scene.SHOT) Panels.PREDICTION.stage(time,eye.x,eye.y,eye.z);
         if (scene==Scene.BOXES) Panels.CUSTOM_HITBOX.stage(time,eye.x,eye.y,eye.z);
         zone.prepare();
@@ -467,7 +492,7 @@ final class MiniWorld {
         var numbers=new Matrix4f().m00(sky[0][0]).m01(sky[0][1]).m02(sky[0][2]).m03(before)
                 .m10(sky[1][0]).m11(sky[1][1]).m12(sky[1][2]).m13(after)
                 .m20(sky[2][0]).m21(sky[2][1]).m22(sky[2][2]).m23(night)
-                .m30(split*target.width).m31(scene==Scene.FOG?air.stars:sky==NIGHT?1:sky==EVENING?.35f:0).m32(haze).m33((float)(time%3600));
+                .m30(split*target.width).m31(scene.land()==VALLEY?air.stars:sky==NIGHT?1:sky==EVENING?.35f:0).m32(haze).m33((float)(time%3600));
         var middle=new Vector4f(cx,cz,wide,day);
         // A texture may only be loaded while nothing is being drawn.
         if (scene==Scene.PLAYER) dress(FakePlayer.options[2],FakePlayer.armorMode);
@@ -543,7 +568,7 @@ final class MiniWorld {
                 player(pass,at[0],at[1],at[2],at[3],0,at[5],at[4],lit);
                 ChorusZone.draw(pass,written,view,new Vector3f(-eye.x,SPOTS_Y-eye.y,-eye.z),zone,Panels.CHORUS_PREVIEW,chorus,at[0],at[1]-SPOTS_Y,at[2],time);
             } else if (scene.marked()) zone.draw(pass,written,view,offset);
-            if (held && scene!=Scene.GLOW && scene!=Scene.VIEW && scene!=Scene.SHOT) hands(pass,scene,aspect,lit);
+            if (held && scene!=Scene.GLOW && scene!=Scene.VIEW && scene!=Scene.SHOT && scene!=Scene.CONFIG) hands(pass,scene,aspect,lit);
         }
         if (scene==Scene.DOMAIN) Panels.SUKUNA.stageDraw(target);
         if (scene==Scene.CLONES) Panels.RASENGAN.stageDraw(target);
@@ -591,7 +616,7 @@ final class MiniWorld {
                 rival(pass,light?1:.80f);
             }
         }
-        if (scene==Scene.FOG) {
+        if (scene.land()==VALLEY) {
             air.fog(target,written,view,eye,land.surface);
             // The rain comes after the fog. Its threads would be holes in it.
             if (air.wet>.02f) try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova preview rain",target.getColorTextureView(),Optional.empty(),
@@ -609,6 +634,12 @@ final class MiniWorld {
                 }
             }
         }
+        // The hand is closer than the fog and the rain.
+        if (held && scene==Scene.CONFIG) try (var pass=RenderSystem.getDevice().createCommandEncoder().createRenderPass(()->"Nova config hand",target.getColorTextureView(),Optional.empty(),
+                target.getDepthTextureView(),OptionalDouble.of(0.))) {
+            hands.draw(pass,lens(1,0,0,70,aspect),sway(),false,0,.35f+.65f*Math.clamp(sky[2][1],0,1));
+        }
+        if (scene==Scene.CONFIG) halve();
         if (scene==Scene.BLUR) {
             motion.step((float)dt,(float)Math.toDegrees(yaw),(float)Math.toDegrees(pitch),way);
             passes.draw(target.getColorTextureView(),target.width,target.height,motion);

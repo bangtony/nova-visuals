@@ -63,8 +63,8 @@ final class TrackerDialog {
     int editY() { return sizeY()+EDIT_Y-SIZE_Y; }
     boolean movingSwing() { return swings() && pressed==MOVE; }
     boolean swings() { return widget==Widget.HANDS_3D; }
-    int textureWidth() { return swings()?SwingEditor.W:W+columnX(); }
-    int textureHeight() { return swings()?SwingEditor.H:minimap()?MAP_H:MAX_H; }
+    int textureWidth() { return swings()?SwingEditor.W:panel()!=null?panel().width():W+columnX(); }
+    int textureHeight() { return swings()?SwingEditor.H:widget==Widget.CONFIGS?panel().height:minimap()?MAP_H:MAX_H; }
     enum Widget { ENEMY, ARMOR, INVENTORY, POTIONS, SKY, PARTICLES, TRAILS, AURAS, FOG, HANDS, OUTLINE, ARROWS, JUMP_PULSE, MINIMAP, CONSTELLATIONS, SHATTER, PEARL, WATERMARK, TIME_WEATHER, CROSSHAIR, SMOOTH_UI, NOTIFICATIONS, NAMETAG, UI_SOUNDS, WINGS, CAPES, STUDIO, MEDIA, WIDGETS, FULLBRIGHT, MOTION_BLUR, TARGET_ESP, ZOOM, FREELOOK, FAKE_PLAYER, SPAWNER_ZONE, BEACON_RANGE, MACE_HELPER, ENCHANT_HELPER,
         COOLDOWNS, CHUNK_ANIMATOR, CUSTOM_FOV, HAND_HIGHLIGHT, HANDS_3D, VIEW_MODEL, PREDICTION, CUSTOM_HITBOX, TNT_TIMER,
         AUTO_COMMAND, AUTO_FIX, AUTO_HEAL, AUTO_SELL, AUTO_SETHOME, AUTO_SPRINT, CART_FINDER, COORD_DROPPER, HIT_COUNTER,
@@ -378,7 +378,7 @@ final class TrackerDialog {
     boolean wheel(double mx,double my,double turn) {
         if (panel()==null || panel().list==null) return false;
         double px=(mx-left())/zoom(),py=(my-top())/zoom();
-        if (px<0 || px>width() || !RowList.over(py,panel().list.height())) return false;
+        if (px<0 || px>width() || !panel().list.over(px,py)) return false;
         if (panel().list.wheel(turn)) worldRevision++;
         return true;
     }
@@ -388,7 +388,7 @@ final class TrackerDialog {
         if (Math.abs(px-closeX())<31 && Math.abs(py-HEADER/2)<31) return CLOSE;
         if (fog() && Math.abs(px-525)<60 && Math.abs(py-HEADER/2)<25) return TrailPanel.RESET;
         if ((aurora() || fog()) && Math.abs(px-EYE_X)<32 && Math.abs(py-HEADER/2)<28) return PREVIEW;
-        if ((playerEffect() || hands() || watermark() || media() || timeWeather() || crosshair() || smoothUi() || notifications() || nametag() || uiSounds() || widgets() || fullbright() || motionBlur() || targetEsp() || zoomWidget() || freelook() || fakePlayer() || spawnerZone() || beaconRange() || maceHelper() || enchantHelper() || panel()!=null) && Math.abs(px-TrailPanel.RESET_X)<60 && Math.abs(py-HEADER/2)<25) return TrailPanel.RESET;
+        if ((playerEffect() || hands() || watermark() || media() || timeWeather() || crosshair() || smoothUi() || notifications() || nametag() || uiSounds() || widgets() || fullbright() || motionBlur() || targetEsp() || zoomWidget() || freelook() || fakePlayer() || spawnerZone() || beaconRange() || maceHelper() || enchantHelper() || panel()!=null && panel().resets()) && Math.abs(px-TrailPanel.RESET_X)<60 && Math.abs(py-HEADER/2)<25) return TrailPanel.RESET;
         if (py>=foldTop()) py+=fold();
         px-=columnX();
         if ((arrows() || minimap()) && Math.abs(py-HEADER/2)<=27 && px>=MODE_X && px<MODE_X+2*MODE_W)

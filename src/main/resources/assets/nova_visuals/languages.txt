@@ -1539,27 +1539,32 @@ Ready ones, your own picture or a drawing|Готові, своя картинк�
 
 # Configs
 =Configs|Конфіги|Конфиги|Configuraciones|Configurações|Konfiguracje
+Name for the current settings|Назва для поточних налаштувань|Название для текущих настроек|Nombre para los ajustes actuales|Nome para os ajustes atuais|Nazwa dla bieżących ustawień
+Paste a config code|Вставте код конфігу|Вставьте код конфига|Pega un código|Cole um código|Wklej kod konfiguracji
+New name|Нова назва|Новое название|Nombre nuevo|Novo nome|Nowa nazwa
+Rename|Назвати|Назвать|Renombrar|Renomear|Zmień
+Not saved yet|Ще не збережено|Ещё не сохранено|Aún sin guardar|Ainda não salvo|Jeszcze niezapisane
+Applied|Застосовано|Применено|Aplicada|Aplicada|Zastosowano
+Undo|Повернути|Вернуть|Deshacer|Desfazer|Cofnij
+Update|Оновити|Обновить|Actualizar|Atualizar|Zaktualizuj
+Updated|Оновлено|Обновлено|Actualizada|Atualizada|Zaktualizowano
+Copy code|Копіювати код|Копировать код|Copiar código|Copiar código|Kopiuj kod
+Adding|Додавання|Добавление|Añadiendo|Adicionando|Dodawanie
+You can also send a code|Можна також надіслати код|Можно также отправить код|También puedes enviar un código|Você também pode enviar um código|Możesz też wysłać kod
+{0} features on|Увімкнено {0} функцію~Увімкнено {0} функції~Увімкнено {0} функцій|Включена {0} функция~Включены {0} функции~Включено {0} функций|{0} función activa~{0} funciones activas|{0} recurso ativo~{0} recursos ativos|Włączona {0} funkcja~Włączone {0} funkcje~Włączonych {0} funkcji
 Save and share visual settings and HUD layouts.|Зберігайте й надсилайте налаштування графіки та HUD.|Сохраняйте и отправляйте настройки графики и HUD.|Guarda y comparte ajustes visuales y diseños del HUD.|Salve e compartilhe ajustes visuais e layouts do HUD.|Zapisuj i udostępniaj ustawienia obrazu i układy HUD.
-Config name|Назва конфігу|Название конфига|Nombre de configuración|Nome da configuração|Nazwa konfiguracji
 Current settings|Поточні налаштування|Текущие настройки|Ajustes actuales|Ajustes atuais|Bieżące ustawienia
 Selected config|Обраний конфіг|Выбранный конфиг|Selección|Seleção|Wybrana konfiguracja
-Config code|Код конфігу|Код конфига|Código|Código|Kod konfiguracji
 Create code|Створити код|Создать код|Crear código|Criar código|Utwórz kod
 Share with a friend|Поділитися з другом|Поделиться с другом|Compartir con un amigo|Compartilhar com amigo|Udostępnij znajomemu
 Share|Поділитися|Поделиться|Compartir|Compartilhar|Udostępnij
-Paste code|Вставте код|Вставьте код|Pega el código|Cole o código|Wklej kod
-Add by code|Додати за кодом|Добавить по коду|Añadir por código|Adicionar por código|Dodaj kodem
 Add|Додати|Добавить|Añadir|Adicionar|Dodaj
-Share config|Поділитися конфігом|Поделиться конфигом|Compartir configuración|Compartilhar configuração|Udostępnij konfigurację
 Send|Надіслати|Отправить|Enviar|Enviar|Wyślij
 Cannot read configs|Не вдалося прочитати конфіги|Не удалось прочитать конфиги|Error al leer configuraciones|Falha ao ler configurações|Błąd odczytu konfiguracji
 Config library full|Список конфігів заповнений|Список конфигов заполнен|Lista de configuraciones llena|Lista de configurações cheia|Lista konfiguracji jest pełna
 Check config name|Перевірте назву конфігу|Проверьте название конфига|Revisa el nombre|Verifique o nome|Sprawdź nazwę
 Config added|Конфіг додано|Конфиг добавлен|Configuración añadida|Configuração adicionada|Dodano konfigurację
 Invalid config|Некоректний конфіг|Неверный конфиг|Configuración no válida|Configuração inválida|Nieprawidłowa konfiguracja
-Config applied|Конфіг застосовано|Конфиг применён|Configuración aplicada|Configuração aplicada|Zastosowano konfigurację
-Choose a config|Виберіть конфіг|Выберите конфиг|Elige una configuración|Escolha uma configuração|Wybierz konfigurację
-Choose a friend|Виберіть друга|Выберите друга|Elige un amigo|Escolha um amigo|Wybierz znajomego
 You are no longer friends|Ви вже не друзі|Вы больше не друзья|Ya no sois amigos|Vocês não são mais amigos|Nie jesteście już znajomymi
 Sent to {0}|Надіслано гравцю {0}|Отправлено игроку {0}|Enviado a {0}|Enviado para {0}|Wysłano do {0}
 Could not send to {0}|Не вдалося надіслати гравцю {0}|Не удалось отправить игроку {0}|No se pudo enviar a {0}|Falha ao enviar para {0}|Nie udało się wysłać do {0}
@@ -1571,7 +1576,6 @@ Send to {0}|Надіслати гравцю {0}|Отправить игроку 
 No configs yet|Конфігів ще немає|Конфигов пока нет|Aún no hay configuraciones|Ainda sem configurações|Brak konfiguracji
 Save a config first|Спочатку збережіть конфіг|Сначала сохраните конфиг|Primero guarda una configuración|Salve uma configuração primeiro|Najpierw zapisz konfigurację
 Save your current settings|Збережіть поточні налаштування|Сохраните текущие настройки|Guarda tus ajustes actuales|Salve seus ajustes atuais|Zapisz bieżące ustawienia
-Apply later in My configs|Застосуйте пізніше в «Моїх конфігах»|Примените позже в «Моих конфигах»|Aplícala en Mis configuraciones|Aplique em Minhas configurações|Zastosuj w sekcji Moje konfiguracje
 Press again to remove|Натисніть ще раз для видалення|Нажмите ещё раз для удаления|Pulsa otra vez para eliminar|Toque de novo para excluir|Naciśnij ponownie, aby usunąć
 Local config|Власний конфіг|Свой конфиг|Configuración local|Configuração local|Własna konfiguracja
 Shared config|Спільний конфіг|Общий конфиг|Configuración compartida|Configuração compartilhada|Udostępniona konfiguracja

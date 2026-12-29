@@ -80,6 +80,8 @@ public final class AtmosphericFog {
         private final Vector3f haze=new Vector3f(),horizon=new Vector3f(),sunlight=new Vector3f(),night=new Vector3f();
         private final float[] values=new float[FogPanel.PARAMS.length];
         private double windX,windZ,phase;
+        /** Null follows the settings of the game. */
+        FogPanel.Settings own;
         private float day,warmth,rain;
         float sunX,sunY;
 
@@ -93,14 +95,15 @@ public final class AtmosphericFog {
         /** Follows the settings. The light of the day follows by the share slow, and wet is how much it rains. False when nothing can be seen. */
         boolean step(float dt,boolean first,float slow,float sunAngle,float wet,double x,double y,double z,float seen) {
             float t=first?1:1-(float)Math.exp(-dt*10);
-            for(var p:FogPanel.PARAMS) values[p.ordinal()]+=(p.value-value(p))*t;
-            color(haze,FogPanel.colors[0],t);
-            color(horizon,FogPanel.colors[1],t);
-            color(sunlight,FogPanel.colors[2],t);
-            color(night,FogPanel.colors[3],t);
+            for(var p:FogPanel.PARAMS) values[p.ordinal()]+=((own==null?p.value:own.values()[p.ordinal()])-value(p))*t;
+            var colors=own==null?FogPanel.colors:own.colors();
+            color(haze,colors[0],t);
+            color(horizon,colors[1],t);
+            color(sunlight,colors[2],t);
+            color(night,colors[3],t);
             float elevation=(float)Math.cos(sunAngle);
             float twilight=1-smooth((Math.abs(elevation)-.04f)/.44f);
-            int mode=FogPanel.mode;
+            int mode=own==null?FogPanel.mode:own.mode();
             day+=((mode==2?1:smooth((elevation+.27f)/.38f))-day)*slow;
             warmth+=((mode==1?twilight:1)-warmth)*slow;
             rain+=(wet*value(WEATHER)*.01f-rain)*slow;

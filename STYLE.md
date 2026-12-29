@@ -132,6 +132,7 @@ A new feature is a `Panel`: a list of ready parts (`Options`, `Choice`, `Slider`
 - A zone in the world changes its color smoothly from its middle to its edge (`ChorusZone`), without a hard step between two colors.
 - A preview never shows the real name of the player.
 - A list inside of a window is a `RowList(least, limit)`: `Panel.list`, `view()` gives the rows with their tools, `picked(row, tool)` answers. It scrolls on its own and has a drawing for the case that there is nothing in it.
+- What is done with the chosen row stands beside the list as `Panel.Commands`, below its preview, not in a column of buttons under the list. A preview is large and shows a scene of blocks in 3D, never a flat pixel picture. A button says what the next click does: `Create code` → `Creating` → `Copy code` → `Copied`. The result is told by the button itself, only problems use the heading. What takes something away asks for a second click.
 - A `Choice` whose values are numbers has no icons (`null`), one whose values are things has them all.
 - What stands at a place of the world is a `HudTag`, found with `HudSpace`. What belongs to the crosshair is a `HudTag` below it.
 - A key is named with `ShortcutDialog.key`, as it is printed on the keyboard. The game would say a letter of the current layout.

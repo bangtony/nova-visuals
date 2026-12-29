@@ -404,7 +404,7 @@ final class MediaHud {
         }
     }
 
-    private static final class Card {
+    static final class Card {
         static final int LOW=44,HIGH=116,WIDE=372,DOCK_W=500,DOCK_H=132;
         private static final float[] DOCK_KEYS={73,116,159};
         private boolean notch;

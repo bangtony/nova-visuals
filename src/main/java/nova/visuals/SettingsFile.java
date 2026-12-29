@@ -33,15 +33,27 @@ public final class SettingsFile {
         for (var file:waiting.keySet()) {
             var version=waiting.remove(file);
             if (version==null) continue;
-            try {
-                Files.createDirectories(file.getParent());
-                Path tmp=file.resolveSibling(file.getFileName()+".tmp");
-                try (var out=Files.newOutputStream(tmp)) { version.values.get().store(out,version.title); }
-                Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING);
-            } catch (IOException | RuntimeException e) {
-                System.err.println(version.error+e);
+            try { write(file,version); }
+            catch (IOException first) {
+                // A virus scanner or a backup holds a file for a moment. Without a second try the change would be lost.
+                try {
+                    Thread.sleep(60);
+                    write(file,version);
+                }
+                catch (IOException | RuntimeException e) { System.err.println(version.error+e); }
+                catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    System.err.println(version.error+first);
+                }
             }
+            catch (RuntimeException e) { System.err.println(version.error+e); }
         }
+    }
+    private static void write(Path file,Version version) throws IOException {
+        Files.createDirectories(file.getParent());
+        Path tmp=file.resolveSibling(file.getFileName()+".tmp");
+        try (var out=Files.newOutputStream(tmp)) { version.values.get().store(out,version.title); }
+        Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING);
     }
 
     /** Returns once everything saved so far is on disk. */

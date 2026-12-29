@@ -91,6 +91,16 @@ final class FogPanel {
         try { return Math.clamp(Integer.parseInt(props.getProperty(key)),min,max); }
         catch(NumberFormatException e) { return fallback; }
     }
+    /** The fog of a config, which is not the one of the game. */
+    record Settings(int mode,int[] colors,int[] values) {
+        static Settings of(Properties props) {
+            var colors=new int[DEFAULTS.length];
+            var values=new int[PARAMS.length];
+            for (int i=0;i<colors.length;i++) colors[i]=read(props,"fog.color"+i,DEFAULTS[i],0,0xffffff);
+            for (var p:PARAMS) values[p.ordinal()]=read(props,p.key,p.initial,p.min,p.max);
+            return new Settings(read(props,"fog.mode",0,0,MODES.length-1),colors,values);
+        }
+    }
     static void load(Properties props) {
         enabled=Boolean.parseBoolean(props.getProperty("fog","false"));
         mode=read(props,"fog.mode",0,0,MODES.length-1);
