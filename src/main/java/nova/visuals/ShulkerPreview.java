@@ -25,6 +25,7 @@ import net.minecraft.world.item.component.TooltipDisplay;
 
 /** A read-only view of the container component on the hovered stack. */
 final class ShulkerPreview extends Panel {
+    static final Identifier GLASS=Identifier.fromNamespaceAndPath("nova_visuals","shulker_preview");
     private static final int COLS=9,ROWS=3,SIZE=COLS*ROWS,CELL=18;
     private final Options options=add(new Options("show",names("Only with Shift","Item counts"),
             icons(MenuIcon.KEYBOARD,MenuIcon.INVENTORY),false,true));
@@ -52,7 +53,7 @@ final class ShulkerPreview extends Panel {
     private ItemContainerContents source;
     private Grid cached;
 
-    boolean show(Slot slot,GuiGraphicsExtractor g,Font font,List<Component> lines,int x,int y,Identifier style,boolean spacing) {
+    boolean show(Slot slot,GuiGraphicsExtractor g,Font font,List<Component> lines,int x,int y,boolean spacing) {
         if (DEFER==null || slot==null || lines.isEmpty() || !effective()) return false;
         ItemStack stack=slot.getItem();
         if (!stack.is(ItemTags.SHULKER_BOXES) || options.on(0) && !Minecraft.getInstance().hasShiftDown()) return false;
@@ -74,7 +75,7 @@ final class ShulkerPreview extends Panel {
         }
         parts.add(1,cached);
         try {
-            DEFER.invoke(g,font,parts,x,y,DefaultTooltipPositioner.INSTANCE,style,false,spacing);
+            DEFER.invoke(g,font,parts,x,y,DefaultTooltipPositioner.INSTANCE,GLASS,false,spacing);
             return true;
         } catch (Throwable failure) {
             throw new IllegalStateException("Cannot schedule shulker preview",failure);
@@ -90,20 +91,23 @@ final class ShulkerPreview extends Panel {
             draw(g,font,x,y+1,null,1.);
         }
         void draw(GuiGraphicsExtractor g,Font font,int x,int y,HudItems preview,double opacity) {
-            boolean numbers=counts && (preview==null || InventoryHud.numbers());
-            int shade=(int)(opacity*46)<<24 | 0xb9a8ec;
+            boolean numbers=counts && InventoryHud.numbers();
+            int shade=(int)Math.round(opacity*21)<<24 | HudPaint.ink(false);
+            for (int i=0;i<SIZE;i++)
+                TrackerGlass.tile(g.pose(),x+i%COLS*CELL+1,y+i/COLS*CELL+1,16,16,false,shade);
+            g.nextStratum();
             for (int i=0;i<SIZE;i++) {
                 int left=x+i%COLS*CELL,top=y+i/COLS*CELL;
-                g.fill(left,top,left+17,top+17,shade);
                 ItemStack stack=items.get(i);
                 if (stack.isEmpty()) continue;
                 if (preview==null) {
                     g.item(stack,left+1,top+1,i);
-                    g.itemDecorations(font,stack,left+1,top+1,numbers?null:"");
+                    boolean vanilla=counts && (!numbers || stack.getCount()>99);
+                    g.itemDecorations(font,stack,left+1,top+1,vanilla?null:"");
                 } else {
                     Slots.item(g,preview,i,stack,left+1,top+1,1,opacity);
-                    if (numbers) Slots.count(g,left+1,top+1,stack.getCount(),opacity);
                 }
+                if (numbers && stack.getCount()<=99) Slots.count(g,left+1,top+1,stack.getCount(),opacity);
             }
         }
     }
@@ -128,6 +132,8 @@ final class ShulkerPreview extends Panel {
         var pose=g.pose();
         pose.pushMatrix();
         pose.translate((TrackerDialog.W-COLS*CELL*3)/2f,Menu.STAGE_Y+(STAGE_H-ROWS*CELL*3)/2f).scale(3,3);
+        Panels.GLASS_INVENTORY.sheet(g,-6,-5,COLS*CELL+12,ROWS*CELL+10,false,opacity);
+        g.nextStratum();
         example.draw(g,Minecraft.getInstance().font,0,0,models,opacity);
         pose.popMatrix();
     }

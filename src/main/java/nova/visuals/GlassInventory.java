@@ -13,18 +13,31 @@ final class GlassInventory extends Panel {
     private final Tint color=add(new Tint("color"));
     private final Slider radius=add(new Slider("radius","Corner radius"," px",2,10,7,1));
 
+    private final Options tips=add(new Options("tips",names("Glass tooltips"),icons(MenuIcon.CHAT),true));
+
     GlassInventory() {
         super("glass_inventory","Glass inventory",MenuIcon.INVENTORY,
                 "Give the inventory screen rounded slots and highlight the item under the cursor in your color.",
                 "inventory screen slots armor crafting hotbar инвентарь слоты броня крафт хотбар інвентар комірки");
     }
 
-    private void sheet(GuiGraphicsExtractor g,int x,int y,int width,int height,boolean light,double opacity) {
+    void sheet(GuiGraphicsExtractor g,int x,int y,int width,int height,boolean light,double opacity) {
         var pose=g.pose();
         pose.pushMatrix();
         pose.translate(x,y);
         TrackerGlass.sheet(pose,width,height,radius.value,opacity,light);
         pose.popMatrix();
+    }
+
+    boolean tooltips() { return enabled && tips.on(0); }
+
+    void tooltip(GuiGraphicsExtractor g,int x,int y,int w,int h,double opacity) {
+        // Vanilla text and server lore use colors chosen for a dark background.
+        int padX=Math.clamp(Math.min(x,g.guiWidth()-x-w),3,6);
+        int padY=Math.clamp(Math.min(y,g.guiHeight()-y-h),3,5);
+        g.nextStratum();
+        sheet(g,x-padX,y-padY,w+2*padX,h+2*padY,false,opacity);
+        g.nextStratum();
     }
 
     private static int ink(boolean light,double opacity) {
