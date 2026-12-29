@@ -88,4 +88,8 @@ Use `Panel` (handles window layout, height, search, saving, Reset automatically)
 - **Ignore untracked local artifacts** when staging (e.g. `Recording (*.mp3)`, `tools/release/`) — stage `src/` or explicit files, never blind `git add .`.
 - **Item in the hand**: after a hit that misses, Minecraft resets the swap timer and lowers the item. A swing of `Hands3d` that has to stay in view takes this back (`missed`/`raised`), the real change of an item keeps its motion. The keyframes of the Combo are in `ComboSwing`.
 - **Maximized window**: the game maximizes its window at the start. Every test script passes `-Dnova.window=keep`, so that pictures and FPS have a fixed size; a new script has to do the same.
+- **The game itself with less work** (`Lean`): same picture, fewer calls to the driver. Merged entity draws, direct clears, item sides that look away are skipped, and the places of all Sodium regions go to the card in one upload per frame (many small uploads between draws stall OpenGL on NVIDIA, that cost 8 %). It stands aside while Iris runs a shader pack. `Lean.allowed=false` is the way of the game, `Lean.parts` switches single parts.
+- **`LeanVulkan`**: the same for `VulkanCommandEncoder`. Passes on the same target stay one pass. Everything else that uses the command buffer must call `flush` first.
+- **`ShaderStore`**: compiled shaders in `config/nova-visuals-shaders.bin`, keyed by the whole source. Any problem falls back to the compiler of the game.
+- **Map tiles**: quads are grouped by side (`MapMesher.GROUPS`), and only the two sides that face the eye are drawn.
 - **Zero-cost disabled check**: every `Patches.*` hook and `Panels.*` callback checks `enabled` on line 1.

@@ -14,7 +14,11 @@ param(
     [switch]$Profile,
     [switch]$Freeze,
     [switch]$Mid,
+    [switch]$Mine,   # The graphics settings of the user at any distance.
+    [string]$Place="NovaMapLightLab", # The world. Another one is a copy in arena-fabric/saves, and the view is over its land.
+    [switch]$Land,   # "mine": the view over the land.
     [switch]$Dense,
+    [switch]$Vulkan, # The other way of the game to the card.
     [int]$Width = 1920,
     [int]$Height = 1009,
     [int]$GuiScale = 2,
@@ -131,7 +135,7 @@ public final class StandaloneSmoke {
 
         private final java.util.Map<String,com.mojang.blaze3d.platform.NativeImage> images=new java.util.concurrent.ConcurrentHashMap<>();
         private void shot(Minecraft mc,String name) {
-            String image="minimap-"+System.getProperty("nova.smoke.theme")+"-"+name+".png";
+            String image="minimap-"+System.getProperty("nova.smoke.theme")+"-"+name.replace('*','0')+".png";
             requested++;
             Screenshot.takeScreenshot(mc.gameRenderer.mainRenderTarget(),result->{
                 images.put(image,result);
@@ -140,6 +144,7 @@ public final class StandaloneSmoke {
         }
 
         private void waitStep(int ms) {step++;next=System.nanoTime()+1_000_000L*ms;}
+        private int pair;
         private long start,prev;
         private jdk.jfr.Recording recording;
         private final java.util.ArrayList<Long> times=new java.util.ArrayList<>();
@@ -225,14 +230,46 @@ public final class StandaloneSmoke {
                 if(i%3==0) info.setTabListDisplayName(net.minecraft.network.chat.Component.literal("[VIP] ").withStyle(net.minecraft.ChatFormatting.GOLD).append(net.minecraft.network.chat.Component.literal(profile.name()).withStyle(net.minecraft.ChatFormatting.WHITE)));
                 if(i>=60) continue;
                 var p=new net.minecraft.client.player.RemotePlayer(mc.level,profile); p.setId(170010000+i); p.setNoGravity(true);
-                double far=6+i/10*2.2,side=(i%10-4.5)*1.5; p.snapTo(327.5+Math.cos(yaw)*far-Math.sin(yaw)*side,109+i/10*.5,291.5+Math.sin(yaw)*far+Math.cos(yaw)*side,0,0); p.setOldPosAndRot();
+                double far=6+i/10*2.2,side=(i%10-4.5)*1.5; p.snapTo((Boolean.getBoolean("nova.land")?mc.player.getX():327.5)+Math.cos(yaw)*far-Math.sin(yaw)*side,(Boolean.getBoolean("nova.land")?mc.player.getY()-1:109)+i/10*.5,(Boolean.getBoolean("nova.land")?mc.player.getZ():291.5)+Math.sin(yaw)*far+Math.cos(yaw)*side,0,0); p.setOldPosAndRot();
+                if(Boolean.getBoolean("nova.land")) { int k=0; for(var one:new net.minecraft.world.item.Item[]{net.minecraft.world.item.Items.DIAMOND_HELMET,net.minecraft.world.item.Items.NETHERITE_CHESTPLATE,net.minecraft.world.item.Items.DIAMOND_LEGGINGS,net.minecraft.world.item.Items.NETHERITE_BOOTS,net.minecraft.world.item.Items.DIAMOND_SWORD,net.minecraft.world.item.Items.TOTEM_OF_UNDYING}) { var held=new net.minecraft.world.item.ItemStack(one); if(k<5) held.set(net.minecraft.core.component.DataComponents.ENCHANTMENT_GLINT_OVERRIDE,true); p.setItemSlot(new net.minecraft.world.entity.EquipmentSlot[]{net.minecraft.world.entity.EquipmentSlot.HEAD,net.minecraft.world.entity.EquipmentSlot.CHEST,net.minecraft.world.entity.EquipmentSlot.LEGS,net.minecraft.world.entity.EquipmentSlot.FEET,net.minecraft.world.entity.EquipmentSlot.MAINHAND,net.minecraft.world.entity.EquipmentSlot.OFFHAND}[k++],held); } }
                 mc.level.addEntity(p); people.add(p);
             }
         }
         /** Two bars of a server, the first with the longest words one sees. */
         private static final String[] BOSSES={"bossbar add nova:a [{\"text\":\"LIFESTEAL SEASON 1!\",\"color\":\"gold\"},{\"text\":\" - SEASON 1 IS NOW LIVE! GET READY TO STAKE YOUR CLAIM AND SURVIVE\",\"color\":\"yellow\"}]","bossbar add nova:b [{\"text\":\"METEOR\",\"color\":\"aqua\"},{\"text\":\" play.example.net EU!\",\"color\":\"white\"}]",
             "bossbar set nova:a color red","bossbar set nova:b color yellow","bossbar set nova:a max 100","bossbar set nova:a value 70","bossbar set nova:b max 100","bossbar set nova:b value 45","bossbar set nova:b style notched_10","bossbar set nova:a players @a","bossbar set nova:b players @a"};
+        /**
+         * "mine": everything as the user has it. "mine-Minimap", "mine-HudSettings.armor", "mine-motion_blur" (a panel): the same without one of them.
+         * "mine-*" is without the mod, only the game and Sodium. With -Look the view is over the land.
+         */
+        private net.minecraft.world.phys.Vec3 home; private boolean turns;
+        private final java.util.LinkedHashMap<String,Runnable> back=new java.util.LinkedHashMap<>();
+        private static final String[] SWITCHES={"Minimap","PotionHud","WatermarkHud","SmoothUi","NotificationsHud","CrosshairHud","MediaHud","TargetEsp","MaceHelper","SpawnerZone","MotionBlur","Capes","Totems","NameTagHud","Shatter","Constellations","Trails","JumpPulse","BlockOutline","ArrowPanel","FogPanel","Auras","Hands","Wings","HudSettings.armor","HudSettings.tracking","HudSettings.inventory"};
+        private void without(String what) throws Exception {
+            if(Character.isUpperCase(what.charAt(0))) { int dot=what.indexOf('.'); java.lang.reflect.Field f; try { f=(java.lang.reflect.Field)field(dot<0?what:what.substring(0,dot),dot<0?"enabled":what.substring(dot+1)); } catch(ReflectiveOperationException e) { System.out.println("NOVA_SMOKE no switch "+what); return; }
+                Object old=f.get(null); f.set(null,false); back.put(what,()->{ try { f.set(null,old); } catch(ReflectiveOperationException e) { throw new RuntimeException(e); } }); return; }
+            var base=ours("nova.visuals.Panel"); var on=base.getDeclaredField("enabled"); var id=base.getDeclaredField("id"); var switched=base.getDeclaredMethod("switched"); on.setAccessible(true); id.setAccessible(true); switched.setAccessible(true);
+            for(var page:(Object[])((java.lang.reflect.Field)field("Panels","PAGES")).get(null)) for(var panel:(Object[])page) if(on.getBoolean(panel) && (what.equals("*") || id.get(panel).equals(what))) {
+                on.setBoolean(panel,false); switched.invoke(panel); back.put("panel "+id.get(panel),()->{ try { on.setBoolean(panel,true); switched.invoke(panel); } catch(ReflectiveOperationException e) { throw new RuntimeException(e); } }); }
+        }
+        private boolean mobs,chests;
+        /** Commands from the eyes of the player. */
+        private void command2(Minecraft mc,java.util.List<String> lines) { var server=mc.getSingleplayerServer(); server.execute(()->{ var p=server.getPlayerList().getPlayers().getFirst(); var src=p.createCommandSourceStack().withPermission(net.minecraft.server.permissions.PermissionSet.ALL_PERMISSIONS).withSuppressedOutput(); for(var c:lines) server.getCommands().performPrefixedCommand(src,c); }); }
+        private void mine(Minecraft mc,String scene) throws Exception {
+            for(var one:back.values()) one.run(); back.clear();
+            mc.options.glintSpeed().set(scene.contains("@still")?0.0:0.5);
+            try { put("Lean","allowed",!scene.contains("@old")); int part=scene.indexOf("@p="); put("Lean","parts",part<0?-1:Integer.parseInt(scene.substring(part+3).split("[^0-9]")[0])); } catch(ReflectiveOperationException e) {}
+            int cut=scene.indexOf('-');
+            if(cut>0) for(var what:scene.substring(cut+1).split("[+]")) if(what.equals("*")) { for(var one:SWITCHES) without(one); without("*"); } else without(what);
+            mc.gui.setScreen(null);
+            if(Boolean.getBoolean("nova.land") && System.getProperty("nova.place").equals("NovaMapLightLab")) { mc.player.setPos(400.5,88,300.5); mc.player.setYRot(215); mc.player.setXRot(12); command(mc,"tp @a 400.5 88 300.5 215 12"); }
+            if(!System.getProperty("nova.place").equals("NovaMapLightLab")) { if(home==null) home=mc.player.position(); int top=mc.level.getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.MOTION_BLOCKING,(int)home.x,(int)home.z)+8; mc.player.setPos(home.x,top,home.z); mc.player.setYRot(135); mc.player.setXRot(12); command(mc,"gamemode creative @a","tp @a "+home.x+" "+top+" "+home.z+" 135 12"); mc.player.getAbilities().flying=true; }
+            if(scene.contains("@mobs") && !mobs) { mobs=true; var kinds=new String[]{"cow","zombie","sheep","pig","villager","skeleton","chicken","creeper"}; var lines=new java.util.ArrayList<String>(); lines.add("gamerule max_entity_cramming 0"); for(int i=0;i<160;i++) lines.add(String.format(java.util.Locale.ROOT,"summon %s ^%d ^%d ^%d {NoAI:1b,NoGravity:1b,Silent:1b,PersistenceRequired:1b}",kinds[i%8],(i%16-8)*2,-1-i/16%3,6+i/16*2)); command2(mc,lines); }
+            if(scene.contains("@chests") && !chests) { chests=true; var lines=new java.util.ArrayList<String>(); for(int i=0;i<240;i++) lines.add(String.format(java.util.Locale.ROOT,"setblock ^%d ^%d ^%d %s",(i%20-10)*2,-3+i/20%4,8+i/20*2,i%3==0?"oak_sign":"chest")); command2(mc,lines); }
+            crowd(mc,scene.contains("@crowd")); turns=scene.contains("@turn");
+        }
         private void configure(Minecraft mc,String scene) throws Exception {
+            if(scene.startsWith("mine")) { mine(mc,scene); return; }
             boolean all=scene.equals("all");
             if(Boolean.getBoolean("nova.freeze")) {
                 put("Aurora","speed",0); put("Aurora","elapsed",37.25);
@@ -388,6 +425,8 @@ public final class StandaloneSmoke {
         }
         // Share of render thread time spent under each method of the mod.
         private static volatile boolean sampling; private static volatile Thread renderer;
+        /** -Profile with "mine": the methods of the game as well. */
+        private static final boolean WHOLE=System.getProperty("nova.scenes").startsWith("mine");
         private static final java.util.HashMap<String,Integer> seen=new java.util.HashMap<>(); private static int samples,own;
         private static void sampler() {
             while(true) {
@@ -396,18 +435,24 @@ public final class StandaloneSmoke {
                 var st=renderer.getStackTrace();
                 synchronized(seen) {
                     samples++; var names=new java.util.LinkedHashSet<String>();
-                    for(var f:st) if(f.getClassName().startsWith("nova.") || f.getMethodName().contains("novaVisuals$"))
+                    for(var f:st) if(WHOLE || f.getClassName().startsWith("nova.") || f.getMethodName().contains("novaVisuals$"))
                         names.add(f.getClassName().substring(f.getClassName().lastIndexOf('.')+1)+"."+f.getMethodName().replaceAll("^.*novaVisuals","mixin"));
-                    if(!names.isEmpty()) own++;
+                    if(WHOLE) { var at=tree; for(int i=st.length-1;i>=0;i--) { var c=st[i].getClassName(); var m=st[i].getMethodName(); if(c.startsWith("java.") || c.startsWith("jdk.") || c.startsWith("sun.") || c.startsWith("org.lwjgl") && !m.startsWith("gl") || m.contains("mixinextras$") || m.contains("wrapMethod$") || m.contains("wrapOperation$")) continue; at=at.next.computeIfAbsent(c.substring(c.lastIndexOf('.')+1)+"."+m,k->new Node()); at.count++; } }
+                    if(WHOLE) { boolean ours=false; for(var f:st) ours|=f.getClassName().startsWith("nova.visuals.") && !f.getClassName().startsWith("nova.visuals.mixin"); if(ours) own++; } else if(!names.isEmpty()) own++;
                     for(var n:names) seen.merge(n,1,Integer::sum);
                 }
             }
         }
+        private static final class Node { int count; final java.util.LinkedHashMap<String,Node> next=new java.util.LinkedHashMap<>(); }
+        private static final Node tree=new Node();
+        private static void print(Node node,int depth,int all) { node.next.entrySet().stream().sorted((a,b)->b.getValue().count-a.getValue().count).forEach(e->{ if(e.getValue().count*100.<all*.7) return; int inside=0; for(var n:e.getValue().next.values()) inside+=n.count;
+            System.out.printf(java.util.Locale.ROOT,"NOVA_TREE %s%.1f %s%s%n"," ".repeat(depth),e.getValue().count*100./all,e.getKey(),(e.getValue().count-inside)*100.>all*.7?String.format(java.util.Locale.ROOT," [self %.1f]",(e.getValue().count-inside)*100./all):""); print(e.getValue(),depth+1,all); }); }
         private static void report(String scene) {
             synchronized(seen) {
                 if(samples==0) return;
                 System.out.printf(java.util.Locale.ROOT,"NOVA_PROF %s mod %.1f%% of %d samples%n",scene,own*100./samples,samples);
-                seen.entrySet().stream().sorted((a,b)->b.getValue()-a.getValue()).limit(32).forEach(e->System.out.printf(java.util.Locale.ROOT,"NOVA_PROF   %5.2f%% %s%n",e.getValue()*100./samples,e.getKey()));
+                seen.entrySet().stream().sorted((a,b)->b.getValue()-a.getValue()).limit(WHOLE?130:32).forEach(e->System.out.printf(java.util.Locale.ROOT,"NOVA_PROF   %5.2f%% %s%n",e.getValue()*100./samples,e.getKey()));
+                if(WHOLE) { print(tree,0,samples); tree.next.clear(); }
                 seen.clear(); samples=own=0;
             }
         }
@@ -421,7 +466,7 @@ public final class StandaloneSmoke {
             if(step==0 && !(screen instanceof TitleScreen))return;
             if(step==0){
                 mc.getWindow().setWindowed(Integer.getInteger("nova.w"),Integer.getInteger("nova.h"));
-                mc.createWorldOpenFlows().openWorld("NovaMapLightLab",()->{throw new AssertionError("load failed");});
+                mc.createWorldOpenFlows().openWorld(System.getProperty("nova.place"),()->{throw new AssertionError("load failed");});
                 waitStep(1500);return;
             }
             if(step==1){
@@ -471,6 +516,7 @@ public final class StandaloneSmoke {
                 double t=(now-start)*1e-9;
                 if(moving && t<Integer.getInteger("nova.seconds")-1.2) mc.player.setPos(327.5+6*Math.cos(t*1.1),110,291.5+6*Math.sin(t*1.1));
                 String now0=scenes[scene];
+                if(now0.startsWith("mine") && turns) mc.player.setYRot((float)(135+60*t));
                 if(now0.startsWith("turn")) mc.player.setYRot((float)(180+90*t));
                 if(now0.startsWith("enemy") && t>.5 && t-blow>.5) { blow=t; var dummy=((java.lang.reflect.Field)field("FakePlayer","dummy")).get(null); var m=ours("nova.visuals.EnemyTracker").getDeclaredMethod("practiceHit",net.minecraft.world.entity.player.Player.class); m.setAccessible(true); if(dummy!=null) m.invoke(null,dummy); }
                 if(now0.startsWith("exec") && !now0.equals("execidle") && t>.4) {
@@ -534,6 +580,9 @@ public final class StandaloneSmoke {
                     long gpu=timer.get(); if(gpu>0) { gpuTotal+=gpu; gpuCount++; } }
                 prev=frame;
                 if(t<Integer.getInteger("nova.seconds"))return;
+                // The old and the new way of drawing in frames next to each other: PAIRa is old, PAIRb and PAIRc are new.
+                if(now0.contains("@pair") && pair<4) { int p=pair++; if(p>0) shot(mc,now0+"-PAIR"+"abc".charAt(p-1)); put("Lean","allowed",p>0); return; }
+                pair=0;
                 times.sort(Long::compare);
                 System.out.printf(java.util.Locale.ROOT,"NOVA_SMOKE %-10s FPS %6.1f cpu50 %.3f cpu99 %.3f gpu %.3f ms%n",scenes[scene],frames/count,
                     times.get(times.size()/2)*1e-6,times.get(times.size()*99/100)*1e-6,gpuTotal*1e-6/Math.max(1,gpuCount));
@@ -549,7 +598,7 @@ public final class StandaloneSmoke {
                 try { var w=((java.lang.reflect.Field)field("Panels","ATMOSPHERE")).get(null); var b=new StringBuilder("NOVA_SMOKE weather"); for(var n:new String[]{"stage","ready","splits","covered","last"}) { var f=w.getClass().getDeclaredField(n); f.setAccessible(true); b.append(" "+n+" "+f.get(w)); } System.out.println(b); } catch(Exception old) { System.out.println("NOVA_SMOKE weather "+old); }
                 report(scenes[scene]);
                 shot(mc,scenes[scene]);
-                start=0; blow=0; mc.player.setPos(327.5,110,291.5); next=now+150_000_000L; return;
+                start=0; blow=0; if(!scenes[scene].startsWith("mine")) mc.player.setPos(327.5,110,291.5); next=now+150_000_000L; return;
             }
             if(step==4){
                 if(recording!=null) { recording.stop();
@@ -593,6 +642,8 @@ $arguments = @(
     '--disableMultiplayer', '--disableChat', '--version', '26.3', '--width', $Width, '--height', $Height
 )
 if($Dense){$arguments=@('-Dnova.dense=true')+$arguments}
+$arguments=@("-Dnova.place=$Place")+$arguments
+if($Land){$arguments=@('-Dnova.land=true')+$arguments}
 if($Mid){$arguments=@('-Dnova.mid=true')+$arguments}
 if($Freeze){$arguments=@('-Dnova.freeze=true')+$arguments}
 if($Profile){$arguments=@('-Dnova.profile=true')+$arguments}
@@ -624,11 +675,12 @@ try {
         'version:5023', 'graphicsPreset:"custom"', 'onboardAccessibility:false', 'fullscreen:false', 'pauseOnLostFocus:false'
         'inactivityFpsLimit:"minimized"', "renderDistance:$View"
         'tutorialStep:none', 'soundCategory_master:0.0','soundCategory_music:0.0','soundCategory_record:0.0','soundCategory_ambient:0.0', 'maxFps:260', 'enableVsync:false', "guiScale:$GuiScale"
-        if($View -gt 20) {
+        if($Mine -or $View -gt 20) {
             # The user's own graphics settings, read-only.
             Get-Content -LiteralPath "$base\profiles\Nova Visuals\game\options.txt" | Where-Object {
                 $_ -match '^(simulationDistance|entityDistanceScaling|biomeBlendRadius|mipmapLevels|ao|renderClouds|cloudRange|cutoutLeaves|improvedTransparency|maxAnisotropyBit|textureFiltering|weatherRadius|entityShadows|vignette|menuBackgroundBlurriness|prioritizeChunkUpdates|particles|fov|chunkSectionFadeInTime):' }
         } else { 'simulationDistance:5'; 'menuBackgroundBlurriness:0' }
+        if($Vulkan) { 'preferredGraphicsBackend:"vulkan"' }
     ) | Set-Content "$game\options.txt" -Encoding ascii
     $started = [DateTime]::UtcNow
     $process = Start-Process -FilePath $java -ArgumentList '@launch.args' -WorkingDirectory $game -WindowStyle Hidden -PassThru -RedirectStandardOutput $out -RedirectStandardError $err

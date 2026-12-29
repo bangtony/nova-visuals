@@ -1003,4 +1003,52 @@ final class Patches {
     static net.minecraft.client.User currentUser(Minecraft game,net.minecraft.client.User own) {
         return AccountSwitcher.resolve(own);
     }
+
+    /** The game with less work for the same picture, see Lean. */
+    @Patch(in="net.minecraft.client.renderer.GameRenderer",method="render")
+    static void leanFrame() { Lean.frame(); }
+    @Patch(in="net.minecraft.client.renderer.feature.RenderTypeFeatureRenderer$Group",method="getOrAddDraw")
+    static Object leanDraw(Object group,net.minecraft.client.renderer.rendertype.RenderType type) { return Lean.draw(group,type); }
+    @Patch(in="net.minecraft.client.renderer.feature.RenderTypeFeatureRenderer$Group",method="getOrAddDraw",at=Patch.At.RETURN)
+    static void leanDrawn(Object group,Object draw) { Lean.drawn(draw); }
+    @Patch(in="com.mojang.renderpearl.backend.opengl.GlCommandEncoder",method="submitRenderPass",at=Patch.At.REPLACE,
+            call="com.mojang.renderpearl.backend.opengl.GlStateManager._glBindFramebuffer")
+    static void leanUnbind(Object encoder,int target,int id) { Lean.unbind(target,id); }
+    @Patch(in="com.mojang.renderpearl.backend.opengl.GlCommandEncoder",method="createRenderPass")
+    static void leanPass(Object encoder,com.mojang.renderpearl.api.commands.RenderPassDescriptor next) { Lean.pass(next); }
+    @Patch(in="com.mojang.renderpearl.backend.opengl.GlCommandEncoder",method="createRenderPass",at=Patch.At.RETURN)
+    static void leanPasses() { Lean.passes(); }
+    @Patch(in="net.minecraft.client.renderer.LevelRenderer",method="render")
+    static void leanWorld() { Lean.world(true); }
+    @Patch(in="net.minecraft.client.renderer.LevelRenderer",method="render",at=Patch.At.RETURN)
+    static void leanWorldEnd() { Lean.world(false); }
+    @Patch(in="net.minecraft.client.renderer.feature.RenderTypeFeatureRenderer",method="prepareGroup")
+    static void leanGroup(Object renderer,net.minecraft.client.renderer.feature.FeatureFrameContext context,java.util.List<?> all,boolean strict) { Lean.strict(strict); }
+    @Patch(in="net.minecraft.client.renderer.feature.ItemFeatureRenderer",method="buildGroup(Lnet/minecraft/client/renderer/feature/FeatureFrameContext;Ljava/util/List;)V")
+    static boolean leanItems(net.minecraft.client.renderer.feature.ItemFeatureRenderer renderer,net.minecraft.client.renderer.feature.FeatureFrameContext context,java.util.List<net.minecraft.client.renderer.feature.ItemFeatureRenderer.Submit> all) { return Lean.items(renderer,all); }
+    @Patch(in="net.minecraft.client.renderer.feature.ItemFeatureRenderer",method="prepareMainSubmit")
+    static boolean leanItem(net.minecraft.client.renderer.feature.ItemFeatureRenderer renderer,net.minecraft.client.renderer.feature.ItemFeatureRenderer.Submit one) { return Lean.item(renderer,one); }
+    @Patch(in="com.mojang.renderpearl.frontend.shaders.PipelineBuilder",method="generateBackendCreateInfo",at=Patch.At.REPLACE,call="com.mojang.renderpearl.frontend.shaders.GlslCompiler.compileToSpv")
+    static com.mojang.renderpearl.backend.api.SpvModule shaderStore(Object builder,com.mojang.renderpearl.frontend.shaders.GlslCompiler compiler,String name,String code,com.mojang.renderpearl.api.pipeline.ShaderType type,net.minecraft.client.renderer.ShaderDefines defines,com.mojang.renderpearl.api.pipeline.ShaderSource source) throws com.mojang.renderpearl.util.ShaderCompileException { return ShaderStore.compile(compiler,name,code,type,defines,source); }
+    private static final String VULKAN="com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder";
+    @Patch(in=VULKAN,method="createRenderPass")
+    static Object leanBegin(com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder encoder,com.mojang.renderpearl.api.commands.RenderPassDescriptor next) { return LeanVulkan.begin(encoder,next); }
+    @Patch(in=VULKAN,method="submitRenderPass")
+    static boolean leanEnd(com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder encoder) { return LeanVulkan.end(encoder); }
+    @Patch(in=VULKAN,method="commandBuffer")
+    static void leanOther(com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder encoder) { LeanVulkan.flush(); }
+    @Patch(in=VULKAN,method="endCommandBuffer")
+    static void leanLast(com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder encoder) { LeanVulkan.flush(); }
+    @Patch(in=VULKAN,method="clearDepthTexture")
+    static boolean leanDepth(com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder encoder,com.mojang.renderpearl.api.textures.GpuTexture depth,double to) { return LeanVulkan.clearDepth(encoder,depth,to); }
+    @Patch(in=VULKAN,method="awaitSubmitCompletion")
+    static Object leanFinished(com.mojang.renderpearl.backend.vulkan.VulkanCommandEncoder encoder,long index,long wait) { return LeanVulkan.finished(encoder,index,wait); }
+    @Patch(in="com.mojang.renderpearl.backend.opengl.GlCommandEncoder",method="clearDepthTexture")
+    static boolean leanClearDepth(Object encoder,com.mojang.renderpearl.api.textures.GpuTexture depth,double to) { return Lean.clearDepth(encoder,depth,to); }
+    @Patch(in="com.mojang.renderpearl.backend.opengl.GlCommandEncoder",
+            method="clearColorAndDepthTextures(Lcom/mojang/renderpearl/api/textures/GpuTexture;Lorg/joml/Vector4fc;Lcom/mojang/renderpearl/api/textures/GpuTexture;D)V")
+    static boolean leanClear(Object encoder,com.mojang.renderpearl.api.textures.GpuTexture color,org.joml.Vector4fc to,com.mojang.renderpearl.api.textures.GpuTexture depth,double far) { return Lean.clear(encoder,color,to,depth,far); }
+    @Patch(in="net.minecraft.client.renderer.GameRenderer",method="render",at=Patch.At.REPLACE,
+            call="com.mojang.renderpearl.api.commands.CommandEncoder.clearColorAndDepthTextures")
+    static void leanFirst(net.minecraft.client.renderer.GameRenderer game,com.mojang.renderpearl.api.commands.CommandEncoder encoder,com.mojang.renderpearl.api.textures.GpuTexture color,org.joml.Vector4fc to,com.mojang.renderpearl.api.textures.GpuTexture depth,double far) { Lean.first(game,encoder,color,to,depth,far); }
 }

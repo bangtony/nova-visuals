@@ -52,6 +52,22 @@ final class SodiumPatches {
         }
         return all;
     }
+    /** Where the regions are, for all passes of the frame at once. */
+    @Patch(in=AT+"DefaultChunkRenderer",method="render")
+    static void places(Object self,ChunkRenderMatrices matrices,ChunkRenderListIterable lists,TerrainRenderPass kind,CameraTransform camera,FogParameters fog,boolean sorted,RenderPass pass,GpuSampler sampler,
+            GpuBufferSlice slice,GpuBuffer buffer,OitStage stage) {
+        if (!Lean.placing(pass)) return;
+        long now=System.currentTimeMillis();
+        for (var all=lists.iterator(false);all.hasNext();) {
+            var region=all.next().getRegion();
+            if (region.getResources()!=null)
+                Lean.place(region.getId(),region.getOriginX()-camera.intX,region.getOriginY()-camera.intY,region.getOriginZ()-camera.intZ,Math.toIntExact(now-region.getCreationTime()));
+        }
+        Lean.placed(pass);
+    }
+    @Patch(in=AT+"DefaultChunkRenderer",method="render",at=Patch.At.REPLACE,call="com.mojang.renderpearl.api.commands.RenderPass.pushConstants")
+    static void place(Object self,RenderPass pass,java.nio.ByteBuffer own) { if (!Lean.place(pass,own)) pass.pushConstants(own); }
+
     /** Only for its programs, it draws nothing. */
     private static final class Ground extends ShaderChunkRenderer {
         Ground() { super(ChunkMeshFormats.getCurrent()); }

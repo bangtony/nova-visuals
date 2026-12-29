@@ -37,8 +37,14 @@ final class MapMesher {
     private final float[] corners=new float[4];
     private final int[] surfaceLightLevels=new int[PITCH*PITCH],cornerLights=new int[4];
     private int tileX,tileZ;
-    /** The finished mesh, ready to copy to the GPU. */
+    /** The finished mesh, ready to copy to the GPU: first what any heading can see, then the sides, one group after another. */
     ByteBuffer vertices=allocate(256*1024);
+    /** The groups of the mesh: everything else, then the quads that face exactly south, west, north and east. */
+    static final int GROUPS=5;
+    final int[] quads=new int[GROUPS];
+    private ByteBuffer unsorted=allocate(256*1024);
+    private byte[] groups=new byte[2048];
+    private int count;
     ClientLevel level;
     BlockStateModelSet models;
     int ceiling;
@@ -58,6 +64,9 @@ final class MapMesher {
     /** Returns the signature of everything the mesh depends on. Builds nothing when it is still the known one. */
     long build(LevelChunk chunk,int cx,int cz,long known) {
         vertices.clear();
+        unsorted.clear();
+        count=0;
+        java.util.Arrays.fill(quads,0);
         int x0=cx*16,z0=cz*16;
         // The same four-block light footprint on both sides of a chunk boundary.
         long signature=1;
@@ -119,8 +128,38 @@ final class MapMesher {
                 }
             }
         }
-        vertices.flip();
+        sort();
         return signature;
+    }
+
+    /** Puts the quads of a group together and keeps their order, so that overlays stay on top. */
+    private void sort() {
+        int size=4*STRIDE;
+        if(vertices.capacity()<count*size) vertices=allocate(unsorted.capacity());
+        int[] next=new int[GROUPS];
+        for(int g=1;g<GROUPS;g++) next[g]=next[g-1]+quads[g-1];
+        for(int i=0;i<count;i++) vertices.put(next[groups[i]]++*size,unsorted,i*size,size);
+        vertices.limit(count*size);
+    }
+
+    /** The group of a quad, or -1 for one that looks straight down, which the map never shows. */
+    private static int group(BakedQuad quad) {
+        var a=quad.position(0);
+        boolean x=true,y=true,z=true;
+        for(int i=1;i<4;i++) {
+            var b=quad.position(i);
+            x&=a.x()==b.x();
+            y&=a.y()==b.y();
+            z&=a.z()==b.z();
+        }
+        return switch(quad.direction()) {
+            case DOWN -> y?-1:0;
+            case SOUTH -> z?1:0;
+            case WEST -> x?2:0;
+            case NORTH -> z?3:0;
+            case EAST -> x?4:0;
+            default -> 0;
+        };
     }
 
     // A short penumbra anchored to the terrain, plus contact darkening at
@@ -170,13 +209,18 @@ final class MapMesher {
         }
     }
 
-    private void reserve() {
-        if(vertices.remaining()<4*STRIDE)
-            vertices=allocate(vertices.capacity()*2).put(vertices.flip());
+    private void reserve(int group) {
+        if(unsorted.remaining()<4*STRIDE)
+            unsorted=allocate(unsorted.capacity()*2).put(unsorted.flip());
+        if(count==groups.length) groups=java.util.Arrays.copyOf(groups,count*2);
+        groups[count++]=(byte)group;
+        quads[group]++;
     }
 
     private void face(BakedQuad quad,BlockState block,float x,float y,float z,float brightness,
                       boolean surface,int above) {
+        int group=group(quad);
+        if(group<0) return;
         var material=quad.materialInfo();
         int tint=-1;
         if(material.isTinted()) {
@@ -195,7 +239,7 @@ final class MapMesher {
             case NORTH,WEST -> .81f;
             default -> .61f;
         };
-        reserve();
+        reserve(group);
         for(int index=0;index<4;index++) {
             var p=quad.position(index);
             long uv=quad.packedUV(index);
@@ -214,7 +258,7 @@ final class MapMesher {
         if(water) color=net.minecraft.util.ARGB.scaleRGB(color,light);
         int depth=1;
         while(depth<16 && !chunk.getFluidState(pos.getX(),y-depth,pos.getZ()).isEmpty()) depth++;
-        reserve();
+        reserve(0);
         for(int i=0;i<4;i++) {
             float dx=i<2?0:1,dz=i==0||i==3?0:1;
             // Periodic coordinates stay fixed to the world even at large positions.
@@ -226,7 +270,7 @@ final class MapMesher {
 
     private void vertex(float x,float y,float z,float shade,float u,float v,int tint,
                         int levels,int emission,int above) {
-        vertices.putFloat(x).putFloat(y).putFloat(z).putFloat(shade).putFloat(u).putFloat(v)
+        unsorted.putFloat(x).putFloat(y).putFloat(z).putFloat(shade).putFloat(u).putFloat(v)
                 .put((byte)(tint>>16)).put((byte)(tint>>8)).put((byte)tint).put((byte)tileX)
                 .put((byte)levels).put((byte)(levels>>8)).put((byte)(emission | above<<4)).put((byte)tileZ);
     }

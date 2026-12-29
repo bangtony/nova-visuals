@@ -20,6 +20,7 @@ import org.joml.Matrix4f;
  * client chunks. Camera motion changes the projection without rebuilding the map. */
 final class MapTerrain implements AutoCloseable {
     private static final int MAX_RADIUS=10;
+    private static final float EDGE=1e-4f;
     private int radius;
     private float zoom,closer=1;
     private float tilt,tiltSin,heightLimit,halfSpan,pixels;
@@ -29,7 +30,7 @@ final class MapTerrain implements AutoCloseable {
     private RenderSystem.AutoStorageIndexBuffer indices;
     private static final Heightmap.Types SURFACE=Heightmap.Types.WORLD_SURFACE;
     private final ArrayList<Tile> tiles=new ArrayList<>();
-    private final MapMeshes meshes=new MapMeshes(MapMesher.STRIDE,(2*MAX_RADIUS+1)*(2*MAX_RADIUS+1));
+    private final MapMeshes meshes=new MapMeshes(MapMesher.STRIDE,3*(2*MAX_RADIUS+1)*(2*MAX_RADIUS+1));
     private final BlockPos.MutableBlockPos pos=new BlockPos.MutableBlockPos();
     // Meshes are built by the worker threads and copied to the GPU here.
     private static final int IN_FLIGHT=Workers.COUNT*3,UPLOADS=10;
@@ -51,7 +52,8 @@ final class MapTerrain implements AutoCloseable {
         long checked,signature;
         Job job;
         int offset,bytes;
-        int revision,ceiling,indexCount;
+        int revision,ceiling;
+        final int[] quads=new int[MapMesher.GROUPS];
         int failures;
         LevelChunk source;
         Tile(int cx,int cz) { this.cx=cx; this.cz=cz; }
@@ -201,8 +203,8 @@ final class MapTerrain implements AutoCloseable {
                         if(mesh.hasRemaining()) {
                             t.bytes=mesh.remaining();
                             t.offset=meshes.add(mesh);
-                            t.indexCount=t.bytes/(4*MapMesher.STRIDE)*6;
-                            indexCapacity=Math.max(indexCapacity,t.indexCount);
+                            System.arraycopy(job.mesher.quads,0,t.quads,0,MapMesher.GROUPS);
+                            indexCapacity=Math.max(indexCapacity,t.bytes/(4*MapMesher.STRIDE)*6);
                         }
                         i++;
                     }
@@ -304,13 +306,25 @@ final class MapTerrain implements AutoCloseable {
         view.m03(1/halfSpan).m13(tiltCos).m23(tiltSin).m33(heightLimit);
         pass.setUniform("MapView",RenderSystem.getDynamicUniforms().writeTransform(view).slice(0,64));
         pass.setIndexBuffer(indices.getBuffer(),indices.type());
+        // At most two of the four sides face the eye. The others would only be thrown away by the GPU.
+        int seen=1|(cos>-EDGE?2:0)|(sin>-EDGE?4:0)|(cos<EDGE?8:0)|(sin<EDGE?16:0);
         for(int i=0;i<tiles.size();i++) {
             var t=tiles.get(i);
             if(t.bytes==0) continue;
             double dx=t.cx*16+8-eye.x,dz=t.cz*16+8-eye.z;
             if(Math.abs(dx*cos+dz*sin)>halfSpan+12
                     || Math.abs((-dx*sin+dz*cos)*tiltCos)>halfSpan+12*tiltCos+heightLimit*tiltSin) continue;
-            meshes.queue(t.offset,t.indexCount);
+            int from=0,run=0;
+            for(int g=0,at=0;g<MapMesher.GROUPS;at+=t.quads[g++]) {
+                if((seen>>g&1)!=0) {
+                    if(run==0) from=at;
+                    run+=t.quads[g];
+                } else if(run>0) {
+                    meshes.queue(t.offset+from*4*MapMesher.STRIDE,run*6);
+                    run=0;
+                }
+            }
+            if(run>0) meshes.queue(t.offset+from*4*MapMesher.STRIDE,run*6);
         }
         meshes.draw(pass);
     }

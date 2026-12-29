@@ -625,6 +625,8 @@ public final class Core implements Hooks {
         Ahead.close();
         CapeArt.leave();
         Totems.leave();
+        Lean.leave();
+        ShaderStore.leave();
         SettingsFile.close();
         return menu;
     }

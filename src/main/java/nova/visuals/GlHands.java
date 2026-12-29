@@ -75,6 +75,12 @@ final class GlHands {
     /** Render thread at first, then everybody. */
     static String card() {
         if (card!=null) return card;
+        var info=com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo();
+        if (!info.backendName().equals("OpenGL")) {
+            // There are no programs of this kind on Vulkan, and nobody may ask OpenGL.
+            useless=true;
+            return card=info.backendName()+"\n"+info.vendorName()+"\n"+info.name()+"\n";
+        }
         major=GL11C.glGetInteger(GL30C.GL_MAJOR_VERSION);
         minor=GL11C.glGetInteger(GL30C.GL_MINOR_VERSION);
         flags=GL11C.glGetInteger(GL30C.GL_CONTEXT_FLAGS);

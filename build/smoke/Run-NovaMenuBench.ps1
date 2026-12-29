@@ -16,6 +16,7 @@ param(
     [switch]$Freeze,
     [switch]$Mid,
     [switch]$Dense,
+    [switch]$Vulkan, # The other way of the game to the card.
     [int]$Width = 1920,
     [int]$Height = 1009,
     [int]$GuiScale = 2,
@@ -940,6 +941,7 @@ try {
             Get-Content -LiteralPath "$base\profiles\Nova Visuals\game\options.txt" | Where-Object {
                 $_ -match '^(simulationDistance|entityDistanceScaling|biomeBlendRadius|mipmapLevels|ao|renderClouds|cloudRange|cutoutLeaves|improvedTransparency|maxAnisotropyBit|textureFiltering|weatherRadius|entityShadows|vignette|menuBackgroundBlurriness|prioritizeChunkUpdates|particles|fov|chunkSectionFadeInTime):' }
         } else { 'simulationDistance:5'; 'menuBackgroundBlurriness:0' }
+        if($Vulkan) { 'preferredGraphicsBackend:"vulkan"' }
     ) | Set-Content "$game\options.txt" -Encoding ascii
     $started = [DateTime]::UtcNow
     if (Test-Path "$game\config\nova-visuals-update") { Remove-Item "$game\config\nova-visuals-update" -Recurse }
