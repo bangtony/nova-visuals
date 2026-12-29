@@ -188,16 +188,16 @@ Hold **Shift** while you drag one: lines appear through the middle, the thirds a
 
 Bring it to a side or a corner of another widget and let go, and it stays attached: it moves together with the other one and makes room when that one grows. A small chain between the two separates them again. Attached widgets flow together into one piece of glass, and each keeps its own size.
 
-## Settings → Configs
+## Configs
 
-Open **Settings → Configs** beside **Menu & account**. Enter a name and press **Save** to take a snapshot of your visual effects and HUD layout. Select a row and press **Apply** to use it. Save your current look first if you want to switch back. The trash icon asks for a second click. Up to 64 snapshots live in `config/nova-visuals-configs.properties`.
+Click the animated teal layers beside the sun or moon at the top of the menu to open **Configs** from any page. Enter a name and press **Save** to take a snapshot of your visual effects and HUD layout. Select a row and press **Apply** to use it. Save your current look first if you want to switch back. The trash icon asks for a second click. Up to 64 snapshots live in `config/nova-visuals-configs.properties`.
 
 You can save and apply locally while signed out. Sign in to **Friends** for either way of sharing.
 
 - **Create code** copies a code to the clipboard. In **Add by code**, paste the code and press **Add**.
 - **Share** opens a searchable list of friends. Choose a friend and press **Send**. From a conversation, press **Share**, choose a saved config and press **Send**.
 
-**Add** on a chat card or in the code window only saves a copy. To use it, select it in **Settings → Configs** and press **Apply**.
+**Add** on a chat card or in the code window only saves a copy. To use it, select it in **My configs** and press **Apply**.
 
 The Friends service stores the name and visual settings. Anyone signed in with the code can retrieve them for 90 days after the last share. Removing a local copy leaves existing codes and other players' copies intact. Accounts, key bindings, commands, private markers, language, custom image files and menu preferences stay local.
 

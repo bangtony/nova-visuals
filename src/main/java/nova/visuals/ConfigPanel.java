@@ -11,7 +11,7 @@ import java.util.concurrent.CompletionException;
 import net.minecraft.client.Minecraft;
 import nova.visuals.ConfigBook.Entry;
 
-/** One library for Settings and the conversation. Picking a row never applies it. */
+/** One library for the menu header and the conversation. Picking a row never applies it. */
 final class ConfigPanel extends Panel {
     private enum Page { LIBRARY, IMPORT, FRIENDS, CHAT }
     private Page page=Page.LIBRARY;
@@ -25,17 +25,17 @@ final class ConfigPanel extends Panel {
     private final Text name,code,search;
 
     ConfigPanel() {
-        super("configs","Configs",MenuIcon.SLIDERS,"Save and share visual settings and HUD layouts.","config preset");
+        super("configs","Configs",MenuIcon.CONFIGS,"Save and share visual settings and HUD layouts.","config preset");
         list=new RowList(3,7);
         name=add(only(this::library,new Text("name","Name",MenuIcon.PENCIL,"","Config name",32)));
-        add(only(this::library,new Action("Current settings",MenuIcon.SLIDERS,MenuIcon.CHECK,()->"Save",this::saveCurrent)));
-        add(only(this::selected,new Action("Selected config",MenuIcon.SLIDERS,MenuIcon.CHECK,()->"Apply",this::apply)));
+        add(only(this::library,new Action("Current settings",MenuIcon.CONFIGS,MenuIcon.CHECK,()->"Save",this::saveCurrent)));
+        add(only(this::selected,new Action("Selected config",MenuIcon.CONFIGS,MenuIcon.CHECK,()->"Apply",this::apply)));
         add(only(this::selected,new Action("Config code",MenuIcon.LINK,MenuIcon.COPY,()->"Create code",()->share(""))));
         add(only(this::selected,new Action("Share with a friend",MenuIcon.PLAYERS,MenuIcon.SEND,()->"Share",()->change(Page.FRIENDS))));
         code=add(only(()->page==Page.IMPORT,new Text("code","Config code",MenuIcon.LINK,"","Paste code",40)));
         add(only(()->page==Page.IMPORT,new Action("Add by code",MenuIcon.LINK,MenuIcon.CHECK,()->"Add",()->receive(ConfigBook.code(code.value),""))));
         search=add(only(()->page==Page.FRIENDS,new Text("search","Search",MenuIcon.SEARCH,"","Nickname",20)));
-        add(only(()->page==Page.FRIENDS || page==Page.CHAT,new Action("Share config",MenuIcon.SLIDERS,MenuIcon.SEND,()->"Send",this::send)));
+        add(only(()->page==Page.FRIENDS || page==Page.CHAT,new Action("Share config",MenuIcon.CONFIGS,MenuIcon.SEND,()->"Send",this::send)));
         layout();
     }
 
@@ -258,7 +258,7 @@ final class ConfigPanel extends Panel {
             case CHAT -> Lang.with("Send to {0}",recipient);
         };
         String empty=Lang.of(failed?"Cannot read configs":ready?"No configs yet":"Please wait a moment");
-        String hint=Lang.of(page==Page.CHAT?"Save a config in Settings":"Save your current settings");
+        String hint=Lang.of(page==Page.CHAT?"Save a config first":"Save your current settings");
         long now=System.nanoTime();
         if (picker) {
             var friends=Friends.get();
@@ -278,12 +278,12 @@ final class ConfigPanel extends Panel {
             hint=Lang.of("Choose a friend");
         } else if (page==Page.IMPORT) {
             empty=Lang.of("Add by code");
-            hint=Lang.of("Apply later in Settings");
+            hint=Lang.of("Apply later in My configs");
         } else for (var entry:entries) {
             boolean on=entry==chosen,remove=entry==removing && now<removeUntil;
             String sub=remove?Lang.of("Press again to remove"):on && !generated.isEmpty()?generated:
                     entry.code().isEmpty()?Lang.of("Local config"):Lang.of("Shared config");
-            rows.add(new RowList.Row(MenuIcon.SLIDERS,0,entry.name(),sub,null,null,on,false,
+            rows.add(new RowList.Row(MenuIcon.CONFIGS,0,entry.name(),sub,null,null,on,false,
                     library()?List.of(new RowList.Tool(remove?MenuIcon.CHECK:MenuIcon.TRASH,false,remove)):List.of()));
         }
         if (!waiting.isEmpty()) heading=Lang.of(waiting);

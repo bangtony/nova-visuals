@@ -1569,9 +1569,9 @@ Already added|Уже додано|Уже добавлено|Ya se añadió|Já a
 My configs|Мої конфіги|Мои конфиги|Mis configuraciones|Minhas configurações|Moje konfiguracje
 Send to {0}|Надіслати гравцю {0}|Отправить игроку {0}|Enviar a {0}|Enviar para {0}|Wyślij do {0}
 No configs yet|Конфігів ще немає|Конфигов пока нет|Aún no hay configuraciones|Ainda sem configurações|Brak konfiguracji
-Save a config in Settings|Збережіть конфіг у налаштуваннях|Сохраните конфиг в настройках|Guarda uno en Ajustes|Salve uma nos ajustes|Zapisz konfigurację w ustawieniach
+Save a config first|Спочатку збережіть конфіг|Сначала сохраните конфиг|Primero guarda una configuración|Salve uma configuração primeiro|Najpierw zapisz konfigurację
 Save your current settings|Збережіть поточні налаштування|Сохраните текущие настройки|Guarda tus ajustes actuales|Salve seus ajustes atuais|Zapisz bieżące ustawienia
-Apply later in Settings|Застосуйте пізніше в налаштуваннях|Примените позже в настройках|Aplícala después en Ajustes|Aplique depois nos ajustes|Zastosuj później w ustawieniach
+Apply later in My configs|Застосуйте пізніше в «Моїх конфігах»|Примените позже в «Моих конфигах»|Aplícala en Mis configuraciones|Aplique em Minhas configurações|Zastosuj w sekcji Moje konfiguracje
 Press again to remove|Натисніть ще раз для видалення|Нажмите ещё раз для удаления|Pulsa otra vez para eliminar|Toque de novo para excluir|Naciśnij ponownie, aby usunąć
 Local config|Власний конфіг|Свой конфиг|Configuración local|Configuração local|Własna konfiguracja
 Shared config|Спільний конфіг|Общий конфиг|Configuración compartida|Configuração compartilhada|Udostępniona konfiguracja

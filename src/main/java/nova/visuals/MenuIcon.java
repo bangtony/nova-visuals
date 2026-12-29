@@ -24,7 +24,7 @@ enum MenuIcon {
     ALERT, SIDE_LEFT, SIDE_RIGHT, BEHIND, FRONT, DURABILITY,
     FIRE, VIGNETTE, BLIND, BOSS_BAR, SHADOW, BUBBLES, TOTEM, SLOT_TIMER, AUCTION, PRICE_TAG, FILTER, KIT, XP_ORB, AIR_METER, LANGUAGE, SHADER, PISTOL, BLOOD, EMOTE,
     VIEW_MODEL, EVENTS, WAYPOINT, MARKER, ACCOUNTS, ASPECT, PICKAXE, SLOT_LOCK, REFILL, PENCIL, EYE_OFF, SHIELD,
-    CHEST, VOLCANO, AIRDROP, SKULL, ALTAR, GEYSER, THUMB, CIGAR, GLASSES, DOMAIN, RASENGAN, CHIDORI, HOLLOW;
+    CHEST, VOLCANO, AIRDROP, SKULL, ALTAR, GEYSER, THUMB, CIGAR, GLASSES, DOMAIN, RASENGAN, CHIDORI, HOLLOW, CONFIGS;
 
     private volatile Sketch sketch;
     /** The parts of the symbol. IconMotion moves them in this order. */
@@ -1687,6 +1687,19 @@ enum MenuIcon {
                 g.closePath();
                 g.moveTo(3,21);
                 g.quadTo(8,14,15,10);
+            }
+            case CONFIGS -> {
+                g.moveTo(2,7);
+                g.lineTo(12,2);
+                g.lineTo(22,7);
+                g.lineTo(12,12);
+                g.closePath();
+                for (int y=12;y<=17;y+=5) {
+                    g.part();
+                    g.moveTo(2,y);
+                    g.lineTo(12,y+5);
+                    g.lineTo(22,y);
+                }
             }
             case SLIDERS -> {
                 for (int y=5;y<=19;y+=7) {

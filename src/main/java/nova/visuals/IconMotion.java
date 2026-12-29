@@ -63,7 +63,7 @@ final class IconMotion {
     /** The length of one round in seconds. */
     static double seconds(MenuIcon icon) {
         return switch(icon) {
-            case SEND,SIGN_IN,SCOREBOARD,PLAYER_LIST -> 3.1;
+            case CONFIGS,SEND,SIGN_IN,SCOREBOARD,PLAYER_LIST -> 3.1;
             case HEART,BELL,HANDS,BARS,GRAPHICS_CARD -> 1.9;
             case GLOBE,WORLD,WINGS,DEMON_WINGS,BAT,PIN,EXPAND,CURSOR,CROSS,COPY,SWAP -> 2.4;
             case SIDE_LEFT,SIDE_RIGHT,BEHIND,FRONT,DURABILITY,VIGNETTE,BLIND,BOSS_BAR,SHADOW,BUBBLES,TOTEM,AUCTION,PRICE_TAG,KIT,XP_ORB,AIR_METER,LANGUAGE,SHADER -> 3.3;
@@ -393,6 +393,11 @@ final class IconMotion {
                 else p.grow(1-.6*arch(t,.3,1),19.5,19.5);
             }
             case LEAF -> p.turn(.15*sway(t),3,21);
+            case CONFIGS -> {
+                double lift=arch(t,.10*part,.80+.10*part);
+                p.move(0,(part-1)*1.7*lift-.65*sway(t))
+                        .grow(1+.045*lift,1,12,12);
+            }
             case SLIDERS -> {
                 int row=part/3,x=row==1?16:8;
                 double d=(row==1?-8:6)*arch(t,row*.12,row*.12+.76);

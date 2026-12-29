@@ -1,6 +1,5 @@
 package nova.visuals;
 
-import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -86,10 +85,15 @@ public final class ConfigShareTest {
         for (boolean light:new boolean[]{false,true}) {
             Lang.use(light?Lang.UKRAINIAN:Lang.ENGLISH,Lang.read(light?Lang.UKRAINIAN:Lang.ENGLISH));
             var look=Appearance.DEFAULT.withLight(light);
-            var settings=new BufferedImage(Menu.LAYER_W,Menu.SHORTCUT_H,BufferedImage.TYPE_INT_ARGB);
-            Menu.paintShortcut(settings,look,List.of(229),false,new RoundRectangle2D.Double(),false,"Nova",false,true);
-            assert Menu.controlAt(Menu.SETTINGS,Menu.CONFIG_X+100,Menu.CONFIG_Y)==Menu.CONFIGS;
-            ImageIO.write(settings,"png",dir.resolve("settings-"+light+".png").toFile());
+            for (int page=0;page<Menu.PAGE_COUNT;page++) {
+                assert Menu.controlAt(page,Menu.CONFIG_X,Menu.THEME_Y)==Menu.CONFIGS;
+                assert Menu.controlAt(page,Menu.THEME_X,Menu.THEME_Y)==Menu.THEME_BUTTON;
+                assert Menu.controlAt(page,Menu.CONFIG_X+46,Menu.THEME_Y)==-1;
+            }
+            var menu=new BufferedImage(Menu.WIDTH,Menu.HEIGHT,BufferedImage.TYPE_INT_ARGB);
+            Menu.paintShell(menu,look);
+            Menu.paintIcon(menu,light?1:0);
+            ImageIO.write(menu.getSubimage(Menu.CONFIG_X-50,15,200,100),"png",dir.resolve("header-"+light+".png").toFile());
             for (String mode:List.of("library","code","chat")) {
                 panel.open(mode.equals("chat")?"Alice":"");
                 panel.picked(0,0);
@@ -103,6 +107,6 @@ public final class ConfigShareTest {
                 ImageIO.write(image.getSubimage(0,0,dialog.width(),dialog.height()),"png",dir.resolve(mode+"-"+light+".png").toFile());
             }
         }
-        System.out.println("PASS settings, library, import and chat picker in two themes");
+        System.out.println("PASS header, library, import and chat picker in two themes");
     }
 }

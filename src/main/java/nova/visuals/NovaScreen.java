@@ -127,8 +127,11 @@ public final class NovaScreen extends Screen {
     }
     void configs(String friend) {
         transition=null;
+        following=null;
+        if (tracker.isOpen()) tracker.hide();
         Panels.CONFIGS.open(friend);
         tracker.show(TrackerDialog.Widget.CONFIGS);
+        tracker.center(Menu.WIDTH*.5,Menu.HEIGHT*.5);
     }
     boolean configsOpen() { return tracker.isOpen() && tracker.widget()==TrackerDialog.Widget.CONFIGS; }
     void closeConfigs() { if (configsOpen()) tracker.hide(); }
@@ -258,7 +261,7 @@ public final class NovaScreen extends Screen {
         }
         search.advance(frame,(int)((mx-x)*Menu.WIDTH/w),(int)((my-y)*Menu.HEIGHT/h));
         // The settings of the studio stand beside the scene, the rest of the page can still be used.
-        boolean covered=page==Menu.STUDIO?tracker.contains((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h):tracker.visible();
+        boolean covered=tracker.visible() && overPanel((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h);
         int hover=keyboard.visible() || covered || picker.open?-1:link(mx,my);
         if (search.coversLinks() && hover!=Menu.SETTINGS && hover!=Menu.STUDIO) hover=-1;
         if (Menu.activeLink(hover,page) || transition!=null) hover=-1;
@@ -600,7 +603,7 @@ public final class NovaScreen extends Screen {
         double t=tracker.amount();
         if (t<=0) return;
         g.nextStratum();
-        if (!tracker.previewing() && page!=Menu.STUDIO) {
+        if (!tracker.previewing() && (page!=Menu.STUDIO || tracker.widget()==TrackerDialog.Widget.CONFIGS)) {
             dimWindow(g,palette,(style.light()?125:175)*t);
             g.nextStratum();
         }
@@ -1333,7 +1336,7 @@ public final class NovaScreen extends Screen {
         UiSounds.play(on?UiSounds.Kind.TOGGLE_ON:UiSounds.Kind.TOGGLE_OFF);
         HudSettings.save();
     }
-    private boolean overPanel(double px,double py) { return page!=Menu.STUDIO || tracker.contains(px,py); }
+    private boolean overPanel(double px,double py) { return page!=Menu.STUDIO || tracker.widget()==TrackerDialog.Widget.CONFIGS || tracker.contains(px,py); }
 
     private static void releasePreviews() {
         NotificationsHud.releasePreview();
@@ -1777,6 +1780,7 @@ public final class NovaScreen extends Screen {
     @Override public boolean mouseScrolled(double mx,double my,double horizontal,double vertical) {
         if(swingWindow()) { Panels.HANDS_3D.editor.scroll(vertical,tracker.hover);return true; }
         if (closing==null && tracker.isOpen() && tracker.wheel((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h,vertical)) return true;
+        if (configsOpen()) return true;
         if (closing==null && search.coversLinks() && overResults((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h)) {
             search.wheel(vertical);
             return true;
@@ -1786,7 +1790,6 @@ public final class NovaScreen extends Screen {
             navigation.wheel(vertical);
             return true;
         }
-        if (configsOpen()) return true;
         if (page==Menu.FRIENDS && closing==null && friendsPage!=null) {
             friendsPage.wheel((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h,vertical);
             return true;
@@ -1980,6 +1983,10 @@ public final class NovaScreen extends Screen {
             style.save(preferences);
             return true;
         }
+        if (control==Menu.CONFIGS) {
+            configs("");
+            return true;
+        }
         if (Menu.widgetPage(page)) {
             pressed=control;
             return true;
@@ -2019,9 +2026,6 @@ public final class NovaScreen extends Screen {
                 HudSettings.save();
                 UiSounds.play(UiSounds.Kind.TAB);
             }
-            return true;
-        } else if (control==Menu.CONFIGS) {
-            configs("");
             return true;
         } else if (control==Menu.ACCOUNT) {
             tracker.show(TrackerDialog.Widget.ACCOUNT_SWITCHER);
@@ -2503,6 +2507,12 @@ public final class NovaScreen extends Screen {
     private void openResult(int row) {
         var result=search.results.get(row);
         blurSearch();
+        if (result.configs()) {
+            hint.clear();
+            highlighted=null;
+            configs("");
+            return;
+        }
         boolean grows=result.studio() && page!=Menu.STUDIO;
         select(result.page());
         if (result.studio()) {
@@ -2517,11 +2527,6 @@ public final class NovaScreen extends Screen {
         if (grows) entrance=new Entrance(MenuSearch.LEFT+MenuSearch.ROW_X,MenuSearch.TOP+search.rowTop(row)-search.scroll()+MenuSearch.STAGE_INSET,
                 search.rowWidth(),search.stageHeight(),MenuSearch.STAGE_RADIUS,search.rowTop(row)+MenuSearch.STAGE_INSET);
         hint.clear();
-        if (result.page()==Menu.SETTINGS && result.index()==Menu.CONFIGS) {
-            highlighted=null;
-            configs("");
-            return;
-        }
         if (result.page()==Menu.COMBAT && result.index()>=Menu.rowCount(Menu.COMBAT)) tracker.show(TrackerDialog.Widget.ENEMY);
         if (result.studio()) {
             var widget=result.window();

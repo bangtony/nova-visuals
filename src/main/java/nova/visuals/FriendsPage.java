@@ -808,7 +808,7 @@ final class FriendsPage {
                 b.join.off=added || adding || b.failed || b.waits;
                 fill(c,b.join,b.mine?MenuIcon.COPY:adding?MenuIcon.HOURGLASS:MenuIcon.CHECK,
                         b.mine?"Copy":added?"Added":adding?"Please wait a moment":"Add",21);
-                c.rows.spots.add(new Spot(MenuIcon.SLIDERS,left+42,b.y+50,36,ACCENT,left,b.y,b.w,b.h));
+                c.rows.spots.add(new Spot(MenuIcon.CONFIGS,left+42,b.y+50,36,ACCENT,left,b.y,b.w,b.h));
             } else if (b.server!=null) {
                 b.join=button(c,"join:"+b.server,Look.LIT,left+20,b.y+102,b.w-40,46);
                 b.join.area=true;
@@ -838,7 +838,7 @@ final class FriendsPage {
         for (int i=0;i<Friends.QUICK.length;i++) chip=chip(c,"quick:"+i,null,Friends.QUICK[i],chip,y+h-166);
         if (Friends.here(Minecraft.getInstance())!=null) chip(c,"invite",MenuIcon.GLOBE,"Invite to my server",chip,y+h-166);
         int share=198;
-        fill(c,button(c,"shareConfig",Look.SOFT,x+24,y+h-98,share,74),MenuIcon.SLIDERS,"Share",23);
+        fill(c,button(c,"shareConfig",Look.SOFT,x+24,y+h-98,share,74),MenuIcon.CONFIGS,"Share",23);
         field(c,friends.message,null,"Write a message",x+24+share+14,y+h-98,MAIN-48-94-share-14,74);
         var send=button(c,"submit",Look.LIT,x+MAIN-24-78,y+h-98,78,74);
         fill(c,send,MenuIcon.SEND,null,30);

@@ -301,7 +301,7 @@ public final class MenuTextures implements AutoCloseable {
     private record SwitchKey(int page,int revision,Appearance style,ServerPolicy policy) {}
     private record ControlKey(int hover,Appearance style,double scale) {}
     private record GlassKey(int hover,int blur,int opacityHover,int opacity,boolean sounds,int titleHover,boolean titleAccent,boolean widgets,Appearance style) {}
-    private record ShortcutKey(List<Integer> keys,boolean hot,boolean detached,String account,boolean accountHot,boolean configsHot,Appearance style) {}
+    private record ShortcutKey(List<Integer> keys,boolean hot,boolean detached,String account,boolean accountHot,Appearance style) {}
 
     final class Palette {
         final Sheet background;
@@ -491,9 +491,9 @@ public final class MenuTextures implements AutoCloseable {
                 blur().update(glass,()->()->Menu.paintGlassControls(blur.image,look,glass.hover,glass.blur,
                         glass.opacityHover,glass.opacity,glass.sounds,glass.titleHover,glass.titleAccent,glass.widgets));
                 var binding=new ShortcutKey(MenuKey.current(),control==Menu.SHORTCUT,detach,
-                        Panels.NAME_PROTECT.mask(NameProtect.HUD,AccountSwitcher.currentName()),control==Menu.ACCOUNT,control==Menu.CONFIGS,look);
+                        Panels.NAME_PROTECT.mask(NameProtect.HUD,AccountSwitcher.currentName()),control==Menu.ACCOUNT,look);
                 shortcut().update(binding,()->PaintTape.record(()->Menu.paintShortcut(shortcut.image,look,
-                        binding.keys,binding.hot,shortcutBounds,binding.detached,binding.account,binding.accountHot,binding.configsHot)));
+                        binding.keys,binding.hot,shortcutBounds,binding.detached,binding.account,binding.accountHot)));
                 boolean own=control==Menu.SMALLER || control==Menu.LARGER || control==Menu.SIZE_CONTROL
                         || control==Menu.PALETTE || control==Menu.PALETTE_OPEN;
                 var controls=new ControlKey(own?control:-1,look,scale);
