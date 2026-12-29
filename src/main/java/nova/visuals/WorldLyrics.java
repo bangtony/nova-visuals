@@ -55,6 +55,7 @@ final class WorldLyrics {
     private static final long SECOND = 1_000_000_000L;
     private static final double FADE_IN = 0.50, FADE_OUT = 0.72, FAST_OUT = 0.28;
     private static final double SEEK_JUMP = 1.5, PAUSE_HOLD = 10.0;
+    private static final float LEAD_SECONDS = 0.55f, MAX_LEAD = 10.0f, MAX_WORLD_DIST = 45.0f;
 
     // Asymmetric placement around the look direction in NDC (x, y) and distance (blocks).
     // Keeps the crosshair open and spreads phrases across varied real 3D depths.
@@ -144,6 +145,7 @@ final class WorldLyrics {
     private static int[] artRow;
 
     private static TimedLyrics.Song activeSong;
+    private static ClientLevel lastLevel;
     private static Chunk[] chunks = new Chunk[0];
     private static int lastChunk = -2;
     private static double lastPos = Double.NaN;
@@ -271,6 +273,10 @@ final class WorldLyrics {
         var mc = Minecraft.getInstance();
         if (mc.level == null || mc.player == null || mc.gui.screen() instanceof NovaScreen
                 || mc.gui.screen() instanceof EnemyEditor) return;
+        if (mc.level != lastLevel) {
+            clearSlots();
+            lastLevel = mc.level;
+        }
 
         long now = System.nanoTime();
         float dt = lastFrame == 0 ? 0f : (float)Math.clamp((now - lastFrame) * 1e-9, 0.0, 0.1);
@@ -330,7 +336,7 @@ final class WorldLyrics {
             s.painted = true;
             s.paintedW = done.width;
             s.halfU = Math.clamp((done.width * 0.5f + PAD) / TEX_W, 0.04f, 0.5f);
-            anchorWorldSlot(mc, mc.level, s, eye, m00, m11);
+            anchorWorldSlot(mc, mc.level, s, eye, m00, m11, now);
             s.spawned = true;
             s.readyAt = now;
             s.dim = 1f;
@@ -387,6 +393,11 @@ final class WorldLyrics {
                 float rz = (float)(s.wz - eye.z) + s.uz * drift;
 
                 float dist = (float)Math.sqrt(rx * rx + ry * ry + rz * rz);
+                // Immediately free slots left far behind (teleport, warp, pearl) so they never occupy ACTIVE_LIMIT.
+                if (dist > MAX_WORLD_DIST) {
+                    s.reset();
+                    continue;
+                }
                 if (dist < 0.45f || dist > 38f) continue;
                 if (dist < 1.15f) alpha *= smooth((dist - 0.45f) / 0.70f);
                 else if (dist > 24f) alpha *= smooth((38f - dist) / 14f);
@@ -428,37 +439,61 @@ final class WorldLyrics {
         }
     }
 
-    private static void anchorWorldSlot(Minecraft mc, ClientLevel level, Slot s, Vec3 eye, float m00, float m11) {
-        float[] base = SIDES[s.sideIndex];
+    private static void anchorWorldSlot(Minecraft mc, ClientLevel level, Slot s, Vec3 eye, float m00, float m11, long now) {
         float jitterX = (((s.seed >>> 8) & 0xff) / 255f - 0.5f) * 0.08f;
         float jitterY = (((s.seed >>> 16) & 0xff) / 255f - 0.5f) * 0.06f;
         float jitterD = (((s.seed >>> 24) & 0xff) / 255f - 0.5f) * 0.6f;
 
-        float ndcX = Math.clamp(base[0] + jitterX, -0.50f, 0.50f);
-        float ndcY = Math.clamp(base[1] + jitterY, -0.30f, 0.36f);
-        if (Math.abs(ndcX) < 0.16f && Math.abs(ndcY) < 0.14f) {
-            ndcX = ndcX < 0 ? -0.24f : 0.24f;
+        // Lead spawn slightly along movement velocity so lyrics stay ahead while sprinting or flying.
+        var vel = mc.player.getDeltaMovement();
+        float leadX = (float)(vel.x * 20.0 * LEAD_SECONDS);
+        boolean verticalMove = mc.player.isFallFlying() || mc.player.getAbilities().flying || Math.abs(vel.y) > 0.25;
+        float leadY = verticalMove ? (float)(vel.y * 20.0 * LEAD_SECONDS) : 0f;
+        float leadZ = (float)(vel.z * 20.0 * LEAD_SECONDS);
+        float leadLen = (float)Math.sqrt(leadX * leadX + leadY * leadY + leadZ * leadZ);
+        if (leadLen > MAX_LEAD) {
+            float k = MAX_LEAD / leadLen;
+            leadX *= k; leadY *= k; leadZ *= k;
         }
 
-        float targetDist = Math.clamp(base[2] + jitterD, 4.8f, 8.4f);
-        // Reserve room inside the view frustum based on actual chunk width.
+        // Pick the side preset that avoids overlapping active phrases already hanging in front of the player.
+        float bestNdcX = 0f, bestNdcY = 0f, bestDist = 6.0f, bestPenalty = Float.MAX_VALUE;
+        for (int attempt = 0; attempt < SIDES.length; attempt++) {
+            float[] base = SIDES[(s.sideIndex + attempt) % SIDES.length];
+            float d = Math.clamp(base[2] + jitterD, 4.8f, 8.4f);
+            float scale = Math.clamp(d, 2.8f, 9.0f) * 0.00185f;
+            float halfFracW = Math.min(0.40f, (s.halfU * TEX_W * scale / d) * m00);
+            float halfFracH = Math.min(0.18f, (ROW_H * 0.5f * scale / d) * m11);
+            float maxNdcX = Math.max(0.18f, 0.88f - halfFracW);
+            float cx = Math.clamp(base[0] + jitterX, -0.50f, 0.50f);
+            float cy = Math.clamp(base[1] + jitterY, -0.30f, 0.36f);
+            if (Math.abs(cx) < 0.16f && Math.abs(cy) < 0.14f) cx = cx < 0 ? -0.24f : 0.24f;
+            cx = Math.clamp(cx, -maxNdcX, maxNdcX);
+
+            float penalty = overlapPenalty(s, eye, leadX, leadY, leadZ, cx, cy, halfFracW, halfFracH, m00, m11, now);
+            if (penalty < bestPenalty) {
+                bestPenalty = penalty;
+                bestNdcX = cx;
+                bestNdcY = cy;
+                bestDist = d;
+                if (penalty <= 0.0001f) break;
+            }
+        }
+
+        float targetDist = bestDist;
         float worldScale = Math.clamp(targetDist, 2.8f, 9.0f) * 0.00185f;
-        float halfFracW = Math.min(0.40f, (s.halfU * TEX_W * worldScale / targetDist) * m00);
-        float maxNdcX = Math.max(0.18f, 0.88f - halfFracW);
-        ndcX = Math.clamp(ndcX, -maxNdcX, maxNdcX);
+        float offR = bestNdcX * targetDist / m00;
+        float offU = bestNdcY * targetDist / m11;
+        double tx = eye.x + leadX + forward.x * targetDist + camRight.x * offR + camUp.x * offU;
+        double ty = eye.y + leadY + forward.y * targetDist + camRight.y * offR + camUp.y * offU;
+        double tz = eye.z + leadZ + forward.z * targetDist + camRight.z * offR + camUp.z * offU;
 
-        float offR = ndcX * targetDist / m00;
-        float offU = ndcY * targetDist / m11;
-        double tx = eye.x + forward.x * targetDist + camRight.x * offR + camUp.x * offU;
-        double ty = eye.y + forward.y * targetDist + camRight.y * offR + camUp.y * offU;
-        double tz = eye.z + forward.z * targetDist + camRight.z * offR + camUp.z * offU;
-
+        // Check center ray plus both horizontal edges so wide phrases never clip into wall corners.
         double dx = tx - eye.x, dy = ty - eye.y, dz = tz - eye.z;
         double rayLen = Math.sqrt(dx * dx + dy * dy + dz * dz);
         double actualDist = targetDist;
         if (rayLen > 0.01) {
-            var target = new Vec3(tx, ty, tz);
-            var hit = level.clip(new ClipContext(eye, target, ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player));
+            var hit = level.clip(new ClipContext(eye, new Vec3(tx, ty, tz), ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player));
             if (hit.getType() == HitResult.Type.BLOCK) {
                 double hitDist = eye.distanceTo(hit.getLocation());
                 double safe = Math.clamp(hitDist - 0.70, 2.0, rayLen);
@@ -466,7 +501,34 @@ final class WorldLyrics {
                 tx = eye.x + dx * frac;
                 ty = eye.y + dy * frac;
                 tz = eye.z + dz * frac;
-                actualDist = targetDist * frac;
+                actualDist = Math.min(targetDist, safe);
+            }
+
+            orientToward(s, eye.x - tx, eye.y - ty, eye.z - tz, camRight.x, camRight.y, camRight.z,
+                    camUp.x, camUp.y, camUp.z);
+            float halfW = (s.halfU * TEX_W * Math.clamp((float)actualDist, 2.6f, 9.0f) * 0.00185f) * 0.85f;
+            var hitL = level.clip(new ClipContext(eye, new Vec3(tx - s.rx * halfW, ty - s.ry * halfW, tz - s.rz * halfW),
+                    ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player));
+            var hitR = level.clip(new ClipContext(eye, new Vec3(tx + s.rx * halfW, ty + s.ry * halfW, tz + s.rz * halfW),
+                    ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, mc.player));
+            boolean blockedL = hitL.getType() == HitResult.Type.BLOCK;
+            boolean blockedR = hitR.getType() == HitResult.Type.BLOCK;
+            if (blockedL && !blockedR) {
+                double shift = Math.min(1.4, halfW * 0.65);
+                tx += s.rx * shift; ty += s.ry * shift; tz += s.rz * shift;
+            } else if (blockedR && !blockedL) {
+                double shift = Math.min(1.4, halfW * 0.65);
+                tx -= s.rx * shift; ty -= s.ry * shift; tz -= s.rz * shift;
+            } else if (blockedL && blockedR) {
+                double dl = eye.distanceTo(hitL.getLocation());
+                double dr = eye.distanceTo(hitR.getLocation());
+                double curLen = Math.sqrt((tx - eye.x) * (tx - eye.x) + (ty - eye.y) * (ty - eye.y) + (tz - eye.z) * (tz - eye.z));
+                double safe = Math.clamp(Math.min(dl, dr) - 0.70, 2.0, curLen);
+                double frac = curLen > 0.01 ? safe / curLen : 1.0;
+                tx = eye.x + (tx - eye.x) * frac;
+                ty = eye.y + (ty - eye.y) * frac;
+                tz = eye.z + (tz - eye.z) * frac;
+                actualDist = Math.min(targetDist, safe);
             }
         }
 
@@ -476,6 +538,32 @@ final class WorldLyrics {
         s.scale = Math.clamp((float)actualDist, 2.6f, 9.0f) * 0.00185f;
         orientToward(s, eye.x - tx, eye.y - ty, eye.z - tz, camRight.x, camRight.y, camRight.z,
                 camUp.x, camUp.y, camUp.z);
+    }
+
+    private static float overlapPenalty(Slot self, Vec3 eye, float leadX, float leadY, float leadZ,
+                                        float cx, float cy, float halfW, float halfH, float m00, float m11, long now) {
+        float penalty = 0f;
+        double refX = eye.x + leadX, refY = eye.y + leadY, refZ = eye.z + leadZ;
+        for (var o : slots) {
+            if (o == self || !o.busy() || !o.spawned || o.fadeOut <= FAST_OUT || now >= o.retireAt) continue;
+            float rx = (float)(o.wx - refX), ry = (float)(o.wy - refY), rz = (float)(o.wz - refZ);
+            float depth = rx * forward.x + ry * forward.y + rz * forward.z;
+            if (depth <= 0.5f) continue;
+            float ox = (rx * camRight.x + ry * camRight.y + rz * camRight.z) * m00 / depth;
+            float oy = (rx * camUp.x + ry * camUp.y + rz * camUp.z) * m11 / depth;
+            float ohw = (o.halfU * TEX_W * o.scale) * m00 / depth;
+            float ohh = (ROW_H * 0.5f * o.scale) * m11 / depth;
+            penalty += rectOverlap(cx, cy, halfW, halfH, ox, oy, ohw, ohh);
+        }
+        return penalty;
+    }
+
+    /** Positive area-like score when two NDC rectangles intersect or sit uncomfortably close. */
+    static float rectOverlap(float ax, float ay, float ahw, float ahh,
+                             float bx, float by, float bhw, float bhh) {
+        float ox = (ahw + bhw + 0.06f) - Math.abs(ax - bx);
+        float oy = (ahh + bhh + 0.07f) - Math.abs(ay - by);
+        return ox > 0f && oy > 0f ? ox * oy : 0f;
     }
 
     /** Computes a roll-free fixed world basis facing the spawn eye position. */
@@ -520,16 +608,21 @@ final class WorldLyrics {
         s.nx = basisScratch[6]; s.ny = basisScratch[7]; s.nz = basisScratch[8];
     }
 
+    private static void clearSlots() {
+        for (var s : slots) s.reset();
+    }
+
     static void close() {
         live = false;
         stopping = false;
         activeSong = null;
+        lastLevel = null;
         chunks = new Chunk[0];
         lastChunk = -2;
         lastPos = Double.NaN;
         pausedAt = lastFrame = 0;
         sideCursor = 0;
-        for (var s : slots) s.reset();
+        clearSlots();
         if (atlasView != null) { atlasView.close(); atlasView = null; }
         if (atlasTex != null) { atlasTex.close(); atlasTex = null; }
         if (buffer != null) { buffer.close(); buffer = null; }
@@ -762,7 +855,10 @@ final class WorldLyrics {
                 out.add(new Chunk(start, Math.max(start + 2.8, Math.min(start + 4.8, lineEnd + 1.5)), text));
                 return;
             }
-            double t1 = start + Math.clamp(dur * 0.36, 0.38, 1.35);
+            double wA = speechWeight(a), wB = speechWeight(b);
+            double frac = wA / Math.max(0.1, wA + wB);
+            double minGap = Math.min(0.35, dur * 0.35);
+            double t1 = start + Math.clamp(dur * frac, minGap, Math.max(minGap, dur * 0.72));
             double holdA = Math.max(start + 2.8, Math.min(start + 4.8, lineEnd + 1.5));
             double holdB = Math.max(t1 + 2.8, Math.min(t1 + 4.8, lineEnd + 1.6));
             out.add(new Chunk(start, holdA, a));
@@ -774,7 +870,9 @@ final class WorldLyrics {
         if (cut2 <= cut1) {
             int cut = findBreak(text, text.length() / 2);
             String a = text.substring(0, cut).strip(), b = text.substring(cut).strip();
-            double t1 = start + Math.clamp(dur * 0.36, 0.38, 1.35);
+            double wA = speechWeight(a), wB = speechWeight(b);
+            double minGap = Math.min(0.35, dur * 0.35);
+            double t1 = start + Math.clamp(dur * (wA / Math.max(0.1, wA + wB)), minGap, Math.max(minGap, dur * 0.72));
             out.add(new Chunk(start, Math.max(start + 2.8, Math.min(start + 4.8, lineEnd + 1.5)), a));
             out.add(new Chunk(t1, Math.max(t1 + 2.8, Math.min(t1 + 4.8, lineEnd + 1.6)), b));
             return;
@@ -782,11 +880,38 @@ final class WorldLyrics {
         String a = text.substring(0, cut1).strip();
         String b = text.substring(cut1, cut2).strip();
         String c = text.substring(cut2).strip();
-        double t1 = start + Math.clamp(dur * 0.25, 0.34, 1.15);
-        double t2 = start + Math.clamp(dur * 0.50, 0.68, 2.30);
+        double wA = speechWeight(a), wB = speechWeight(b), wC = speechWeight(c);
+        double total = Math.max(0.1, wA + wB + wC);
+        double minStep = Math.min(0.32, dur * 0.25);
+        double t1 = start + Math.clamp(dur * (wA / total), minStep, Math.max(minStep, dur * 0.55));
+        double t2 = Math.max(t1 + minStep, start + Math.clamp(dur * ((wA + wB) / total), minStep * 2.0, Math.max(minStep * 2.0, dur * 0.85)));
         out.add(new Chunk(start, Math.max(start + 2.6, Math.min(start + 4.4, lineEnd + 1.4)), a));
         out.add(new Chunk(t1, Math.max(t1 + 2.6, Math.min(t1 + 4.5, lineEnd + 1.5)), b));
         out.add(new Chunk(t2, Math.max(t2 + 2.8, Math.min(t2 + 4.8, lineEnd + 1.6)), c));
+    }
+
+    /** Approximates spoken duration using vowel groups (Latin + Cyrillic) and trailing punctuation pauses. */
+    static double speechWeight(String piece) {
+        int syllables = 0, letters = 0;
+        boolean inVowel = false;
+        for (int i = 0; i < piece.length(); i++) {
+            char ch = Character.toLowerCase(piece.charAt(i));
+            if (Character.isLetterOrDigit(ch)) letters++;
+            boolean vowel = isVowel(ch);
+            if (vowel && !inVowel) syllables++;
+            inVowel = vowel;
+        }
+        double w = Math.max(syllables, letters * 0.35);
+        if (!piece.isEmpty()) {
+            char last = piece.charAt(piece.length() - 1);
+            if (last == '.' || last == '!' || last == '?' || last == '…') w += 2.2;
+            else if (last == ',' || last == ';' || last == ':' || last == '—' || last == '–') w += 1.4;
+        }
+        return Math.max(1.0, w);
+    }
+
+    private static boolean isVowel(char c) {
+        return "aeiouyаеёиоуыэюяіїє".indexOf(c) >= 0;
     }
 
     private static int findBreak(String text, int target) {

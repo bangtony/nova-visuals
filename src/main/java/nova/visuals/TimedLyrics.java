@@ -83,9 +83,10 @@ final class TimedLyrics {
     private static Song read(Request q) throws IOException {
         if (q.title.isBlank()) return null;
         String name=(q.artist.isBlank()?q.title:q.artist+" - "+q.title).replaceAll("[\\\\/:*?\"<>|\\p{Cntrl}]","_");
-        if (name.length()<=245) {
-            var file=q.folder.resolve(name+".lrc");
-            if (Files.isRegularFile(file)) {
+        if (name.length()<=245 && !name.equals(".") && !name.equals("..")) {
+            var root=q.folder.toAbsolutePath().normalize();
+            var file=root.resolve(name+".lrc").normalize();
+            if (file.startsWith(root) && Files.isRegularFile(file)) {
                 try (var in=Files.newInputStream(file)) {
                     var data=in.readNBytes(LIMIT+1);
                     if (data.length<=LIMIT) return parse(new String(data,UTF_8));
@@ -117,8 +118,29 @@ final class TimedLyrics {
                     delta=diff;
                 }
             }
-            return best==null?null:parse(best);
+            if (best==null) return null;
+            var parsed=parse(best);
+            if (parsed!=null && name.length()<=245 && !name.equals(".") && !name.equals("..")) cache(q.folder,name,best);
+            return parsed;
         } finally { http.disconnect(); }
+    }
+
+    /** Cache fetched LRCLIB synced lyrics locally so repeat plays never hit the network. */
+    static void cache(Path folder,String sanitizedName,String lrc) {
+        try {
+            var root=folder.toAbsolutePath().normalize();
+            var file=root.resolve(sanitizedName+".lrc").normalize();
+            if (!file.startsWith(root) || Files.exists(file)) return;
+            Files.createDirectories(root);
+            var tmp=Files.createTempFile(root,".nova-lyric-",".tmp");
+            try {
+                Files.writeString(tmp,lrc,UTF_8);
+                Files.move(tmp,file);
+            } catch (IOException e) {
+                Files.deleteIfExists(tmp);
+                throw e;
+            }
+        } catch (IOException ignored) {}
     }
 
     static Song parse(String lrc) {

@@ -80,6 +80,50 @@ public final class WorldLyricsTest {
             prevE = e;
         }
         assert prevS == 1f && prevE == 1f;
+
+        // NDC overlap penalty catches intersecting or crowded phrases and passes well-separated ones.
+        assert WorldLyrics.rectOverlap(-0.33f, 0.17f, 0.18f, 0.05f, -0.30f, 0.15f, 0.18f, 0.05f) > 0f;
+        assert WorldLyrics.rectOverlap(-0.33f, 0.17f, 0.18f, 0.05f, 0.35f, -0.10f, 0.18f, 0.05f) == 0f;
+        assert WorldLyrics.rectOverlap(0f, 0f, 0.1f, 0.04f, 0.22f, 0f, 0.1f, 0.04f) > 0f; // inside 0.06 margin
+
+        // Speech weights scale with syllables (Latin + Cyrillic) and trailing punctuation pauses.
+        assert WorldLyrics.speechWeight("city lights") > WorldLyrics.speechWeight("hi");
+        assert WorldLyrics.speechWeight("Огни ночного города") > WorldLyrics.speechWeight("Огни");
+        assert WorldLyrics.speechWeight("Wait,") > WorldLyrics.speechWeight("Wait");
+        assert WorldLyrics.speechWeight("Stop.") > WorldLyrics.speechWeight("Stop,");
+
+        // Proportional split gives a longer/punctuated first part more time than a short one.
+        var propShort = TimedLyrics.parse("[00:00]Go, and then we run across the street\n[00:05]End");
+        var propLong = TimedLyrics.parse("[00:00]We run across the bright street, go\n[00:05]End");
+        var ps = WorldLyrics.split(propShort);
+        var pl = WorldLyrics.split(propLong);
+        assert ps.length == 3 && pl.length == 3;
+        assert ps[1].start() < pl[1].start() : "Expected shorter lead to advance sooner: " + ps[1].start() + " vs " + pl[1].start();
+
+        // LRCLIB disk cache writes once, never overwrites user files, and blocks traversal.
+        try {
+            var tmp = java.nio.file.Files.createTempDirectory("nova-lyrics-cache-test");
+            try {
+                String sampleLrc = "[00:01.00]Cached line\n";
+                TimedLyrics.cache(tmp, "Artist - Song", sampleLrc);
+                var cached = tmp.resolve("Artist - Song.lrc");
+                assert java.nio.file.Files.isRegularFile(cached);
+                assert java.nio.file.Files.readString(cached).equals(sampleLrc);
+                TimedLyrics.cache(tmp, "Artist - Song", "[00:01.00]Overwrite attempt\n");
+                assert java.nio.file.Files.readString(cached).equals(sampleLrc);
+                TimedLyrics.cache(tmp, "../escape", sampleLrc);
+                assert !java.nio.file.Files.exists(tmp.getParent().resolve("escape.lrc"));
+            } finally {
+                try (var walk = java.nio.file.Files.walk(tmp)) {
+                    walk.sorted(java.util.Comparator.reverseOrder()).forEach(p -> {
+                        try { java.nio.file.Files.deleteIfExists(p); } catch (java.io.IOException ignored) {}
+                    });
+                }
+            }
+        } catch (java.io.IOException e) {
+            throw new AssertionError(e);
+        }
+
         System.out.println("PASS WorldLyricsTest");
     }
 }
