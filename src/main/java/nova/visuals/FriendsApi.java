@@ -58,7 +58,8 @@ final class FriendsApi {
                     String session,boolean register,String name,String status,String note,List<Contact> contacts,
                     String peer,List<Message> messages,boolean older,
                     String mark,String fresh,List<Knock> knocks,Place lobby,Visit visit,String worn,List<Worn> looks,String party,List<Mate> crew,
-                    List<Call> calls,Map<String,String> called,int picture,int capes,String art,String data,List<Worn> near,Scene scene,List<Waypoints.Signal> signals,List<Graffiti.Spray> sprays) {}
+                    List<Call> calls,Map<String,String> called,int picture,int capes,String art,String data,List<Worn> near,Scene scene,List<Waypoints.Signal> signals,List<Graffiti.Spray> sprays,
+                    String code,Map<String,String> config) {}
     /** The background of a lobby, see LobbyStage, and whether this player is its host. */
     record Scene(int id,boolean own) {}
     static final class Failure extends IOException {
@@ -67,7 +68,7 @@ final class FriendsApi {
     }
 
     /** Short questions that can be asked twice without harm. */
-    private static final java.util.Set<String> AGAIN=java.util.Set.of("ping","sync","place","lobby","looks","crew","out","visit","knock","leave","send","status","peek","call","uncall","answer","art","scene");
+    private static final java.util.Set<String> AGAIN=java.util.Set.of("ping","sync","place","lobby","looks","crew","out","visit","knock","leave","send","status","peek","call","uncall","answer","art","scene","config","publish_config");
     /**
      * Some networks swallow a connection after a few seconds, and nobody hears of it. So every question has a connection of its own, and
      * a short one that stays without an answer is asked once more.

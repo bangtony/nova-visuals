@@ -1,6 +1,7 @@
 """Nova Friends. Serve with one threaded gunicorn worker behind HTTPS."""
 import base64
 import hashlib
+import json
 import os
 import re
 import secrets
@@ -20,7 +21,7 @@ import lobby
 import worlds
 
 app = Flask(__name__)
-# Only the picture of a cape may be longer than SMALL, and only from somebody who is signed in.
+# Only capes and visual configs may be longer than SMALL, and only from somebody who is signed in.
 SMALL = 32768
 app.config["MAX_CONTENT_LENGTH"] = 720000
 DB = Path(os.environ.get("STATE_DIRECTORY", ".")) / "friends.sqlite3"
@@ -65,6 +66,10 @@ def init():
           id INTEGER PRIMARY KEY, a INTEGER, b INTEGER, sender INTEGER, text TEXT, stamp INTEGER,
           received INTEGER DEFAULT 0, nonce TEXT, UNIQUE(sender,nonce));
         CREATE INDEX IF NOT EXISTS thread ON messages(a,b,id);
+        CREATE TABLE IF NOT EXISTS configs(
+          code TEXT PRIMARY KEY, owner INTEGER NOT NULL, name TEXT NOT NULL, payload TEXT NOT NULL, expires INTEGER NOT NULL);
+        CREATE INDEX IF NOT EXISTS configs_owner ON configs(owner);
+        CREATE INDEX IF NOT EXISTS configs_expiry ON configs(expires);
         CREATE TABLE IF NOT EXISTS capes(owner INTEGER, art TEXT, stamp INTEGER, PRIMARY KEY(owner,art));
         CREATE INDEX IF NOT EXISTS capes_art ON capes(art);
         CREATE INDEX IF NOT EXISTS unread ON messages(a,b,sender) WHERE received=0;
@@ -354,6 +359,37 @@ def graffiti(run, me, data, now):
         ORDER BY p.id=:uid DESC,s.placed DESC LIMIT 32""", dict(uid=uid, room=room, now=now))]
 
 
+def config(run, uid, data, now):
+    """A code names one immutable snapshot. Re-sharing refreshes the same code."""
+    if data["op"] == "config":
+        code = data.get("code")
+        if not isinstance(code, str) or not re.fullmatch(r"[A-F0-9]{16}", code):
+            return fail("Invalid config code")
+        row = run("SELECT name,payload FROM configs WHERE code=? AND expires>?", (code, now)).fetchone()
+        if not row:
+            return fail("Invalid config code")
+        return jsonify(name=row["name"], config=json.loads(row["payload"]), code=code)
+    name, values = clean(data.get("name"), 32), data.get("config")
+    if (not name or not isinstance(values, dict) or not 1 <= len(values) <= 1500
+            or not all(re.fullmatch(r"[a-zA-Z0-9_.:/-]{1,128}", k) and isinstance(v, str)
+                       and len(v) <= 5000 and v.isascii() and v.isprintable() for k, v in values.items())):
+        return fail("Invalid config")
+    payload = json.dumps(values, sort_keys=True, separators=(",", ":"))
+    if len(payload) > 65536:
+        return fail("Config too large")
+    run("DELETE FROM configs WHERE expires<=?", (now,))
+    expires = now + 90 * DAY
+    old = run("SELECT code FROM configs WHERE owner=? AND name=? AND payload=?", (uid, name, payload)).fetchone()
+    if old:
+        run("UPDATE configs SET expires=? WHERE code=?", (expires, old["code"]))
+        return jsonify(code=old["code"])
+    if run("SELECT count(*) FROM configs WHERE owner=?", (uid,)).fetchone()[0] >= 100:
+        return fail("Config sharing limit reached")
+    code = secrets.token_hex(8).upper()
+    run("INSERT INTO configs VALUES(?,?,?,?,?)", (code, uid, name, payload, expires))
+    return jsonify(code=code)
+
+
 def social(db, data, op, now, session):
     db.row_factory = sqlite3.Row
     run = db.execute
@@ -400,6 +436,8 @@ def social(db, data, op, now, session):
         return jsonify(ok=True, mark=mark, sprays=sprays, signals=signals, **pulse(run, uid, now))
     if light:
         return play(run, me, data, op, now)
+    if op in ("publish_config", "config"):
+        return config(run, uid, data, now)
     if op == "cape":
         art, problem = capes.keep(run, DB.parent, uid, data, now)
         return fail(problem) if problem else jsonify(ok=True, art=art)
@@ -500,7 +538,7 @@ def api():
     if not isinstance(data, dict):
         return fail("Invalid input")
     op = data.get("op")
-    if op != "cape" and (request.content_length or 0) > SMALL:
+    if op not in ("cape", "publish_config") and (request.content_length or 0) > SMALL:
         return fail("Invalid input", 413)
     if op in ("google", "microsoft", "finish"):
         try:

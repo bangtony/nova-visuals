@@ -125,6 +125,39 @@ public final class NovaScreen extends Screen {
             } else menu.tracker.show(widget);
         }
     }
+    void configs(String friend) {
+        transition=null;
+        Panels.CONFIGS.open(friend);
+        tracker.show(TrackerDialog.Widget.CONFIGS);
+    }
+    boolean configsOpen() { return tracker.isOpen() && tracker.widget()==TrackerDialog.Widget.CONFIGS; }
+    void closeConfigs() { if (configsOpen()) tracker.hide(); }
+
+    // Home holds references to these switches. Keep them and their animation clocks.
+    private static void syncToggles(Toggle[] switches,boolean... values) {
+        for (int i=0;i<values.length;i++) if (switches[i].isOn()!=values[i]) switches[i].flip();
+    }
+    void configApplied() {
+        syncToggles(toggles,HudSettings.active(WorldEffect.PARTICLES),HudSettings.active(WorldEffect.SKY),
+                HudSettings.fog(),TimeWeather.enabled,Fullbright.enabled,MotionBlur.enabled,SpawnerZone.enabled,BeaconRange.enabled);
+        syncToggles(hudToggles,HudSettings.inventory(),HudSettings.armor(),PotionHud.enabled,Minimap.enabled,
+                WatermarkHud.enabled,SmoothUi.enabled,NotificationsHud.enabled,MediaHud.enabled,EnchantHelper.enabled);
+        syncToggles(combatToggles,HudSettings.enabled(),PearlHelper.enabled,TargetEsp.enabled);
+        syncToggles(firstToggles,BlockOutline.enabled,ArrowPanel.enabled,CrosshairHud.enabled,Zoom.enabled,Freelook.enabled);
+        syncToggles(playerToggles,NameTagHud.enabled);
+        syncToggles(studioToggles,Trails.enabled,Auras.enabled,JumpPulse.enabled,Wings.enabled,Hands.enabled,Capes.enabled);
+        for (int i=0;i<killToggles.length;i++) if (killToggles[i].isOn()!=KillStudio.enabled(i)) killToggles[i].flip();
+        for (int id:new int[]{Menu.VISUALS,Menu.HUD,Menu.COMBAT,Menu.FIRST_PERSON}) {
+            var array=switches(id);
+            var panels=Panels.on(id);
+            for (int i=0;i<panels.length;i++) {
+                var toggle=array[array.length-panels.length+i];
+                if (toggle.isOn()!=panels[i].enabled) toggle.flip();
+            }
+        }
+        textures.invalidateSwitches();
+    }
+
     private void go(int next) {
         if (keyboard.visible()) keyboard.hide();
         tracker.dismiss();
@@ -1753,6 +1786,7 @@ public final class NovaScreen extends Screen {
             navigation.wheel(vertical);
             return true;
         }
+        if (configsOpen()) return true;
         if (page==Menu.FRIENDS && closing==null && friendsPage!=null) {
             friendsPage.wheel((mx-x)*Menu.WIDTH/w,(my-y)*Menu.HEIGHT/h,vertical);
             return true;
@@ -1985,6 +2019,9 @@ public final class NovaScreen extends Screen {
                 HudSettings.save();
                 UiSounds.play(UiSounds.Kind.TAB);
             }
+            return true;
+        } else if (control==Menu.CONFIGS) {
+            configs("");
             return true;
         } else if (control==Menu.ACCOUNT) {
             tracker.show(TrackerDialog.Widget.ACCOUNT_SWITCHER);
@@ -2480,6 +2517,11 @@ public final class NovaScreen extends Screen {
         if (grows) entrance=new Entrance(MenuSearch.LEFT+MenuSearch.ROW_X,MenuSearch.TOP+search.rowTop(row)-search.scroll()+MenuSearch.STAGE_INSET,
                 search.rowWidth(),search.stageHeight(),MenuSearch.STAGE_RADIUS,search.rowTop(row)+MenuSearch.STAGE_INSET);
         hint.clear();
+        if (result.page()==Menu.SETTINGS && result.index()==Menu.CONFIGS) {
+            highlighted=null;
+            configs("");
+            return;
+        }
         if (result.page()==Menu.COMBAT && result.index()>=Menu.rowCount(Menu.COMBAT)) tracker.show(TrackerDialog.Widget.ENEMY);
         if (result.studio()) {
             var widget=result.window();
@@ -2504,7 +2546,7 @@ public final class NovaScreen extends Screen {
             if (!skip && event.isAllowedChatCharacter()) search.insert(value,System.nanoTime());
             return true;
         }
-        if (page==Menu.FRIENDS && Friends.get().typing()) {
+        if (page==Menu.FRIENDS && !tracker.visible() && Friends.get().typing()) {
             if (event.isAllowedChatCharacter()) Friends.get().insert(event.codepointAsString());
             return true;
         }
@@ -2565,7 +2607,9 @@ public final class NovaScreen extends Screen {
                 }
             }
             switch (key.key()) {
-                case InputConstants.KEY_ESCAPE -> tracker.hide();
+                case InputConstants.KEY_ESCAPE -> {
+                    if (!configsOpen() || !Panels.CONFIGS.back()) tracker.hide();
+                }
                 case org.lwjgl.sdl.SDLScancode.SDL_SCANCODE_F -> { if (tracker.hands() && tracker.handsTab==0) KnifeGallery.spin(); }
                 case InputConstants.KEY_LEFT -> tracker.step(-1);
                 case InputConstants.KEY_RIGHT -> tracker.step(1);

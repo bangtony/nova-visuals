@@ -1073,6 +1073,7 @@ final class Menu {
     static final int SMALLER=14, LARGER=15;
     static final int SHORTCUT=16, SHORTCUT_TOP=ROW_TOP+3*CELL_H+35, SHORTCUT_Y=SHORTCUT_TOP+90, SHORTCUT_H=426;
     /** Below the key of the menu: who is playing. The middle of the row and its button. */
+    static final int CONFIGS=50, CONFIG_W=320, CONFIG_X=LEFT+PAGE_W-135-CONFIG_W, CONFIG_Y=SHORTCUT_TOP+51;
     static final int ACCOUNT=49, ACCOUNT_Y=SHORTCUT_Y+225, ACCOUNT_X=1580, ACCOUNT_W=440;
     static final int OPACITY=32, OPACITY_LESS=33, OPACITY_MORE=34;
     static final int BLUR=20, BLUR_LESS=21, BLUR_MORE=22;
@@ -1093,6 +1094,7 @@ final class Menu {
 
     static int controlAt(int page,double x,double y) {
         if (Math.abs(x-THEME_X)<=44 && Math.abs(y-THEME_Y)<=44) return THEME_BUTTON;
+        if (page==SETTINGS && x>=CONFIG_X && x<CONFIG_X+CONFIG_W && Math.abs(y-CONFIG_Y)<=30) return CONFIGS;
         if (page==SETTINGS && x>=ACCOUNT_X && x<ACCOUNT_X+ACCOUNT_W && Math.abs(y-ACCOUNT_Y)<=50) return ACCOUNT;
         int i=cellAt(page,x,y);
         if (i<0) return -1;
@@ -1113,11 +1115,17 @@ final class Menu {
     }
 
     static void paintShortcut(BufferedImage image,Appearance style,java.util.List<Integer> keys,boolean hot,
-                              RoundRectangle2D bounds,boolean detached,String account,boolean accountHot) {
+                              RoundRectangle2D bounds,boolean detached,String account,boolean accountHot,boolean configsHot) {
         render(image,LAYER_W,SHORTCUT_H,style,m -> {
             m.g.translate(-LAYER_X,-SHORTCUT_OFFSET);
             int y=ACCOUNT_Y-SHORTCUT_TOP+SHORTCUT_OFFSET;
             m.panel(MenuIcon.KEYBOARD,"Menu & account",565);
+            int configY=CONFIG_Y-SHORTCUT_TOP+SHORTCUT_OFFSET;
+            m.box(CONFIG_X,configY-30,CONFIG_W,60,19,configsHot?m.hotTile():m.tile());
+            m.zone(CONFIG_X,configY-30,CONFIG_W,60);
+            MenuIcon.SLIDERS.draw(m.g,CONFIG_X+38,configY,32,m.gearColor(configsHot));
+            m.fitted("Configs",CONFIG_X+72,configY,27,CONFIG_W-130,m.text);
+            MenuIcon.OPEN.draw(m.g,CONFIG_X+CONFIG_W-36,configY,26,m.secondary);
             m.feature(SHORTCUT_ROW,340);
             m.g.setColor(new Color(m.line));
             m.g.fillRect(LEFT+35,y-66,2075-2*35-LEFT,2);

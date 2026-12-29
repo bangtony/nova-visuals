@@ -463,7 +463,8 @@ final class FriendsPage {
     private static String latest(Contact c) {
         if (c.last()==null) return Lang.of(c.unread()>0?"New message":"Say hello");
         String server=Friends.invitation(c.last().text());
-        String said=server==null?c.last().text():Lang.of("Join me on a server");
+        var config=ConfigBook.card(c.last().text());
+        String said=config!=null?Lang.with("Config · {0}",config.name()):server==null?c.last().text():Lang.of("Join me on a server");
         return c.last().mine()?Lang.with("You: {0}",said):said;
     }
 
@@ -676,6 +677,7 @@ final class FriendsPage {
     private static final int LINE=33,WIDEST=640;
     private static final class Bubble {
         final String text,server;
+        final ConfigBook.Card config;
         final boolean mine;
         final long stamp;
         final String time;
@@ -698,11 +700,12 @@ final class FriendsPage {
             time=CLOCK.format(moment);
             date=moment.atZone(ZONE).toLocalDate();
             server=Friends.invitation(text);
-            lines=server==null?lines(text,REGULAR,25,WIDEST):List.of();
+            config=ConfigBook.card(text);
+            lines=server==null && config==null?lines(text,REGULAR,25,WIDEST):List.of();
             float wide=0;
             for (String line:lines) wide=Math.max(wide,FriendsAtlas.width(line,REGULAR,25));
-            w=server!=null?400:(int)Math.ceil(wide)+44;
-            h=server!=null?164:lines.size()*LINE+23;
+            w=config!=null?456:server!=null?400:(int)Math.ceil(wide)+44;
+            h=server!=null || config!=null?164:lines.size()*LINE+23;
         }
     }
     private final HashMap<Object,Bubble> known=new HashMap<>();
@@ -795,7 +798,18 @@ final class FriendsPage {
             } else b.day=null;
             b.join=b.retry=null;
             double left=b.mine?x+MAIN-34-b.w:x+34;
-            if (b.server!=null) {
+            if (b.config!=null) {
+                var configs=Panels.CONFIGS;
+                if (!b.mine) configs.loadLibrary();
+                String key=b.config.code();
+                boolean added=!b.mine && configs.added(key),adding=configs.adding(key);
+                b.join=button(c,"config:"+i+":"+key,added?Look.SOFT:Look.LIT,left+20,b.y+102,b.w-40,46);
+                b.join.area=true;
+                b.join.off=added || adding || b.failed || b.waits;
+                fill(c,b.join,b.mine?MenuIcon.COPY:adding?MenuIcon.HOURGLASS:MenuIcon.CHECK,
+                        b.mine?"Copy":added?"Added":adding?"Please wait a moment":"Add",21);
+                c.rows.spots.add(new Spot(MenuIcon.SLIDERS,left+42,b.y+50,36,ACCENT,left,b.y,b.w,b.h));
+            } else if (b.server!=null) {
                 b.join=button(c,"join:"+b.server,Look.LIT,left+20,b.y+102,b.w-40,46);
                 b.join.area=true;
                 boolean asked=friends.confirming(b.join.command);
@@ -823,7 +837,9 @@ final class FriendsPage {
         double chip=x+24;
         for (int i=0;i<Friends.QUICK.length;i++) chip=chip(c,"quick:"+i,null,Friends.QUICK[i],chip,y+h-166);
         if (Friends.here(Minecraft.getInstance())!=null) chip(c,"invite",MenuIcon.GLOBE,"Invite to my server",chip,y+h-166);
-        field(c,friends.message,null,"Write a message",x+24,y+h-98,MAIN-48-94,74);
+        int share=198;
+        fill(c,button(c,"shareConfig",Look.SOFT,x+24,y+h-98,share,74),MenuIcon.SLIDERS,"Share",23);
+        field(c,friends.message,null,"Write a message",x+24+share+14,y+h-98,MAIN-48-94-share-14,74);
         var send=button(c,"submit",Look.LIT,x+MAIN-24-78,y+h-98,78,74);
         fill(c,send,MenuIcon.SEND,null,30);
         var down=button(c,"newest",Look.DISC,x+MAIN-24-56,y+h-242,56,56);
@@ -1687,7 +1703,26 @@ final class FriendsPage {
         return at(x,y)==null;
     }
     private void run(String command,Minecraft game,Button b) {
+        if (command.startsWith("config:")) {
+            for (var bubble:bubbles) if (bubble.join==b && bubble.config!=null) {
+                if (bubble.mine) {
+                    game.keyboardHandler.setClipboard(ConfigBook.display(bubble.config.code()));
+                    friends.said(Lang.of("Copied"),false);
+                } else Panels.CONFIGS.receive(bubble.config.code(),bubble.config.name());
+                UiSounds.play(UiSounds.Kind.CLICK);
+                break;
+            }
+            return;
+        }
         switch(command) {
+            case "shareConfig" -> {
+                var friend=friends.other();
+                if (friend!=null && friend.friend() && game.gui.screen() instanceof NovaScreen screen) {
+                    friends.blur();
+                    screen.configs(friend.name());
+                }
+                return;
+            }
             case "newest" -> {
                 talk.target=0;
                 UiSounds.play(UiSounds.Kind.CLICK);
@@ -2216,7 +2251,7 @@ final class FriendsPage {
             }
             opacity=saved;
             shiftY=base;
-            for (var b:bubbles) if (b.server!=null && b.y+b.h>top && b.y<bottom) {
+            for (var b:bubbles) if (b.join!=null && b.y+b.h>top && b.y<bottom) {
                 drawButton(c,b.join);
                 icons(c.rows,b.mine?CHAT_AT.x()+MAIN-34-b.w:CHAT_AT.x()+34,b.y,76,96,1);
             }
@@ -2236,7 +2271,11 @@ final class FriendsPage {
         }
         box(b.mine?mix(tileRgb(0),accent,theme==1?.24:.27):tileRgb(0),b.waits?.72:1,x,b.y,b.w,b.h,21);
         if (b.failed) box(rgb(WARN),.14+.06*b.retry.hover,x,b.y,b.w,b.h,21);
-        if (b.server!=null) {
+        if (b.config!=null) {
+            if (b.tiles==null) b.tiles=new Tile[]{atlas.text(b.config.name(),SEMIBOLD,24,b.w-96),atlas.text(Lang.of("Shared config"),REGULAR,21,b.w-96)};
+            words(b.tiles[0],x+74,b.y+36,rgb(TEXT),1);
+            words(b.tiles[1],x+74,b.y+68,rgb(SECOND),1);
+        } else if (b.server!=null) {
             if (b.tiles==null) b.tiles=new Tile[]{atlas.text(Lang.of(b.mine?"You invited":"Join my server"),SEMIBOLD,24,300),atlas.text(b.server,REGULAR,21,300)};
             words(b.tiles[0],x+74,b.y+36,rgb(TEXT),1);
             words(b.tiles[1],x+74,b.y+68,rgb(SECOND),1);

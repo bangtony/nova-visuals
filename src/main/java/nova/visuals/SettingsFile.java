@@ -6,11 +6,11 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.Properties;
 import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ExecutionException;
+import java.util.function.Supplier;
 
 /** Settings reach the disk on their own thread. A newer version replaces one still waiting. */
 public final class SettingsFile {
-    private record Version(Properties values,String title,String error) {}
+    private record Version(Supplier<Properties> values,String title,String error) {}
     private static final ConcurrentHashMap<Path,Version> waiting=new ConcurrentHashMap<>();
 
     private static final Thread exit=new Thread(SettingsFile::writeAll,"Nova settings exit");
@@ -21,6 +21,11 @@ public final class SettingsFile {
 
     /** The properties must not change afterwards. */
     static void save(Path file,Properties values,String title,String error) {
+        save(file,()->values,title,error);
+    }
+
+    /** Serialize larger immutable collections only once the writer reaches them. */
+    static void save(Path file,Supplier<Properties> values,String title,String error) {
         if (waiting.put(file,new Version(values,title,error))==null) Workers.FILES.execute(SettingsFile::writeAll);
     }
 
@@ -31,9 +36,9 @@ public final class SettingsFile {
             try {
                 Files.createDirectories(file.getParent());
                 Path tmp=file.resolveSibling(file.getFileName()+".tmp");
-                try (var out=Files.newOutputStream(tmp)) { version.values.store(out,version.title); }
+                try (var out=Files.newOutputStream(tmp)) { version.values.get().store(out,version.title); }
                 Files.move(tmp,file,StandardCopyOption.REPLACE_EXISTING);
-            } catch (IOException e) {
+            } catch (IOException | RuntimeException e) {
                 System.err.println(version.error+e);
             }
         }

@@ -99,6 +99,7 @@ public final class PotionHud {
     static void load(Properties values) {
         enabled=Boolean.parseBoolean(values.getProperty("potions","false"));
         group.load(values.getProperty("potions.group"));
+        separate.clear();
         for (String key:values.stringPropertyNames()) {
             if (!key.startsWith(PREFIX)) continue;
             String id=key.substring(PREFIX.length());

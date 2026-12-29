@@ -21,6 +21,16 @@ Install the Python dependencies in `/opt/nova-friends/venv`, put `app.py`, `lobb
 
 To update, replace the four files and `location.conf`, then restart `nova-friends` and reload nginx. The limit for the size of a request is in `location.conf` and in `app.py`. The database gets its new columns by itself.
 
+## Shared visual configs
+
+Deploy the updated `app.py` and restart the single worker. Startup adds the `configs` table and indexes to the existing database. No changes to the proxy or OAuth configuration are needed. Older servers do not return a code, so the client leaves the conversation untouched.
+
+Signed-in profiles can call `publish_config` with a name and a flat map of string values in `config`. The service stores an immutable snapshot of up to 64 KiB and returns 16 hex digits. Publishing the same name and payload again refreshes its 90-day lifetime. Each owner may have 100 unexpired codes. The next upload removes expired rows.
+
+Any signed-in profile holding the code can use `config` with `code` to retrieve that snapshot. Keep codes and payloads out of logs. Sharing in a conversation uses the existing friend check and ordinary message history. Clients fetch the payload only on **Add**, validate the visual keys locally and require **Apply** separately.
+
+For the isolated integration check, compile `tools/ConfigShareTest.java` against the mod and game classpath. Run `python server/friends/test_configs.py java -ea -Djava.awt.headless=true -cp "<mod, game and test classpath>"` from the repository root with the service dependencies installed. This uses a temporary database, two disposable profiles and a loopback HTTP server.
+
 ## Checks
 
 Run `venv/bin/python test_friends.py` and `venv/bin/python test_worlds.py`, each as a separate process. They use a temporary state directory and local ports. `tools/FriendsCheck.java` tests the search and the local callback of the sign-in with assertions enabled. Passing `live` also checks the HTTPS endpoint and starts provider handshakes without completing a login. To point a game at another service, start it with `-Dnova.friends.api=http://127.0.0.1:8795/`.

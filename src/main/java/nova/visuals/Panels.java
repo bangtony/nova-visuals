@@ -64,6 +64,7 @@ final class Panels {
     static final ChatEnhancer CHAT_ENHANCER=new ChatEnhancer();
     static final AccountSwitcher ACCOUNT_SWITCHER=new AccountSwitcher();
 
+    static final ConfigPanel CONFIGS=new ConfigPanel();
     /** Its card stands before the others of its page and has the switch of HudSettings. */
     static final EnemyPanel ENEMY=new EnemyPanel();
 
@@ -78,6 +79,7 @@ final class Panels {
     static {
         for (var page:PAGES) for (var panel:page) WINDOWS.put(panel.widget,panel);
         WINDOWS.put(ENEMY.widget,ENEMY);
+        WINDOWS.put(CONFIGS.widget,CONFIGS);
     }
 
     private Panels() {}
@@ -103,6 +105,23 @@ final class Panels {
         var panel=of(widget);
         if (panel!=null) for (int page=0;page<Menu.LINK_COUNT;page++) for (var one:on(page)) if (one==panel) return page;
         return -1;
+    }
+
+    // Never load helper, account, auction or social panels from another player's properties.
+    private static final Panel[] VISUAL_CONFIG={COOLDOWNS,SLOT_TIMER,HOTBAR,PLAYER_LIST,SCOREBOARD,
+            ATMOSPHERE,TITLE_SCREEN,CHUNK_ANIMATOR,NO_RENDER,GLASS_INVENTORY,BOSS_BARS,
+            CUSTOM_FOV,ASPECT_RATIO,HAND_HIGHLIGHT,VIEW_MODEL,PREDICTION,CUSTOM_HITBOX,CHORUS_PREVIEW,
+            EXECUTION,SUKUNA,RASENGAN,CHIDORI,HOLLOW};
+    static void visuals(Properties p,boolean apply) {
+        for (var panel:VISUAL_CONFIG) {
+            if (!apply) panel.save(p);
+            else {
+                boolean before=panel.enabled;
+                panel.load(p);
+                if (before!=panel.enabled) panel.switched();
+            }
+        }
+        if (apply) KillDuel.loaded();
     }
 
     static void load(Properties p) {

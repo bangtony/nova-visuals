@@ -69,7 +69,7 @@ final class TrackerDialog {
         COOLDOWNS, CHUNK_ANIMATOR, CUSTOM_FOV, HAND_HIGHLIGHT, HANDS_3D, VIEW_MODEL, PREDICTION, CUSTOM_HITBOX, TNT_TIMER,
         AUTO_COMMAND, AUTO_FIX, AUTO_HEAL, AUTO_SELL, AUTO_SETHOME, AUTO_SPRINT, CART_FINDER, COORD_DROPPER, HIT_COUNTER,
         ITEM_RADIUS, KEY_COMMAND, PVP_SAVE, QUICK_REPORT, REGION_HELPER, SCOREBOARD, NAME_PROTECT, CHORUS_PREVIEW, ASPECT_RATIO, HOTBAR, PLAYER_LIST, TITLE_SCREEN,
-        NO_RENDER, ATMOSPHERE, EXECUTION, SUKUNA, RASENGAN, CHIDORI, HOLLOW, SLOT_TIMER, AUCTION_SELL, AUCTION_HELPER, AUCTION_FILTER, KIT_COLLECTOR, GLASS_INVENTORY, BOSS_BARS, AUTO_TOOL, LOCK_SLOTS, AUTO_REFILL, EMOTES, FT_EVENTS, ACCOUNT_SWITCHER, WAYPOINTS, SHARED_MARKS, CHAT_ENHANCER, GRAFFITI }
+        NO_RENDER, ATMOSPHERE, EXECUTION, SUKUNA, RASENGAN, CHIDORI, HOLLOW, SLOT_TIMER, AUCTION_SELL, AUCTION_HELPER, AUCTION_FILTER, KIT_COLLECTOR, GLASS_INVENTORY, BOSS_BARS, AUTO_TOOL, LOCK_SLOTS, AUTO_REFILL, EMOTES, FT_EVENTS, ACCOUNT_SWITCHER, WAYPOINTS, SHARED_MARKS, CHAT_ENHANCER, GRAFFITI, CONFIGS }
     static final int COLOR=40, STARS=41, MODE=42, COLOR_Y=246, MODE_Y=348;
     static final int MAX_H=Math.max(AuroraPanel.HEIGHT,TrailPanel.HEIGHT), AURORA_Y=447, AURORA_SPEED=30, SLOWER=31, FASTER=32, STOP=50;
     static final int PREVIEW=33, EYE_X=626;
@@ -250,7 +250,7 @@ final class TrackerDialog {
         return new double[]{left()+x0*zoom(),top()+(cy-32)*zoom(),left()+x1*zoom(),top()+(cy+32)*zoom()};
     }
     double zoom() { return (.89+.11*amount())*size(); }
-    double left() { return x+width()*.5*(1-zoom()); }
+    double left() { return x+width()*.5*(1-zoom())+(widget==Widget.CONFIGS?Panels.CONFIGS.shift():0); }
     double top() { return y+height()*.5*(1-zoom())+24*(1-amount()); }
     void show(Widget widget) {
         if (ServerPolicy.refuses(widget)) return;
@@ -291,6 +291,7 @@ final class TrackerDialog {
     private int typed,drawn;
     void advance(long now,double mx,double my) {
         if (waiting && open) last=now;
+        if (widget==Widget.CONFIGS) Panels.CONFIGS.advance(now);
         if (typed!=Panel.revision) {
             typed=Panel.revision;
             if (panel()!=null || zoomWidget() || freelook()) worldRevision++;
@@ -665,7 +666,7 @@ final class TrackerDialog {
                 else if (pressed==COLOR) { colorStop=0; pickColor=true; }
                 else layout=panel().select(pressed);
                 panel().changed();
-                HudSettings.save();
+                if (widget!=Widget.CONFIGS) HudSettings.save();
                 worldRevision++;
             }
             finish();

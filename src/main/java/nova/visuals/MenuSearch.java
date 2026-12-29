@@ -79,6 +79,7 @@ final class MenuSearch {
         index.add(new Hit(Menu.FIRST_PERSON,3,"Zoom","visuals first person zoom fov spyglass optifine smooth scroll зум приближение наближення"));
         index.add(new Hit(Menu.FIRST_PERSON,4,"Freelook","visuals first person freelook free look camera alt фрилук свободная камера вільна камера"));
         index.add(new Hit(Menu.STUDIO,5,"Hands","studio cosmetics first person customization knife knives karambit tanto stiletto spin руки ножі ніж керамбіт карамбит"));
+        index.add(new Hit(Menu.SETTINGS,Menu.CONFIGS,"Configs","presets share code saved settings конфіг конфиги конфиг код поділитися поделиться ajustes konfiguracja"));
         index.add(new Hit(Menu.SETTINGS,0,"Menu scale","window size resize розмір масштаб размер вікно settings"));
         index.add(new Hit(Menu.SETTINGS,1,"Accent color","palette colour акцент колір палітра цвет палитра settings"));
         index.add(new Hit(Menu.SETTINGS,2,"Menu shortcut","hotkey keybind keyboard controls bind shortcuts клавіша бінд кнопка клавиатура settings"));

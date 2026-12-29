@@ -142,6 +142,15 @@ final class Friends {
     String code() { return code; }
     /** Whether the service has already told who the friends are. */
     boolean known() { return known; }
+    boolean current(String owner) { return this==live && known && name.equals(owner); }
+    boolean sendConfig(String person,String text) {
+        var contact=find(person);
+        if (contact==null || !contact.friend()) return false;
+        var draft=new Draft(contact.name(),text);
+        drafts.add(draft);
+        deliver(draft);
+        return true;
+    }
     String notice() { return notice; }
     boolean bad() { return bad; }
     /** The address of a server has just gone to the clipboard. */
@@ -252,7 +261,7 @@ final class Friends {
     // ---- Changes ----
     void changed() { revision++; }
     /** All words of the page are laid out anew in another language. */
-    static void changedWords() { get().changed(); }
+    static void changedWords() { if (live!=null) live.changed(); }
     void said(String text,boolean problem) { say(text,problem,problem?6:4); }
     /** On the page itself, or as a card while something else is open. */
     void tell(MenuIcon icon,String person,String text) {
@@ -590,6 +599,7 @@ final class Friends {
         switch(task.op) {
             case "send" -> {
                 drafts.remove(task.draft);
+                if (ConfigBook.card(task.draft.text)!=null) Panels.CONFIGS.delivered(task.peer,true);
                 if (bad) notice="";
                 changed();
             }
@@ -674,7 +684,10 @@ final class Friends {
             return;
         }
         switch(task.op) {
-            case "send" -> task.draft.failed=true;
+            case "send" -> {
+                task.draft.failed=true;
+                if (ConfigBook.card(task.draft.text)!=null) Panels.CONFIGS.delivered(task.peer,false);
+            }
             case "sync","ping" -> {
                 failures++;
                 next=now+Math.min(30,3+3*failures)*SECOND;
@@ -715,6 +728,8 @@ final class Friends {
             if (!c.friend() || was==null || !was.friend()) continue;
             if (alerts[MESSAGES] && c.unread()>was.unread()) {
                 String text=c.last()==null || c.last().mine()?Lang.of("New message"):c.last().text();
+                var config=ConfigBook.card(text);
+                if (config!=null) text=Lang.with("Config · {0}",config.name());
                 String server=invitation(text);
                 NotificationsHud.friend(MenuIcon.CHAT,c.name(),server==null?text:Lang.with("Invites you to {0}",server));
             }

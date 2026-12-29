@@ -41,73 +41,20 @@ final class HudSettings {
             try (var in=Files.newInputStream(FILE)) {
                 values.load(in);
                 menu.load(values);
-                TargetCard.load(values);
-                for (var effect:WorldEffect.values()) effect.load(values);
-                Aurora.load(values);
-                FogPanel.load(values);
-                Trails.load(values);
-                Auras.load(values);
-                JumpPulse.load(values);
-                Constellations.load(values);
-                Shatter.load(values);
-                PearlHelper.load(values);
-                Wings.load(values);
-                Capes.load(values);
+                readVisuals(values);
                 Studio.load(values);
                 KillStudio.load(values);
                 EmoteStudio.load(values);
                 Totems.load(values);
-                StudioPanel.load(values);
-                Hands.load(values);
-                BlockOutline.load(values);
-                ArrowPanel.load(values);
-                PotionHud.load(values);
-                Minimap.load(values);
-                WatermarkHud.load(values);
                 MediaHud.load(values);
-                HudLinks.load(values);
-                TimeWeather.load(values);
-                CrosshairHud.load(values);
-                SmoothUi.load(values);
-                NotificationsHud.load(values);
-                NameTagHud.load(values);
-                Fullbright.load(values);
-                MotionBlur.load(values);
-                TargetEsp.load(values);
-                Zoom.load(values);
-                Freelook.load(values);
                 FakePlayer.load(values);
-                SpawnerZone.load(values);
-                BeaconRange.load(values);
                 MaceHelper.load(values);
-                EnchantHelper.load(values);
                 Panels.load(values);
                 UiSounds.load(values);
                 language=Lang.find(values.getProperty("language","en"));
-                inventory=Boolean.parseBoolean(values.getProperty("inventory","false"));
-                inventoryScale(Integer.parseInt(values.getProperty("inventoryScale","100")));
-                inventoryPosition(Double.parseDouble(values.getProperty("inventoryX",Double.toString(INVENTORY_X))),
-                                  Double.parseDouble(values.getProperty("inventoryY",Double.toString(INVENTORY_Y))));
-                tracking=Boolean.parseBoolean(values.getProperty("enemyTracker","false"));
-                armor=Boolean.parseBoolean(values.getProperty("armorInfo","false"));
-                String previous=Boolean.parseBoolean(values.getProperty("armorTop","false"))?"TOP":"BOTTOM";
-                armorDock=switch(values.getProperty("armorDock",previous)) {
-                    case "TOP" -> Dock.TOP;
-                    case "FREE" -> Dock.FREE;
-                    default -> Dock.BOTTOM;
-                };
-                armorY(Double.parseDouble(values.getProperty("armorY","0.5")));
-                armorX(Double.parseDouble(values.getProperty("armorX","0.76")));
-                armorScale(Integer.parseInt(values.getProperty("armorScale","100")));
-                blur(Integer.parseInt(values.getProperty("widgetBlur","60")));
                 titleAccent=Boolean.parseBoolean(values.getProperty("menuTitleAccent","false"));
-                merge=Boolean.parseBoolean(values.getProperty("widgetMerge","true"));
-                outline(Integer.parseInt(values.getProperty("widgetOutline",Integer.toString(OUTLINE))));
                 if (values.containsKey("menuOpacity")) menuOpacity(Integer.parseInt(values.getProperty("menuOpacity")));
                 lobby(Integer.parseInt(values.getProperty("lobbyScene","0")));
-                scale(Integer.parseInt(values.getProperty("scale","100")));
-                position(Double.parseDouble(values.getProperty("x","0.5")),
-                         Double.parseDouble(values.getProperty("y","0.68")));
             } catch (IOException | IllegalArgumentException e) {
                 System.err.println("[Nova Visuals] Invalid HUD settings: "+e);
             }
@@ -183,6 +130,82 @@ final class HudSettings {
     static void save() {
         var values=new Properties();
         menu.save(values);
+        writeVisuals(values);
+        Studio.save(values);
+        KillStudio.save(values);
+        EmoteStudio.save(values);
+        Totems.save(values);
+        MediaHud.save(values);
+        FakePlayer.save(values);
+        MaceHelper.save(values);
+        Panels.save(values);
+        UiSounds.save(values);
+        values.setProperty("language",Lang.CODES[language]);
+        values.setProperty("menuTitleAccent",Boolean.toString(titleAccent));
+        values.setProperty("menuOpacity",Integer.toString(menuOpacity));
+        values.setProperty("lobbyScene",Integer.toString(lobby));
+        SettingsFile.save(FILE,values,"Nova Visuals HUD","[Nova Visuals] Cannot save HUD layout: ");
+    }
+
+    // The visual controls are separate from identity, commands and menu state.
+    private static void readVisuals(Properties values) {
+        TargetCard.load(values);
+        for (var effect:WorldEffect.values()) effect.load(values);
+        Aurora.load(values);
+        FogPanel.load(values);
+        Trails.load(values);
+        Auras.load(values);
+        JumpPulse.load(values);
+        Constellations.load(values);
+        Shatter.load(values);
+        PearlHelper.load(values);
+        Wings.load(values);
+        Capes.load(values);
+        StudioPanel.load(values);
+        Hands.load(values);
+        BlockOutline.load(values);
+        ArrowPanel.load(values);
+        PotionHud.load(values);
+        Minimap.load(values);
+        WatermarkHud.load(values);
+        HudLinks.load(values);
+        TimeWeather.load(values);
+        CrosshairHud.load(values);
+        SmoothUi.load(values);
+        NotificationsHud.load(values);
+        NameTagHud.load(values);
+        Fullbright.load(values);
+        MotionBlur.load(values);
+        TargetEsp.load(values);
+        Zoom.load(values);
+        Freelook.load(values);
+        SpawnerZone.load(values);
+        BeaconRange.load(values);
+        EnchantHelper.load(values);
+        inventory=Boolean.parseBoolean(values.getProperty("inventory","false"));
+        inventoryScale(Integer.parseInt(values.getProperty("inventoryScale","100")));
+        inventoryPosition(Double.parseDouble(values.getProperty("inventoryX",Double.toString(INVENTORY_X))),
+                          Double.parseDouble(values.getProperty("inventoryY",Double.toString(INVENTORY_Y))));
+        tracking=Boolean.parseBoolean(values.getProperty("enemyTracker","false"));
+        armor=Boolean.parseBoolean(values.getProperty("armorInfo","false"));
+        String previous=Boolean.parseBoolean(values.getProperty("armorTop","false"))?"TOP":"BOTTOM";
+        armorDock=switch(values.getProperty("armorDock",previous)) {
+            case "TOP" -> Dock.TOP;
+            case "FREE" -> Dock.FREE;
+            default -> Dock.BOTTOM;
+        };
+        armorY(Double.parseDouble(values.getProperty("armorY","0.5")));
+        armorX(Double.parseDouble(values.getProperty("armorX","0.76")));
+        armorScale(Integer.parseInt(values.getProperty("armorScale","100")));
+        blur(Integer.parseInt(values.getProperty("widgetBlur","60")));
+        merge=Boolean.parseBoolean(values.getProperty("widgetMerge","true"));
+        outline(Integer.parseInt(values.getProperty("widgetOutline",Integer.toString(OUTLINE))));
+        scale(Integer.parseInt(values.getProperty("scale","100")));
+        position(Double.parseDouble(values.getProperty("x","0.5")),
+                 Double.parseDouble(values.getProperty("y","0.68")));
+    }
+
+    private static void writeVisuals(Properties values) {
         TargetCard.save(values);
         for (var effect:WorldEffect.values()) effect.save(values);
         Aurora.save(values);
@@ -195,10 +218,6 @@ final class HudSettings {
         PearlHelper.save(values);
         Wings.save(values);
         Capes.save(values);
-        Studio.save(values);
-        KillStudio.save(values);
-        EmoteStudio.save(values);
-        Totems.save(values);
         StudioPanel.save(values);
         Hands.save(values);
         BlockOutline.save(values);
@@ -206,7 +225,6 @@ final class HudSettings {
         PotionHud.save(values);
         Minimap.save(values);
         WatermarkHud.save(values);
-        MediaHud.save(values);
         HudLinks.save(values);
         TimeWeather.save(values);
         CrosshairHud.save(values);
@@ -218,14 +236,9 @@ final class HudSettings {
         TargetEsp.save(values);
         Zoom.save(values);
         Freelook.save(values);
-        FakePlayer.save(values);
         SpawnerZone.save(values);
         BeaconRange.save(values);
-        MaceHelper.save(values);
         EnchantHelper.save(values);
-        Panels.save(values);
-        UiSounds.save(values);
-        values.setProperty("language",Lang.CODES[language]);
         values.setProperty("enemyTracker",Boolean.toString(tracking));
         values.setProperty("inventory",Boolean.toString(inventory));
         values.setProperty("inventoryScale",Integer.toString(inventoryScale));
@@ -236,15 +249,30 @@ final class HudSettings {
         values.setProperty("armorY",Double.toString(armorY));
         values.setProperty("armorX",Double.toString(armorX));
         values.setProperty("armorScale",Integer.toString(armorScale));
-        values.setProperty("menuTitleAccent",Boolean.toString(titleAccent));
         values.setProperty("widgetMerge",Boolean.toString(merge));
         values.setProperty("widgetOutline",Integer.toString(outline));
-        values.setProperty("menuOpacity",Integer.toString(menuOpacity));
         values.setProperty("widgetBlur",Integer.toString(blur));
-        values.setProperty("lobbyScene",Integer.toString(lobby));
         values.setProperty("scale",Integer.toString(size));
         values.setProperty("x",Double.toString(x));
         values.setProperty("y",Double.toString(y));
-        SettingsFile.save(FILE,values,"Nova Visuals HUD","[Nova Visuals] Cannot save HUD layout: ");
+    }
+
+    static Properties visuals() {
+        var values=new Properties();
+        writeVisuals(values);
+        Panels.visuals(values,false);
+        values.remove("capes.art");
+        values.remove("zoom.key");
+        values.remove("freelook.key");
+        return values;
+    }
+
+    static void applyVisuals(Properties values) {
+        values.setProperty("capes.art",Long.toHexString(Capes.art));
+        values.setProperty("zoom.key",Integer.toString(Zoom.keyCode));
+        values.setProperty("freelook.key",Integer.toString(Freelook.keyCode));
+        readVisuals(values);
+        Panels.visuals(values,true);
+        if (!tracking) EnemyTracker.reset();
     }
 }

@@ -1536,3 +1536,46 @@ Gestures and dances for the wheel in the game|Жести й танці для к
 Ready ones, your own picture or a drawing|Готові, своя картинка або малюнок|Готовые, своя картинка или рисунок|Listos, con tu imagen o un dibujo|Prontos, sua imagem ou um desenho|Gotowe, własny obraz albo rysunek
 {0} on|Увімкнено: {0}|Включено: {0}|Activos: {0}|Ativos: {0}|Włączone: {0}
 {0} in the wheel|У колесі: {0}|В колесе: {0}|En la rueda: {0}|Na roda: {0}|W kole: {0}
+
+# Configs
+=Configs|Конфіги|Конфиги|Configuraciones|Configurações|Konfiguracje
+Save and share visual settings and HUD layouts.|Зберігайте й надсилайте налаштування графіки та HUD.|Сохраняйте и отправляйте настройки графики и HUD.|Guarda y comparte ajustes visuales y diseños del HUD.|Salve e compartilhe ajustes visuais e layouts do HUD.|Zapisuj i udostępniaj ustawienia obrazu i układy HUD.
+Config name|Назва конфігу|Название конфига|Nombre de configuración|Nome da configuração|Nazwa konfiguracji
+Current settings|Поточні налаштування|Текущие настройки|Ajustes actuales|Ajustes atuais|Bieżące ustawienia
+Selected config|Обраний конфіг|Выбранный конфиг|Selección|Seleção|Wybrana konfiguracja
+Config code|Код конфігу|Код конфига|Código|Código|Kod konfiguracji
+Create code|Створити код|Создать код|Crear código|Criar código|Utwórz kod
+Share with a friend|Поділитися з другом|Поделиться с другом|Compartir con un amigo|Compartilhar com amigo|Udostępnij znajomemu
+Share|Поділитися|Поделиться|Compartir|Compartilhar|Udostępnij
+Paste code|Вставте код|Вставьте код|Pega el código|Cole o código|Wklej kod
+Add by code|Додати за кодом|Добавить по коду|Añadir por código|Adicionar por código|Dodaj kodem
+Add|Додати|Добавить|Añadir|Adicionar|Dodaj
+Share config|Поділитися конфігом|Поделиться конфигом|Compartir configuración|Compartilhar configuração|Udostępnij konfigurację
+Send|Надіслати|Отправить|Enviar|Enviar|Wyślij
+Cannot read configs|Не вдалося прочитати конфіги|Не удалось прочитать конфиги|Error al leer configuraciones|Falha ao ler configurações|Błąd odczytu konfiguracji
+Config library full|Список конфігів заповнений|Список конфигов заполнен|Lista de configuraciones llena|Lista de configurações cheia|Lista konfiguracji jest pełna
+Check config name|Перевірте назву конфігу|Проверьте название конфига|Revisa el nombre|Verifique o nome|Sprawdź nazwę
+Config added|Конфіг додано|Конфиг добавлен|Configuración añadida|Configuração adicionada|Dodano konfigurację
+Invalid config|Некоректний конфіг|Неверный конфиг|Configuración no válida|Configuração inválida|Nieprawidłowa konfiguracja
+Config applied|Конфіг застосовано|Конфиг применён|Configuración aplicada|Configuração aplicada|Zastosowano konfigurację
+Choose a config|Виберіть конфіг|Выберите конфиг|Elige una configuración|Escolha uma configuração|Wybierz konfigurację
+Choose a friend|Виберіть друга|Выберите друга|Elige un amigo|Escolha um amigo|Wybierz znajomego
+You are no longer friends|Ви вже не друзі|Вы больше не друзья|Ya no sois amigos|Vocês não são mais amigos|Nie jesteście już znajomymi
+Sent to {0}|Надіслано гравцю {0}|Отправлено игроку {0}|Enviado a {0}|Enviado para {0}|Wysłano do {0}
+Could not send to {0}|Не вдалося надіслати гравцю {0}|Не удалось отправить игроку {0}|No se pudo enviar a {0}|Falha ao enviar para {0}|Nie udało się wysłać do {0}
+Config sharing unavailable|Обмін конфігами недоступний|Обмен конфигами недоступен|No se puede compartir ahora|Compartilhamento indisponível|Udostępnianie niedostępne
+Invalid config code|Код недійсний або застарів|Код неверен или устарел|Código no válido o caducado|Código inválido ou expirado|Kod błędny lub wygasł
+Already added|Уже додано|Уже добавлено|Ya se añadió|Já adicionado|Już dodano
+My configs|Мої конфіги|Мои конфиги|Mis configuraciones|Minhas configurações|Moje konfiguracje
+Send to {0}|Надіслати гравцю {0}|Отправить игроку {0}|Enviar a {0}|Enviar para {0}|Wyślij do {0}
+No configs yet|Конфігів ще немає|Конфигов пока нет|Aún no hay configuraciones|Ainda sem configurações|Brak konfiguracji
+Save a config in Settings|Збережіть конфіг у налаштуваннях|Сохраните конфиг в настройках|Guarda uno en Ajustes|Salve uma nos ajustes|Zapisz konfigurację w ustawieniach
+Save your current settings|Збережіть поточні налаштування|Сохраните текущие настройки|Guarda tus ajustes actuales|Salve seus ajustes atuais|Zapisz bieżące ustawienia
+Apply later in Settings|Застосуйте пізніше в налаштуваннях|Примените позже в настройках|Aplícala después en Ajustes|Aplique depois nos ajustes|Zastosuj później w ustawieniach
+Press again to remove|Натисніть ще раз для видалення|Нажмите ещё раз для удаления|Pulsa otra vez para eliminar|Toque de novo para excluir|Naciśnij ponownie, aby usunąć
+Local config|Власний конфіг|Свой конфиг|Configuración local|Configuração local|Własna konfiguracja
+Shared config|Спільний конфіг|Общий конфиг|Configuración compartida|Configuração compartilhada|Udostępniona konfiguracja
+Added|Додано|Добавлено|Añadida|Adicionada|Dodano
+Config · {0}|Конфіг · {0}|Конфиг · {0}|Configuración · {0}|Configuração · {0}|Konfiguracja · {0}
+Config too large|Завеликий конфіг|Слишком большой конфиг|Configuración demasiado grande|Configuração muito grande|Zbyt duża konfiguracja
+Config sharing limit reached|Досягнуто ліміту кодів|Достигнут лимит кодов|Límite de códigos alcanzado|Limite de códigos atingido|Osiągnięto limit kodów
